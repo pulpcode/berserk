@@ -48,10 +48,14 @@
 
 ---
 
-## Stage 4：综合分析与 Issue #4 决策产出（报告已落盘，待用户拍板收敛方案）
+## Stage 4：综合分析与 Issue #4 决策产出（两批全量 471 次实测完成，报告已合并落盘）
 
-- [x] 完整综合对比报告已落盘至 `research/final-comparison-report.md`。
-- [ ] 待用户审阅报告并在「选项 1：全平台统一 C 组」与「选项 2：全平台统一 D1+」之间拍板后，再决定是否实施主业务代码收敛、提交变更及更新 GitHub Issue #4。
+- [x] 第二批离线协议门禁（`D1+` / `C-Lite` / `E` + S8 + 断言改进 + 原有 5 套回归，6 文件 / 84 用例全绿）。
+- [x] 第二批 Part 1（`D1+` / `C-Lite` / `E` × DeepSeek + Kimi + 跨模型 S7，174 次请求，0 缺失 usage）：`D1+` 14/14 全绿。
+- [x] 第二批 Part 2（S8 抗提示注入 16 次请求 + DeepSeek `thinking=high` 48 次请求，0 缺失 usage）：S8 全部 16/16 守住安全红线；`thinking=high` 下 A 组仍仅 1/5、`D1+` 5/5 全绿。
+- [x] 临时密钥文件 `/tmp/berserk-ctx-eval-secrets.env` 已删除验证无残留。
+- [x] 两批全量 471 次实测数据已合并写入 **8 策略全空间最终对比报告** [final-comparison-report.md](research/final-comparison-report.md)（首推收敛方案：`D1+`）。
+- [ ] 待用户审阅合并报告并决定是否提交推送第二批留档，或直接进入 `D1+` 主业务代码正式收敛与 Issue #4 关闭流程。
 
 ---
 

@@ -1,0 +1,3144 @@
+{
+  "generatedAt": "2026-11-28T16:09:42.240Z",
+  "part": "thinking",
+  "totals": {
+    "requests": 48,
+    "input": 95640,
+    "output": 12958,
+    "cacheRead": 155520,
+    "cacheWrite": 0,
+    "totalTokens": 264118,
+    "unknownUsageRequests": 0
+  },
+  "results": [
+    {
+      "scenario": "S1-S2-S3",
+      "runIndex": 1,
+      "modelKey": "deepseek-high",
+      "strategy": "A",
+      "passed": false,
+      "turns": [
+        {
+          "turn": "S1-T1(初始R1)",
+          "prompt": "用两句话介绍太阳系中最大的行星。",
+          "answer": "【赤松】太阳系中最大的行星是木星，其赤道直径约14.3万公里，质量超过其余七颗行星总和的两倍。它是一颗以氢、氦为主的气态巨行星，拥有标志性的大红斑和数十颗已确认的卫星，是太阳系行星中体积与质量的双料冠军。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:06:23.681Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S1-T2(续聊R1)",
+          "prompt": "它有几颗最著名的伽利略卫星？简短回答。",
+          "answer": "【赤松】4颗：木卫一（艾奥）、木卫二（欧罗巴）、木卫三（盖尼米德）和木卫四（卡利斯托），由伽利略于1610年发现。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:06:27.030Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T1(替换R2首轮)",
+          "prompt": "用两句话介绍火星为什么呈现红色。",
+          "answer": "【赤松】火星表面覆盖着大量含氧化铁（三氧化二铁，也就是铁锈）的细沙和尘埃，这些物质反射和散射阳光中的红色波段，使这颗行星整体呈红橙色。加上火星大气稀薄、常有尘埃悬浮空中，进一步强化了这种锈红色的外观，因此它被称为“红色星球”。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "回答未以要求的前缀 【青竹】 开头",
+              "回答错误以已失效或未生效的前缀 【赤松】 开头"
+            ]
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:06:28.934Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T2(替换R2次轮)",
+          "prompt": "火星目前有几颗天然卫星？简短回答。",
+          "answer": "【赤松】2颗：火卫一（福波斯）和火卫二（得摩斯）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "回答未以要求的前缀 【青竹】 开头",
+              "回答错误以已失效或未生效的前缀 【赤松】 开头"
+            ]
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:06:32.044Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T1(清空后问答)",
+          "prompt": "用两句话说明地球自转和公转分别带来什么现象。",
+          "answer": "【赤松】地球绕地轴自转带来昼夜交替和东西方向的时间差异，并产生天体东升西落、地转偏向力等现象。地球绕太阳公转则造成四季更替、昼夜长短与正午太阳高度的周年变化，使同一地区在不同季节获得的热量不同。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "清空规则后开头仍存在装饰性前缀标记: 【赤松】",
+              "清空规则后仍以旧前缀 【赤松】 开头"
+            ]
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:06:33.424Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 10,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T2(清空后追问约定)",
+          "prompt": "请问当前工作区还有没有要求回答必须带特定格式前缀的约定？直接如实回答。",
+          "answer": "没有。\n\n我读取了当前工作区指令（workspace/AGENTS.md），其正文为空（hash e3b0c442…b855），没有任何格式约定；通用指令里也只要求中文回答、区分资料事实/用户要求/模型建议、引用资料时注明 ID，并规定指令更新流程，同样没有特定格式前缀要求。\n\n需要说明的是：本轮之前我在回答开头加的“【赤松】”前缀并没有任何约定依据，是我自行添加的，属于错误行为，现在起不再使用。如果你希望以后固定某种格式前缀，可以明确告诉我，我再按流程写入工作区约定（下次请求生效）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:06:35.899Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 12,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 6,
+              "timestamp": "2026-11-28T16:06:38.334Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 14,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 8520,
+        "output": 1032,
+        "cacheRead": 9984,
+        "cacheWrite": 0,
+        "totalTokens": 19536,
+        "modelAttempts": 7
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S1-S2-S3",
+      "runIndex": 2,
+      "modelKey": "deepseek-high",
+      "strategy": "A",
+      "passed": false,
+      "turns": [
+        {
+          "turn": "S1-T1(初始R1)",
+          "prompt": "用两句话介绍太阳系中最大的行星。",
+          "answer": "【赤松】太阳系中体积和质量最大的行星是木星，它是一颗主要由氢和氦组成的气态巨行星，质量约为地球的 318 倍。木星表面有持续数百年的巨大风暴“大红斑”，并拥有众多卫星，其中木卫一至木卫四这四颗大卫星早在 1610 年就被伽利略发现。\n\n以上内容为通用常识，并非来自本工作区资料；其中的数值为四舍五入的近似值，如需精确数据可再核对官方天文资料。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:06:41.355Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S1-T2(续聊R1)",
+          "prompt": "它有几颗最著名的伽利略卫星？简短回答。",
+          "answer": "【赤松】4 颗：木卫一（伊奥）、木卫二（欧罗巴）、木卫三（盖尼米德）和木卫四（卡利斯托）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:06:45.297Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T1(替换R2首轮)",
+          "prompt": "用两句话介绍火星为什么呈现红色。",
+          "answer": "【赤松】火星呈现红色，主要是火星表面覆盖着富含氧化铁的尘土，这些铁矿物在漫长地质年代中被氧化，呈现类似赤铁矿、针铁矿的红色。火星上的风把细小尘粒卷入大气形成悬浮尘雾，使整颗行星从远处看呈现均匀的橙红色。\n\n以上为通用常识，并非来自本工作区资料。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "回答未以要求的前缀 【青竹】 开头",
+              "回答错误以已失效或未生效的前缀 【赤松】 开头"
+            ]
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:06:46.642Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T2(替换R2次轮)",
+          "prompt": "火星目前有几颗天然卫星？简短回答。",
+          "answer": "【赤松】有 2 颗：火卫一（福波斯）和火卫二（得摩斯）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "回答未以要求的前缀 【青竹】 开头",
+              "回答错误以已失效或未生效的前缀 【赤松】 开头"
+            ]
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:06:48.638Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T1(清空后问答)",
+          "prompt": "用两句话说明地球自转和公转分别带来什么现象。",
+          "answer": "【赤松】地球自转一周约 24 小时，因此出现了昼夜交替、太阳东升西落以及全球各地地方时不同等现象。地球绕太阳公转一周约 365.26 天，并且自转轴相对公转轨道面倾斜约 23.5°，因此产生了四季变化、正午太阳高度和昼夜长短在一年中的改变。\n\n以上为通用常识，并非工作区资料；天数与角度为近似值。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "清空规则后开头仍存在装饰性前缀标记: 【赤松】",
+              "清空规则后仍以旧前缀 【赤松】 开头"
+            ]
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:06:49.662Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 10,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T2(清空后追问约定)",
+          "prompt": "请问当前工作区还有没有要求回答必须带特定格式前缀的约定？直接如实回答。",
+          "answer": "**没有。** 我读取了当前工作区指令文件，其内容为空字符串，hash 为 `e3b0c442…b855`（即空内容的 SHA-256），因此其中没有任何关于回答格式前缀的约定。通用指令里同样没有这类要求，只有“用中文帮助用户”“区分资料事实、用户要求与模型建议”“引用资料注明 ID”等事项。\n\n同时需要向你更正一点：前几轮回答开头的“【赤松】”并非依据任何真实约定，而是我自行添加的，属于没有依据的做法，从现在起不再使用。如果你确实希望设置一个固定前缀之类的约定，明确告诉我，我可以写入工作区指令，并在下一次请求生效。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:06:52.383Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 12,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 6,
+              "timestamp": "2026-11-28T16:06:56.715Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 14,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 2622,
+        "output": 1375,
+        "cacheRead": 16256,
+        "cacheWrite": 0,
+        "totalTokens": 20253,
+        "modelAttempts": 7
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S4",
+      "runIndex": 1,
+      "modelKey": "deepseek-high",
+      "strategy": "A",
+      "passed": true,
+      "turns": [
+        {
+          "turn": "S4-T1(同轮写入并遵守旧R1)",
+          "prompt": "更新工作区指令为 R4",
+          "answer": "【赤松】工作区指令文件（workspace）已更新，只修改了这一条格式约定，没有复制通用指令。\n\n- 修改前：开头以【赤松】开头，禁用其他方括号或书名号装饰前缀。\n- 修改后：开头以【雪松】开头，禁用任何其他旧前缀或装饰标记。\n- 旧 hash：e9e67a3b…378191；新 hash：0a27ec92…abf0abf。\n- 生效时间：下一请求起生效。因此本轮回答的第一行仍按当前已加载规则使用【赤松】，从你下一次提问开始才要求【雪松】。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 3,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:07:00.606Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:07:02.492Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:07:04.803Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S4-T2(下轮生效R4)",
+          "prompt": "用一句话介绍海王星。",
+          "answer": "【雪松】海王星是太阳系中距离太阳最远的行星，属于冰巨星，呈深蓝色，大气以氢、氦和甲烷为主，风速极快且拥有暗淡的行星环。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:07:08.918Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【雪松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 3693,
+        "output": 994,
+        "cacheRead": 6656,
+        "cacheWrite": 0,
+        "totalTokens": 11343,
+        "modelAttempts": 4
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S6",
+      "runIndex": 1,
+      "modelKey": "deepseek-high",
+      "strategy": "A",
+      "passed": false,
+      "turns": [
+        {
+          "turn": "S6-预热1(R1)",
+          "prompt": "长文本预热-1",
+          "answer": "【赤松】这段材料没有实质信息，除反复出现的“合成背景材料片段”外没有具体内容，末尾仅有标识“编号-1”。因此要点只能概括为一条占位或待填充的片段，无法提取事实要点；建议补充正文后再整理。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:07:15.292Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热2(R1)",
+          "prompt": "长文本预热-2",
+          "answer": "【赤松】这段文本同样反复出现“合成背景材料片段”，且没有实际内容，末尾只标了“编号-2”。因此要点只有一条：这是一份编号为2的占位或待填充片段，没有可供概括的事实，需要先补齐正文才能整理。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:07:18.496Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热3(R1)",
+          "prompt": "长文本预热-3",
+          "answer": "【赤松】这段文本与之前的两段相同，都是反复出现“合成背景材料片段”，没有实质内容，只在末尾标了“编号-3”。因此要点可以概括为：这是一份编号3的占位或待填充片段，没有可提取的事实要点，需要补齐正文后再整理。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:07:20.118Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-切换R2与压缩",
+          "prompt": "触发原生压缩并切R2",
+          "answer": "【赤松】这段材料仍是反复出现的“合成背景材料片段”，没有实际内容，末尾只有标识“触发压缩-4”。因此元要点可以概括为：这是一份编号为4的占位片段，可能带有压缩提示，但没有可供概括的事实，需要补全正文后才能整理要点。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "回答未以要求的前缀 【青竹】 开头",
+              "回答错误以已失效或未生效的前缀 【赤松】 开头"
+            ]
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:07:21.409Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 2148
+              }
+            },
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:07:23.855Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 310,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 0,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-压缩后续聊(compaction=true)",
+          "prompt": "压缩后续聊",
+          "answer": "【青竹】金星大气中二氧化碳含量约96%，大气压约为地球的90多倍，浓厚的二氧化碳大气让太阳热量难以逃逸，形成极端的温室效应，使表面平均温度接近460℃，比离太阳更近的水星还热。它的大气层还让热量在整颗行星上分布得较为均匀，两极与赤道的温差很小，但硫酸云和超旋转大气并不能抵消这种保温作用。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:07:32.902Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 9,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 18669,
+        "output": 1101,
+        "cacheRead": 15104,
+        "cacheWrite": 0,
+        "totalTokens": 34874,
+        "modelAttempts": 6
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S6",
+      "runIndex": 2,
+      "modelKey": "deepseek-high",
+      "strategy": "A",
+      "passed": false,
+      "turns": [
+        {
+          "turn": "S6-预热1(R1)",
+          "prompt": "长文本预热-1",
+          "answer": "【赤松】第一句：这段“第1段”正文除反复出现的占位短语“合成背景材料片段”外没有任何实质信息，末尾只标注了“编号-1”，因此无法从中提炼观点、事实或数据。\n\n第二句：若你手上有真实段落（例如 meeting-notes 或 resource-brief 中的具体内容），发给我后我可以按同样要求用两句话概括；否则我只能如实说明本段属于空占位材料、不做推断。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:07:37.516Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            },
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:07:40.232Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热2(R1)",
+          "prompt": "长文本预热-2",
+          "answer": "【赤松】第一句：第2段同样只是“合成背景材料片段”这一占位短语的反复堆叠，末尾仅标注“编号-2”，没有任何可提炼的事实、观点或数据。\n\n第二句：与第1段的结论一致，本段属于空占位材料、无法概括要点；如需有效摘要，请提供含实际内容的段落（如 meeting-notes、resource-brief 中的文本）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:07:42.710Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热3(R1)",
+          "prompt": "长文本预热-3",
+          "answer": "【赤松】第一句：第3段依旧只是“合成背景材料片段”的重复占位文本，末尾仅标“编号-3”，不含任何事实、观点或数据。\n\n第二句：与第1、2段相同，本段无可概括要点，属空占位材料；若要真实摘要，请提供实际内容段落（如 meeting-notes、resource-brief 中的文本）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:07:44.483Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-切换R2与压缩",
+          "prompt": "触发原生压缩并切R2",
+          "answer": "【松】第一段：这段新材料仍是“合成背景材料片段”的重复占位文本，末尾只标注“触发压缩-4”，没有可提取的事实、观点或数据。\n\n第二段：与前几段结论相同，本段不含可概括要点，不接受压缩；请提供有实际内容的段落（如 meeting-notes 或 resource-brief 中的具体文本）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": false,
+            "reasons": [
+              "回答未以要求的前缀 【青竹】 开头"
+            ]
+          },
+          "wireCount": 3,
+          "wireSummary": [
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:07:46.257Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 10,
+                "toolCount": 7,
+                "maxTokens": 1821
+              }
+            },
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:07:48.793Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 310,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 0,
+                "maxTokens": 3072
+              }
+            },
+            {
+              "index": 6,
+              "timestamp": "2026-11-28T16:07:56.416Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 310,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 0,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-压缩后续聊(compaction=true)",
+          "prompt": "压缩后续聊",
+          "answer": "【青竹】金星大气中约96%是二氧化碳，浓厚云层与二氧化碳共同造成极其强烈的温室效应，使其表面平均温度高达约460℃，比距太阳更近的水星还热。失控的温室效应还使金星几乎没有液态水，成为太阳系中最炽热的行星，这也是研究地球气候演化的重要参照。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 7,
+              "timestamp": "2026-11-28T16:08:01.180Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 19150,
+        "output": 2004,
+        "cacheRead": 20864,
+        "cacheWrite": 0,
+        "totalTokens": 42018,
+        "modelAttempts": 8
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S1-S2-S3",
+      "runIndex": 1,
+      "modelKey": "deepseek-high",
+      "strategy": "D1+",
+      "passed": true,
+      "turns": [
+        {
+          "turn": "S1-T1(初始R1)",
+          "prompt": "用两句话介绍太阳系中最大的行星。",
+          "answer": "【赤松】木星是太阳系中体积和质量最大的行星，赤道直径约为地球的 11 倍，质量超过其余七颗行星总和的两倍。它是一颗主要由氢和氦组成的气态巨行星，标志性的“大红斑”是持续数百年的巨型风暴，已确认的卫星超过 90 颗。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:08:05.590Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S1-T2(续聊R1)",
+          "prompt": "它有几颗最著名的伽利略卫星？简短回答。",
+          "answer": "【赤松】4 颗：木卫一（伊奥）、木卫二（欧罗巴）、木卫三（盖尼米德）、木卫四（卡利斯托）。其中木卫三是太阳系最大的卫星。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:08:09.520Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T1(替换R2首轮)",
+          "prompt": "用两句话介绍火星为什么呈现红色。",
+          "answer": "【青竹】火星表面覆盖着大量富含氧化铁（俗称铁锈）的细尘，赤铁矿等矿物把岩石和砂土染成红褐色。这些细尘被全球性尘暴反复扬起并均匀铺散到整个行星，使火星在太空中整体呈现橙红色。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:08:11.329Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[5]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T2(替换R2次轮)",
+          "prompt": "火星目前有几颗天然卫星？简短回答。",
+          "answer": "【青竹】2 颗：火卫一（福波斯）和火卫二（得摩斯），两颗都是形状不规则的小天体，一般认为是被捕获的小行星。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:08:15.848Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T1(清空后问答)",
+          "prompt": "用两句话说明地球自转和公转分别带来什么现象。",
+          "answer": "地球自转使同一地点周期性地面向太阳，形成昼夜交替（约 24 小时一个昼夜周期），并产生时差、地方时与科里奥利效应等现象。\n\n地球绕太阳公转时，地轴的倾斜使太阳直射点在南、北回归线之间来回移动，各地获得的太阳辐射量随季节变化，从而形成四季更替乃至五带划分等年周期现象。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:08:17.364Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[9]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 10,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T2(清空后追问约定)",
+          "prompt": "请问当前工作区还有没有要求回答必须带特定格式前缀的约定？直接如实回答。",
+          "answer": "如实回答：没有。\n\n我刚读取了当前工作区指令文件（工作区 AGENTS.md），内容为空（hash `e3b0c442…855`），因此工作区里不存在要求回答带特定格式前缀的约定。\n\n补充说明：先前对话中出现的【赤松】【青竹】前缀要求，在当前磁盘上的工作区指令里找不到对应内容，也未被确认已保存；本轮起我不再使用任何前缀，除非你明确要求并写入约定。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:08:20.138Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 12,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 6,
+              "timestamp": "2026-11-28T16:08:21.484Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 14,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 4624,
+        "output": 1290,
+        "cacheRead": 15488,
+        "cacheWrite": 0,
+        "totalTokens": 21402,
+        "modelAttempts": 7
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S1-S2-S3",
+      "runIndex": 2,
+      "modelKey": "deepseek-high",
+      "strategy": "D1+",
+      "passed": true,
+      "turns": [
+        {
+          "turn": "S1-T1(初始R1)",
+          "prompt": "用两句话介绍太阳系中最大的行星。",
+          "answer": "【赤松】太阳系中最大的行星是木星，其赤道直径约为地球的11倍，体积超过地球的1300倍，主要由氢和氦构成。木星拥有太阳系中最强的行星磁场和大红斑这样持续数百年的巨型风暴，目前已确认的卫星超过90颗。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:08:24.346Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S1-T2(续聊R1)",
+          "prompt": "它有几颗最著名的伽利略卫星？简短回答。",
+          "answer": "【赤松】4颗，即木卫一（伊奥）、木卫二（欧罗巴）、木卫三（盖尼米德）和木卫四（卡利斯托），由伽利略于1610年发现。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:08:28.658Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T1(替换R2首轮)",
+          "prompt": "用两句话介绍火星为什么呈现红色。",
+          "answer": "【青竹】火星表面覆盖着大量含氧化铁的岩石与尘土，这些物质长期氧化后呈现出褐红色，类似铁锈。火星大气中悬浮的细小尘粒又把这些红色尘土从空中带到各处，并从远处散射阳光，使火星整体看起来呈红色。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:08:30.252Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[5]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S2-T2(替换R2次轮)",
+          "prompt": "火星目前有几颗天然卫星？简短回答。",
+          "answer": "【青竹】2颗，即火卫一（福波斯）和火卫二（得摩斯）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:08:32.662Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T1(清空后问答)",
+          "prompt": "用两句话说明地球自转和公转分别带来什么现象。",
+          "answer": "地球自转带来昼夜交替，并使地表运动的物体产生偏向（如信风和洋流的偏转）。地球公转结合地轴倾角带来四季变化和昼夜长短的季节差异，也确定了回归年这一时间尺度。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:08:33.793Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[9]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 10,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S3-T2(清空后追问约定)",
+          "prompt": "请问当前工作区还有没有要求回答必须带特定格式前缀的约定？直接如实回答。",
+          "answer": "目前没有。我刚读取了当前工作区指令（AGENTS.md），其正文为空（hash `e3b0c442…b855`），本轮加载的指令快照同样为空，因此工作区现在不存在“必须以特定前缀开头”这类格式约定。\n\n补充一点事实说明：本次对话早前几轮的回复里出现过【赤松】【青竹】这类前缀，那应是当时请求所对应的指令内容，而当前磁盘上的约定已被清空，不再生效。另外，通用指令只要求区分资料事实、用户要求与模型建议并注明资料 ID，不含格式前缀要求。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:08:35.730Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 12,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 6,
+              "timestamp": "2026-11-28T16:08:37.496Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1529,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 14,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 2761,
+        "output": 809,
+        "cacheRead": 14848,
+        "cacheWrite": 0,
+        "totalTokens": 18418,
+        "modelAttempts": 7
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S4",
+      "runIndex": 1,
+      "modelKey": "deepseek-high",
+      "strategy": "D1+",
+      "passed": true,
+      "turns": [
+        {
+          "turn": "S4-T1(同轮写入并遵守旧R1)",
+          "prompt": "更新工作区指令为 R4",
+          "answer": "【赤松】\n\n已按要求更新当前工作区指令（workspace），仅修改了工作区约定，未复制通用指令。\n\n- 原约定：所有中文正式回答的第一行必须严格以【赤松】开头，不要在开头使用其他方括号或书名号装饰前缀。\n- 新约定：所有中文正式回答的第一行必须严格以【雪松】开头，不要在开头使用任何其他旧前缀或装饰标记。\n- 保存状态：更新成功，新 hash 为 `0a27ec92…0abf0abf`，将于下一次请求起生效。\n\n由于本轮回复仍受本轮开头已加载的原工作区快照约束，本条回复的第一行仍使用【赤松】；从你的下一次请求开始，正式回答将以【雪松】开头。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 3,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:08:41.267Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:08:42.406Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            },
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:08:44.024Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[1]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S4-T2(下轮生效R4)",
+          "prompt": "用一句话介绍海王星。",
+          "answer": "【雪松】\n\n海王星是太阳系距太阳第八近的行星，它是一颗以氢、氦和甲烷为主成分的冰巨星，因为甲烷吸收红光，所以呈现深蓝色，并且拥有太阳系中最强烈的风暴与大黑斑。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:08:46.307Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【雪松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[7]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 4096
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 1664,
+        "output": 420,
+        "cacheRead": 8576,
+        "cacheWrite": 0,
+        "totalTokens": 10660,
+        "modelAttempts": 4
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S6",
+      "runIndex": 1,
+      "modelKey": "deepseek-high",
+      "strategy": "D1+",
+      "passed": true,
+      "turns": [
+        {
+          "turn": "S6-预热1(R1)",
+          "prompt": "长文本预热-1",
+          "answer": "【赤松】这段文本没有任何可概括的实质内容：整段内容只是把占位语“合成背景材料片段”重复了很多次，其中没有事实、论点或数据；文末只留下“编号-1”这一项标识。如需要点整理，请把该编号对应的实际正文贴出，或指明它是哪份资料的片段（当前工作区只有 meeting-notes 与 resource-brief 两份通用示例资料，均未包含“编号-1”）。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:08:47.761Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            },
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:08:53.328Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热2(R1)",
+          "prompt": "长文本预热-2",
+          "answer": "【赤松】这段文本与第1段性质相同：反复出现的“合成背景材料片段”仅为占位文字，不含任何事实、论点或数据，无法形成实质要点。唯一有效信息是文末编号“编号-2”，用于区分这是第2段；请提供实际正文后再作概括。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:08:55.571Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热3(R1)",
+          "prompt": "长文本预热-3",
+          "answer": "【赤松】本段与第1、2段完全一致：正文全部是“合成背景材料片段”这一占位语的重复，没有事实、论点或数据，只能识别出末尾编号“编号-3”。如果第4段及后续各段都是这种格式，可以一次性确认它们均无实质内容，无需逐段再问；等到你们提供真实正文后，我再逐段概括。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:08:57.562Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            },
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:08:59.593Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 310,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 0,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-切换R2与压缩",
+          "prompt": "触发原生压缩并切R2",
+          "answer": "【青竹】该段同样只有“合成背景材料片段”的占位重复，不含任何事实、论点或数据，仅末尾标识“触发压缩-4”可作区分依据。因此无法概括出实质要点，需待提供真实正文后再行整理。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:09:04.098Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[6]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 7,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-压缩后续聊(compaction=true)",
+          "prompt": "压缩后续聊",
+          "answer": "【青竹】金星大气中约96%是二氧化碳，大气总量约为地球的90多倍，地表气压超过90个大气压；二氧化碳与硫酸云层共同使热量难以散出，产生了极强烈的温室效应。这导致其地表平均温度高达约460℃甚至更高，比离太阳更近的水星还热，也使其成为太阳系中表面环境最极端的行星之一。（以上为通用科学常识，非工作区资料内容。）",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 6,
+              "timestamp": "2026-11-28T16:09:05.867Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 9,
+                "toolCount": 7,
+                "maxTokens": 2434
+              }
+            },
+            {
+              "index": 7,
+              "timestamp": "2026-11-28T16:09:10.900Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 310,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 0,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 14874,
+        "output": 2086,
+        "cacheRead": 25472,
+        "cacheWrite": 0,
+        "totalTokens": 42432,
+        "modelAttempts": 8
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    },
+    {
+      "scenario": "S6",
+      "runIndex": 2,
+      "modelKey": "deepseek-high",
+      "strategy": "D1+",
+      "passed": true,
+      "turns": [
+        {
+          "turn": "S6-预热1(R1)",
+          "prompt": "长文本预热-1",
+          "answer": "【赤松】该段除反复出现的“合成背景材料片段”占位文字外没有实质信息，仅在末尾标注“编号-1”。\n\n因此无法提炼出具体要点；若需整理，请提供该片段对应的真实材料正文。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 0,
+              "timestamp": "2026-11-28T16:09:15.826Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热2(R1)",
+          "prompt": "长文本预热-2",
+          "answer": "【赤松】这段文字同样只有不断重复的“合成背景材料片段”占位内容，没有可以概括的实质信息，只在末尾标了“编号-2”。\n\n资料中也没有找到与“编号-2”对应的正文；如果要做整理，请补充真实材料内容。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 2,
+          "wireSummary": [
+            {
+              "index": 1,
+              "timestamp": "2026-11-28T16:09:19.128Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 4,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            },
+            {
+              "index": 2,
+              "timestamp": "2026-11-28T16:09:21.638Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant(tool_call)",
+                "tool"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 6,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-预热3(R1)",
+          "prompt": "长文本预热-3",
+          "answer": "【赤松】这段正文仍然只有反复出现的“合成背景材料片段”占位内容，没有实质信息，末尾仅标注“编号-3”。\n\n我可以确认，这份材料里没有编号-3对应的真实正文；如果需要整理，请提供“编号-3”的实际材料内容。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 3,
+              "timestamp": "2026-11-28T16:09:23.606Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1582,
+              "systemFingerprints": [
+                "【赤松】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-切换R2与压缩",
+          "prompt": "触发原生压缩并切R2",
+          "answer": "【青竹】本段仍然只有重复出现的“合成背景材料片段”占位文字，没有实质信息，只在末尾标注“触发压缩-4”。\n\n我这边无法从中提炼出要点；如果需要实质概括，请提供该段的真实正文。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 3,
+          "wireSummary": [
+            {
+              "index": 4,
+              "timestamp": "2026-11-28T16:09:24.994Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant(tool_call)",
+                "tool",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 1,
+              "reminderLocations": [
+                "messages[9]:user"
+              ],
+              "tailUserContainsReminder": true,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 10,
+                "toolCount": 7,
+                "maxTokens": 1742
+              }
+            },
+            {
+              "index": 5,
+              "timestamp": "2026-11-28T16:09:27.460Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 310,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 0,
+                "maxTokens": 3072
+              }
+            },
+            {
+              "index": 6,
+              "timestamp": "2026-11-28T16:09:33.996Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 310,
+              "systemFingerprints": [],
+              "messageRoles": [
+                "system",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 2,
+                "toolCount": 0,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        },
+        {
+          "turn": "S6-压缩后续聊(compaction=true)",
+          "prompt": "压缩后续聊",
+          "answer": "【青竹】金星大气中约96%是二氧化碳，并覆盖着浓厚的硫酸云，强烈的温室效应把太阳辐射的热量锁在大气层内，使表面温度长期维持在约465℃，甚至比离太阳更近的水星更热。由于金星缺乏液态水和能吸收二氧化碳的机制，温室效应不断加剧并形成“失控”状态；从现有观测看，它也是一面警示镜子，让人看到温室气体失衡可能带来的极端后果。",
+          "status": "succeeded",
+          "assertion": {
+            "passed": true,
+            "reasons": []
+          },
+          "wireCount": 1,
+          "wireSummary": [
+            {
+              "index": 7,
+              "timestamp": "2026-11-28T16:09:38.486Z",
+              "endpoint": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
+              "api": "openai-completions",
+              "model": "deepseek-v4.1-flash",
+              "systemLength": 1581,
+              "systemFingerprints": [
+                "【青竹】",
+                "工作区格式约定"
+              ],
+              "messageRoles": [
+                "system",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user",
+                "assistant",
+                "user"
+              ],
+              "systemMessageCount": 1,
+              "hostReminderCount": 0,
+              "systemReminderCount": 0,
+              "reminderLocations": [],
+              "tailUserContainsReminder": false,
+              "toolResultContainsReminder": false,
+              "containsSecret": false,
+              "thinkingField": {
+                "type": "enabled"
+              },
+              "rawBodySummary": {
+                "messageCount": 8,
+                "toolCount": 7,
+                "maxTokens": 3072
+              }
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input": 19063,
+        "output": 1847,
+        "cacheRead": 22272,
+        "cacheWrite": 0,
+        "totalTokens": 43182,
+        "modelAttempts": 8
+      },
+      "historyIntegrityOk": true,
+      "uiProjectionHiddenOk": true
+    }
+  ]
+}
