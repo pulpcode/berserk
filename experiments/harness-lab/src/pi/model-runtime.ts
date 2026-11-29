@@ -41,12 +41,12 @@ export async function configuredRuntime(config: LabConfig): Promise<ModelRuntime
   return runtime;
 }
 
-/** Preserve legacy DeepSeek payloads only on their original protocol. */
+/** Preserve legacy DeepSeek payloads only on verified DeepSeek endpoints and their original protocol. */
 export function providerPayload(config: Readonly<LabConfig>, payload: unknown): Record<string, unknown> {
   if (typeof payload !== 'object' || payload === null) throw new Error('Provider message payload unavailable');
   const thinking = resolveModelThinking(config, config.thinkingMode);
   const declaredThinking = Boolean(config.thinkingLevels?.length || Object.keys(config.thinkingLevelMap ?? {}).length) || config.defaultThinkingLevel !== undefined;
-  const legacy = (config.api === undefined || config.api === 'openai-completions') && !declaredThinking
+  const legacy = isVerifiedDeepSeekModel(config) && !declaredThinking
     && (!thinking.thinkingSupported || config.thinkingMode === undefined) && config.provider.toLowerCase() === 'deepseek';
   return { ...payload, ...(legacy ? { thinking: { type: 'disabled' } } : {}) };
 }

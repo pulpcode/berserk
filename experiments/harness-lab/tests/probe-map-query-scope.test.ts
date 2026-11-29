@@ -52,7 +52,7 @@ it('serializes genuine driver-issued results through the public SDK with no call
     return new Response(chunks.map(chunk=>`data: ${JSON.stringify(chunk)}\n\n`).join('')+'data: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
   });
   const dir=await mkdtemp(join(tmpdir(),'berserk-query-diagnostic-'));cleanup.push(()=>rm(dir,{recursive:true,force:true}));
-  const config=testConfig(dir,{provider:'deepseek',model:'deepseek-flash',maxOutputTokens:393216,contextWindow:1048576,seatId:'alpha',testSeats:[{id:'alpha',name:'甲'}]});
+  const config=testConfig(dir,{provider:'deepseek',model:'deepseek-flash',baseUrl:'https://api.deepseek.com',maxOutputTokens:393216,contextWindow:1048576,seatId:'alpha',testSeats:[{id:'alpha',name:'甲'}]});
   const lab=await PiLab.create(config);cleanup.push(()=>lab.close());
   const session=await lab.createSession(undefined,'alpha'),service=lab.annotations!,actor=service.actorForSeat('alpha');
   const taskId=lab.workspaces.get(session.workspaceId,'alpha').taskSpaceId!;
@@ -69,8 +69,8 @@ it('serializes genuine driver-issued results through the public SDK with no call
   expect(()=>service.resolveSelections(actor,taskId,[{...created.ref!,layerIds:['places'],objectIds:['one']}])).toThrow();
   const toolResult=await read.execute('driver-issued-read',params,undefined,undefined,{} as never);
   const runtime=await diagnosticRuntime(config),model=runtime.getModel(config.provider,config.model)!;
-  const context=diagnosticContext(model,tools,params,toolResult,'解释此结果'),usage=emptyUsage();
-  const stream=controlledStream(runtime,config,model,context,undefined,'reply','本次仅解释测试驱动提供的真实读取结果。',signal,usage);
+  const context={...diagnosticContext(model,tools,params,toolResult,'解释此结果'),systemPrompt:`${diagnosticContext(model,tools,params,toolResult,'解释此结果').systemPrompt ?? ''}\n本次仅解释测试驱动提供的真实读取结果。`},usage=emptyUsage();
+  const stream=controlledStream(runtime,config,model,context,undefined,'reply',signal,usage);
   for await(const event of stream)void event;
   expect((await stream.result()).stopReason).toBe('stop');
   expect(payloads).toHaveLength(1);
