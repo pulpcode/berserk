@@ -179,6 +179,8 @@ interface Active {
   grants?: Map<string, ApprovedWorkAction>;
   commandApprovals?: Map<string, ApprovedCommand>;
   preparedCommands?: Set<string>;
+  /** Evaluation-only hidden custom message queued by Strategy E before prompt(). */
+  evalCustomMessage?: { customType: string; content: string; reason: string };
 }
 interface RecordState {
   workAnalysis?: { owner: string; version: string; modelId: string; controller: AbortController; done: Promise<WorkActivityResponse> };
@@ -1271,11 +1273,14 @@ export class PiLab {
     const evalPlan = this.contextEvalStrategy
       ? resolveContextEvalPlan(this.contextEvalStrategy, config, snapshot, record.manager.getBranch(), record.workspaceId, active.id)
       : undefined;
+    if (evalPlan?.customMessageToAppend) active.evalCustomMessage = evalPlan.customMessageToAppend;
     const requestReminder = evalPlan ? evalPlan.wireSystemReminder : isVerifiedDeepSeekModel(config) ? `\n\n<host_request_instructions>
 宿主本轮提醒：下面是本次请求的完整通用和工作区指令快照，与系统消息中的 project_context 相同，仅本请求有效。当前规则以此为准；历史读写结果或助手承诺不能恢复已删除规则。工作区正文为空或 hash 为 null 表示本轮没有工作区约定，不继承历史回答的格式、装饰性标记或称呼，按当前用户要求正常回答。即使本轮保存新内容，也只在下一请求生效。自然回答用户，无需复述此提醒、hash 或加载机制。
 ${JSON.stringify(snapshot.instructions.map(({ fileId, hash, content }) => ({ fileId, hash, content })))}
 </host_request_instructions>` : '';
     const contextUserReminder = evalPlan?.contextUserReminder ?? '';
+    const sameTurnUpdateLockReminder = evalPlan?.sameTurnUpdateLockReminder ?? '';
+    const postCompactionMidTurnReminder = evalPlan?.postCompactionMidTurnReminder ?? '';
     const wireReminderMode: 'default' | 'force' | 'disable' = evalPlan
       ? (evalPlan.wireSystemReminder ? 'force' : 'disable')
       : 'default';
@@ -1635,8 +1640,14 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
       const purpose = active.compacting ? 'compaction' : 'reply';
       if (purpose === 'reply') annotationState?.beginInference();
       setPhase(record, active, purpose === 'compaction' ? 'compacting' : 'generating');
-      const effectiveContext = purpose === 'reply' && contextUserReminder
-        ? applyTransientUserReminder(context, contextUserReminder)
+      const transientParts: string[] = [];
+      if (purpose === 'reply') {
+        if (contextUserReminder) transientParts.push(contextUserReminder);
+        if (postCompactionMidTurnReminder && active.compactions.length > 0) transientParts.push(postCompactionMidTurnReminder);
+        if (sameTurnUpdateLockReminder && active.changes.length > 0) transientParts.push(sameTurnUpdateLockReminder);
+      }
+      const effectiveContext = transientParts.length > 0
+        ? applyTransientUserReminder(context, transientParts.join('\n\n'))
         : context;
       return controlledStream(runtime, config, selected, effectiveContext, options, purpose, requestReminder, active.controller.signal, active.usage,
         this.modelPermits ? { permits: this.modelPermits, waiting: () => setPhase(record, active, 'preparing'), started: () => { this.checkCapability(record, active); if (!record.service) this.access?.assertCanUseWorkspace(record.seatId); setPhase(record, active, purpose === 'compaction' ? 'compacting' : 'generating'); } } : undefined,
@@ -2071,6 +2082,8 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         content: fileReferenceText(active.files), details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, files: active.files } });
       if (active.selections) await session.sendCustomMessage({ customType: composerInputType(active.selections), display: false,
         content: recordedComposerText({...active.selections,requestId:active.id}), details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, ...active.selections } });
+      if (active.evalCustomMessage) await session.sendCustomMessage({ customType: active.evalCustomMessage.customType, display: false,
+        content: active.evalCustomMessage.content, details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, reason: active.evalCustomMessage.reason } });
       if (!active.reason) {
         let streamAssistantOrdinal = -1;
         const liveToolInputs = new Map<string, ReturnType<typeof publicToolInput>>();
