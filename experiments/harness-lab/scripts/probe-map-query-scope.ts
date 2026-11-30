@@ -111,11 +111,12 @@ async function main() {
     if(prepared.kind==='diagnostic') {
       const params=diagnosticParams(spec.caseId),toolResult=await read.execute('driver-issued-read',params as never,undefined,undefined,{} as never);
       const runtime=await diagnosticRuntime(config),model=runtime.getModel(config.provider,config.model)!;
-      const context=diagnosticContext(model,tools,params,toolResult,prepared.prompt);
+      const baseContext=diagnosticContext(model,tools,params,toolResult,prepared.prompt);
+      const context={...baseContext,systemPrompt:`${baseContext.systemPrompt ?? ''}\n本次仅解释测试驱动提供的真实读取结果。`};
       await save(join(output,'diagnostic-input.json'),{driverIssued:true,params,toolResult,context});
       if(!options.prepareOnly){
         const usage=emptyUsage(),started=Date.now();
-        const stream=controlledStream(runtime,config,model,context,undefined,'reply','本次仅解释测试驱动提供的真实读取结果。',controller.signal,usage);
+        const stream=controlledStream(runtime,config,model,context,undefined,'reply',controller.signal,usage);
         for await(const event of stream)await appendFile(join(output,'diagnostic-events.jsonl'),JSON.stringify(event)+'\n',{mode:0o600});
         const answer=await stream.result();
         await save(join(output,'diagnostic-answer.json'),{answer,usage,elapsedMs:Date.now()-started});

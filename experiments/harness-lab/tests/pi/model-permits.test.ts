@@ -22,7 +22,7 @@ describe('provider stream permits', () => {
     const pool = new ModelPermits(1); const release = await pool.acquire(new AbortController().signal);
     const usage = emptyUsage(); const started = vi.fn(); const controller = new AbortController();
     const stream = controlledStream(fake.runtime, config, fake.runtime.getModel(config.provider, config.model)!, { messages: [{ role: 'user', content: 'hello', timestamp: Date.now() }] }, undefined,
-      'reply', '', controller.signal, usage, { permits: pool, waiting: () => {}, started });
+      'reply', controller.signal, usage, { permits: pool, waiting: () => {}, started });
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(fake.calls).toHaveLength(0); expect(usage.modelAttempts).toBe(0); expect(started).not.toHaveBeenCalled();
     release(); expect((await stream.result()).stopReason).toBe('stop');
@@ -33,7 +33,7 @@ describe('provider stream permits', () => {
     const config = testConfig('/tmp/unused-model-permits'); const fake = await fakeRuntime(config, () => ({ text: 'never' }));
     const pool = new ModelPermits(1); const release = await pool.acquire(new AbortController().signal);
     const usage = emptyUsage(); const controller = new AbortController();
-    const stream = controlledStream(fake.runtime, config, fake.runtime.getModel(config.provider, config.model)!, { messages: [] }, undefined, 'compaction', '', controller.signal, usage,
+    const stream = controlledStream(fake.runtime, config, fake.runtime.getModel(config.provider, config.model)!, { messages: [] }, undefined, 'compaction', controller.signal, usage,
       { permits: pool, waiting: () => {}, started: () => {} });
     controller.abort(); expect((await stream.result()).stopReason).toBe('aborted');
     expect(usage).toEqual(emptyUsage()); expect(fake.calls).toEqual([]); release();

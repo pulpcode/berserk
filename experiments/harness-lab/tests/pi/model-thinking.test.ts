@@ -83,9 +83,9 @@ it('uses the same mode for service background execution', async () => {
 
 it('keeps native compaction output allowance while applying the profile mode', async () => {
   const cfg = await config(); const calls = capture(); const runtime = await configuredRuntime(cfg); const usage = emptyUsage();
-  const stream = controlledStream(runtime, cfg, runtime.getModel(cfg.provider, cfg.model)!, { messages: [{ role: 'user', content: '总结', timestamp: 1 }] }, { maxTokens: 700 }, 'compaction', '不应进入摘要', new AbortController().signal, usage);
+  const stream = controlledStream(runtime, cfg, runtime.getModel(cfg.provider, cfg.model)!, { messages: [{ role: 'user', content: '总结', timestamp: 1 }] }, { maxTokens: 700 }, 'compaction', new AbortController().signal, usage);
   const result = await stream.result(); expect(result.stopReason).toBe('stop'); expectMode(calls, 'high'); expect(calls[0].max_tokens).toBe(700);
-  expect(JSON.stringify(calls)).not.toContain('不应进入摘要'); expect(usage.compactionAttempts).toBe(1);
+  expect(JSON.stringify(calls)).not.toContain('<system-reminder>'); expect(usage.compactionAttempts).toBe(1);
 });
 
 it('captures high mode on actual automatic compaction and subsequent reply', async () => {
@@ -153,7 +153,7 @@ it.each(['heartbeat', 'stall', 'cancel'] as const)('high mode keeps normal trans
     } }), { headers: { 'content-type': 'text/event-stream' } });
   });
   vi.useFakeTimers();
-  const stream = controlledStream(runtime, cfg, runtime.getModel(cfg.provider, cfg.model)!, { messages: [{ role: 'user', content: '测试', timestamp: 1 }] }, undefined, 'reply', '规则', abort.signal, emptyUsage());
+  const stream = controlledStream(runtime, cfg, runtime.getModel(cfg.provider, cfg.model)!, { messages: [{ role: 'user', content: '测试', timestamp: 1 }] }, undefined, 'reply', abort.signal, emptyUsage());
   await vi.waitFor(() => expect(count).toBe(1)); if (kind === 'cancel') abort.abort();
   await vi.advanceTimersByTimeAsync(250); const result = await stream.result();
   expect(result.stopReason).toBe(kind === 'heartbeat' ? 'stop' : kind === 'cancel' ? 'aborted' : 'error'); expect(count).toBe(1);
