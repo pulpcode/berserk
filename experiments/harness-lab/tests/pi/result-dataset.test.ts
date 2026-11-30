@@ -38,17 +38,17 @@ function fakeExecution(dataDir: string, outputs: Map<string, { bytes: Buffer; co
   return new DockerExecutionService({ instanceId: dataDir }, runner);
 }
 
-async function setup(outputs: Map<string, { bytes: Buffer; code?: number }>, reply: (index: number) => Reply, enabled = true) {
+async function setup(outputs: Map<string, { bytes: Buffer; code?: number }>, reply: (index: number) => Reply) {
   const dataDir = await mkdtemp(join(tmpdir(), 'berserk-r12-native-'));
   cleanup.push(() => rm(dataDir, { recursive: true, force: true }));
-  const config = testConfig(dataDir, { resultUiEnabled: enabled });
+  const config = testConfig(dataDir);
   const fake = await fakeRuntime(config, (_context, index) => reply(index));
   let activeLab = await PiLab.create(config, fake.runtime, fakeExecution(dataDir, outputs));
   cleanup.push(() => activeLab.close());
   return { lab: activeLab, fake, dataDir, async restart(beforeOpen?: () => Promise<void>) {
     await activeLab.close();
     await beforeOpen?.();
-    activeLab = await PiLab.create({ ...config, resultUiEnabled: false }, fake.runtime);
+    activeLab = await PiLab.create(config, fake.runtime);
     return activeLab;
   } };
 }
@@ -113,7 +113,7 @@ it('keeps a stored result behind session authorization for other seats and revok
     });
   } finally { db.close(); }
   const config = testConfig(dataDir, {
-    seatId: 'author', resultUiEnabled: true,
+    seatId: 'author',
     auth: { secret: 'test-dataset-signing-secret-32-characters', sessionMs: 28_800_000 },
   });
   const command = 'cat orders.result.json';
@@ -153,7 +153,7 @@ it('keeps a stored result behind session authorization for other seats and revok
   expect(revoked.body).not.toContain('甲班');
 });
 
-it('leaves ordinary, malformed, truncated, disabled and failed command output on the native bash path', async () => {
+it('leaves ordinary, malformed, truncated, background and failed command output on the native bash path', async () => {
   const cases = new Map([
     ['cat ordinary.txt', { bytes: Buffer.from('普通命令输出\n') }],
     ['cat mixed.txt', { bytes: Buffer.concat([Buffer.from('说明：\n'), output]) }],
@@ -169,6 +169,8 @@ it('leaves ordinary, malformed, truncated, disabled and failed command output on
   const session = await env.lab.createSession();
   const events: StreamEvent[] = [];
   await env.lab.start(session.id, '执行命令').run(event => events.push(event));
+  expect(env.fake.calls[0]?.context.systemPrompt).toContain('dataset-v1');
+  expect(env.fake.calls[0]?.context.systemPrompt).not.toContain('resource-v1');
   const completed = events.filter((event): event is Extract<StreamEvent, { type: 'tool.completed' }> => event.type === 'tool.completed');
   expect(completed).toHaveLength(cases.size);
   expect(completed.every(event => !event.resultDataset)).toBe(true);
@@ -176,12 +178,13 @@ it('leaves ordinary, malformed, truncated, disabled and failed command output on
   expect(completed.find(event => event.toolInput?.command === 'cat truncated.txt')?.toolDetails?.truncated).toBe(true);
   expect(completed.find(event => event.toolInput?.command === 'python3 failed.py')?.isError).toBe(true);
 
-  const command = 'cat disabled.txt';
-  const disabled = await setup(new Map([[command, { bytes: output }]]), index => index === 0
-    ? { tools: [{ name: 'bash', arguments: { command } }] } : { text: '已处理' }, false);
-  const disabledSession = await disabled.lab.createSession();
-  await disabled.lab.start(disabledSession.id, '执行命令').run(() => {});
-  const toolResult = disabled.lab.get(disabledSession.id).messages.find(message => message.toolName === 'bash');
+  const command = 'cat background.txt';
+  const background = await setup(new Map([[command, { bytes: output }]]), index => index === 0
+    ? { tools: [{ name: 'bash', arguments: { command } }] } : { text: '已处理' });
+  const backgroundSession = await background.lab.createSession();
+  await background.lab.start(backgroundSession.id, '后台执行命令', {}, undefined, { background: true, jobId: randomUUID(), requestId: randomUUID() }).run(() => {});
+  expect(background.fake.calls[0]?.context.systemPrompt).not.toContain('berserk-ui-v1');
+  const toolResult = background.lab.get(backgroundSession.id).messages.find(message => message.toolName === 'bash');
   expect(toolResult?.resultDataset).toBeUndefined();
   expect(toolResult?.text).toContain('甲班');
 });
@@ -217,7 +220,7 @@ it.each(['openai-completions', 'anthropic-messages'] as const)('sends only the c
   const dataDir = await mkdtemp(join(tmpdir(), 'berserk-r12-wire-'));
   cleanup.push(() => rm(dataDir, { recursive: true, force: true }));
   const command = 'cat orders.result.json';
-  const config = testConfig(dataDir, { resultUiEnabled: true, api });
+  const config = testConfig(dataDir, { api });
   const payloads: string[] = [];
   vi.stubGlobal('fetch', async (input: Request | string | URL, init?: RequestInit) => {
     const request = new Request(input, init);

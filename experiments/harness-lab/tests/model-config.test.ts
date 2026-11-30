@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { loadConfig, resolveModelParameters } from '../src/server/config.js';
 import { ModelSettingsStore } from '../src/server/model-settings.js';
 const directories: string[] = [];
@@ -64,5 +64,18 @@ it('preserves preset provenance and rejects corrupt numeric fields instead of de
   for (const fields of [{ contextWindow: null }, { maxOutputTokens: '8192' }, { compactionReserveTokens: -1 }, { contextWindow: 8192, maxOutputTokens: 9000 }]) {
     await writeFile(path, JSON.stringify({ ...stored(), schemaVersion: 2, ...fields }));
     await expect(ModelSettingsStore.open(config)).rejects.toMatchObject({ code: 'MODEL_SETTINGS_INVALID' });
+  }
+});
+it('ignores legacy LAB_RESULT_UI_ENABLED with a warning instead of failing startup', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    for (const value of ['true', 'false', 'legacy']) {
+      const config = loadConfig({ LAB_AUTH_MODE: 'test', LAB_RESULT_UI_ENABLED: value });
+      expect('resultUiEnabled' in config).toBe(false);
+    }
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn.mock.calls[0]?.[0]).toContain('LAB_RESULT_UI_ENABLED');
+  } finally {
+    warn.mockRestore();
   }
 });

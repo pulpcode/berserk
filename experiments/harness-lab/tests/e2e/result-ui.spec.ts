@@ -27,7 +27,7 @@ const prompts = {
   unavailable: '验证外会话和缺失的原始结果。',
 };
 
-test('streams real resource results, handles interrupted and invalid replies, and restores history with generation disabled', async ({ page, baseURL }) => {
+test('streams real resource results, handles interrupted and invalid replies, and restores history after restart', async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   const dir = await mkdtemp(join(tmpdir(), 'berserk-result-ui-'));
   const db = await openDatabase(dir);
@@ -41,7 +41,7 @@ test('streams real resource results, handles interrupted and invalid replies, an
   db.close();
 
   const config = testConfig(dir, {
-    seatId: 'alpha', resultUiEnabled: true,
+    seatId: 'alpha',
     auth: { secret: 'result-ui-browser-secret-at-least-thirty-two-characters', sessionMs: 28_800_000 },
   });
   let resourceRef: AnnotationRef;
@@ -252,9 +252,8 @@ test('streams real resource results, handles interrupted and invalid replies, an
     });
 
     await app.close();
-    const disabled = { ...config, resultUiEnabled: false };
-    const disabledRuntime = await fakeRuntime(disabled, () => ({ text: '普通文字回复。' }));
-    lab = await PiLab.create(disabled, disabledRuntime.runtime);
+    const restartedRuntime = await fakeRuntime(config, () => ({ text: '普通文字回复。' }));
+    lab = await PiLab.create(config, restartedRuntime.runtime);
     app = await createApp(lab);
     api = new URL(await app.listen({ host: '127.0.0.1', port: 0 }));
     await page.reload();
@@ -267,8 +266,8 @@ test('streams real resource results, handles interrupted and invalid replies, an
     await openSession(second.id);
     await send('普通问候。');
     await expect(page.getByText('普通文字回复。')).toBeVisible();
-    expect(disabledRuntime.calls[0].context.systemPrompt).not.toContain('berserk-ui-v1');
-    expect(disabledRuntime.calls[0].context.systemPrompt).toContain('专用资源展示块仅供回看');
+    expect(restartedRuntime.calls[0].context.systemPrompt).toContain('berserk-ui-v1');
+    expect(restartedRuntime.calls[0].context.systemPrompt).toContain('仅在用户要求图表、表格或可视化展示时');
     await openSession(session.id);
     await expect(chart).toBeVisible();
     await expect(block).toContainText('未知');
