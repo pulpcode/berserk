@@ -1,0 +1,33 @@
+{
+  "id": "model-thinking-config-ux",
+  "name": "model-thinking-config-ux",
+  "title": "模型思考能力三态化配置与协议参数分层优化",
+  "description": "将模型编辑页的思考档位配置重构为三态结构化表单 + OpenAI 常用思考格式下拉 + 深层 JSON 兜底，不改动后端 schema 与 Pi 运行时协议。",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": "frontend",
+  "package": "experiments/harness-lab",
+  "priority": "P2",
+  "creator": "bobot",
+  "assignee": "bobot",
+  "createdAt": "2026-11-30",
+  "completedAt": null,
+  "branch": "feat/model-thinking-config-ux",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "experiments/harness-lab/src/web/ModelSettings.tsx",
+    "experiments/harness-lab/src/web/model-thinking-form.ts",
+    "experiments/harness-lab/src/web/model-settings.css",
+    "experiments/harness-lab/tests/e2e/model-selection.spec.ts",
+    "experiments/harness-lab/tests/model-thinking-form.test.ts",
+    ".trellis/spec/frontend/harness-lab.md"
+  ],
+  "notes": "",
+  "meta": {}
+}
