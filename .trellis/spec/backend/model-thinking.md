@@ -44,7 +44,7 @@ Capture config/runtime/version and resource snapshot at host-request admission. 
 
 Instructions enter native `agentsFilesOverride`/systemPrompt. Connector target-selection guidance is collected before `DefaultResourceLoader.reload()` and appended through the public loader mechanism for every provider. It must survive disabling the duplicate reminder.
 
-Only exact verified DeepSeek tuples with OpenAI Completions receive the transient `<host_request_instructions>` copy immediately before the final wire user: official `deepseek-flash` at `https://api.deepseek.com` or `/v1`, and Ark `deepseek-v4.1-flash` at `https://ark.cn-beijing.volces.com/api/plan/v3`. Never select this exception by provider alias alone. Kimi receives no second copy, no custom Context, no encoded system-message insertion. The general rule explanation is protocol-neutral. Native compaction retains its own prompt and allowance. Long-term removal/unification stays in issue #4; offline structure tests do not prove rule-following.
+All platforms share the unified **D1+** context-assembly contract (Issue #4 convergence, backed by 471 live-model evaluations on `exp/context-assembly-eval`): instructions enter native `agentsFilesOverride`/systemPrompt at every host request; initial and unchanged turns emit zero tail reminders to preserve KV cache; only when workspace/common instructions change or clear relative to the previous request (`berserk.request-resources.v1` hash/content diff) or after a same-turn `instructions_update` tool call (`active.changes.length > 0`) does `openSession` attach a transient protocol-neutral `<system-reminder>` `TextContent` block to the latest native `UserMessage` inside a shallow `Context` copy before Pi protocol encoding (`src/pi/instruction-reminder.ts`). `controlledStream.onPayload` never mutates wire `messages` or inserts mid-stream `role: 'system'`, and `isVerifiedDeepSeekModel` no longer gates instruction reminders. Never persist transient reminders, never mutate stored user text, never attach them to tool results, and never inject them into compaction streams. Legacy `providerPayload` `thinking: { type: 'disabled' }` fallback is restricted to `isVerifiedDeepSeekModel(config)` with `provider === 'deepseek'` and undeclared thinking capabilities so arbitrary gateways named `deepseek` are never mutated.
 
 ## 4. Validation & Error Matrix
 
@@ -70,7 +70,7 @@ Keep Origin, CSRF, current-account and workspace/session scope guards. Return on
 - Good: two platforms expose the same remote model ID with distinct stable profile IDs and credentials; selecting one resolves only that platform.
 - Base: old DeepSeek file loads without rewriting, saves to schema 8 and retains original session selection and missing-mode wire behavior.
 - Good: switching the system default to a model on another platform changes preprocessing and future sessions. Historical sessions retain their original profile IDs, including old histories with no explicit selection.
-- Bad: an arbitrary provider named deepseek inherits the instruction patch, or Kimi receives the default model's explicit thinking selection through object spread.
+- Bad: an arbitrary provider named deepseek receives legacy `thinking: { type: 'disabled' }` injection, or Kimi receives the default model's explicit thinking selection through object spread.
 
 ## 6. Tests Required
 
@@ -84,8 +84,8 @@ Run typecheck, lint, relevant/full Vitest, build and desktop admin/selection Pla
 
 ## 7. Wrong vs Correct
 
-Wrong: branch on provider alias, insert a system message into every API, or assume omission prevents disabled thinking.
+Wrong: branch on provider alias, rewrite wire `messages` in `controlledStream.onPayload`, or assume omission prevents disabled thinking.
 
-Correct: resolve explicit platform protocol and model capabilities; let Pi encode native context; gate the known DS exception by API plus normalized endpoint and model, and register always-on thinking as off:null.
+Correct: resolve explicit platform protocol and model capabilities; let Pi encode native context with unified D1+ pre-encoding transient change/same-turn-lock reminders (`src/pi/instruction-reminder.ts`); gate legacy DS thinking fallback by verified tuple (`isVerifiedDeepSeekModel`), and register always-on thinking as off:null.
 
 For model selection, use `settings.defaultModelId()` for new implicit admissions and background execution, and `selectedModelId(entries, workspaceId, sessionId)` for opened foreground sessions.

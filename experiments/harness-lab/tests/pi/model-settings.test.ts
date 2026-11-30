@@ -84,7 +84,8 @@ it('uses the new endpoint, key and model on the next real adapter call and resto
   expect(read.payload).not.toContain(config.apiKey);
   const session = await lab.createSession();
   await lab.start(session.id, '切换前').run(() => {});
-  expect(calls[0]).toMatchObject({ url: 'https://old-model.invalid/v1/chat/completions', authorization: `Bearer ${config.apiKey}`, body: { model: config.model, thinking: { type: 'disabled' } } });
+  expect(calls[0]).toMatchObject({ url: 'https://old-model.invalid/v1/chat/completions', authorization: `Bearer ${config.apiKey}`, body: { model: config.model } });
+  expect(calls[0].body).not.toHaveProperty('thinking');
   const saved = await app.inject({ method: 'PUT', url: '/api/settings/model', payload: update(original, { provider: 'compatible-new', model: 'model-v2', baseUrl: 'https://NEW-model.invalid:443/v2/', apiKey: 'new-secret-only', usageConfirmed: true, contextWindow: 131072, maxOutputTokens: 8192 }) });
   expect(saved.statusCode).toBe(200);
   const next = saved.json<ModelSettings>();

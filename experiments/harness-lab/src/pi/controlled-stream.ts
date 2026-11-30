@@ -1,7 +1,7 @@
 import { createAssistantMessageEventStream, type AssistantMessage, type Context, type Model, type Api, type SimpleStreamOptions } from '@earendil-works/pi-ai';
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { modelReasoning, providerPayload } from './model-runtime.js';
-import { isVerifiedDeepSeekModel, type LabConfig } from '../server/config.js';
+import type { LabConfig } from '../server/config.js';
 import type { UsageSummary } from '../contracts/index.js';
 import { tokenUsage } from './compaction-history.js';
 import type { ModelPermits } from '../background/model-permits.js';
@@ -26,7 +26,7 @@ function failedMessage(model: Model<Api>, text: string, aborted = false): Assist
     usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } };
 }
 export function controlledStream(runtime: ModelRuntime, config: Readonly<LabConfig>, selected: Model<Api>, context: Context,
-  options: SimpleStreamOptions | undefined, purpose: 'reply' | 'compaction', reminder: string, signal: AbortSignal, usage: UsageSummary,
+  options: SimpleStreamOptions | undefined, purpose: 'reply' | 'compaction', signal: AbortSignal, usage: UsageSummary,
   admission?: { permits: ModelPermits; waiting: () => void; started: () => void }) {
   const safe = createAssistantMessageEventStream();
   void (async () => {
@@ -67,15 +67,7 @@ export function controlledStream(runtime: ModelRuntime, config: Readonly<LabConf
           return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
         },
         ...(config.llmRequestTimeoutMs ? { timeoutMs: config.llmRequestTimeoutMs } : {}),
-        onPayload: payload => {
-          const compatible = providerPayload(config, payload);
-          if (purpose === 'compaction' || !isVerifiedDeepSeekModel(config)) return compatible;
-          if (!Array.isArray(compatible.messages)) throw new Error('Provider message payload unavailable');
-          const messages: unknown[] = compatible.messages;
-          const index = messages.findLastIndex(message => typeof message === 'object' && message !== null && 'role' in message && message.role === 'user');
-          if (index < 0) throw new Error('Current user message unavailable');
-          return { ...compatible, messages: [...messages.slice(0, index), { role: 'system', content: reminder }, ...messages.slice(index)] };
-        },
+        onPayload: payload => providerPayload(config, payload),
       });
       for await (const event of upstream) {
         if (!transportActive) progress();

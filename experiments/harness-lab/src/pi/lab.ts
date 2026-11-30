@@ -76,9 +76,10 @@ import type { ComposerSelection, LoadedComposerSelection, AgentInfo, ActivityOve
 import type { PlatformModelImport, UserModelPreference, UserModelPreferenceUpdate } from '../contracts/index.js';
 import { compactionSummary, guardPersistence, openStrictSession } from './compaction-history.js';
 import { controlledStream, emptyUsage, providerError } from './controlled-stream.js';
+import { applyTransientInstructionReminder, resolveInstructionChangeReminder, sameTurnInstructionLockReminder } from './instruction-reminder.js';
 export { providerError } from './controlled-stream.js';
 import { RequestError } from '../contracts/errors.js';
-import { isVerifiedDeepSeekModel, type LabConfig } from '../server/config.js';
+import type { LabConfig } from '../server/config.js';
 import { ModelSettingsStore } from '../server/model-settings.js';
 import { UUID, WorkspaceStore } from '../workspaces/store.js';
 import { ModelPermits } from '../background/model-permits.js';
@@ -1282,12 +1283,10 @@ export class PiLab {
       httpIdleTimeoutMs: config.httpIdleTimeoutMs,
       enableAnalytics: false, enableInstallTelemetry: false,
     });
-    // The reminder is transient provider input. Pi retains the unmodified user message.
-    // Capture once so every tool-loop call uses the same request-start snapshot.
-    const requestReminder = isVerifiedDeepSeekModel(config) ? `\n\n<host_request_instructions>
-宿主本轮提醒：下面是本次请求的完整通用和工作区指令快照，与系统消息中的 project_context 相同，仅本请求有效。当前规则以此为准；历史读写结果或助手承诺不能恢复已删除规则。工作区正文为空或 hash 为 null 表示本轮没有工作区约定，不继承历史回答的格式、装饰性标记或称呼，按当前用户要求正常回答。即使本轮保存新内容，也只在下一请求生效。自然回答用户，无需复述此提醒、hash 或加载机制。
-${JSON.stringify(snapshot.instructions.map(({ fileId, hash, content }) => ({ fileId, hash, content })))}
-</host_request_instructions>` : '';
+    // D1+: zero tail overhead on initial/unchanged turns; transient protocol-neutral reminder
+    // only on instruction update/clear or after same-turn instructions_update. Never persisted.
+    const instructionChangeReminder = resolveInstructionChangeReminder(snapshot, record.manager.getBranch(), record.workspaceId, active.id);
+    const sameTurnLockReminder = sameTurnInstructionLockReminder(snapshot);
     const connectorGuidance: string[] = [];
     const personalOnly = !!this.access?.isPersonalScope(record.seatId);
     const work = active.work;
@@ -1644,7 +1643,11 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
       const purpose = active.compacting ? 'compaction' : 'reply';
       if (purpose === 'reply') annotationState?.beginInference();
       setPhase(record, active, purpose === 'compaction' ? 'compacting' : 'generating');
-      return controlledStream(runtime, config, selected, context, options, purpose, requestReminder, active.controller.signal, active.usage,
+      const transientReminder = purpose === 'reply'
+        ? [instructionChangeReminder, active.changes.length > 0 ? sameTurnLockReminder : ''].filter(Boolean).join('\n\n')
+        : '';
+      const effectiveContext = transientReminder ? applyTransientInstructionReminder(context, transientReminder) : context;
+      return controlledStream(runtime, config, selected, effectiveContext, options, purpose, active.controller.signal, active.usage,
         this.modelPermits ? { permits: this.modelPermits, waiting: () => setPhase(record, active, 'preparing'), started: () => { this.checkCapability(record, active); if (!record.service) this.access?.assertCanUseWorkspace(record.seatId); setPhase(record, active, purpose === 'compaction' ? 'compacting' : 'generating'); } } : undefined);
     };
     return session;

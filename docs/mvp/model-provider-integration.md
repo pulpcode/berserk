@@ -72,6 +72,8 @@ Pi `0.85.1` 的 `Context.messages` 没有可任意插入的 system 类型；Anth
 
 首批在明确例外且验收通过后可交付，不要求先完成长期统一；issue 保持后续跟踪。未经真实回归，不直接删除 DeepSeek 已验证的补丁，也不另建通用上下文引擎或重写 Pi 消息转换。
 
+**Issue #4 收敛结论（2026-11-29）：** 在 `exp/context-assembly-eval` 分支完成 8 策略全空间、471 次真实模型请求（DeepSeek `off`/`high`、Kimi Anthropic、跨模型切换、S8 抗提示注入与 OpenCode/Claude Code 外部对照）实证后，确认纯原生顶部更新在 DeepSeek 与 Kimi 上均存在近因惯性，而 **`D1+`**（顶部同步更新 + 平时尾部零注入 + 仅在同会话指令 hash 变更/清空或本轮 `instructions_update` 续轮时于 Pi 编码前 `Context` 副本附加瞬态 `role: user` `<system-reminder>`）达成 23/23 严格通过且零新增持久状态。现已于 `feat/context-assembly-d1plus` 落地为全平台统一默认机制，彻底移除 `controlledStream.onPayload` 编码后 `role: system` 插队，并同步将 `providerPayload` 旧 `thinking: { type: 'disabled' }` 兜底收窄为 `isVerifiedDeepSeekModel`。
+
 ## 思考档位
 
 按每个「平台－模型」组合声明可用档位、默认行为和必要映射，区分模型能力与当次用户选择。所有调用入口使用同一套解析，再由 Pi 编成目标协议字段。
