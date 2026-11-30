@@ -381,8 +381,8 @@ input, select { font: inherit; }
 .settings-field-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px; }
 .settings-field { margin-bottom: 22px; min-width: 0; }
 .settings-field label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; margin-bottom: 9px; }
-.settings-field input { display: block; width: 100%; min-height: 43px; border: 1px solid #d8dde1; border-radius: 8px; padding: 10px 12px; color: var(--text); background: white; font-size: 13px; }
-.settings-field input::placeholder { color: #7b828a; }
+.settings-field input:not([type="checkbox"]):not([type="radio"]) { display: block; width: 100%; min-height: 43px; border: 1px solid #d8dde1; border-radius: 8px; padding: 10px 12px; color: var(--text); background: white; font-size: 13px; }
+.settings-field input:not([type="checkbox"]):not([type="radio"])::placeholder { color: #7b828a; }
 .settings-field p { font-size: 11px; color: var(--muted); line-height: 1.8; margin: 7px 0 0; }
 .settings-form-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 20px; margin-top: 6px; }
 .settings-form-footer > span { font-size: 11px; color: var(--muted); }
@@ -403,7 +403,7 @@ input, select { font: inherit; }
   .settings-heading p { margin-bottom: 22px; }
   .settings-field-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .settings-field { margin-bottom: 18px; }
-  .settings-field input, .project-select select { font-size: 16px; min-height: 46px; }
+  .settings-field input:not([type="checkbox"]):not([type="radio"]), .project-select select { font-size: 16px; min-height: 46px; }
   .settings-form-footer { align-items: flex-start; }
   .settings-form-footer > span { max-width: 48%; line-height: 1.8; }
 }

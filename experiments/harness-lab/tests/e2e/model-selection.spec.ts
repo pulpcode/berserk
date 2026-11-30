@@ -382,6 +382,16 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     await expect(editSubview.getByLabel('启用模型', { exact: true })).not.toBeChecked();
     await editSubview.getByText('模型能力与兼容参数', { exact: true }).click();
     await expect(editSubview.getByLabel('默认思考档位', { exact: true })).toHaveValue('low');
+    // Regression guard: capability checkboxes must remain compact and arranged horizontally without inheriting full-width text-input styles.
+    const textCheckboxBox = await editSubview.getByRole('checkbox', { name: '文本', exact: true }).boundingBox();
+    const imageCheckboxBox = await editSubview.getByRole('checkbox', { name: '图片', exact: true }).boundingBox();
+    expect(textCheckboxBox).not.toBeNull();
+    expect(imageCheckboxBox).not.toBeNull();
+    expect(textCheckboxBox!.width).toBeLessThanOrEqual(24);
+    expect(textCheckboxBox!.height).toBeLessThanOrEqual(24);
+    expect(Math.abs(textCheckboxBox!.y - imageCheckboxBox!.y)).toBeLessThanOrEqual(4);
+    await editSubview.getByRole('checkbox', { name: 'off', exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath('model-capabilities-advanced-desktop.png') });
     expect(env.lab.modelCatalog().models.find(model => model.model === 'kimi-for-coding')).toMatchObject({ available: false, enabled: false, usageConfirmed: false, defaultThinkingLevel: 'low' });
     await editSubview.getByRole('button', { name: '返回 · Kimi Code', exact: true }).click();
     await expect(editSubview).toBeHidden();
