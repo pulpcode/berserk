@@ -426,6 +426,7 @@ export class PiLab {
   modelCatalog(): ModelCatalog { return this.settings.catalog(); }
   modelChoices(): ModelChoices { return this.settings.choices(); }
   discoverModels(platformId: string) { return this.settings.discover(platformId); }
+  testModelPlatform(platformId: string) { return this.settings.testConnection(platformId); }
 
   private runtimeForModel(id: string): ModelRuntime {
     const runtime = this.runtimes.get(id);
@@ -536,6 +537,19 @@ export class PiLab {
     } finally { this.settingsUpdating = false; }
   }
 
+  async deleteModelProfile(id: string, expectedVersion: string, authorize?: () => void): Promise<ModelCatalog> {
+    this.reserveModelSettingsUpdate(authorize);
+    try {
+      await this.settings.deleteModel(id, expectedVersion, authorize);
+      this.runtimes.delete(id);
+      for (const record of this.records.values()) {
+        record.prediction?.controller?.abort();
+        record.workAnalysis?.controller.abort();
+      }
+      return this.settings.catalog();
+    } finally { this.settingsUpdating = false; }
+  }
+
   async deleteModelPlatform(id: string, expectedVersion: string, authorize?: () => void): Promise<ModelCatalog> {
     this.reserveModelSettingsUpdate(authorize);
     try {
@@ -552,7 +566,12 @@ export class PiLab {
   async importPlatformModels(platformId: string, input: PlatformModelImport, authorize?: () => void): Promise<ModelCatalog> {
     this.reserveModelSettingsUpdate(authorize);
     try {
-      const models = this.settings.prepareImport(platformId, input.expectedVersion, input.modelIds);
+      const models = this.settings.prepareImport(platformId, input.expectedVersion, input.modelIds, {
+        usageConfirmed: input.usageConfirmed,
+        enabled: input.enabled,
+        contextWindow: input.contextWindow,
+        maxOutputTokens: input.maxOutputTokens,
+      });
       const runtimes = await Promise.all(models.map(async model => {
         try { return await configuredRuntime({ ...this.currentConfig, ...model }); }
         catch { throw new RequestError('MODEL_SETTINGS_INVALID', '无法加载选中的模型，请检查模型 ID 和平台配置。', 400); }

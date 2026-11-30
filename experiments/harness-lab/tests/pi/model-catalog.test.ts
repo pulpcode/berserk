@@ -291,3 +291,60 @@ it.each(['profile-id', 'extra-key', 'session-binding'])('refuses to resume a con
   expect(() => restored.start(session.id, '禁止续跑')).toThrow(/不存在/);
   expect(calls).toHaveLength(0); expect(await readFile(path, 'utf8')).toBe(damaged);
 });
+
+it('supports single-model deletion, preserves default edit isolation, and runs read-only platform connection test', async () => {
+  const { app, lab, config } = await setup();
+  const second = await addModel(app, { displayName: '备选模型', model: 'alt-model' });
+  const moved = await app.inject({ method: 'PUT', url: '/api/settings/default-model', payload: { modelId: second.id, expectedVersion: second.version } });
+  expect(moved.statusCode, moved.payload).toBe(200);
+
+  // Editing the legacy 'default' record via PUT /api/settings/models/default must NOT overwrite the new default model.
+  const editLegacy = await app.inject({ method: 'PUT', url: '/api/settings/models/default', payload: {
+    platformId: 'default', model: config.model, displayName: '旧默认已改名', expectedVersion: moved.json().version,
+  } });
+  expect(editLegacy.statusCode, editLegacy.payload).toBe(200);
+  expect(lab.modelCatalog().models.find(m => m.id === 'default')?.displayName).toBe('旧默认已改名');
+  expect(lab.modelCatalog().models.find(m => m.id === second.id)?.displayName).toBe('备选模型');
+
+  // Cannot delete the current system default model, but can delete the non-default legacy 'default' model.
+  const rejectDefault = await app.inject({ method: 'DELETE', url: `/api/settings/models/${second.id}`, payload: { expectedVersion: editLegacy.json().version } });
+  expect(rejectDefault.statusCode).toBe(409);
+  expect(rejectDefault.json().error.code).toBe('DEFAULT_MODEL_DELETE_FORBIDDEN');
+
+  const legacySession = await createSession(app, 'default');
+  const pending = lab.start(legacySession.id, '执行中禁止删除');
+  const busyDelete = await app.inject({ method: 'DELETE', url: '/api/settings/models/default', payload: { expectedVersion: editLegacy.json().version } });
+  expect(busyDelete.statusCode).toBe(409);
+  expect(busyDelete.json().error.code).toBe('MODEL_SETTINGS_BUSY');
+  lab.cancel(legacySession.id, pending.requestId);
+  await pending.run(() => {});
+
+  const deleted = await app.inject({ method: 'DELETE', url: '/api/settings/models/default', payload: { expectedVersion: editLegacy.json().version } });
+  expect(deleted.statusCode, deleted.payload).toBe(200);
+  expect(deleted.json<ModelCatalog>().models.map(m => m.id)).toEqual([second.id]);
+  expect(lab.get(legacySession.id).modelId).toBe('default');
+  expect(() => lab.start(legacySession.id, '模型已删除')).toThrow(/已不存在/);
+
+  // Platform connection test returns structured unsupported when modelsPath is unset.
+  const unsupported = await app.inject({ method: 'POST', url: `/api/settings/platforms/${second.platformId}/test` });
+  expect(unsupported.statusCode, unsupported.payload).toBe(200);
+  expect(unsupported.json()).toMatchObject({ ok: false, category: 'unsupported' });
+
+  // Configure modelsPath + test one-step enabled import.
+  const withPath = await app.inject({ method: 'PUT', url: `/api/settings/platforms/${second.platformId}`, payload: {
+    name: '备选平台', provider: 'catalog-compatible', baseUrl: 'https://second-model.invalid/v1', api: 'openai-completions',
+    modelsPath: '/v1/models', enabled: true, expectedVersion: deleted.json().version,
+  } });
+  expect(withPath.statusCode, withPath.payload).toBe(200);
+  const imported = await app.inject({ method: 'POST', url: `/api/settings/platforms/${second.platformId}/models`, payload: {
+    expectedVersion: withPath.json().version, modelIds: ['quick-import'], usageConfirmed: true, enabled: true, contextWindow: 65536, maxOutputTokens: 4096,
+  } });
+  expect(imported.statusCode, imported.payload).toBe(200);
+  expect(imported.json<ModelCatalog>().models.find(m => m.model === 'quick-import')).toMatchObject({
+    enabled: true, usageConfirmed: true, contextWindow: 65536, maxOutputTokens: 4096, available: true,
+  });
+
+  await app.close();
+  const reopened = await PiLab.create(config); cleanup.push(() => reopened.close());
+  expect(reopened.modelCatalog().models.map(m => m.model)).toEqual(['alt-model', 'quick-import']);
+});

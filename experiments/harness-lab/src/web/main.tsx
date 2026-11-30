@@ -9,7 +9,7 @@ import { LoadingIndicator } from './LoadingIndicator';
 import { MapReferenceChips } from './MapReferenceChips';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Clapperboard, FolderOpen, Layers, LayoutDashboard, ListTodo, Map as MapIcon, Workflow, Menu, MessageSquare, Plus, Square, SquarePen } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Clapperboard, Cpu, FolderOpen, Layers, LayoutDashboard, ListTodo, Map as MapIcon, Workflow, Menu, MessageSquare, Plus, Square, SquarePen } from 'lucide-react';
 import type { ConnectorSummary } from '../contracts/connectors';
 import type { SkillInfo, WorkspaceResources } from '../contracts/index';
 import { InputQueue } from './InputQueue';
@@ -33,6 +33,7 @@ import { CapabilityCenter, SessionExpertIdentity, SessionExpertNotice } from './
 import { sessionAction } from './session-action';
 import type { ExpertSessionSelection } from '../contracts/capabilities';
 import { SettingsPanel } from './Settings';
+import { ModelCatalogSettings } from './ModelCatalogSettings';
 import { ModelPicker } from './ModelPicker';
 import { isUsableModel } from './model-default';
 import { DirectoryStatus } from './DirectoryStatus';
@@ -65,13 +66,14 @@ function informationTaskFromLocation() {
   try { return decodeURIComponent(match[1]!); } catch { return ''; }
 }
 
-function routeView(formal: boolean, canCollaborate=true, personalOnly=false): 'chat' | 'work' | 'information' | 'task_information' | 'situation' | 'not_found' | 'scenario_director' | 'capabilities' {
+function routeView(formal: boolean, canCollaborate=true, personalOnly=false): 'chat' | 'work' | 'information' | 'task_information' | 'situation' | 'not_found' | 'scenario_director' | 'capabilities' | 'models' {
     if (['/simulation', '/scenario-director'].includes(location.pathname)) return 'not_found';
-    if (personalOnly && location.pathname !== '/' && location.pathname !== '/capabilities') history.replaceState(null, '', '/capabilities');
+    if (personalOnly && !['/', '/capabilities', '/models'].includes(location.pathname)) history.replaceState(null, '', '/capabilities');
     if (personalOnly && location.pathname === '/' && !new URLSearchParams(location.search).has('session') && !new URLSearchParams(location.search).has('new')) { history.replaceState(null, '', '/capabilities'); return 'capabilities'; }
     if (location.pathname === '/inbox') { const query = new URLSearchParams(location.search); query.set('kind', 'information'); history.replaceState(null, '', `/work?${query}`); }
     if (location.pathname === '/information') history.replaceState(null, '', `/overview${location.search}`);
     if (informationTaskFromLocation()) return 'task_information';
+    if (location.pathname === '/models') return 'models';
     if (location.pathname === '/capabilities') return 'capabilities';
     if (location.pathname === '/situation') return 'situation';
     if (location.pathname === '/director') return 'scenario_director';
@@ -253,8 +255,8 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     const model = chat.selectedModel;
     if (!model && (chat.selected || chat.defaultModelResolution?.source === 'draft')) modelUnavailableNotice = '当前模型已删除，请在下方改选其他可用模型。草稿会保留。';
     else if (!model?.configured) modelUnavailableNotice = chat.models.models.some(isUsableModel) ? '当前模型尚未配置，请在下方选择一个可用模型。'
-      : modelSettingsAvailable ? '模型尚未配置，请在侧栏左下角的“设置”中完成配置后开始对话。' : '模型尚未配置，请联系管理员席完成配置。';
-    else if (!model.contextReady) modelUnavailableNotice = modelSettingsAvailable ? '请在侧栏左下角的“设置”中补齐模型的上下文容量与输出能力，草稿会保留。'
+      : modelSettingsAvailable ? '模型尚未配置，请在侧栏的“模型管理”中完成配置后开始对话。' : '模型尚未配置，请联系管理员席完成配置。';
+    else if (!model.contextReady) modelUnavailableNotice = modelSettingsAvailable ? '请在侧栏的“模型管理”中补齐模型的上下文容量与输出能力，草稿会保留。'
       : '当前模型参数尚未完整配置，请选择其他可用模型或联系管理员席。';
     else modelUnavailableNotice = '当前模型已停用或尚未开放，请在下方改选其他可用模型。草稿会保留。';
   }
@@ -588,7 +590,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const annotationTaskId=view==='task_information'?informationTaskId:view==='chat'?currentTask?.id || chat.workspace?.taskSpaceId || '':'';
   const annotationTask=view==='task_information'?informationTask:currentTask;
   const annotationMapTaskId=view==='situation'?new URLSearchParams(location.search).get('taskId') || '':'';
-  const contentHasHeading = ['work', 'task_information', 'scenario_director', 'capabilities', 'not_found'].includes(view);
+  const contentHasHeading = ['work', 'task_information', 'scenario_director', 'capabilities', 'models', 'not_found'].includes(view);
   const globalMap = view === 'situation' && !(canCollaborate && annotationMapTaskId);
   function showCapabilities(workspaceId?: string, expertId?: string) {
     navigationRequest.current++; chat.noteNavigation(); rememberPosition();
@@ -596,6 +598,12 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     setView('capabilities'); setSidebarOpen(false);
     history.pushState(null, '', '/capabilities');
     requestAnimationFrame(() => document.getElementById(domId('capability-center'))?.focus());
+  }
+  function showModels() {
+    navigationRequest.current++; chat.noteNavigation(); rememberPosition();
+    setView('models'); setSidebarOpen(false);
+    history.pushState(null, '', '/models');
+    requestAnimationFrame(() => document.getElementById(domId('model-management'))?.focus());
   }
   async function applyLibrarySkill(workspaceId: string, skill: import('../contracts/index').SkillInfo) {
     if (!canCollaborate || !chat.workspaces.some(workspace => workspace.id === workspaceId)) throw new Error('当前空间不可访问，请重新选择。');
@@ -645,7 +653,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   let annotationInitial:AnnotationSelection | undefined;try{const value=JSON.parse(new URLSearchParams(location.search).get('annotationRef') || 'null');if(isAnnotationSelection(value))annotationInitial=value;}catch{/* Invalid URL references confer no authority. */}
   const annotationMapSessionId=view==='situation'?new URLSearchParams(location.search).get('sessionId') || undefined:undefined;
   const application = <div className={`app-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`} onPointerDownCapture={event => { if (!(event.target instanceof Element) || !event.target.closest('.composer-dock')) dockFocus.current = false; }}>
-    <a className="skip-link" href={`#${domId(!canCollaborate&&['work','chat'].includes(view)?'business-forbidden':view === 'chat' ? 'conversation' : view === 'work' ? 'workbench' : view === 'information' ? 'information-center' : view === 'scenario_director' ? 'scenario-director' : view === 'capabilities' ? 'capability-center' : 'task-information')}`}>{view === 'chat' ? '跳至对话' : view === 'work' ? '跳至工作待办' : view === 'information' ? '跳至工作总览' : view === 'task_information' ? '跳至任务详情' : view === 'scenario_director' ? '跳至导演台' : view === 'capabilities' ? '跳至能力中心' : '跳至相关信息'}</a>
+    <a className="skip-link" href={`#${domId(!canCollaborate&&['work','chat'].includes(view)?'business-forbidden':view === 'chat' ? 'conversation' : view === 'work' ? 'workbench' : view === 'information' ? 'information-center' : view === 'scenario_director' ? 'scenario-director' : view === 'capabilities' ? 'capability-center' : view === 'models' ? 'model-management' : 'task-information')}`}>{view === 'chat' ? '跳至对话' : view === 'work' ? '跳至工作待办' : view === 'information' ? '跳至工作总览' : view === 'task_information' ? '跳至任务详情' : view === 'scenario_director' ? '跳至导演台' : view === 'capabilities' ? '跳至能力中心' : view === 'models' ? '跳至模型管理' : '跳至相关信息'}</a>
     {sidebarOpen && <button className="sidebar-scrim" aria-label="关闭会话列表" onClick={closeSidebar} tabIndex={-1} />}
     <ApplicationSidebar id={domId('sidebar')} sidebarRef={sidebar} closeButtonRef={closeButton} open={sidebarOpen} collapsed={sidebarCollapsed} toggleCollapsed={() => setSidebarCollapsed(value => !value)} close={closeSidebar} settingsOpen={settingsOpen} openSettings={() => setSettingsOpen(true)}>
       {!identity && seats.length > 0 && <label className="test-seat-selector">测试席位<select aria-label="测试席位" value={seatId} onChange={event => { chat.noteNavigation(); switchSeat(event.target.value); }}>{seats.map(seat => <option key={seat.id} value={seat.id}>{seat.name}</option>)}</select></label>}
@@ -657,6 +665,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
       {!personalOnly&&mapCatalog.data?.systems.some(system=>system.capabilities.includes('situation_current')) && <button className="work-inbox-trigger" aria-pressed={view==='situation'} onClick={()=>showMapPage()} title="态势地图"><MapIcon size={17} aria-hidden="true"/><span>态势地图</span></button>}
       {!personalOnly&&identity && mapConfig.data?.scenarioControlEnabled && <button className="work-inbox-trigger" aria-pressed={view==='scenario_director'} onClick={showScenarioDirector} title="导演台"><Clapperboard size={17} aria-hidden="true"/><span>导演台</span></button>}
       <button className="work-inbox-trigger" aria-pressed={view === 'capabilities'} aria-label="能力中心" title="能力中心" onClick={() => showCapabilities()}><Layers size={17} aria-hidden="true" /><span>能力中心</span></button>
+      {modelSettingsAvailable && <button className="work-inbox-trigger" aria-pressed={view === 'models'} aria-label="模型管理" title="模型管理" onClick={showModels}><Cpu size={17} aria-hidden="true" /><span>模型管理</span></button>}
       <WorkspaceNavigation personalOnly={personalOnly} readOnly={!canCollaborate} taskMode={!!identity} createWorkspace={() => { rememberPosition(); setWorkspaceForm(true); setWorkspaceError(''); }} taskMeta={taskMeta} publicAllowed={identity?.createPublicTask} createTask={visibility=>setTaskPanel({visibility})} informationTaskId={view==='task_information'?informationTaskId:undefined} workspaces={navigationWorkspaces} activities={chat.activities} unread={chat.unread} workspaceId={chat.workspaceId} selected={chat.selected} activityView={view !== 'chat'} loading={chat.loading} creating={chat.creating} createSession={id => { void newChat(undefined, id); }} enterWorkspace={enterWorkspace} selectSession={selectSession} />
     </ApplicationSidebar>
 
@@ -667,6 +676,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
         <div className="header-title">
           <button ref={menuButton} className="icon-button mobile-only" onClick={() => setSidebarOpen(true)} aria-label="打开会话列表" aria-expanded={sidebarOpen}><Menu size={20} /></button>
           {view === 'capabilities' && <span>能力中心</span>}
+          {view === 'models' && <span>模型管理</span>}
           {view === 'situation' && <h1 className="map-page-title">态势地图</h1>}
           {view === 'chat' && <span>{canCollaborate ? snapshot?.title || '新对话' : '访问受限'}</span>}
         </div>
@@ -703,6 +713,9 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
       {view === 'not_found' && <section className="information-empty"><h1>页面不存在</h1><p>该页面地址已移除。</p></section>}
       {!personalOnly&&seatActive && view === 'scenario_director' && <Suspense fallback={<LoadingIndicator label="正在加载导演台…"/>}><ScenarioDirector identity={identity} allowed={Boolean(identity && mapConfig.data?.scenarioControlEnabled)} checking={!mapConfig.data && !mapConfig.error} permissionError={mapConfig.error} retryPermission={mapConfig.refresh} returnToWork={returnToWork} openTask={id=>showTaskInformation(id,'description')}/></Suspense>}
       {seatActive && view === 'capabilities' && <CapabilityCenter authoring={administratorAccount ? newChat : undefined} administration={Boolean(administratorAccount)} canCollaborate={canCollaborate} key={`${capabilityWorkspaceId || 'global'}:${capabilityExpertId || ''}`} workspaces={navigationWorkspaces.filter(workspace => taskMeta?.[workspace.id]?.state !== 'archived')} fixedWorkspaceId={capabilityWorkspaceId} initialExpertId={capabilityExpertId} create={createExpertChat} applySkill={applyLibrarySkill} applyConnector={applyLibraryConnector} domId={domId} />}
+      {seatActive && view === 'models' && (modelSettingsAvailable
+        ? <ModelCatalogSettings domId={domId} saved={chat.refreshInfo} />
+        : <section id={domId('model-management')} className="information-empty" tabIndex={-1}><CircleAlert size={26} aria-hidden="true" /><h1>无权访问模型管理</h1><p>模型管理仅限系统管理员操作。</p><button type="button" onClick={() => canCollaborate ? returnToWork() : showScenarioDirector()}>{canCollaborate ? '返回首页' : '返回导演台'}</button></section>)}
       {view !== 'chat'||!canCollaborate ? null : <div className="chat-work-layout"><div className="chat-work-main">
       {snapshot?.workItemId && seats.length > 0 && <LinkedWork key={snapshot.workItemId} id={snapshot.workItemId} open={() => showWork(snapshot.workItemId)} />}
       <div id={domId('conversation')} className="conversation-scroll" ref={scroll} tabIndex={0} aria-label="对话内容" onScroll={() => {
@@ -729,7 +742,8 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
         {newContent && <button className="new-content" onClick={() => { if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight; follow.current = true; setNewContent(false); markVisibleRead(); }}><ArrowDown size={15} aria-hidden="true" />有新内容</button>}
         <div className="composer-container">
           {modelUnavailableNotice && <div className="notice configuration-notice" role="status"><CircleAlert size={16} aria-hidden="true" /><span>{modelUnavailableNotice}</span>
-            {canRecoverModel && <button type="button" onClick={() => void chat.chooseModel(chat.baseDefaultModel.modelId)}>改用默认模型</button>}</div>}
+            {canRecoverModel && <button type="button" onClick={() => void chat.chooseModel(chat.baseDefaultModel.modelId)}>改用默认模型</button>}
+            {modelSettingsAvailable && (!chat.selectedModel?.configured || !chat.selectedModel?.contextReady) && <button type="button" onClick={showModels}>前往模型管理</button>}</div>}
           {!modelUnavailableNotice && chat.modelPreference.preference && !chat.modelsError && chat.defaultModelResolution?.notice && <div className="notice configuration-notice" role="status"><CircleAlert size={16} aria-hidden="true" /><span>{chat.defaultModelResolution.notice}</span></div>}
           {!modelReady && chat.modelPreference.error && <div className="notice error-notice" role="alert"><span>{chat.modelPreference.error}</span><button type="button" onClick={() => void chat.modelPreference.refresh()}>重新读取偏好</button></div>}
           {(chat.modelsError || chat.modelError) && <div className="notice error-notice" role="alert"><CircleAlert size={16} aria-hidden="true" /><span>{chat.modelsError || chat.modelError}</span><button onClick={() => { void chat.refreshModels().catch(() => {}); if (chat.selected) void chat.refresh(chat.selected); }}>重新读取模型</button></div>}
@@ -785,7 +799,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     {filesOpen && <FilesPanel key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} close={() => setFilesOpen(false)} upload={uploadFiles} executionAvailable={Boolean(fileLimits?.executionAvailable)} attachments={attachmentList} refreshKey={attachmentItems.filter(item => item.status === 'ready').map(item => item.id).join(',')} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 20)} />}
     {authoringManagement?.kind === 'expert' && <CapabilityManagement key={authoringManagement.targetId} initialExpertId={authoringManagement.targetId} close={() => setAuthoringManagement(undefined)} changed={() => {}} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
     {authoringManagement?.kind === 'skill' && <SkillManagement key={authoringManagement.targetId} skillId={authoringManagement.targetId} initialTab={authoringManagement.created ? 'policy' : 'files'} expectedDraftDigest={authoringManagement.created ? authoringManagement.draftDigest : undefined} close={() => setAuthoringManagement(undefined)} changed={() => {}} copy={id => { void copyManagedSkill(id); }} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
-    {settingsOpen && <SettingsPanel models={chat.models} modelPreference={canCollaborate ? chat.modelPreference : undefined} workActivity={canCollaborate ? workActivityPreference : undefined} suggestions={canCollaborate ? suggestionPreference : undefined} identity={administratorAccount || identity} logout={logout} logoutError={logoutError} close={() => setSettingsOpen(false)} saved={chat.refreshInfo} />}
+    {settingsOpen && <SettingsPanel models={chat.models} modelPreference={canCollaborate ? chat.modelPreference : undefined} workActivity={canCollaborate ? workActivityPreference : undefined} suggestions={canCollaborate ? suggestionPreference : undefined} identity={administratorAccount || identity} logout={logout} logoutError={logoutError} close={() => setSettingsOpen(false)} />}
     {resourceOpen && <Resources key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} resources={currentResources} resourceError={resourceErrors[chat.workspaceId]} reloadResources={() => setResourceReload(value => value + 1)} instructions={instructions} close={() => setResourceOpen(false)} />}
     {compactionDetail && <CompactionPanel key={`${compactionDetail.sessionId}:${compactionDetail.entryId}`} {...compactionDetail} close={() => setCompactionDetail(undefined)} />}
     {canCollaborate&&taskPanel && identity && <TaskPanel personalOnly={personalOnly} key={taskPanel.task?.id || taskPanel.visibility} identity={identity} showInformation={showTaskInformation} {...taskPanel} close={()=>setTaskPanel(undefined)} saved={task=>{directory.saved(task);void chat.refreshActivity();if(taskPanel.startConversation)void chooseDraftSpace(`task:${task.id}`, false);}}/>}

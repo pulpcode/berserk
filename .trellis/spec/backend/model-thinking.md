@@ -10,8 +10,9 @@ Read before changing model settings, provider registration, reasoning options, s
 - `PUT /api/settings/default-model` accepts `{ expectedVersion, modelId }` and returns the updated administrator catalog.
 - `POST /api/settings/platforms`, `PUT /api/settings/platforms/:id` use `ModelPlatformUpdate`.
 - `DELETE /api/settings/platforms/:id` accepts `{expectedVersion}` and returns the updated administrator catalog.
-- `GET /api/settings/platforms/:id/models` probes the saved platform directory and returns candidate IDs and the catalog version. `POST` on the same path saves selected IDs as disabled profiles in one versioned commit.
-- `POST /api/settings/models` and `PUT /api/settings/models/:id` use `ModelSettingsUpdate`. The singular GET and PUT address the current system default profile.
+- `POST /api/settings/platforms/:id/test` performs an explicit, read-only directory probe (zero-token, using `createPinnedMcpFetch`) and returns `PlatformConnectionTestResult` (`ok`, `latencyMs`, `httpStatus?`, `discoveredCount?`, `category?`, `message`). Returns structured `category: 'unsupported'` when `modelsPath` is unset; never sends generation requests.
+- `GET /api/settings/platforms/:id/models` probes the saved platform directory and returns candidate IDs and the catalog version. `POST` on the same path accepts `PlatformModelImport` (`expectedVersion`, `modelIds`, plus optional `usageConfirmed`, `enabled`, `contextWindow`, `maxOutputTokens`) to save selected IDs in one versioned commit.
+- `POST /api/settings/models`, `PUT /api/settings/models/:id` use `ModelSettingsUpdate`. `DELETE /api/settings/models/:id` accepts `{expectedVersion}`, refuses the current `defaultModelId` (`409 DEFAULT_MODEL_DELETE_FORBIDDEN`), drops the profile runtime synchronously after commit, and returns the updated administrator catalog. The singular GET and PUT address the current system default profile.
 - `GET /api/models` returns credential-free `{ defaultModelId, models }`. Session model selection retains its existing profile ID and ownership/busy validation.
 - Formal login exposes `GET /api/me/preferences/model` and `PUT /api/me/preferences/model`. GET and successful PUT return `{ revision, choice }`. PUT accepts `{ expectedRevision, choice }`, where `choice` is `{ mode: 'system' }` or `{ mode: 'model', modelId }`.
 - `PiLab.updateModelProfile(input,id,create,authorize?)` and `updateModelPlatform(...)` construct affected runtimes before the CAS file commit and publish synchronously afterwards. The authorization callback is rechecked before commit, including `beforeRename`.
@@ -56,6 +57,8 @@ Only exact verified DeepSeek tuples with OpenAI Completions receive the transien
 | Stale personal preference revision | 409 PREFERENCE_CONFLICT; preserve the current account preference |
 | Missing target profile | 404 MODEL_NOT_FOUND |
 | Deleting the platform that holds the system default model | DEFAULT_MODEL_PLATFORM; move the default model first |
+| Deleting the current system default model | 409 DEFAULT_MODEL_DELETE_FORBIDDEN; switch system default first |
+| Testing connection on a platform without `modelsPath` | 200 `{ ok: false, category: 'unsupported', latencyMs: 0 }` without outbound network request |
 | Active foreground/background request | Settings busy; preserve request snapshot |
 | Invalid API/compatibility/capability/null-mapped selected level | INVALID_INPUT |
 | Save failure or revoked authorization before commit | No settings/runtime publication; preserve original failure category |

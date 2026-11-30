@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { discoverPlatformModels, validateModelsPath } from '../src/server/model-discovery.js';
+import { discoverPlatformModels, testPlatformConnection, validateModelsPath } from '../src/server/model-discovery.js';
 
 it('requests exactly the configured directory using the platform protocol and returns safe unique IDs', async () => {
   const request = vi.fn<typeof fetch>(async () => Response.json({ data: [
@@ -31,4 +31,40 @@ it('skips absent directory or credentials and keeps failure responses safe', asy
   request.mockResolvedValueOnce(Response.json({ data: [] }));
   await expect(discoverPlatformModels(platform, 'test-key', transport)).resolves.toEqual([]);
   for (const path of ['https://other.invalid/models', '//other.invalid/models', '/v1/../models', '/v1/models?key=secret']) expect(() => validateModelsPath(path)).toThrow();
+});
+
+it('tests platform connection via read-only directory probe with categorized diagnostics and no key leakage', async () => {
+  const request = vi.fn<typeof fetch>();
+  const transport = vi.fn(() => request);
+  const platform = { baseUrl: 'https://provider.invalid/v1', api: 'openai-completions', modelsPath: '/v1/models' } as const;
+
+  await expect(testPlatformConnection({ ...platform, modelsPath: undefined }, 'probe-secret-key', transport)).resolves.toMatchObject({
+    ok: false, category: 'unsupported', latencyMs: 0, message: expect.stringContaining('未配置模型目录路径'),
+  });
+  await expect(testPlatformConnection(platform, '', transport)).rejects.toMatchObject({ code: 'MODEL_NOT_CONFIGURED' });
+  expect(transport).not.toHaveBeenCalled();
+
+  request.mockResolvedValueOnce(Response.json({ data: [{ id: 'model-a' }, { id: 'model-b' }, { id: 'model-a' }] }));
+  await expect(testPlatformConnection(platform, 'probe-secret-key', transport)).resolves.toMatchObject({
+    ok: true, httpStatus: 200, discoveredCount: 2, message: expect.stringContaining('2 个模型'),
+  });
+
+  for (const [status, category] of [
+    [401, 'auth'], [403, 'auth'], [402, 'quota'], [429, 'quota'], [404, 'not_found'], [502, 'upstream'],
+  ] as const) {
+    request.mockResolvedValueOnce(new Response('echo probe-secret-key', { status }));
+    const result = await testPlatformConnection(platform, 'probe-secret-key', transport);
+    expect(result).toMatchObject({ ok: false, category, httpStatus: status });
+    expect(JSON.stringify(result)).not.toContain('probe-secret-key');
+  }
+
+  request.mockResolvedValueOnce(Response.json({ unexpected: [] }));
+  await expect(testPlatformConnection(platform, 'probe-secret-key', transport)).resolves.toMatchObject({
+    ok: false, category: 'upstream', httpStatus: 200,
+  });
+
+  request.mockRejectedValueOnce(new Error('network probe-secret-key failed'));
+  const net = await testPlatformConnection(platform, 'probe-secret-key', transport);
+  expect(net).toMatchObject({ ok: false, category: 'network' });
+  expect(JSON.stringify(net)).not.toContain('probe-secret-key');
 });

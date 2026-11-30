@@ -147,7 +147,7 @@ export async function createApp(lab: PiLab, serveWeb = false, backgroundOptions?
   if (serveWeb && existsSync(resolve('dist/index.html'))) {
     await app.register(fastifyStatic, { root: resolve('dist'), wildcard: true, list: false });
     app.get('/login',(_request,reply)=>reply.sendFile('index.html'));
-    for (const path of ['/information','/inbox','/work','/overview','/situation','/director','/capabilities','/admin']) app.get(path,(_request,reply)=>reply.sendFile('index.html'));
+    for (const path of ['/information','/inbox','/work','/overview','/situation','/director','/capabilities','/models','/admin']) app.get(path,(_request,reply)=>reply.sendFile('index.html'));
     app.get('/tasks/:taskId/information',(_request,reply)=>reply.sendFile('index.html'));
   }
   return app;
@@ -234,6 +234,10 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
   } }, request => lab.setDefaultModel(request.body.modelId, request.body.expectedVersion, () => authorizeModelSettings(request)));
   app.post<{ Body: ModelSettingsUpdate }>(`${scope.base}/settings/models`, { preHandler: requireModelSettings, schema: { querystring: settingsQuery, body: modelBody } }, async (request, reply) => reply.code(201).send(await lab.updateModelProfile(request.body, undefined, true, () => authorizeModelSettings(request))));
   app.put<{ Params: { id: string }; Body: ModelSettingsUpdate }>(`${scope.base}/settings/models/:id`, { preHandler: requireModelSettings, schema: { params: scope.params({ id: modelId }), querystring: settingsQuery, body: modelBody } }, async request => lab.updateModelProfile(request.body, request.params.id, false, () => authorizeModelSettings(request)));
+  app.delete<{ Params: { id: string }; Body: { expectedVersion: string } }>(`${scope.base}/settings/models/:id`, { preHandler: requireModelSettings, schema: {
+    params: scope.params({ id: modelId }), querystring: settingsQuery,
+    body: { type: 'object', additionalProperties: false, required: ['expectedVersion'], properties: { expectedVersion: { type: 'string', format: 'uuid' } } },
+  } }, request => lab.deleteModelProfile(request.params.id, request.body.expectedVersion, () => authorizeModelSettings(request)));
   const platformBody = {type:'object',additionalProperties:false,required:['name','provider','baseUrl','api','expectedVersion'],properties:{
     name:{type:'string',minLength:1,maxLength:100},provider:{type:'string',minLength:1,maxLength:80},baseUrl:{type:'string',minLength:1,maxLength:2048},
     api:{type:'string',enum:['openai-completions','anthropic-messages']},modelsPath:{type:'string',maxLength:301},apiKey:{type:'string',maxLength:4096},
@@ -255,8 +259,24 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
     if (lab.modelSettings().version !== version) throw new RequestError('MODEL_SETTINGS_CONFLICT', '平台或模型配置已更新，请重新获取模型。', 409);
     return { version, models };
   });
+  app.post<{Params:{id:string}}>(`${scope.base}/settings/platforms/:id/test`, {
+    preHandler: requireModelSettings,
+    schema: { querystring: settingsQuery, params: platformModelParams, body: { type: 'object', additionalProperties: false } },
+    preValidation: async request => { request.body ??= {}; },
+  }, async request => {
+    const result = await lab.testModelPlatform(request.params.id);
+    authorizeModelSettings(request);
+    return result;
+  });
   app.post<{Params:{id:string};Body:PlatformModelImport}>(`${scope.base}/settings/platforms/:id/models`, {preHandler:requireModelSettings,schema:{querystring:settingsQuery,params:platformModelParams,body:{
-    type:'object',additionalProperties:false,required:['expectedVersion','modelIds'],properties:{expectedVersion:{type:'string',format:'uuid'},modelIds:{type:'array',minItems:1,maxItems:100,items:{type:'string',minLength:1,maxLength:200}}},
+    type:'object',additionalProperties:false,required:['expectedVersion','modelIds'],properties:{
+      expectedVersion:{type:'string',format:'uuid'},
+      modelIds:{type:'array',minItems:1,maxItems:100,items:{type:'string',minLength:1,maxLength:200}},
+      usageConfirmed:{type:'boolean'},
+      enabled:{type:'boolean'},
+      contextWindow:{type:'integer',minimum:8192,maximum:2000000},
+      maxOutputTokens:{type:'integer',minimum:1,maximum:2000000},
+    },
   }}}, async request => lab.importPlatformModels(request.params.id,request.body,() => authorizeModelSettings(request)));
   const uuid = { type: 'string', format: 'uuid' };
   const workspaceBody = { type: 'object', properties: { workspaceId: uuid }, additionalProperties: false };

@@ -7,7 +7,7 @@ import { RequestError } from '../contracts/errors.js';
 import { builtinModel, modelPlatformPreset } from '../contracts/model-presets.js';
 import { atomicWrite, checkDirectory, parseJsonStrict, readControlled } from '../resources/files.js';
 import { normalizeModelEndpoint, resolveModelParameters, resolveModelThinking, resolveModelCapabilities, validateModelCompat, modelParameterKeys, type LabConfig, type ModelParameterOverrides, type ResolvedModelParameters } from './config.js';
-import { discoverPlatformModels, remoteModelIdPattern, validateModelsPath } from './model-discovery.js';
+import { discoverPlatformModels, remoteModelIdPattern, testPlatformConnection, validateModelsPath } from './model-discovery.js';
 
 type ModelIdentity = Pick<LabConfig, 'provider' | 'model' | 'baseUrl'>;
 export type ModelConfig = ModelIdentity & Pick<LabConfig, 'apiKey' | 'thinkingMode'> & ModelCapabilities & ResolvedModelParameters & {
@@ -211,6 +211,10 @@ export class ModelSettingsStore {
     const platform = this.platformRecord(id);
     return discoverPlatformModels(platform, platform.apiKey);
   }
+  testConnection(id: string) {
+    const platform = this.platformRecord(id);
+    return testPlatformConnection(platform, platform.apiKey);
+  }
   modelIdsForPlatform(id: string): string[] { this.platformRecord(id); return [...this.stored.profiles.keys()].filter(modelId => this.profile(modelId).platformId === id); }
   catalog(): ModelCatalog { return { defaultModelId: this.defaultModelId(), version: this.stored.version, platforms: [...this.stored.platforms.keys()].map(id => this.platform(id)), models: [...this.stored.profiles.keys()].map(id => ({ id, ...this.info(id) })) }; }
   choices(): ModelChoices { return { defaultModelId: this.defaultModelId(), models: this.catalog().models.map(({ id, provider, model, platformId, platformName, displayName, available, configured, contextReady, contextWindow, maxOutputTokens }) => ({ id, provider, model, platformId, platformName, displayName, available, configured, contextReady, contextWindow, maxOutputTokens })) }; }
@@ -278,14 +282,22 @@ export class ModelSettingsStore {
     }
     return { ...platform, version: randomUUID() };
   }
-  prepareImport(platformId: string, expectedVersion: string, modelIds: string[]): PreparedSettings[] {
+  prepareImport(platformId: string, expectedVersion: string, modelIds: string[], options?: {
+    usageConfirmed?: boolean; enabled?: boolean; contextWindow?: number; maxOutputTokens?: number;
+  }): PreparedSettings[] {
     this.checkVersion(expectedVersion);
     if (!modelIds.length || modelIds.length > 100 || modelIds.some(id => !remoteModelIdPattern.test(id))) throw invalid();
     const platform = this.platformRecord(platformId);
     const existing = new Set(this.modelIdsForPlatform(platformId).map(id => this.profile(id).model));
     const preset = builtinModel(platform);
+    const enabled = bool(options?.enabled, false);
+    const usageConfirmed = bool(options?.usageConfirmed, false);
+    const parameterOverrides = {
+      ...(options?.contextWindow !== undefined ? { contextWindow: options.contextWindow } : {}),
+      ...(options?.maxOutputTokens !== undefined ? { maxOutputTokens: options.maxOutputTokens } : {}),
+    };
     return [...new Set(modelIds)].filter(model => !existing.has(model)).map(model => this.prepare({
-      ...(preset?.model === model ? preset : {}), model, platformId, expectedVersion, enabled: false, usageConfirmed: false,
+      ...(preset?.model === model ? preset : {}), ...parameterOverrides, model, platformId, expectedVersion, enabled, usageConfirmed,
     }, undefined, true));
   }
   prepareDefaultModel(modelId: string, expectedVersion: string): PreparedDefaultModel {
@@ -316,6 +328,14 @@ export class ModelSettingsStore {
     const { version, ...platform } = next;
     const platforms = new Map(this.stored.platforms).set(platform.id, platform);
     await this.write({ ...this.stored, version, platforms }, authorize);
+  }
+  async deleteModel(id: string, expectedVersion: string, authorize?: () => void): Promise<void> {
+    this.checkVersion(expectedVersion);
+    this.profile(id);
+    if (id === this.defaultModelId()) throw new RequestError('DEFAULT_MODEL_DELETE_FORBIDDEN', '当前系统默认模型不能删除，请先将其他可用模型设为系统默认。', 409);
+    const profiles = new Map(this.stored.profiles);
+    profiles.delete(id);
+    await this.write({ ...this.stored, version: randomUUID(), profiles }, authorize);
   }
   async deletePlatform(id: string, expectedVersion: string, authorize?: () => void): Promise<string[]> {
     this.checkVersion(expectedVersion);
