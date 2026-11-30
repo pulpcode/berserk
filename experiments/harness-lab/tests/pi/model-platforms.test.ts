@@ -231,3 +231,39 @@ it('round-trips a supported 200-character remote model ID and its default displa
   const restored = await ModelSettingsStore.open(config);
   expect(restored.info(next.id)).toMatchObject({model: remoteId, displayName: remoteId});
 });
+
+it('supports optional one-step import readiness and enforces single-model deletion guards', async () => {
+  const { store, config, dir } = await setup();
+  const platform = store.preparePlatform(platformInput(store, { enabled: true, apiKey: 'import-and-delete-key' }), 'default', true);
+  await store.savePlatform(platform);
+
+  expect(() => store.prepareImport(platform.id, store.catalog().version, ['bad-cap'], {
+    usageConfirmed: true, enabled: true, contextWindow: 8192, maxOutputTokens: 16384,
+  })).toThrow(/最大输出量/);
+
+  const imported = store.prepareImport(platform.id, store.catalog().version, ['ready-model'], {
+    usageConfirmed: true, enabled: true, contextWindow: 65536, maxOutputTokens: 8192,
+  });
+  await store.saveImport(imported);
+  expect(store.info(imported[0].id)).toMatchObject({
+    model: 'ready-model', enabled: true, usageConfirmed: true, contextWindow: 65536, maxOutputTokens: 8192, available: true,
+  });
+
+  const beforeVersion = store.catalog().version;
+  await expect(store.deleteModel('default', beforeVersion)).rejects.toMatchObject({ code: 'DEFAULT_MODEL_DELETE_FORBIDDEN', statusCode: 409 });
+  await expect(store.deleteModel(imported[0].id, randomUUID())).rejects.toMatchObject({ code: 'MODEL_SETTINGS_CONFLICT', statusCode: 409 });
+  await expect(store.deleteModel(randomUUID(), beforeVersion)).rejects.toMatchObject({ code: 'MODEL_NOT_FOUND', statusCode: 404 });
+
+  const file = join(dir, 'model-settings.json');
+  const raw = await readFile(file, 'utf8');
+  await expect(store.deleteModel(imported[0].id, beforeVersion, () => {
+    throw new RequestError('FORBIDDEN', '撤权', 403);
+  })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  expect(await readFile(file, 'utf8')).toBe(raw);
+
+  await store.deleteModel(imported[0].id, beforeVersion);
+  expect(store.catalog().models.map(item => item.id)).toEqual(['default']);
+  expect(store.catalog().platforms?.some(item => item.id === platform.id)).toBe(true);
+  const reopened = await ModelSettingsStore.open(config);
+  expect(reopened.catalog().models.map(item => item.id)).toEqual(['default']);
+});

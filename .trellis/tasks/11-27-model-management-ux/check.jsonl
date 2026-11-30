@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/model-thinking.md", "reason": "核查单模型删除保护、测试连接安全传输与 Key 脱敏、CAS 并发校验"}
+{"file": ".trellis/spec/backend/task-access.md", "reason": "核查 /models 路由与新增管理端点的管理员权限隔离及业务席位 403"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "核查仅面向桌面浏览器约束，不做移动端多余改造"}
+{"file": ".trellis/spec/frontend/harness-lab.md", "reason": "核查未保存拦截、抽屉无障碍焦点管理与桌面窄窗适配"}
+{"file": ".trellis/tasks/11-27-model-management-ux/research/model-management-ux-audit.md", "reason": "逐条核对 7 大痛点与旧 default 编辑 Bug 是否彻底解决"}

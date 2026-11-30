@@ -5,24 +5,66 @@ import { useApi, ApiFailure } from './api';
 const parameterFields = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
 type ParameterField = typeof parameterFields[number];
 const thinkingLevels: ModelThinkingMode[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-type Draft = { model: string; platformId: string; displayName: string; enabled: boolean; usageConfirmed: boolean; input: Array<'text' | 'image'>; thinkingLevels: ModelThinkingMode[]; defaultThinkingLevel: 'legacy' | ModelThinkingMode; thinkingLevelMap: string; compat: string; thinkingMode: 'legacy' | ModelThinkingMode } & Record<ParameterField, string>;
+export const contextPresets = [
+  { label: '32K', value: 32768 },
+  { label: '64K', value: 65536 },
+  { label: '128K', value: 131072 },
+  { label: '200K', value: 200000 },
+  { label: '1M', value: 1000000 },
+] as const;
+export const outputPresets = [
+  { label: '4K', value: 4096 },
+  { label: '8K', value: 8192 },
+  { label: '16K', value: 16384 },
+  { label: '32K', value: 32768 },
+  { label: '64K', value: 65536 },
+] as const;
+
+type Draft = {
+  model: string; platformId: string; displayName: string; enabled: boolean; usageConfirmed: boolean;
+  input: Array<'text' | 'image'>; thinkingLevels: ModelThinkingMode[]; defaultThinkingLevel: 'legacy' | ModelThinkingMode;
+  thinkingLevelMap: string; compat: string; thinkingMode: 'legacy' | ModelThinkingMode;
+} & Record<ParameterField, string>;
+
 function toDraft(result: Settings): Draft {
-  return { platformId: result.platformId ?? '', displayName: result.displayName ?? '', enabled: result.enabled !== false, usageConfirmed: result.usageConfirmed !== false, input: result.input ?? ['text'], thinkingLevels: result.thinkingLevels ?? [], defaultThinkingLevel: result.defaultThinkingLevel ?? 'legacy', thinkingLevelMap: JSON.stringify(result.thinkingLevelMap ?? {}, null, 2), compat: JSON.stringify(result.compat ?? {}, null, 2), model: result.model, thinkingMode: result.thinkingExplicit === false || result.thinkingMode === undefined ? 'legacy' : result.thinkingMode,
-    contextWindow: result.contextWindow?.toString() ?? '', maxOutputTokens: result.maxOutputTokens?.toString() ?? '',
-    compactionReserveTokens: result.compactionReserveTokens?.toString() ?? '', compactionKeepRecentTokens: result.compactionKeepRecentTokens?.toString() ?? '' };
+  return {
+    platformId: result.platformId ?? '',
+    displayName: result.displayName ?? '',
+    enabled: result.enabled !== false,
+    usageConfirmed: result.usageConfirmed !== false,
+    input: result.input ?? ['text'],
+    thinkingLevels: result.thinkingLevels ?? [],
+    defaultThinkingLevel: result.defaultThinkingLevel ?? 'legacy',
+    thinkingLevelMap: JSON.stringify(result.thinkingLevelMap ?? {}, null, 2),
+    compat: JSON.stringify(result.compat ?? {}, null, 2),
+    model: result.model,
+    thinkingMode: result.thinkingExplicit === false || result.thinkingMode === undefined ? 'legacy' : result.thinkingMode,
+    contextWindow: result.contextWindow?.toString() ?? '',
+    maxOutputTokens: result.maxOutputTokens?.toString() ?? '',
+    compactionReserveTokens: result.compactionReserveTokens?.toString() ?? '',
+    compactionKeepRecentTokens: result.compactionKeepRecentTokens?.toString() ?? '',
+  };
 }
 const sourceLabel = (source?: Settings['contextSource']) => source === 'preset' ? '已核对的模型规格' : source === 'explicit' ? '手动配置' : '未知，请填写';
 
 function emptySettings(version: string): Settings {
-  return { provider: '', model: '', baseUrl: '', configured: false, source: 'local', version,
+  return {
+    provider: '', model: '', baseUrl: '', configured: false, source: 'local', version,
     contextWindow: null, maxOutputTokens: null, compactionReserveTokens: null, compactionKeepRecentTokens: null,
-    contextSource: 'unknown', outputSource: 'unknown', contextReady: false };
+    contextSource: 'unknown', outputSource: 'unknown', contextReady: false,
+  };
 }
 
-export function ModelSettings({ saved, profileId, creating, edited, busy, platforms, initialPlatformId }: {
-  saved: (profile: ModelProfile) => Promise<void>; profileId: string; creating: boolean;
-  edited: (value: boolean) => void; busy: (value: boolean) => void; platforms: ModelPlatform[];
+export function ModelSettings({ saved, profileId, creating, edited, busy, platforms, initialPlatformId, cancel, focusHint }: {
+  saved: (profile: ModelProfile) => Promise<void>;
+  profileId: string;
+  creating: boolean;
+  edited: (value: boolean) => void;
+  busy: (value: boolean) => void;
+  platforms: ModelPlatform[];
   initialPlatformId: string;
+  cancel?: () => void;
+  focusHint?: 'capacity' | 'usage' | 'enable';
 }) {
   const { api } = useApi();
   const [settings, setSettings] = useState<Settings>();
@@ -40,31 +82,49 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
   const compatEdited = useRef(false);
   const modeEdited = useRef(false);
   const [identityEdited, setIdentityEdited] = useState(false);
+  const contextInput = useRef<HTMLInputElement>(null);
+  const usageCheckbox = useRef<HTMLInputElement>(null);
+  const enabledCheckbox = useRef<HTMLInputElement>(null);
+  const focused = useRef(false);
+
   useEffect(() => {
     let current = true;
-    const read = profileId === 'default' && !creating
-      ? api<Settings>('/api/settings/model')
-      : api<ModelCatalog>('/api/settings/models').then(catalog => {
-        if (creating) {
-          if (current) setLatestCatalog(catalog);
-          if (!catalog.platforms?.some(item => item.id === initialPlatformId)) throw new Error('平台已不存在，请返回平台列表。');
-          return { ...emptySettings(catalog.version), platformId: initialPlatformId, usageConfirmed: false };
-        }
-        const profile = catalog.models.find(model => model.id === profileId);
-        if (!profile) throw new Error('该模型已不在可用列表中，请重新打开设置。');
-        return profile;
-      });
-    read.then(result => {
+    // Always resolve the exact profile by ID so changing defaultModelId never misroutes edits for the legacy 'default' record.
+    api<ModelCatalog>('/api/settings/models').then(catalog => {
+      if (creating) {
+        if (current) setLatestCatalog(catalog);
+        if (!catalog.platforms?.some(item => item.id === initialPlatformId)) throw new Error('平台已不存在，请返回平台列表。');
+        return { ...emptySettings(catalog.version), platformId: initialPlatformId, enabled: true, usageConfirmed: false };
+      }
+      const profile = catalog.models.find(model => model.id === profileId);
+      if (!profile) throw new Error('该模型已不在可用列表中，请重新打开模型管理。');
+      return profile;
+    }).then(result => {
       if (!current) return;
       setSettings(previous => previous || result);
       setDraft(previous => previous || toDraft(result));
       setLatest(result);
       setError('');
-    }).catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : '模型配置读取失败，请重试。'); })
-      .finally(() => { if (current) setLoading(false); });
+    }).catch((reason: unknown) => {
+      if (current) setError(reason instanceof Error ? reason.message : '模型配置读取失败，请重试。');
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
     return () => { current = false; };
   }, [api, reload, profileId, creating, initialPlatformId]);
-  function loadLatest() { if (pending.current) return; setLoading(true); setLatest(undefined); setLatestCatalog(undefined); setReload(value => value + 1); }
+
+  useEffect(() => {
+    if (!draft || !focusHint || focused.current) return;
+    focused.current = true;
+    if (focusHint === 'capacity') contextInput.current?.focus();
+    else if (focusHint === 'usage') usageCheckbox.current?.focus();
+    else if (focusHint === 'enable') enabledCheckbox.current?.focus();
+  }, [draft, focusHint]);
+
+  function loadLatest() {
+    if (pending.current) return;
+    setLoading(true); setLatest(undefined); setLatestCatalog(undefined); setReload(value => value + 1);
+  }
   function edit(field: keyof Draft, value: Draft[keyof Draft]) {
     edited(true);
     if (['thinkingLevels', 'thinkingLevelMap', 'defaultThinkingLevel'].includes(field)) capabilitiesEdited.current = true;
@@ -72,10 +132,20 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
     if (field === 'thinkingMode') modeEdited.current = true;
     if (parameterFields.includes(field as ParameterField)) changedParameters.current.add(field as ParameterField);
     const identity = field === 'model' || field === 'platformId';
-    if (identity) { changedParameters.current.clear(); setIdentityEdited(true); }
-    setDraft(previous => previous && { ...previous,
-      ...(identity ? { usageConfirmed: false, thinkingMode: 'legacy' as const, contextWindow: '', maxOutputTokens: '', compactionReserveTokens: '', compactionKeepRecentTokens: '' } : {}),
-      [field]: value });
+    if (identity) {
+      setIdentityEdited(true);
+      // Keep any filled capacity values intact instead of wiping them; only reset usage confirmation for safety.
+      if (draft) {
+        for (const param of parameterFields) {
+          if (draft[param].trim()) changedParameters.current.add(param);
+        }
+      }
+    }
+    setDraft(previous => previous && {
+      ...previous,
+      ...(identity ? { usageConfirmed: false } : {}),
+      [field]: value,
+    });
   }
   async function save() {
     const base = needsReview ? latest : settings;
@@ -95,59 +165,118 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
       compat = value as ModelCompatibility; map = mapping as Settings['thinkingLevelMap'];
     } catch { setError('兼容参数和思考映射须为 JSON 对象。'); return; }
     pending.current = true; setSaving(true); busy(true); setError('');
-    const payload: ModelSettingsUpdate = { ...parameters,
+    const payload: ModelSettingsUpdate = {
+      ...parameters,
       ...(draft.thinkingMode === 'legacy' ? modeEdited.current ? { thinkingMode: null } : {} : { thinkingMode: draft.thinkingMode }),
       platformId: draft.platformId,
-      model: draft.model.trim(), ...(draft.displayName.trim() ? { displayName: draft.displayName.trim() } : {}), enabled: draft.enabled, usageConfirmed: draft.usageConfirmed, input: draft.input,
+      model: draft.model.trim(),
+      ...(draft.displayName.trim() ? { displayName: draft.displayName.trim() } : {}),
+      enabled: draft.enabled,
+      usageConfirmed: draft.usageConfirmed,
+      input: draft.input,
       ...(capabilitiesEdited.current ? { thinkingLevels: draft.thinkingLevels, thinkingLevelMap: map, defaultThinkingLevel: draft.defaultThinkingLevel === 'legacy' ? null : draft.defaultThinkingLevel } : {}),
-      ...(compatEdited.current ? { compat } : {}), expectedVersion: base.version };
+      ...(compatEdited.current ? { compat } : {}),
+      expectedVersion: base.version,
+    };
 
     try {
-      const path = creating ? '/api/settings/models' : profileId === 'default' ? '/api/settings/model' : `/api/settings/models/${encodeURIComponent(profileId)}`;
-      const result = await api<Settings | ModelProfile>(path, payload, creating ? 'POST' : 'PUT');
+      const path = creating ? '/api/settings/models' : `/api/settings/models/${encodeURIComponent(profileId)}`;
+      const result = await api<ModelProfile>(path, payload, creating ? 'POST' : 'PUT');
       setSettings(result); setLatest(result); setNeedsReview(false);
       setDraft(toDraft(result)); changedParameters.current.clear(); capabilitiesEdited.current = false; compatEdited.current = false; modeEdited.current = false; setIdentityEdited(false); edited(false);
-      await saved({ ...result, id: 'id' in result ? result.id : profileId });
+      await saved(result);
     } catch (reason) {
       const uncertain = !(reason instanceof ApiFailure) || reason.code === 'MODEL_SETTINGS_CONFLICT' || reason.code === 'MODEL_SETTINGS_SAVE_FAILED';
       if (uncertain) { setNeedsReview(true); setLatest(undefined); }
-      setError(reason instanceof ApiFailure && reason.code === 'MODEL_SETTINGS_CONFLICT' ? '配置已被修改，本次未保存。你填写的内容仍保留，请查看最新配置后再决定如何保存。' : reason instanceof Error ? reason.message : '保存结果未确认，请查看最新配置后再操作。');
+      setError(reason instanceof ApiFailure && reason.code === 'MODEL_SETTINGS_CONFLICT'
+        ? '配置已被修改，本次未保存。你填写的内容仍保留，请查看最新配置后再决定如何保存。'
+        : reason instanceof Error ? reason.message : '保存结果未确认，请查看最新配置后再操作。');
     } finally { pending.current = false; setSaving(false); busy(false); }
   }
+
   let modes: ModelThinkingMode[] = [];
   if (draft) {
-    try { const map = JSON.parse(draft.thinkingLevelMap) as Record<string, unknown>; modes = (draft.thinkingLevels.length ? draft.thinkingLevels : settings?.thinkingLevels !== undefined || map.off === null ? [] : ['off', 'high'] as ModelThinkingMode[]).filter(level => map[level] !== null); } catch { /* The form shows a validation error on save. */ }
+    try {
+      const map = JSON.parse(draft.thinkingLevelMap) as Record<string, unknown>;
+      modes = (draft.thinkingLevels.length ? draft.thinkingLevels : settings?.thinkingLevels !== undefined || map.off === null ? [] : ['off', 'high'] as ModelThinkingMode[]).filter(level => map[level] !== null);
+    } catch { /* The form shows a validation error on save. */ }
   }
+
   return <>
-        {!draft ? <div className="settings-loading">{loading ? <p role="status">正在读取配置…</p> : <><p className="resource-error" role="alert">{error}</p><button type="button" className="text-action" onClick={loadLatest}>重试</button></>}</div> : <form className="model-settings-form" onSubmit={event => { event.preventDefault(); void save(); }}>
-          <fieldset disabled={saving}>
-          {!creating && platforms.length > 0 && <div className="settings-field"><label htmlFor="model-platform">所属平台</label><select id="model-platform" required value={draft.platformId} onChange={event => edit('platformId', event.target.value)}><option value="" disabled>请选择平台</option>{platforms.map(platform => <option key={platform.id} value={platform.id}>{platform.name}{platform.enabled ? '' : '（已停用）'}</option>)}</select></div>}
-          <div className="settings-field-grid"><div className="settings-field"><label htmlFor="model-name">显示名称</label><input id="model-name" value={draft.displayName} onChange={event => edit('displayName', event.target.value)} maxLength={200} placeholder="留空使用模型 ID" /></div>
-            <div className="settings-field"><label htmlFor="model-id">模型 ID</label><input id="model-id" value={draft.model} onChange={event => edit('model', event.target.value)} maxLength={200} required placeholder="输入平台提供的模型 ID" autoComplete="off" spellCheck={false} /></div></div>
-          <div className="settings-field"><label htmlFor="model-thinking">推理模式</label><select id="model-thinking" value={draft.thinkingMode} onChange={event => edit('thinkingMode', event.target.value)}><option value="legacy">使用模型默认行为</option>{modes.map(level => <option key={level} value={level}>{level === 'off' ? '关闭' : level}</option>)}</select><p>可选档位由模型能力决定。未显式选择时保留服务端默认行为。</p></div>
-          <label className="model-check"><input type="checkbox" checked={draft.enabled} onChange={event => edit('enabled', event.target.checked)} />启用模型</label>
-          <label className="model-check"><input type="checkbox" checked={draft.usageConfirmed} onChange={event => edit('usageConfirmed', event.target.checked)} />已确认该凭证可用于本系统的使用方式</label>
-          <div className="settings-field-grid model-capacity-fields">
-            <div className="settings-field"><label htmlFor="model-context">上下文容量（token）</label><input id="model-context" type="number" min={8192} max={2000000} step={1} value={draft.contextWindow} onChange={event => edit('contextWindow', event.target.value)} placeholder="由模型规格解析，未知时填写" aria-describedby="model-context-help" /><p id="model-context-help">输入与输出合计容量。来源：{identityEdited ? '保存时重新解析' : sourceLabel(settings?.contextSource)}。</p></div>
-            <div className="settings-field"><label htmlFor="model-output">最大输出能力（token）</label><input id="model-output" type="number" min={1} max={2000000} step={1} value={draft.maxOutputTokens} onChange={event => edit('maxOutputTokens', event.target.value)} placeholder="填写模型部署支持的上限" aria-describedby="model-output-help" /><p id="model-output-help">来源：{identityEdited ? '保存时重新解析' : sourceLabel(settings?.outputSource)}。不能超过上下文容量。</p></div>
+    {!draft ? <div className="settings-loading">{loading ? <p role="status">正在读取配置…</p> : <><p className="resource-error" role="alert">{error}</p><button type="button" className="text-action" onClick={loadLatest}>重试</button></>}</div> : <form className="model-settings-form" onSubmit={event => { event.preventDefault(); void save(); }}>
+      <fieldset disabled={saving}>
+        {focusHint === 'capacity' && <p className="model-form-callout" role="status">请先补齐上下文容量与最大输出能力，保存后即可启用模型。</p>}
+        {focusHint === 'usage' && <p className="model-form-callout" role="status">请先确认该平台凭证可用于本系统的使用方式，保存后即可启用模型。</p>}
+        {!creating && platforms.length > 0 && <div className="settings-field">
+          <label htmlFor="model-platform">所属平台</label>
+          <select id="model-platform" required value={draft.platformId} onChange={event => edit('platformId', event.target.value)}>
+            <option value="" disabled>请选择平台</option>
+            {platforms.map(platform => <option key={platform.id} value={platform.id}>{platform.name}{platform.enabled ? '' : '（已停用）'}</option>)}
+          </select>
+        </div>}
+        <div className="settings-field-grid">
+          <div className="settings-field">
+            <label htmlFor="model-name">显示名称</label>
+            <input id="model-name" value={draft.displayName} onChange={event => edit('displayName', event.target.value)} maxLength={200} placeholder="留空使用模型 ID" />
           </div>
-          {identityEdited && <p className="resource-help">模型身份已编辑，保存时重新解析规格；未填写的参数不沿用其他模型。仍为原模型时，留空保留已有配置。</p>}
-          {!creating && !identityEdited && !settings?.contextReady && <p className="resource-error" role="status">模型容量或输出能力尚未完整配置，补齐后才能发送消息。已有历史和草稿会保留。</p>}
-          <details className="model-advanced"><summary>模型能力与兼容参数</summary>
-            <div className="settings-field"><label>输入能力</label><div className="model-capability-levels">{(['text', 'image'] as const).map(kind => <label className="model-check" key={kind}><input type="checkbox" checked={draft.input.includes(kind)} onChange={event => edit('input', event.target.checked ? [...draft.input, kind] : draft.input.filter(item => item !== kind))} />{kind === 'text' ? '文本' : '图片'}</label>)}</div></div>
-            <div className="settings-field"><label>已核实的思考档位</label><div className="model-capability-levels">{thinkingLevels.map(level => <label className="model-check" key={level}><input type="checkbox" checked={draft.thinkingLevels.includes(level)} onChange={event => edit('thinkingLevels', event.target.checked ? [...draft.thinkingLevels, level] : draft.thinkingLevels.filter(item => item !== level))} />{level}</label>)}</div><p>始终思考的模型不勾选 off，并在下方映射中明确填写 "off": null。未核实的档位不要添加。</p></div>
-            <div className="settings-field"><label htmlFor="model-default-thinking">默认思考档位</label><select id="model-default-thinking" value={draft.defaultThinkingLevel} onChange={event => edit('defaultThinkingLevel', event.target.value)}><option value="legacy">服务端默认</option>{draft.thinkingLevels.map(level => <option key={level} value={level}>{level}</option>)}</select></div>
-            <div className="settings-field"><label htmlFor="model-thinking-map">思考档位映射（JSON）</label><textarea id="model-thinking-map" rows={4} value={draft.thinkingLevelMap} onChange={event => edit('thinkingLevelMap', event.target.value)} spellCheck={false} /></div>
-            <div className="settings-field"><label htmlFor="model-compat">模型兼容参数覆盖（JSON）</label><textarea id="model-compat" rows={4} value={draft.compat} onChange={event => edit('compat', event.target.value)} spellCheck={false} /><p>按字段覆盖平台默认值；留空对象沿用平台配置。</p></div>
-          </details>
-          <details className="model-advanced"><summary>高级压缩参数</summary><p className="resource-help">通常无需修改。留空使用服务端解析值；同一模型保留已有设置。</p><div className="settings-field-grid">
-            <div className="settings-field"><label htmlFor="model-reserve">压缩预留量（token）</label><input id="model-reserve" type="number" min={1} step={1} max={2000000} value={draft.compactionReserveTokens} onChange={event => edit('compactionReserveTokens', event.target.value)} aria-describedby="model-compaction-help" /></div>
-            <div className="settings-field"><label htmlFor="model-keep">近期原文保留量（token）</label><input id="model-keep" type="number" min={1} step={1} max={2000000} value={draft.compactionKeepRecentTokens} onChange={event => edit('compactionKeepRecentTokens', event.target.value)} aria-describedby="model-compaction-help" /></div>
-          </div><p id="model-compaction-help" className="resource-help">预留量与保留量之和须小于上下文容量。近期消息按内容量保留原文，不按固定轮数。</p></details>
-          </fieldset>
-          {error && <p className="resource-error" role="alert">{error}</p>}
-          {needsReview && <div className="settings-review"><p>你的填写内容不会被替换。查看最新配置后，调整上方内容，再手动保存。</p><button type="button" className="text-action" onClick={loadLatest} disabled={loading || saving}>{loading ? '读取中…' : '查看最新配置'}</button>{latest && (creating ? <div aria-label="最新模型列表"><p role="status">已读取最新模型列表，请检查是否已有刚才添加的模型，再决定是否保存。</p><ul>{latestCatalog?.models.map(model => <li key={model.id}>{model.provider} / {model.model}</li>)}</ul></div> : <dl aria-label="最新模型配置"><dt>服务商</dt><dd>{latest.provider}</dd><dt>模型</dt><dd>{latest.model}</dd><dt>API 地址</dt><dd>{latest.baseUrl}</dd><dt>上下文容量</dt><dd>{latest.contextWindow ?? '未知'}</dd><dt>输出能力</dt><dd>{latest.maxOutputTokens ?? '未知'}</dd><dt>压缩预留量</dt><dd>{latest.compactionReserveTokens ?? '未知'}</dd><dt>近期原文</dt><dd>{latest.compactionKeepRecentTokens ?? '未知'}</dd><dt>推理模式</dt><dd>{!latest.thinkingExplicit ? '沿用旧请求（未指定开关）' : latest.thinkingMode === 'off' ? '关闭' : latest.thinkingMode}</dd><dt>API Key</dt><dd>{latest.configured ? '已配置，不显示密钥' : '未配置'}</dd></dl>)}</div>}
-          <div className="settings-form-footer"><span>{creating ? '凭证、容量与使用方式确认后可供业务席位选择' : settings?.source === 'local' ? '当前使用已保存的配置' : '当前使用部署默认配置'}</span><button type="submit" className="primary-action" disabled={saving || loading || (needsReview && !latest)}>{saving ? '保存中…' : needsReview ? '按最新版本保存' : '保存配置'}</button></div>
-        </form>}
+          <div className="settings-field">
+            <label htmlFor="model-id">模型 ID</label>
+            <input id="model-id" value={draft.model} onChange={event => edit('model', event.target.value)} maxLength={200} required placeholder="输入平台提供的模型 ID" autoComplete="off" spellCheck={false} />
+          </div>
+        </div>
+        {identityEdited && <p className="model-form-callout" role="status">模型标识已变更，已保留上方填写的容量参数，请核对无误后重新确认使用方式。</p>}
+        <div className="settings-field-grid model-capacity-fields">
+          <div className="settings-field">
+            <label htmlFor="model-context">上下文容量（token）</label>
+            <input ref={contextInput} id="model-context" type="number" min={8192} max={2000000} step={1} value={draft.contextWindow} onChange={event => edit('contextWindow', event.target.value)} placeholder="例如 131072" aria-describedby="model-context-help" />
+            <div className="model-preset-chips" role="group" aria-label="上下文容量快捷档位">
+              {contextPresets.map(preset => <button key={preset.value} type="button" className={draft.contextWindow === String(preset.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => edit('contextWindow', String(preset.value))}>{preset.label}</button>)}
+            </div>
+            <p id="model-context-help">输入与输出合计容量。来源：{identityEdited ? '核对后保存' : sourceLabel(settings?.contextSource)}。</p>
+          </div>
+          <div className="settings-field">
+            <label htmlFor="model-output">最大输出能力（token）</label>
+            <input id="model-output" type="number" min={1} max={2000000} step={1} value={draft.maxOutputTokens} onChange={event => edit('maxOutputTokens', event.target.value)} placeholder="例如 8192" aria-describedby="model-output-help" />
+            <div className="model-preset-chips" role="group" aria-label="最大输出快捷档位">
+              {outputPresets.map(preset => <button key={preset.value} type="button" className={draft.maxOutputTokens === String(preset.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => edit('maxOutputTokens', String(preset.value))}>{preset.label}</button>)}
+            </div>
+            <p id="model-output-help">来源：{identityEdited ? '核对后保存' : sourceLabel(settings?.outputSource)}。不能超过上下文容量。</p>
+          </div>
+        </div>
+        {!creating && !identityEdited && !settings?.contextReady && <p className="resource-error" role="status">模型容量或输出能力尚未完整配置，补齐后才能发送消息。已有历史和草稿会保留。</p>}
+        <div className="settings-field">
+          <label htmlFor="model-thinking">推理模式</label>
+          <select id="model-thinking" value={draft.thinkingMode} onChange={event => edit('thinkingMode', event.target.value)}>
+            <option value="legacy">使用模型默认行为</option>
+            {modes.map(level => <option key={level} value={level}>{level === 'off' ? '关闭' : level}</option>)}
+          </select>
+          <p>可选档位由模型能力决定。未显式选择时保留服务端默认行为。</p>
+        </div>
+        <div className="model-check-group">
+          <label className="model-check"><input ref={enabledCheckbox} type="checkbox" checked={draft.enabled} onChange={event => edit('enabled', event.target.checked)} />启用模型</label>
+          <label className="model-check"><input ref={usageCheckbox} type="checkbox" checked={draft.usageConfirmed} onChange={event => edit('usageConfirmed', event.target.checked)} />已确认该凭证可用于本系统的使用方式</label>
+        </div>
+        <details className="model-advanced"><summary>模型能力与兼容参数</summary>
+          <div className="settings-field"><label>输入能力</label><div className="model-capability-levels">{(['text', 'image'] as const).map(kind => <label className="model-check" key={kind}><input type="checkbox" checked={draft.input.includes(kind)} onChange={event => edit('input', event.target.checked ? [...draft.input, kind] : draft.input.filter(item => item !== kind))} />{kind === 'text' ? '文本' : '图片'}</label>)}</div></div>
+          <div className="settings-field"><label>已核实的思考档位</label><div className="model-capability-levels">{thinkingLevels.map(level => <label className="model-check" key={level}><input type="checkbox" checked={draft.thinkingLevels.includes(level)} onChange={event => edit('thinkingLevels', event.target.checked ? [...draft.thinkingLevels, level] : draft.thinkingLevels.filter(item => item !== level))} />{level}</label>)}</div><p>始终思考的模型不勾选 off，并在下方映射中明确填写 "off": null。未核实的档位不要添加。</p></div>
+          <div className="settings-field"><label htmlFor="model-default-thinking">默认思考档位</label><select id="model-default-thinking" value={draft.defaultThinkingLevel} onChange={event => edit('defaultThinkingLevel', event.target.value)}><option value="legacy">服务端默认</option>{draft.thinkingLevels.map(level => <option key={level} value={level}>{level}</option>)}</select></div>
+          <div className="settings-field"><label htmlFor="model-thinking-map">思考档位映射（JSON）</label><textarea id="model-thinking-map" rows={4} value={draft.thinkingLevelMap} onChange={event => edit('thinkingLevelMap', event.target.value)} spellCheck={false} /></div>
+          <div className="settings-field"><label htmlFor="model-compat">模型兼容参数覆盖（JSON）</label><textarea id="model-compat" rows={4} value={draft.compat} onChange={event => edit('compat', event.target.value)} spellCheck={false} /><p>按字段覆盖平台默认值；留空对象沿用平台配置。</p></div>
+        </details>
+        <details className="model-advanced"><summary>高级压缩参数</summary><p className="resource-help">通常无需修改。留空使用服务端解析值；同一模型保留已有设置。</p><div className="settings-field-grid">
+          <div className="settings-field"><label htmlFor="model-reserve">压缩预留量（token）</label><input id="model-reserve" type="number" min={1} step={1} max={2000000} value={draft.compactionReserveTokens} onChange={event => edit('compactionReserveTokens', event.target.value)} aria-describedby="model-compaction-help" /></div>
+          <div className="settings-field"><label htmlFor="model-keep">近期原文保留量（token）</label><input id="model-keep" type="number" min={1} step={1} max={2000000} value={draft.compactionKeepRecentTokens} onChange={event => edit('compactionKeepRecentTokens', event.target.value)} aria-describedby="model-compaction-help" /></div>
+        </div><p id="model-compaction-help" className="resource-help">预留量与保留量之和须小于上下文容量。近期消息按内容量保留原文，不按固定轮数。</p></details>
+      </fieldset>
+      {error && <p className="resource-error" role="alert">{error}</p>}
+      {needsReview && <div className="settings-review"><p>你的填写内容不会被替换。查看最新配置后，调整上方内容，再手动保存。</p><button type="button" className="text-action" onClick={loadLatest} disabled={loading || saving}>{loading ? '读取中…' : '查看最新配置'}</button>{latest && (creating ? <div aria-label="最新模型列表"><p role="status">已读取最新模型列表，请检查是否已有刚才添加的模型，再决定是否保存。</p><ul>{latestCatalog?.models.map(model => <li key={model.id}>{model.provider} / {model.model}</li>)}</ul></div> : <dl aria-label="最新模型配置"><dt>服务商</dt><dd>{latest.provider}</dd><dt>模型</dt><dd>{latest.model}</dd><dt>API 地址</dt><dd>{latest.baseUrl}</dd><dt>上下文容量</dt><dd>{latest.contextWindow ?? '未知'}</dd><dt>输出能力</dt><dd>{latest.maxOutputTokens ?? '未知'}</dd><dt>压缩预留量</dt><dd>{latest.compactionReserveTokens ?? '未知'}</dd><dt>近期原文</dt><dd>{latest.compactionKeepRecentTokens ?? '未知'}</dd><dt>推理模式</dt><dd>{!latest.thinkingExplicit ? '沿用旧请求（未指定开关）' : latest.thinkingMode === 'off' ? '关闭' : latest.thinkingMode}</dd><dt>API Key</dt><dd>{latest.configured ? '已配置，不显示密钥' : '未配置'}</dd></dl>)}</div>}
+      <div className="settings-form-footer">
+        <span className="model-footer-hint">{creating ? '凭证、容量与使用方式确认后可供业务席位选择' : settings?.source === 'local' ? '当前使用已保存的配置' : '当前使用部署默认配置'}</span>
+        <div className="model-pane-actions">
+          {cancel && <button type="button" className="text-action" disabled={saving} onClick={cancel}>取消</button>}
+          <button type="submit" className="primary-action" disabled={saving || loading || (needsReview && !latest)}>{saving ? '保存中…' : needsReview ? '按最新版本保存' : '保存配置'}</button>
+        </div>
+      </div>
+    </form>}
   </>;
 }

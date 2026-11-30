@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "后端开发约定与前置检查索引"}
+{"file": ".trellis/spec/backend/model-thinking.md", "reason": "多平台模型管理、schema 8、CAS/写锁、目录探测安全边界与权限契约"}
+{"file": ".trellis/spec/backend/task-access.md", "reason": "正式登录模式、管理员鉴权与路径守卫契约"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "仅面向桌面浏览器的前端平台约定与检查索引"}
+{"file": ".trellis/spec/frontend/harness-lab.md", "reason": "前端设置界面、能力中心路由、表单未保存拦截与桌面交互规范"}
+{"file": ".trellis/tasks/11-27-model-management-ux/research/model-management-ux-audit.md", "reason": "现状 7 大体验痛点审计、遗留 Bug 锚点与 cc-switch 设计借鉴"}

@@ -198,7 +198,22 @@ export interface ModelPlatformUpdate {
   expectedVersion: string;
 }
 export interface DiscoveredModel { id: string; name?: string }
-export interface PlatformModelImport { expectedVersion: string; modelIds: string[] }
+export interface PlatformModelImport {
+  expectedVersion: string;
+  modelIds: string[];
+  usageConfirmed?: boolean;
+  enabled?: boolean;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+}
+export interface PlatformConnectionTestResult {
+  ok: boolean;
+  latencyMs: number;
+  httpStatus?: number;
+  discoveredCount?: number;
+  category?: 'auth' | 'quota' | 'not_found' | 'unsupported' | 'network' | 'upstream';
+  message: string;
+}
 export interface ModelSettings extends ModelParameters, ModelCapabilities {
   thinkingMode?: ModelThinkingMode;
   thinkingSupported?: boolean;

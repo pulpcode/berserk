@@ -146,6 +146,7 @@ test('catalog managers maintain all work tasks while every seat owns its persona
     await createTask(page, 'C 的个人资料', 'private');
     await logout(page);
     await login(page, 'a');
+    await expect(page.getByRole('button', { name: '模型管理', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '设置', exact: true }).click();
     await expect(page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: '模型管理', exact: true })).toHaveCount(0);
     await expect(page.locator('.model-settings-form')).toHaveCount(0);
@@ -186,6 +187,12 @@ test('catalog managers maintain all work tasks while every seat owns its persona
     expect(memberModelRequests).toBe(0);
     await member.keyboard.press('Escape');
     await expect(member.getByRole('button', { name: '设置', exact: true })).toBeFocused();
+    await expect(member.getByRole('button', { name: '模型管理', exact: true })).toHaveCount(0);
+    await member.goto('/models');
+    await expect(member.getByRole('heading', { name: '无权访问模型管理', exact: true })).toBeVisible();
+    await member.getByRole('button', { name: '返回首页', exact: true }).click();
+    await expect(member).toHaveURL(/\/work$/);
+    expect(memberModelRequests).toBe(0);
     await expect(member.getByRole('button', { name: '新建项目', exact: true })).toHaveCount(0);
     await expect(member.getByRole('button', { name: '新建任务空间', exact: true })).toHaveCount(0);
     await expect(member.getByRole('button', { name: '新建个人空间', exact: true })).toBeVisible();

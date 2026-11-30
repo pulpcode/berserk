@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Cpu, ListChecks, LogOut, UserRound, SlidersHorizontal } from 'lucide-react';
+import { ListChecks, LogOut, UserRound, SlidersHorizontal } from 'lucide-react';
 import { isBusinessIdentity, type AccountIdentity } from '../contracts/access';
-import { ModelCatalogSettings } from './ModelCatalogSettings';
 import { Panel } from './Resources';
 import { ExpertDefaultPreferences } from './ExpertDefaults';
 import { ModelDefaultPreferences } from './ModelDefaultPreferences';
@@ -27,7 +26,7 @@ function BackgroundQueueSettings() {
     setBusy(true);
     setError('');
     try {
-      setSaved(await api<BackgroundQueueStatus>(queuePath, {enabled: !status.enabled, revision: status.revision}, 'PUT'));
+      setSaved(await api<BackgroundQueueStatus>(queuePath, { enabled: !status.enabled, revision: status.revision }, 'PUT'));
     } catch (reason) { setError(informationError(reason)); }
     finally { queue.refresh(); setBusy(false); }
   }
@@ -45,24 +44,22 @@ function BackgroundQueueSettings() {
   </section>;
 }
 
-export function SettingsPanel({ identity, logout, logoutError, close, saved, suggestions, workActivity, models, modelPreference }: {
+export function SettingsPanel({ identity, logout, logoutError, close, suggestions, workActivity, models, modelPreference }: {
   workActivity?: { enabled: boolean; change: (enabled: boolean) => void };
   suggestions?: { enabled: boolean; change: (enabled: boolean) => void };
   models?: ModelChoices; modelPreference?: ModelPreferenceControl;
-  identity?: AccountIdentity; logout?: () => void; logoutError?: string; close: () => void; saved: () => Promise<void>;
+  identity?: AccountIdentity; logout?: () => void; logoutError?: string; close: () => void;
 }) {
   const administrator = identity?.role === 'administrator';
-  const modelAllowed = !identity || administrator;
-  const [section, setSection] = useState<'model' | 'account' | 'preferences' | 'background'>(identity ? 'account' : 'model');
+  const [section, setSection] = useState<'account' | 'preferences' | 'background'>(identity ? 'account' : 'preferences');
+  const hasPreferences = Boolean(modelPreference || suggestions || workActivity || (identity?.canCollaborate !== false && identity));
   return <Panel title="设置" className="settings-panel" close={close}>
     <div className="settings-layout">
       <nav className="settings-nav" aria-label="设置分类">
         {identity && <button type="button" aria-current={section === 'account' ? 'page' : undefined} onClick={() => setSection('account')}><UserRound size={17} aria-hidden="true" />账户</button>}
-        {(modelPreference || suggestions || workActivity || identity?.canCollaborate !== false && identity) && <button type="button" aria-current={section === 'preferences' ? 'page' : undefined} onClick={() => setSection('preferences')}><SlidersHorizontal size={17} aria-hidden="true" />个人偏好</button>}
-        {modelAllowed && <button type="button" aria-current={section === 'model' ? 'page' : undefined} onClick={() => setSection('model')}><Cpu size={17} aria-hidden="true" />模型管理</button>}
+        {hasPreferences && <button type="button" aria-current={section === 'preferences' ? 'page' : undefined} onClick={() => setSection('preferences')}><SlidersHorizontal size={17} aria-hidden="true" />个人偏好</button>}
         {administrator && <button type="button" aria-current={section === 'background' ? 'page' : undefined} onClick={() => setSection('background')}><ListChecks size={17} aria-hidden="true" />后台作业</button>}
       </nav>
-      {modelAllowed && <div className="settings-model-section" hidden={section !== 'model'}><ModelCatalogSettings saved={saved} /></div>}
       {administrator && section === 'background' && <BackgroundQueueSettings />}
       {section === 'preferences' && <section className="settings-content">
         {modelPreference && <ModelDefaultPreferences models={models} control={modelPreference} />}

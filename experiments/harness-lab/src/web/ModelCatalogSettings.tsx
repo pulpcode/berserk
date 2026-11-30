@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronRight, Plus } from 'lucide-react';
-import type { ModelCatalog, ModelPlatform, ModelProfile } from '../contracts/index';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, CheckCircle2, CircleAlert, Cpu, Download, Pencil, Plus, Star, Trash2, X } from 'lucide-react';
+import type { ModelCatalog, ModelPlatform, ModelProfile, PlatformConnectionTestResult } from '../contracts/index';
+import { builtinModel } from '../contracts/model-presets';
 import { ApiFailure, useApi } from './api';
 import { ModelSettings } from './ModelSettings';
+import { ModelSubpage } from './ModelSubpage';
 import { PlatformModelDiscovery } from './PlatformModelDiscovery';
 import { PlatformSettings } from './PlatformSettings';
 import './model-settings.css';
 
-type Editor = { kind: 'connection' } | { kind: 'model'; id: string } | null;
+type SubviewState =
+  | { kind: 'add-platform' }
+  | { kind: 'edit-platform'; platformId: string }
+  | { kind: 'add-model'; platformId: string }
+  | { kind: 'edit-model'; platformId: string; modelId: string; focusHint?: 'capacity' | 'usage' | 'enable' }
+  | { kind: 'import-models'; platformId: string; source: 'preset' | 'directory' }
+  | null;
 
 function modelStatus(model: ModelProfile, platform: ModelPlatform) {
   if (model.available) return '可供席位选择';
@@ -19,248 +27,589 @@ function modelStatus(model: ModelProfile, platform: ModelPlatform) {
   return '暂不可用';
 }
 
-export function ModelCatalogSettings({ saved }: { saved: () => Promise<void> }) {
+function formatTokenCount(value: number | null) {
+  if (value === null) return '';
+  if (value >= 1_000_000 && value % 1_000_000 === 0) return `${value / 1_000_000}M`;
+  if (value >= 1024 && value % 1024 === 0) return `${value / 1024}K`;
+  if (value >= 1000 && value % 1000 === 0) return `${value / 1000}K`;
+  return String(value);
+}
+
+function formatCapacity(model: ModelProfile) {
+  const ctx = formatTokenCount(model.contextWindow);
+  const out = formatTokenCount(model.maxOutputTokens);
+  if (ctx && out) return `${ctx} / ${out}`;
+  if (ctx) return `${ctx} / 输出未填`;
+  if (out) return `容量未填 / ${out}`;
+  return '容量未填';
+}
+
+export function ModelCatalogSettings({ saved, domId = id => id }: { saved: () => Promise<void>; domId?: (id: string) => string }) {
   const { api } = useApi();
   const [catalog, setCatalog] = useState<ModelCatalog>();
-  const [platformId, setPlatformId] = useState<string>();
-  const [editor, setEditor] = useState<Editor>(null);
+  const [selectedPlatformId, setSelectedPlatformId] = useState<string>();
+  const [subview, setSubview] = useState<SubviewState>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [testingPlatformId, setTestingPlatformId] = useState('');
+  const [testResults, setTestResults] = useState<Record<string, PlatformConnectionTestResult>>({});
   const [loadError, setLoadError] = useState('');
-  const [deleteError, setDeleteError] = useState('');
-  const [defaultError, setDefaultError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState<{ text: string; action?: { label: string; subview: NonNullable<SubviewState> } }>();
   const [reload, setReload] = useState(0);
+  const pageRef = useRef<HTMLElement>(null);
+  const savedScrollTop = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  const editorHeading = useRef<HTMLHeadingElement>(null);
-  const nextFocus = useRef<'view' | 'editor' | null>(null);
 
   useEffect(() => {
     let current = true;
     api<ModelCatalog>('/api/settings/models').then(result => {
-      if (current) { setCatalog(result); setLoadError(''); }
+      if (!current) return;
+      setCatalog(result);
+      setLoadError('');
     }).catch((reason: unknown) => {
       if (current) setLoadError(reason instanceof Error ? reason.message : '平台列表读取失败。');
     });
     return () => { current = false; };
   }, [api, reload]);
 
-  useEffect(() => {
-    if (!nextFocus.current) return;
-    (nextFocus.current === 'view' ? heading : editorHeading).current?.focus();
-    nextFocus.current = null;
-  }, [platformId, editor]);
+  const platforms = useMemo(() => catalog?.platforms ?? [], [catalog]);
+  const defaultModel = useMemo(
+    () => catalog?.models.find(model => model.id === catalog.defaultModelId),
+    [catalog],
+  );
+  const defaultPlatform = useMemo(
+    () => platforms.find(item => item.id === defaultModel?.platformId),
+    [platforms, defaultModel],
+  );
+  const activePlatformId = useMemo(() => {
+    if (selectedPlatformId && platforms.some(item => item.id === selectedPlatformId)) return selectedPlatformId;
+    if (defaultModel?.platformId && platforms.some(item => item.id === defaultModel.platformId)) return defaultModel.platformId;
+    return platforms[0]?.id;
+  }, [selectedPlatformId, platforms, defaultModel]);
+  const platform = platforms.find(item => item.id === activePlatformId);
+  const platformModels = useMemo(
+    () => catalog?.models.filter(model => model.platformId === activePlatformId) ?? [],
+    [catalog, activePlatformId],
+  );
+  const availableModels = useMemo(
+    () => catalog?.models.filter(model => model.available) ?? [],
+    [catalog],
+  );
+  const includesDefault = platformModels.some(model => model.id === catalog?.defaultModelId);
 
-  function navigate(target?: string, nextEditor: Editor = null) {
-    if (busy) return;
-    if (dirty && !window.confirm('当前有未保存的配置，离开将放弃这些修改。是否继续？')) return;
-    nextFocus.current = nextEditor ? 'editor' : 'view';
+  function confirmDiscard() {
+    return !dirty || window.confirm('当前有未保存的配置，离开将放弃这些修改。是否继续？');
+  }
+  function closeSubview() {
+    if (busy || !confirmDiscard()) return;
     setDirty(false);
-    setNotice('');
-    setDeleteError('');
-    setDefaultError('');
-    setPlatformId(target);
-    setEditor(nextEditor);
+    setSubview(null);
+    requestAnimationFrame(() => {
+      if (pageRef.current) pageRef.current.scrollTop = savedScrollTop.current;
+      heading.current?.focus();
+    });
+  }
+  function openSubview(next: NonNullable<SubviewState>) {
+    if (busy || !confirmDiscard()) return;
+    if (!subview && pageRef.current) savedScrollTop.current = pageRef.current.scrollTop;
+    setDirty(false);
+    setActionError('');
+    setNotice(undefined);
+    setSubview(next);
+  }
+  function selectPlatform(id: string) {
+    if (busy || id === activePlatformId || !confirmDiscard()) return;
+    setDirty(false);
+    setSubview(null);
+    setActionError('');
+    setNotice(undefined);
+    setSelectedPlatformId(id);
   }
   function edited(value: boolean) {
     setDirty(value);
-    if (value) setNotice('');
+    if (value) setNotice(undefined);
   }
 
   async function refresh() {
-    setCatalog(await api<ModelCatalog>('/api/settings/models'));
+    const latest = await api<ModelCatalog>('/api/settings/models');
+    setCatalog(latest);
+    return latest;
   }
-  async function refreshAfterSave(message: string) {
+  async function syncFrontends(text: string, action?: { label: string; subview: NonNullable<SubviewState> }) {
     const results = await Promise.allSettled([refresh(), saved()]);
-    setNotice(results.some(result => result.status === 'rejected') ? '配置已保存。重新打开设置可刷新列表。' : message);
+    setNotice({
+      text: results.some(result => result.status === 'rejected') ? `${text}（列表刷新未完全同步，可稍后重试。）` : text,
+      ...(action ? { action } : {}),
+    });
   }
-  async function savedPlatform(result: ModelPlatform) {
+
+  async function savedPlatform(result: ModelPlatform, created: boolean) {
     setCatalog(previous => previous && {
-      ...previous, version: result.version,
+      ...previous,
+      version: result.version,
       platforms: previous.platforms?.some(item => item.id === result.id)
         ? previous.platforms.map(item => item.id === result.id ? result : item)
         : [...(previous.platforms ?? []), result],
     });
-    nextFocus.current = 'view';
-    setPlatformId(result.id);
-    setEditor(null);
-    await refreshAfterSave('连接已保存，下次请求使用新配置。');
+    setTestResults(previous => {
+      if (!previous[result.id]) return previous;
+      const next = { ...previous };
+      delete next[result.id];
+      return next;
+    });
+    setSelectedPlatformId(result.id);
+    setDirty(false);
+    setSubview(null);
+    const hasPreset = Boolean(builtinModel(result));
+    const canDiscover = Boolean(result.configured && result.modelsPath);
+    const followUp = created && (canDiscover || hasPreset)
+      ? {
+        label: canDiscover ? '立即获取模型' : '选择内置模型',
+        subview: { kind: 'import-models' as const, platformId: result.id, source: canDiscover ? 'directory' as const : 'preset' as const },
+      }
+      : undefined;
+    await syncFrontends(created ? `平台「${result.name}」已添加。` : '平台连接配置已保存。', followUp);
   }
+
   async function savedProfile(profile: ModelProfile) {
     setCatalog(previous => previous && {
-      ...previous, version: profile.version,
+      ...previous,
+      version: profile.version,
       models: previous.models.some(item => item.id === profile.id)
         ? previous.models.map(item => item.id === profile.id ? profile : item)
         : [...previous.models, profile],
     });
-    const moved = profile.platformId && profile.platformId !== platformId;
-    if (editor?.kind === 'model' && (editor.id === 'new' || moved)) {
-      nextFocus.current = 'view';
-      setEditor(null);
-      if (moved) setPlatformId(profile.platformId);
-    }
-    await refreshAfterSave('已保存，下次发送消息时使用新配置。');
-  }
-  function imported(result: ModelCatalog) {
-    setCatalog(result);
-    setNotice('模型已添加，请在下方核对配置后启用。');
-    heading.current?.focus();
-    void saved().catch(() => setNotice('模型已添加。重新打开设置可刷新对话模型列表。'));
+    if (profile.platformId) setSelectedPlatformId(profile.platformId);
+    setDirty(false);
+    setSubview(null);
+    await syncFrontends('模型配置已保存，下次发送消息时生效。');
   }
 
-  const platforms = catalog?.platforms ?? [];
-  const platform = platforms.find(item => item.id === platformId);
-  const models = catalog?.models.filter(item => item.platformId === platformId) ?? [];
-  const includesDefault = models.some(model => model.id === catalog?.defaultModelId);
-  async function setSystemDefault(model: ModelProfile) {
-    if (!catalog || busy || editor || !model.available || model.id === catalog.defaultModelId) return;
+  function imported(result: ModelCatalog, enabled: boolean) {
+    setCatalog(result);
+    setDirty(false);
+    setSubview(null);
+    setNotice({ text: enabled ? '所选模型已添加并启用。' : '所选模型已添加，请在下方核对容量和用途后启用。' });
+    void saved().catch(() => setNotice({ text: '所选模型已添加，重新进入对话可刷新模型列表。' }));
+  }
+
+  async function setSystemDefault(modelId: string) {
+    if (!catalog || busy || !modelId || modelId === catalog.defaultModelId) return;
     setBusy(true);
-    setDefaultError('');
-    setNotice('');
+    setActionError('');
+    setNotice(undefined);
     try {
-      setCatalog(await api<ModelCatalog>('/api/settings/default-model', { expectedVersion: catalog.version, modelId: model.id }, 'PUT'));
-      heading.current?.focus();
+      setCatalog(await api<ModelCatalog>('/api/settings/default-model', { expectedVersion: catalog.version, modelId }, 'PUT'));
       try {
         await saved();
-        setNotice('系统默认模型已更新。');
+        setNotice({ text: '系统默认模型已更新。' });
       } catch {
-        setNotice('系统默认模型已更新。对话模型列表暂未刷新。');
+        setNotice({ text: '系统默认模型已更新，对话模型列表暂未刷新。' });
       }
     } catch (error) {
-      setDefaultError(error instanceof Error ? error.message : '系统默认模型更新结果未确认，请重新打开设置核对。');
+      setActionError(error instanceof Error ? error.message : '系统默认模型更新结果未确认，请刷新核对。');
       if (!(error instanceof ApiFailure) || error.code === 'MODEL_SETTINGS_CONFLICT' || error.code === 'MODEL_SETTINGS_SAVE_FAILED') {
         await Promise.allSettled([refresh(), saved()]);
       }
     } finally { setBusy(false); }
   }
-  function finishDeletion(result: ModelCatalog) {
-    setCatalog(result);
-    nextFocus.current = 'view';
-    setPlatformId(undefined);
-    setEditor(null);
-    setDirty(false);
-    setDeleteError('');
-    setNotice('平台配置已删除。');
-    void saved().catch(() => setNotice('平台配置已删除。重新打开设置可刷新对话模型列表。'));
-  }
-  async function deletePlatform() {
-    if (!platform || !catalog || busy || includesDefault) return;
-    const related = models.length ? `及其下的 ${models.length} 个模型` : '';
-    const history = models.length ? ' 已有对话会保留，使用这些模型的对话需要改选。' : '';
-    const changes = dirty ? ' 当前未保存的编辑也会丢弃。' : '';
-    if (!window.confirm(`删除「${platform.name}」的配置${related}？已保存的 API Key 也会删除。${history}${changes}`)) return;
+
+  async function togglePlatformEnabled(target: ModelPlatform) {
+    if (!catalog || busy) return;
     setBusy(true);
-    setDeleteError('');
-    setNotice('');
+    setActionError('');
+    setNotice(undefined);
     try {
-      const result = await api<ModelCatalog>('/api/settings/platforms/' + encodeURIComponent(platform.id), { expectedVersion: catalog.version }, 'DELETE');
-      finishDeletion(result);
-    } catch (reason) {
-      setDeleteError(reason instanceof Error ? reason.message : '删除结果未确认，请核对平台列表。');
-      if (!(reason instanceof ApiFailure) || ['MODEL_SETTINGS_CONFLICT', 'MODEL_SETTINGS_SAVE_FAILED', 'MODEL_PLATFORM_NOT_FOUND', 'DEFAULT_MODEL_PLATFORM'].includes(reason.code)) {
-        try {
-          const latest = await api<ModelCatalog>('/api/settings/models');
-          if (latest.platforms?.some(item => item.id === platform.id)) setCatalog(latest);
-          else finishDeletion(latest);
-        } catch { setDeleteError('暂时无法确认删除结果，请重新打开设置核对平台列表。'); }
+      const result = await api<ModelPlatform>(`/api/settings/platforms/${encodeURIComponent(target.id)}`, {
+        name: target.name,
+        provider: target.provider,
+        baseUrl: target.baseUrl,
+        api: target.api,
+        modelsPath: target.modelsPath ?? '',
+        compat: target.compat ?? {},
+        enabled: !target.enabled,
+        expectedVersion: catalog.version,
+      }, 'PUT');
+      setCatalog(previous => previous && {
+        ...previous,
+        version: result.version,
+        platforms: previous.platforms?.map(item => item.id === result.id ? result : item),
+      });
+      await syncFrontends(result.enabled ? `平台「${result.name}」已启用。` : `平台「${result.name}」已停用。`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : '平台状态更新未确认，请刷新核对。');
+      if (!(error instanceof ApiFailure) || error.code === 'MODEL_SETTINGS_CONFLICT' || error.code === 'MODEL_SETTINGS_SAVE_FAILED') {
+        await Promise.allSettled([refresh(), saved()]);
       }
     } finally { setBusy(false); }
   }
-  const creating = platformId === 'new';
-  const title = creating ? '添加平台' : platform?.name ?? '模型管理';
-  const connectionEditor = catalog && (creating || editor?.kind === 'connection') && <PlatformSettings
-    key={platformId} platform={platform} catalogVersion={catalog.version} saved={savedPlatform} edited={edited} busy={setBusy}
-    cancel={() => navigate(platform?.id)} />;
 
-  return <section className="settings-content model-management" aria-labelledby="model-management-title">
-    {platformId && <button type="button" className="text-action model-pane-back" disabled={busy} onClick={() => navigate()}>
-      <ArrowLeft size={15} aria-hidden="true" />平台列表
-    </button>}
-    <div className="model-pane-heading model-management-heading">
-      <div className="model-pane-title">
-        <h3 ref={heading} tabIndex={-1} id="model-management-title">{title}</h3>
-        {platform && <span className={platform.enabled ? 'model-status model-status-ready' : 'model-status'}>{platform.enabled ? '平台已启用' : '平台已停用'}</span>}
-      </div>
-      {!platformId && catalog && <button type="button" className="primary-action" onClick={() => navigate('new')}>
-        <Plus size={16} aria-hidden="true" />添加平台
-      </button>}
-    </div>
-    {notice && <p className="settings-success model-pane-notice" role="status">{notice}</p>}
-    {deleteError && <p className="resource-error" role="alert">{deleteError}</p>}
-    {defaultError && <p className="resource-error" role="alert">{defaultError}</p>}
-    {!catalog ? loadError ? <div className="model-pane-heading">
-      <p className="resource-error" role="alert">{loadError}</p>
-      <button type="button" className="text-action" onClick={() => { setLoadError(''); setReload(value => value + 1); }}>重试</button>
-    </div> : <p role="status">正在读取平台列表…</p>
-      : !platformId ? <>
-        <h4 className="model-platform-list-title">平台列表</h4>
-        {platforms.length ? <ul className="model-platform-list" aria-label="平台列表">
-          {platforms.map(item => {
-            const related = catalog.models.filter(model => model.platformId === item.id);
-            const defaultModel = related.find(model => model.id === catalog.defaultModelId);
-            return <li key={item.id}><button type="button" className="model-platform-row" onClick={() => navigate(item.id)}>
-              <span className="model-platform-row-label"><strong>{item.name}</strong><span className="model-detail-muted">
-                {related.length} 个模型{defaultModel ? ' · 含系统默认' : ''}
-              </span></span>
-              <span className={item.enabled ? 'model-status model-status-ready' : 'model-status'}>{item.enabled ? item.configured ? '已启用' : '缺 API Key' : '已停用'}</span>
-              <ChevronRight size={16} aria-hidden="true" />
-            </button></li>;
-          })}
-        </ul> : <p className="resource-help">添加平台后即可配置模型。</p>}
-      </> : creating ? connectionEditor : platform ? <>
-        <section className="model-platform-connection" aria-labelledby="platform-connection-title">
-          <div className="model-pane-heading">
-            <h4 ref={editor?.kind === 'connection' ? editorHeading : undefined} tabIndex={-1} id="platform-connection-title">连接配置</h4>
-            {editor?.kind !== 'connection' && <div className="model-pane-actions">
-              <button type="button" className="text-action" disabled={busy} onClick={() => navigate(platform.id, { kind: 'connection' })}>编辑连接</button>
-              <button type="button" className="text-action danger-action" disabled={busy || includesDefault} aria-describedby={includesDefault ? 'model-platform-delete-help' : undefined}
-                onClick={() => void deletePlatform()}>删除平台</button>
-            </div>}
+  async function toggleModelEnabled(model: ModelProfile, owner: ModelPlatform) {
+    if (!catalog || busy) return;
+    const enabling = model.enabled === false;
+    if (enabling) {
+      if (!model.contextReady) {
+        openSubview({ kind: 'edit-model', platformId: owner.id, modelId: model.id, focusHint: 'capacity' });
+        return;
+      }
+      if (!model.usageConfirmed) {
+        openSubview({ kind: 'edit-model', platformId: owner.id, modelId: model.id, focusHint: 'usage' });
+        return;
+      }
+    }
+    setBusy(true);
+    setActionError('');
+    setNotice(undefined);
+    try {
+      const result = await api<ModelProfile>(`/api/settings/models/${encodeURIComponent(model.id)}`, {
+        platformId: model.platformId ?? owner.id,
+        model: model.model,
+        enabled: enabling,
+        expectedVersion: catalog.version,
+      }, 'PUT');
+      setCatalog(previous => previous && {
+        ...previous,
+        version: result.version,
+        models: previous.models.map(item => item.id === result.id ? result : item),
+      });
+      await syncFrontends(enabling ? `模型「${result.displayName || result.model}」已启用。` : `模型「${result.displayName || result.model}」已停用。`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : '模型状态更新未确认，请刷新核对。');
+      if (!(error instanceof ApiFailure) || error.code === 'MODEL_SETTINGS_CONFLICT' || error.code === 'MODEL_SETTINGS_SAVE_FAILED') {
+        await Promise.allSettled([refresh(), saved()]);
+      }
+    } finally { setBusy(false); }
+  }
+
+  async function deleteModel(model: ModelProfile) {
+    if (!catalog || busy || model.id === catalog.defaultModelId) return;
+    if (!window.confirm(`删除模型「${model.displayName || model.model}」？已有对话历史会保留，但继续发送前需要改选其他可用模型。`)) return;
+    setBusy(true);
+    setActionError('');
+    setNotice(undefined);
+    try {
+      const result = await api<ModelCatalog>('/api/settings/models/' + encodeURIComponent(model.id), { expectedVersion: catalog.version }, 'DELETE');
+      setCatalog(result);
+      if (subview?.kind === 'edit-model' && subview.modelId === model.id) setSubview(null);
+      setNotice({ text: `模型「${model.displayName || model.model}」已删除。` });
+      void saved().catch(() => setNotice({ text: '模型已删除，重新进入对话可刷新模型列表。' }));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : '删除结果未确认，请核对模型列表。');
+      if (!(error instanceof ApiFailure) || ['MODEL_SETTINGS_CONFLICT', 'MODEL_SETTINGS_SAVE_FAILED', 'MODEL_NOT_FOUND', 'DEFAULT_MODEL_DELETE_FORBIDDEN'].includes(error.code)) {
+        await Promise.allSettled([refresh(), saved()]);
+      }
+    } finally { setBusy(false); }
+  }
+
+  async function deletePlatform(target: ModelPlatform) {
+    if (!catalog || busy || includesDefault) return;
+    const related = platformModels.length ? `及其下的 ${platformModels.length} 个模型` : '';
+    const history = platformModels.length ? ' 已有对话会保留，使用这些模型的对话需要改选。' : '';
+    if (!window.confirm(`删除「${target.name}」的配置${related}？已保存的 API Key 也会删除。${history}`)) return;
+    setBusy(true);
+    setActionError('');
+    setNotice(undefined);
+    try {
+      const result = await api<ModelCatalog>('/api/settings/platforms/' + encodeURIComponent(target.id), { expectedVersion: catalog.version }, 'DELETE');
+      setCatalog(result);
+      setSubview(null);
+      setDirty(false);
+      setSelectedPlatformId(undefined);
+      setNotice({ text: '平台配置已删除。' });
+      void saved().catch(() => setNotice({ text: '平台配置已删除，重新进入对话可刷新模型列表。' }));
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : '删除结果未确认，请核对平台列表。');
+      if (!(reason instanceof ApiFailure) || ['MODEL_SETTINGS_CONFLICT', 'MODEL_SETTINGS_SAVE_FAILED', 'MODEL_PLATFORM_NOT_FOUND', 'DEFAULT_MODEL_PLATFORM'].includes(reason.code)) {
+        await Promise.allSettled([refresh(), saved()]);
+      }
+    } finally { setBusy(false); }
+  }
+
+  async function testConnection(target: ModelPlatform) {
+    if (busy || testingPlatformId) return;
+    setTestingPlatformId(target.id);
+    setActionError('');
+    try {
+      const result = await api<PlatformConnectionTestResult>(`/api/settings/platforms/${encodeURIComponent(target.id)}/test`, {});
+      setTestResults(previous => ({ ...previous, [target.id]: result }));
+    } catch (error) {
+      setTestResults(previous => ({
+        ...previous,
+        [target.id]: {
+          ok: false,
+          latencyMs: 0,
+          category: 'network',
+          message: error instanceof Error ? error.message : '连接测试未能完成，请重试。',
+        },
+      }));
+    } finally {
+      setTestingPlatformId('');
+    }
+  }
+
+  const subviewPlatform = subview && 'platformId' in subview ? platforms.find(item => item.id === subview.platformId) : undefined;
+  const subviewPlatformModels = useMemo(
+    () => (subviewPlatform && catalog ? catalog.models.filter(model => model.platformId === subviewPlatform.id) : []),
+    [catalog, subviewPlatform],
+  );
+  const currentTest = platform ? testResults[platform.id] : undefined;
+  const platformPreset = platform ? builtinModel(platform) : undefined;
+
+  function switchEditedModel(nextModelId: string) {
+    if (!subview || subview.kind !== 'edit-model' || nextModelId === subview.modelId) return;
+    if (busy || !confirmDiscard()) return;
+    setDirty(false);
+    setActionError('');
+    setNotice(undefined);
+    setSubview({ kind: 'edit-model', platformId: subview.platformId, modelId: nextModelId });
+  }
+
+  return <section ref={pageRef} id={domId('model-management')} tabIndex={-1} className="model-management-page" aria-labelledby={subview ? undefined : 'model-management-title'} aria-label={subview ? '模型管理' : undefined}>
+    {subview && catalog ? <ModelSubpage
+      title={subview.kind === 'add-platform' ? '添加平台'
+        : subview.kind === 'edit-platform' ? `编辑连接 · ${subviewPlatform?.name ?? ''}`
+        : subview.kind === 'add-model' ? `手动添加模型 · ${subviewPlatform?.name ?? ''}`
+        : subview.kind === 'edit-model' ? '编辑模型'
+        : `导入模型 · ${subviewPlatform?.name ?? ''}`}
+      subtitle={subview.kind === 'add-platform' ? '选择预设或自定义兼容接口，保存后即可添加模型。'
+        : subview.kind === 'import-models' ? '从平台目录或内置候选批量添加，支持一步确认用途与容量。'
+        : subview.kind === 'edit-model' && subviewPlatform ? `所属平台：${subviewPlatform.name}`
+        : undefined}
+      backLabel={subviewPlatform ? `返回 · ${subviewPlatform.name}` : '返回模型管理'}
+      headerExtra={subview.kind === 'edit-model' && subviewPlatformModels.length > 1 ? <label className="model-subpage-switcher">
+        <span>切换模型</span>
+        <select aria-label="切换编辑模型" value={subview.modelId} disabled={busy} onChange={event => switchEditedModel(event.target.value)}>
+          {subviewPlatformModels.map(item => <option key={item.id} value={item.id}>
+            {item.displayName || item.model}{item.id === catalog.defaultModelId ? '（系统默认）' : ''}
+          </option>)}
+        </select>
+      </label> : undefined}
+      disabled={busy}
+      back={closeSubview}
+    >
+      {subview.kind === 'add-platform' && <PlatformSettings key="new" catalogVersion={catalog.version} saved={savedPlatform} edited={edited} busy={setBusy} cancel={closeSubview} />}
+      {subview.kind === 'edit-platform' && subviewPlatform && <PlatformSettings key={subviewPlatform.id} platform={subviewPlatform} catalogVersion={catalog.version} saved={savedPlatform} edited={edited} busy={setBusy} cancel={closeSubview} />}
+      {subview.kind === 'add-model' && subviewPlatform && <ModelSettings key={`new:${subviewPlatform.id}`} profileId="new" creating platforms={platforms} initialPlatformId={subviewPlatform.id} saved={savedProfile} edited={edited} busy={setBusy} cancel={closeSubview} />}
+      {subview.kind === 'edit-model' && subviewPlatform && <ModelSettings key={subview.modelId} profileId={subview.modelId} creating={false} platforms={platforms} initialPlatformId={subviewPlatform.id} focusHint={subview.focusHint} saved={savedProfile} edited={edited} busy={setBusy} cancel={closeSubview} />}
+      {subview.kind === 'import-models' && subviewPlatform && <PlatformModelDiscovery key={`${subviewPlatform.id}:${subview.source}`} platform={subviewPlatform} version={catalog.version}
+        existing={new Set(catalog.models.filter(item => item.platformId === subviewPlatform.id).map(item => item.model))}
+        initialSource={subview.source} imported={imported} busy={setBusy} blocked={busy}
+        manual={() => { setDirty(false); setSubview({ kind: 'add-model', platformId: subviewPlatform.id }); }}
+        refresh={async () => { await refresh(); }}
+        cancel={closeSubview} />}
+    </ModelSubpage> : <div className="model-management-inner">
+      <header className="model-page-header">
+        <div className="model-page-title">
+          <h1 ref={heading} tabIndex={-1} id="model-management-title">模型管理</h1>
+          {catalog && <p className="model-page-summary">
+            {platforms.length} 个平台 · {availableModels.length} 个可供业务席位使用的模型
+          </p>}
+        </div>
+        {catalog && <button type="button" className="primary-action" disabled={busy} onClick={() => openSubview({ kind: 'add-platform' })}>
+          <Plus size={16} aria-hidden="true" />添加平台
+        </button>}
+      </header>
+
+      {catalog && <section className="model-overview-bar" aria-label="系统默认模型总览">
+        <div className="model-overview-info">
+          <span className="model-overview-eyebrow"><Star size={14} aria-hidden="true" />当前系统默认模型</span>
+          <div className="model-overview-value">
+            <strong>{defaultModel ? `${defaultPlatform?.name ?? defaultModel.platformName ?? defaultModel.provider} · ${defaultModel.displayName || defaultModel.model}` : '未配置'}</strong>
+            {defaultModel && <span className={defaultModel.available ? 'model-status model-status-ready' : 'model-status'}>
+              {defaultModel.available ? '可供席位选择' : defaultPlatform ? modelStatus(defaultModel, defaultPlatform) : '暂不可用'}
+            </span>}
           </div>
-          {connectionEditor || <>
-            {includesDefault && <p id="model-platform-delete-help" className="resource-help">此平台包含系统默认模型，将其他平台的模型设为系统默认后可删除。</p>}
-            <dl className="model-connection-facts">
-              <div><dt>API 地址</dt><dd><code>{platform.baseUrl}</code></dd></div>
-              <div><dt>API Key</dt><dd>{platform.configured ? '已保存' : '未配置'}</dd></div>
-            </dl>
-            <details className="model-connection-details"><summary>协议与高级设置</summary>
-              <dl className="model-connection-facts">
-                <div><dt>API 协议</dt><dd>{platform.api === 'anthropic-messages' ? 'Anthropic Messages' : 'OpenAI Chat Completions'}</dd></div>
-                {platform.modelsPath && <div><dt>模型目录路径</dt><dd><code>{platform.modelsPath}</code></dd></div>}
-              </dl>
-            </details>
-          </>}
-        </section>
-        <section className="model-platform-models" aria-label="平台模型">
-          <PlatformModelDiscovery key={platform.id} platform={platform} version={catalog.version} existing={new Set(models.map(item => item.model))}
-            imported={imported} busy={setBusy} blocked={busy} editing={editor !== null} refresh={refresh}
-            manual={() => navigate(platform.id, { kind: 'model', id: 'new' })} />
-          {models.length > 0 ? <ul className="model-platform-list" aria-label="已添加模型">
-            {models.map(model => <li key={model.id} className="model-profile-row">
-              <span className="model-platform-row-label">
-                <strong>{model.displayName || model.model || '未配置模型'}</strong><code>{model.model}</code>
-              </span>
-              <span className="model-profile-status">
-                {model.id === catalog.defaultModelId && <span className="model-default-label">系统默认</span>}
-                <span className={model.available ? 'model-status model-status-ready' : 'model-status'}>{modelStatus(model, platform)}</span>
-              </span>
-              <span className="model-pane-actions">
-                {model.id !== catalog.defaultModelId && model.available && <button type="button" className="text-action"
-                  disabled={busy || editor !== null} onClick={() => void setSystemDefault(model)}>设为系统默认</button>}
-                <button type="button" className="text-action" aria-label={'编辑模型 ' + (model.displayName || model.model || '系统默认')}
-                  disabled={busy || editor?.kind === 'model' && editor.id === model.id} onClick={() => navigate(platform.id, { kind: 'model', id: model.id })}>编辑</button>
-              </span>
-            </li>)}
-          </ul> : <p className="resource-help">此平台还没有模型。</p>}
-          {editor?.kind === 'model' && <section className="model-profile-editor" aria-labelledby="model-editor-title">
-            <div className="model-pane-heading">
-              <h4 ref={editorHeading} id="model-editor-title" tabIndex={-1}>{editor.id === 'new' ? '手动添加模型' : '编辑模型'}</h4>
-              <button type="button" className="text-action" disabled={busy} onClick={() => navigate(platform.id)}>取消编辑</button>
+          <p className="model-overview-hint">新对话默认（用户未设个人默认时）与后台作业使用此模型；切换后不影响已有历史对话。</p>
+        </div>
+        <label className="model-overview-switch">
+          <span>切换系统默认</span>
+          <select aria-label="切换系统默认模型" value={catalog.defaultModelId} disabled={busy || availableModels.length === 0}
+            onChange={event => void setSystemDefault(event.target.value)}>
+            {defaultModel && !defaultModel.available && <option value={defaultModel.id} disabled>
+              {defaultPlatform?.name ?? defaultModel.provider}－{defaultModel.displayName || defaultModel.model}（当前不可用）
+            </option>}
+            {availableModels.map(model => {
+              const owner = platforms.find(item => item.id === model.platformId);
+              return <option key={model.id} value={model.id}>
+                {owner?.name ?? model.platformName ?? model.provider}－{model.displayName || model.model}
+              </option>;
+            })}
+          </select>
+        </label>
+      </section>}
+
+      {notice && <div className="settings-success model-pane-notice model-banner-row" role="status">
+        <span>{notice.text}</span>
+        <div className="model-pane-actions">
+          {notice.action && <button type="button" className="text-action" disabled={busy} onClick={() => openSubview(notice.action!.subview)}>{notice.action.label}</button>}
+          <button type="button" className="icon-button model-banner-close" aria-label="关闭提示" onClick={() => setNotice(undefined)}><X size={14} aria-hidden="true" /></button>
+        </div>
+      </div>}
+      {actionError && <div className="resource-error model-pane-notice model-banner-row" role="alert">
+        <span>{actionError}</span>
+        <button type="button" className="icon-button model-banner-close" aria-label="关闭错误提示" onClick={() => setActionError('')}><X size={14} aria-hidden="true" /></button>
+      </div>}
+
+      {!catalog ? loadError ? <div className="model-empty-card">
+        <p className="resource-error" role="alert">{loadError}</p>
+        <button type="button" className="text-action" onClick={() => { setLoadError(''); setReload(value => value + 1); }}>重试</button>
+      </div> : <p className="resource-help" role="status">正在读取平台与模型目录…</p> : !platforms.length ? <div className="model-empty-card">
+        <Cpu size={24} aria-hidden="true" />
+        <h2>尚未配置任何模型平台</h2>
+        <p>先添加一个平台并填写 API Key，即可拉取或添加模型供对话使用。</p>
+        <button type="button" className="primary-action" onClick={() => openSubview({ kind: 'add-platform' })}>
+          <Plus size={16} aria-hidden="true" />添加平台
+        </button>
+      </div> : <div className="model-workspace-grid">
+        <aside className="model-platform-rail" aria-label="平台列表">
+          <div className="model-rail-header">
+            <h2>平台</h2>
+            <span>{platforms.length}</span>
+          </div>
+          <ul className="model-rail-list" aria-label="平台列表">
+            {platforms.map(item => {
+              const related = catalog.models.filter(model => model.platformId === item.id);
+              const readyCount = related.filter(model => model.available).length;
+              const hasDefault = related.some(model => model.id === catalog.defaultModelId);
+              const selected = item.id === activePlatformId;
+              return <li key={item.id}>
+                <button type="button" className={`model-rail-item${selected ? ' is-selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={() => selectPlatform(item.id)}>
+                  <div className="model-rail-item-top">
+                    <span className={item.enabled && item.configured ? 'model-rail-dot is-ready' : 'model-rail-dot'} aria-hidden="true" />
+                    <strong>{item.name}</strong>
+                    {hasDefault && <span className="model-default-label">默认</span>}
+                  </div>
+                  <div className="model-rail-item-meta">
+                    <span>{related.length} 个模型 · {readyCount} 可用</span>
+                    <span>{!item.enabled ? '已停用' : !item.configured ? '缺 Key' : '已启用'}</span>
+                  </div>
+                </button>
+              </li>;
+            })}
+          </ul>
+        </aside>
+
+        {platform && <div className="model-platform-workspace">
+          <section className="model-platform-card" aria-labelledby="platform-workspace-title">
+            <div className="model-platform-card-head">
+              <div className="model-platform-card-title">
+                <h2 id="platform-workspace-title">{platform.name}</h2>
+                <span className="model-protocol-pill">{platform.api === 'anthropic-messages' ? 'Anthropic Messages' : 'OpenAI Completions'}</span>
+              </div>
+              <div className="model-pane-actions">
+                <button type="button" role="switch" aria-checked={platform.enabled} aria-label={`启用或停用平台 ${platform.name}`}
+                  className={`model-toggle${platform.enabled ? ' is-on' : ''}`} disabled={busy} onClick={() => void togglePlatformEnabled(platform)}>
+                  <span className="model-toggle-track" aria-hidden="true"><span className="model-toggle-thumb" /></span>
+                  <span>{platform.enabled ? '已启用' : '已停用'}</span>
+                </button>
+                <button type="button" className="text-action" disabled={busy || Boolean(testingPlatformId) || !platform.configured}
+                  title={!platform.configured ? '请先保存 API Key 后测试连接' : '探测平台目录端点连通性与凭证有效性'}
+                  onClick={() => void testConnection(platform)}>
+                  <Activity size={14} aria-hidden="true" />{testingPlatformId === platform.id ? '测试中…' : '测试连接'}
+                </button>
+                <button type="button" className="text-action" disabled={busy} onClick={() => openSubview({ kind: 'edit-platform', platformId: platform.id })}>
+                  <Pencil size={14} aria-hidden="true" />编辑连接
+                </button>
+                <button type="button" className="text-action danger-action" disabled={busy || includesDefault}
+                  title={includesDefault ? '此平台包含系统默认模型，将其他平台的模型设为系统默认后可删除。' : undefined}
+                  aria-describedby={includesDefault ? 'model-platform-delete-help' : undefined}
+                  onClick={() => void deletePlatform(platform)}>
+                  <Trash2 size={14} aria-hidden="true" />删除平台
+                </button>
+              </div>
             </div>
-            <ModelSettings key={editor.id} profileId={editor.id} creating={editor.id === 'new'} platforms={platforms}
-              initialPlatformId={platform.id} saved={savedProfile} edited={edited} busy={setBusy} />
-          </section>}
-        </section>
-      </> : <p className="resource-error" role="alert">该平台已不在列表中。请返回平台列表。</p>}
+
+            <dl className="model-facts-inline">
+              <div><dt>API 地址</dt><dd><code>{platform.baseUrl}</code></dd></div>
+              <div><dt>API Key</dt><dd className={platform.configured ? 'model-fact-ok' : 'model-fact-warn'}>{platform.configured ? '已保存' : '未配置'}</dd></div>
+              <div><dt>模型目录</dt><dd>{platform.modelsPath ? <code>{platform.modelsPath}</code> : <span className="model-detail-muted">未配置</span>}</dd></div>
+            </dl>
+            {includesDefault && <p id="model-platform-delete-help" className="resource-help model-inline-help">此平台包含系统默认模型，将其他平台的模型设为系统默认后可删除。</p>}
+
+            {currentTest && <div className={`model-test-result ${currentTest.ok ? 'is-ok' : 'is-fail'}`} role="status">
+              {currentTest.ok ? <CheckCircle2 size={15} aria-hidden="true" /> : <CircleAlert size={15} aria-hidden="true" />}
+              <span>
+                {currentTest.message}
+                {currentTest.latencyMs > 0 ? `（${currentTest.latencyMs}ms）` : ''}
+              </span>
+              <button type="button" className="icon-button model-banner-close" aria-label="关闭测试结果" onClick={() => setTestResults(previous => {
+                const next = { ...previous }; delete next[platform.id]; return next;
+              })}><X size={14} aria-hidden="true" /></button>
+            </div>}
+          </section>
+
+          <section className="model-platform-card model-list-card" aria-label="平台模型">
+            <div className="model-pane-heading">
+              <div className="model-pane-title">
+                <h3>平台模型</h3>
+                <span className="model-count-pill">{platformModels.length}</span>
+              </div>
+              <div className="model-pane-actions">
+                <button type="button" className="text-action" disabled={busy} onClick={() => openSubview({ kind: 'add-model', platformId: platform.id })}>
+                  <Plus size={14} aria-hidden="true" />手动添加
+                </button>
+                {platformPreset && !platform.modelsPath && <button type="button" className="primary-action" disabled={busy}
+                  onClick={() => openSubview({ kind: 'import-models', platformId: platform.id, source: 'preset' })}>
+                  <Download size={14} aria-hidden="true" />选择内置模型
+                </button>}
+                {platform.modelsPath && <button type="button" className="primary-action" disabled={busy || !platform.configured}
+                  title={!platform.configured ? '请先保存平台 API Key 后获取模型' : undefined}
+                  onClick={() => openSubview({ kind: 'import-models', platformId: platform.id, source: 'directory' })}>
+                  <Download size={14} aria-hidden="true" />获取模型
+                </button>}
+              </div>
+            </div>
+            {platform.modelsPath && !platform.configured && <p className="resource-help model-inline-help">保存平台的 API Key 后即可一键获取并导入目录模型。</p>}
+
+            {platformModels.length > 0 ? <ul className="model-item-list" aria-label="已添加模型">
+              {platformModels.map(model => {
+                const isDefault = model.id === catalog.defaultModelId;
+                const display = model.displayName || model.model || '未配置模型';
+                return <li key={model.id} className="model-item-row">
+                  <div className="model-item-main">
+                    <div className="model-item-title">
+                      <strong>{display}</strong>
+                      {isDefault && <span className="model-default-label">系统默认</span>}
+                    </div>
+                    <div className="model-item-sub">
+                      <code>{model.model}</code>
+                      <span className="model-spec-pill">{formatCapacity(model)}</span>
+                      {model.thinkingExplicit && model.thinkingMode && <span className="model-spec-pill">思考：{model.thinkingMode === 'off' ? '关' : model.thinkingMode}</span>}
+                    </div>
+                  </div>
+                  <div className="model-item-status">
+                    <span className={model.available ? 'model-status model-status-ready' : 'model-status'}>{modelStatus(model, platform)}</span>
+                  </div>
+                  <div className="model-item-actions">
+                    <button type="button" role="switch" aria-checked={model.enabled !== false} aria-label={`启用或停用模型 ${display}`}
+                      className={`model-toggle model-toggle-compact${model.enabled !== false ? ' is-on' : ''}`} disabled={busy}
+                      title={model.enabled === false && (!model.contextReady || !model.usageConfirmed) ? '需先补齐容量并确认使用方式，点击前往编辑' : undefined}
+                      onClick={() => void toggleModelEnabled(model, platform)}>
+                      <span className="model-toggle-track" aria-hidden="true"><span className="model-toggle-thumb" /></span>
+                    </button>
+                    {!isDefault && model.available && <button type="button" className="text-action" disabled={busy} onClick={() => void setSystemDefault(model.id)}>设为系统默认</button>}
+                    <button type="button" className="text-action" aria-label={'编辑模型 ' + display} disabled={busy}
+                      onClick={() => openSubview({ kind: 'edit-model', platformId: platform.id, modelId: model.id })}>编辑</button>
+                    <button type="button" className="text-action danger-action" aria-label={'删除模型 ' + display} disabled={busy || isDefault}
+                      title={isDefault ? '当前系统默认模型不能删除，请先切换其他模型为系统默认' : undefined}
+                      onClick={() => void deleteModel(model)}>删除</button>
+                  </div>
+                </li>;
+              })}
+            </ul> : <div className="model-list-empty">
+              <p>此平台还没有添加模型。</p>
+              <div className="model-pane-actions">
+                {platform.modelsPath && platform.configured && <button type="button" className="primary-action" onClick={() => openSubview({ kind: 'import-models', platformId: platform.id, source: 'directory' })}>获取目录模型</button>}
+                {platformPreset && !platform.modelsPath && <button type="button" className="primary-action" onClick={() => openSubview({ kind: 'import-models', platformId: platform.id, source: 'preset' })}>选择内置模型</button>}
+                <button type="button" className="text-action" onClick={() => openSubview({ kind: 'add-model', platformId: platform.id })}>手动添加模型</button>
+              </div>
+            </div>}
+          </section>
+        </div>}
+      </div>}
+    </div>}
   </section>;
 }
+
+export { ModelCatalogSettings as ModelManagementPage };
