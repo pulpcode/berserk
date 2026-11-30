@@ -378,9 +378,9 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     await page.getByRole('button', { name: '选择内置模型', exact: true }).first().click();
     const importSubview = page.getByRole('region', { name: /导入模型/ });
     await importSubview.getByRole('checkbox', { name: /Kimi K2.8 Preview/ }).check();
-    // Import settings expand immediately once selected; disable before import to test toggling later.
+    // Compact import settings expand once selected; disable before import to test toggling later.
     await expect(importSubview.getByRole('region', { name: '导入设置', exact: true })).toBeVisible();
-    await importSubview.getByLabel('导入后立即启用所选模型', { exact: true }).uncheck();
+    await importSubview.getByLabel('导入后立即启用', { exact: true }).uncheck();
     await importSubview.getByRole('button', { name: '添加所选模型 (1)', exact: true }).click();
     await expect(importSubview).toBeHidden();
 
@@ -389,7 +389,7 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     await expect(editSubview.getByLabel('模型 ID', { exact: true })).toHaveValue('kimi-for-coding');
     await expect(editSubview.getByLabel('上下文容量（token）', { exact: true })).toHaveValue('262144');
     await expect(editSubview.getByLabel('最大输出能力（token）', { exact: true })).toHaveValue('32768');
-    await expect(editSubview.getByLabel('启用模型（向业务席位开放选择）', { exact: true })).not.toBeChecked();
+    await expect(editSubview.getByLabel('启用模型', { exact: true })).not.toBeChecked();
     await editSubview.getByText('模型能力与兼容参数', { exact: true }).click();
     await expect(editSubview.getByLabel('默认思考档位', { exact: true })).toHaveValue('low');
     // Regression guard: capability checkboxes must remain compact and arranged horizontally without inheriting full-width text-input styles.
@@ -422,7 +422,7 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     // Since Kimi preset already carries verified capacity, toggling its inline switch enables it in one click!
     await page.getByRole('switch', { name: '启用或停用模型 Kimi K2.8 Preview', exact: true }).click();
     const kimiRow = page.getByRole('listitem').filter({ hasText: 'Kimi K2.8 Preview' });
-    await expect(kimiRow).toContainText('可供席位选择');
+    await expect(kimiRow).toContainText('可用');
     // Regression guard (#1): at 1060px desktop width, container queries must keep model titles wide and readable (never crushed vertically).
     const kimiTitleBox = await kimiRow.locator('strong').boundingBox();
     expect(kimiTitleBox).not.toBeNull();
@@ -461,9 +461,9 @@ test('directory candidates can be saved selectively with optional one-step readi
   try {
     await loginAdministrator(page, env.administratorId);
     await openModelManagement(page);
-    // Custom platform WITHOUT manual modelsPath still supports directory fetch via Option A auto-probing.
+    // Custom platform WITHOUT manual modelsPath omits the default directory fact and still supports Option A auto-probing.
     await addPlatform(page, '目录平台', 'custom-directory', 'https://directory.invalid/v1');
-    await expect(page.getByText('自动探测（默认）', { exact: true })).toBeVisible();
+    await expect(page.getByText('自动探测（默认）', { exact: true })).toHaveCount(0);
     const platform = env.lab.modelCatalog().platforms!.find(item => item.provider === 'custom-directory')!;
     const directory = `**/api/settings/platforms/${platform.id}/models`;
     let fail = false;
@@ -480,26 +480,27 @@ test('directory candidates can be saved selectively with optional one-step readi
 
     await page.getByRole('button', { name: '获取模型', exact: true }).click();
     const importSubview = page.getByRole('region', { name: /导入模型/ });
-    await expect(importSubview.getByText('目录路径：/v1/models', { exact: true })).toBeVisible();
+    await expect(importSubview.getByRole('button', { name: '重新获取', exact: true })).toHaveAttribute('title', /\/v1\/models/);
     await importSubview.getByRole('checkbox', { name: /candidate-a/ }).check();
-    // Import settings expand immediately; uncheck enable to verify importing a disabled model with directory-reported capacity.
-    await importSubview.getByLabel('导入后立即启用所选模型', { exact: true }).uncheck();
+    // Compact import settings expand immediately; uncheck enable to verify importing a disabled model with directory-reported capacity.
+    await importSubview.getByLabel('导入后立即启用', { exact: true }).uncheck();
     await importSubview.getByRole('button', { name: '添加所选模型 (1)', exact: true }).click();
     await expect(importSubview).toBeHidden();
     expect(env.lab.modelCatalog().models.filter(model => model.platformId === platform.id)).toMatchObject([
       { model: 'candidate-a', enabled: false, usageConfirmed: true, contextWindow: 200000, maxOutputTokens: 16384, available: false },
     ]);
 
-    // Second import demonstrates existing deduplication + expanded one-step default enable + uniform capacity override.
+    // Second import demonstrates existing deduplication + default enable + collapsible uniform capacity override.
     await page.getByRole('button', { name: '获取模型', exact: true }).click();
     await expect(importSubview.getByText('candidate-a（已添加）', { exact: true })).toBeVisible();
     await importSubview.getByRole('checkbox', { name: /candidate-b/ }).check();
-    await expect(importSubview.getByLabel('导入后立即启用所选模型', { exact: true })).toBeChecked();
+    await expect(importSubview.getByLabel('导入后立即启用', { exact: true })).toBeChecked();
+    await importSubview.getByText('统一覆盖导入容量（可选）', { exact: true }).click();
     await importSubview.getByLabel('统一上下文容量（可选覆盖）', { exact: true }).fill('65536');
     await importSubview.getByLabel('统一最大输出（可选覆盖）', { exact: true }).fill('8192');
     await importSubview.getByRole('button', { name: '添加所选模型 (1)', exact: true }).click();
     await expect(importSubview).toBeHidden();
-    await expect(page.getByRole('listitem').filter({ hasText: 'candidate-b' })).toContainText('可供席位选择');
+    await expect(page.getByRole('listitem').filter({ hasText: 'candidate-b' })).toContainText('可用');
     expect(env.lab.modelCatalog().models.find(model => model.model === 'candidate-b')).toMatchObject({
       enabled: true, usageConfirmed: true, contextWindow: 65536, maxOutputTokens: 8192, available: true,
     });
@@ -727,10 +728,11 @@ test('system default switcher, legacy default edit isolation, inline switches, s
     const modelId = await addModel(page, env.lab);
     const secondPlatform = env.lab.modelCatalog().platforms!.find(item => item.name === '测试平台')!;
 
-    // Switch system default from the global top overview bar.
-    const defaultSelect = page.getByRole('combobox', { name: '切换系统默认模型', exact: true });
-    await defaultSelect.selectOption(modelId);
+    // Switch system default from the inline model-row button; top overview bar displays the active default without a duplicate dropdown.
+    await expect(page.getByRole('combobox', { name: '切换系统默认模型', exact: true })).toHaveCount(0);
+    await page.getByRole('listitem').filter({ hasText: 'deterministic-alternative' }).getByRole('button', { name: '设为默认', exact: true }).click();
     await expect(page.getByText('系统默认模型已更新。', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: '系统默认模型', exact: true })).toContainText('deterministic-alternative');
     expect(env.lab.modelChoices().defaultModelId).toBe(modelId);
     await expect(page.getByRole('button', { name: '删除模型 deterministic-alternative', exact: true })).toBeDisabled();
 

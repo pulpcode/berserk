@@ -20,8 +20,8 @@ type SubviewState =
 type StatusTone = 'ready' | 'warn' | 'muted';
 
 function modelStatus(model: ModelProfile, platform: ModelPlatform): { text: string; tone: StatusTone } {
-  if (model.available) return { text: '可供席位选择', tone: 'ready' };
-  if (model.enabled === false) return { text: '待启用', tone: 'muted' };
+  if (model.available) return { text: '可用', tone: 'ready' };
+  if (model.enabled === false) return { text: '已停用', tone: 'muted' };
   if (!platform.enabled) return { text: '平台已停用', tone: 'muted' };
   if (!platform.configured) return { text: '缺 API Key', tone: 'warn' };
   if (!model.contextReady) return { text: '待补容量', tone: 'warn' };
@@ -392,10 +392,7 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
         : subview.kind === 'add-model' ? `手动添加模型 · ${subviewPlatform?.name ?? ''}`
         : subview.kind === 'edit-model' ? '编辑模型'
         : `导入模型 · ${subviewPlatform?.name ?? ''}`}
-      subtitle={subview.kind === 'add-platform' ? '选择预设或自定义兼容接口，保存后即可自动拉取或手动添加模型。'
-        : subview.kind === 'import-models' ? '自动读取同源目录并预填推荐容量，勾选即可一步导入启用。'
-        : subview.kind === 'add-model' && subviewPlatform ? `${subviewPlatform.api === 'anthropic-messages' ? 'Anthropic Messages' : 'OpenAI Completions'} · ${subviewPlatform.baseUrl}`
-        : undefined}
+      subtitle={subview.kind === 'add-model' && subviewPlatform ? `${subviewPlatform.api === 'anthropic-messages' ? 'Anthropic Messages' : 'OpenAI Completions'} · ${subviewPlatform.baseUrl}` : undefined}
       backLabel={subviewPlatform ? subviewPlatform.name : '模型管理'}
       headerExtra={subview.kind === 'edit-model' && subviewPlatformModels.length > 1 ? <label className="model-subpage-switcher">
         <span>切换模型</span>
@@ -423,7 +420,7 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
         <div className="model-page-title">
           <h1 ref={heading} tabIndex={-1} id="model-management-title">模型管理</h1>
           {catalog && <p className="model-page-summary">
-            {platforms.length} 个平台 · {availableModels.length} 个可供业务席位使用的模型
+            {platforms.length} 个平台 · {availableModels.length} 个可用模型
           </p>}
         </div>
         {catalog && <button type="button" className="primary-action" disabled={busy} onClick={() => openSubview({ kind: 'add-platform' })}>
@@ -431,40 +428,20 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
         </button>}
       </header>
 
-      {catalog && <section className="model-overview-bar" aria-label="系统默认模型总览">
-        <div className="model-overview-info">
-          <span className="model-overview-eyebrow"><Star size={14} aria-hidden="true" />当前系统默认模型</span>
-          <div className="model-overview-value">
-            <strong>{defaultModel ? `${defaultPlatform?.name ?? defaultModel.platformName ?? defaultModel.provider} · ${defaultModel.displayName || defaultModel.model}` : '未配置'}</strong>
-            {defaultModel && defaultStatus && <span className={`model-status model-status-${defaultStatus.tone}`}>
-              {defaultStatus.text}
-            </span>}
-          </div>
-          <p className="model-overview-hint">新对话默认（用户未设个人默认时）与后台作业使用此模型；切换后不影响已有历史对话。</p>
+      {catalog && <section className="model-overview-bar" aria-label="系统默认模型">
+        <div className="model-overview-inline" title="新对话默认（用户未设个人默认时）与后台作业使用此模型；切换后不影响已有历史对话。">
+          <span className="model-overview-eyebrow"><Star size={14} aria-hidden="true" />系统默认</span>
+          <strong>{defaultModel ? `${defaultPlatform?.name ?? defaultModel.platformName ?? defaultModel.provider} · ${defaultModel.displayName || defaultModel.model}` : '未配置'}</strong>
+          {defaultModel && defaultStatus && <span className={`model-status model-status-${defaultStatus.tone}`}>
+            {defaultStatus.text}
+          </span>}
         </div>
-        <div className="model-overview-controls">
-          <label className="model-overview-switch">
-            <span>切换系统默认</span>
-            <select aria-label="切换系统默认模型" value={catalog.defaultModelId} disabled={busy || availableModels.length === 0}
-              onChange={event => void setSystemDefault(event.target.value)}>
-              {defaultModel && !defaultModel.available && <option value={defaultModel.id} disabled>
-                {defaultPlatform?.name ?? defaultModel.provider}－{defaultModel.displayName || defaultModel.model}（当前不可用）
-              </option>}
-              {availableModels.map(model => {
-                const owner = platforms.find(item => item.id === model.platformId);
-                return <option key={model.id} value={model.id}>
-                  {owner?.name ?? model.platformName ?? model.provider}－{model.displayName || model.model}
-                </option>;
-              })}
-            </select>
-          </label>
-          {defaultModel && !defaultModel.available && defaultPlatform && <button type="button" className="text-action model-inline-btn" disabled={busy}
-            onClick={() => openSubview(!defaultPlatform.configured
-              ? { kind: 'edit-platform', platformId: defaultPlatform.id }
-              : { kind: 'edit-model', platformId: defaultPlatform.id, modelId: defaultModel.id, focusHint: !defaultModel.contextReady ? 'capacity' : undefined })}>
-            去配置
-          </button>}
-        </div>
+        {defaultModel && !defaultModel.available && defaultPlatform && <button type="button" className="text-action model-inline-btn" disabled={busy}
+          onClick={() => openSubview(!defaultPlatform.configured
+            ? { kind: 'edit-platform', platformId: defaultPlatform.id }
+            : { kind: 'edit-model', platformId: defaultPlatform.id, modelId: defaultModel.id, focusHint: !defaultModel.contextReady ? 'capacity' : undefined })}>
+          去配置
+        </button>}
       </section>}
 
       {notice && <div className="model-banner-row is-success model-pane-notice" role="status">
@@ -502,9 +479,6 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
               <h2>平台</h2>
               <span>{platforms.length}</span>
             </div>
-            <button type="button" className="icon-button model-rail-add" aria-label="添加新平台" title="添加平台" disabled={busy} onClick={() => openSubview({ kind: 'add-platform' })}>
-              <Plus size={15} aria-hidden="true" />
-            </button>
           </div>
           <ul className="model-rail-list" aria-label="平台列表">
             {platforms.map(item => {
@@ -552,19 +526,17 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
                 </button>
                 <button type="button" className="text-action danger-action model-inline-btn" disabled={busy || includesDefault}
                   title={includesDefault ? '此平台包含系统默认模型，将其他平台的模型设为系统默认后可删除。' : undefined}
-                  aria-describedby={includesDefault ? 'model-platform-delete-help' : undefined}
                   onClick={() => void deletePlatform(platform)}>
                   <Trash2 size={14} aria-hidden="true" />删除平台
                 </button>
               </div>
             </div>
 
-            <dl className="model-facts-inline">
+            <dl className={platform.modelsPath ? 'model-facts-inline has-models-path' : 'model-facts-inline'}>
               <div><dt>API 地址</dt><dd><code>{platform.baseUrl}</code></dd></div>
               <div><dt>API Key</dt><dd className={platform.configured ? 'model-fact-ok' : 'model-fact-warn'}>{platform.configured ? '已保存' : '未配置'}</dd></div>
-              <div><dt>模型目录</dt><dd>{platform.modelsPath ? <code>{platform.modelsPath}</code> : <span className="model-detail-muted">自动探测（默认）</span>}</dd></div>
+              {platform.modelsPath && <div><dt>模型目录</dt><dd><code>{platform.modelsPath}</code></dd></div>}
             </dl>
-            {includesDefault && <p id="model-platform-delete-help" className="resource-help model-inline-help">此平台包含系统默认模型，将其他平台的模型设为系统默认后可删除。</p>}
 
             {currentTest && <div className={`model-test-result ${currentTest.ok ? 'is-ok' : 'is-fail'}`} role="status">
               {currentTest.ok ? <CheckCircle2 size={15} aria-hidden="true" /> : <CircleAlert size={15} aria-hidden="true" />}
@@ -602,8 +574,6 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
                 </button>}
               </div>
             </div>
-            {!platform.configured && <p className="resource-help model-inline-help">保存平台的 API Key 后即可一键获取并导入目录模型。</p>}
-
             {platformModels.length > 0 ? <ul className="model-item-list" aria-label="已添加模型">
               {platformModels.map(model => {
                 const isDefault = model.id === catalog.defaultModelId;
@@ -639,12 +609,7 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
                 </li>;
               })}
             </ul> : <div className="model-list-empty">
-              <p>此平台还没有添加模型。</p>
-              <div className="model-pane-actions">
-                {platform.configured && <button type="button" className="primary-action model-inline-btn" onClick={() => openSubview({ kind: 'import-models', platformId: platform.id, source: 'directory' })}>获取目录模型</button>}
-                {platformPreset && !platform.configured && <button type="button" className="primary-action model-inline-btn" onClick={() => openSubview({ kind: 'import-models', platformId: platform.id, source: 'preset' })}>选择内置模型</button>}
-                <button type="button" className="text-action model-inline-btn" onClick={() => openSubview({ kind: 'add-model', platformId: platform.id })}>手动添加模型</button>
-              </div>
+              <p>{platform.configured ? '暂无模型，可通过上方「获取模型」或「手动添加」配置。' : '暂无模型，保存 API Key 后可自动获取，或先手动添加。'}</p>
             </div>}
           </section>
         </div>}

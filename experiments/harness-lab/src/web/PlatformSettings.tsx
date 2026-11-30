@@ -143,7 +143,7 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
 
   if (!platform && !presetId) {
     return <div className="platform-preset-step">
-      <p className="resource-help">选择预设平台会自动填入接口地址与协议，只需填写 API Key 即可使用；也可选择自定义配置接入其他兼容端点。</p>
+      <p className="resource-help">选择预设平台自动填入地址与协议，或选择自定义配置接入兼容端点。</p>
       <div className="platform-preset-grid" role="group" aria-label="平台预设">
         {modelPlatformPresets.map(preset => <button key={preset.provider} type="button" className="platform-preset-card" onClick={() => choosePreset(preset.provider)}>
           <div className="platform-preset-card-top">
@@ -185,7 +185,7 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
       <div className="settings-field">
         <label htmlFor="platform-key">API Key</label>
         <input id="platform-key" type="password" value={draft.apiKey} onChange={event => change('apiKey', event.target.value)} maxLength={4096} autoComplete="new-password" spellCheck={false} aria-invalid={Boolean(keyError)} aria-describedby={keyError ? 'platform-key-error' : 'platform-key-status'} placeholder={platform?.configured ? '留空保留当前密钥' : '输入平台提供的密钥'} />
-        <p id="platform-key-status">{platform?.configured ? '已保存。填写新值可更新密钥；请确保凭证符合服务商条款并可用于本系统调用。' : '未配置。可先保存平台，稍后填写密钥；请确保凭证符合服务商条款并可用于本系统调用。'}</p>
+        <p id="platform-key-status">{platform?.configured ? '已保存；请确保凭证符合服务商使用条款。' : '可稍后填写；请确保凭证符合服务商使用条款。'}</p>
         {destinationChanged && !draft.apiKey.trim() && !keyError && <p className="model-form-callout model-field-callout" role="status">接口地址、服务商标识或协议已变更，保存时须重新填写对应的 API Key。</p>}
         {keyError && <p id="platform-key-error" className="resource-error" role="alert">{keyError}</p>}
       </div>
@@ -249,7 +249,6 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
       {reviewed && <p role="status">最新平台：{latest ? `${latest.name} · ${latest.baseUrl}` : '当前尚无对应平台'}。再次保存将使用最新版本。</p>}
     </div>}
     <div className="settings-form-footer">
-      <span className="model-footer-hint">{platform ? '修改后点击保存立即生效' : '保存后即可拉取目录模型或手动添加模型'}</span>
       <div className="model-pane-actions">
         <button type="button" className="text-action" disabled={saving} onClick={cancel}>取消</button>
         <button type="submit" className="primary-action" disabled={(!platform && !presetId) || saving || (conflict && !reviewed)}>{saving ? '保存中…' : '保存连接'}</button>

@@ -12,12 +12,21 @@ function formatTokenCount(value: number) {
   return String(value);
 }
 
-function specLabel(model: DiscoveredModel) {
+function specBadge(model: DiscoveredModel): { label: string; title: string } {
   if (model.contextWindow && model.maxOutputTokens) {
-    const tag = model.specSource === 'directory' ? '目录' : model.specSource === 'preset' ? '预设' : model.specSource === 'pi' ? 'Pi' : '';
-    return `${formatTokenCount(model.contextWindow)} / ${formatTokenCount(model.maxOutputTokens)}${tag ? ` · ${tag}` : ''}`;
+    const source = model.specSource === 'directory' ? '平台目录上报'
+      : model.specSource === 'preset' ? '内置预设规格'
+      : model.specSource === 'pi' ? '内置规格库参考值'
+      : '推荐规格';
+    return {
+      label: `${formatTokenCount(model.contextWindow)} / ${formatTokenCount(model.maxOutputTokens)}`,
+      title: `上下文 / 最大输出（${source}）`,
+    };
   }
-  return '默认 128K / 8K';
+  return {
+    label: '128K / 8K · 默认',
+    title: '未获取到模型规格，将预填保守默认值 128K / 8K，导入后可随时编辑',
+  };
 }
 
 export function PlatformModelDiscovery({ platform, version, existing, initialSource, imported, busy, blocked, manual, refresh, cancel }: {
@@ -163,19 +172,17 @@ export function PlatformModelDiscovery({ platform, version, existing, initialSou
       {showSourceTabs ? <div className="model-import-tabs" role="tablist" aria-label="模型来源">
         <button type="button" role="tab" aria-selected={source === 'directory'} onClick={() => switchSource('directory')}>平台目录</button>
         <button type="button" role="tab" aria-selected={source === 'preset'} onClick={() => switchSource('preset')}>内置候选</button>
-      </div> : <div className="model-import-meta">
-        {source === 'directory' && currentListing?.resolvedPath && <span className="model-protocol-pill">目录路径：{currentListing.resolvedPath}</span>}
-        {source === 'preset' && <span className="model-protocol-pill">内置推荐模型</span>}
-      </div>}
-      <div className="model-pane-actions">
-        {source === 'directory' && <button type="button" className="text-action model-inline-btn" disabled={blocked || loading || !platform.configured} onClick={reloadDirectory}>
+      </div> : <div />}
+      {!currentFetchError && <div className="model-pane-actions">
+        {source === 'directory' && <button type="button" className="text-action model-inline-btn" disabled={blocked || loading || !platform.configured}
+          title={currentListing?.resolvedPath ? `当前探测路径：${currentListing.resolvedPath}` : undefined}
+          onClick={reloadDirectory}>
           <RefreshCw size={13} aria-hidden="true" />重新获取
         </button>}
         <button type="button" className="text-action model-inline-btn" disabled={blocked || saving} onClick={manual}>改为手动填写</button>
-      </div>
+      </div>}
     </div>
 
-    {showSourceTabs && source === 'directory' && currentListing?.resolvedPath && <p className="resource-help model-import-path-note">已通过同源路径 <code>{currentListing.resolvedPath}</code> 读取目录。</p>}
     {source === 'directory' && !platform.configured && <p className="resource-help">请先保存该平台的 API Key 后再拉取模型目录。</p>}
     {loading && <p className="resource-help" role="status">正在读取平台目录…</p>}
     {source === 'directory' && currentFetchError && <div className="model-banner-row is-error" role="alert">
@@ -201,57 +208,55 @@ export function PlatformModelDiscovery({ platform, version, existing, initialSou
       </div>
     </div>}
     {!!models.length && (matches.length ? <div className="model-discovery-list" role="group" aria-label="模型候选">
-      {matches.map(item => <label key={item.id} className="model-check model-discovery-item">
-        <input type="checkbox" checked={existing.has(item.id) || selected.includes(item.id)} disabled={blocked || saving || existing.has(item.id)}
-          onChange={event => setSelected(previous => event.target.checked ? [...previous, item.id] : previous.filter(value => value !== item.id))} />
-        <span className="model-discovery-name">
-          <span>{item.name && item.name !== item.id ? item.name : item.id}{existing.has(item.id) ? '（已添加）' : ''}</span>
-          {item.name && item.name !== item.id && <code>{item.id}</code>}
-        </span>
-        <span className="model-spec-pill">{specLabel(item)}</span>
-        {source === 'preset' && preset?.defaultThinkingLevel && <span className="model-detail-muted">默认思考 {preset.defaultThinkingLevel}</span>}
-      </label>)}
+      {matches.map(item => {
+        const spec = specBadge(item);
+        return <label key={item.id} className="model-check model-discovery-item">
+          <input type="checkbox" checked={existing.has(item.id) || selected.includes(item.id)} disabled={blocked || saving || existing.has(item.id)}
+            onChange={event => setSelected(previous => event.target.checked ? [...previous, item.id] : previous.filter(value => value !== item.id))} />
+          <span className="model-discovery-name">
+            <span>{item.name && item.name !== item.id ? item.name : item.id}{existing.has(item.id) ? '（已添加）' : ''}</span>
+            {item.name && item.name !== item.id && <code>{item.id}</code>}
+          </span>
+          <span className="model-spec-pill" title={spec.title}>{spec.label}</span>
+          {source === 'preset' && preset?.defaultThinkingLevel && <span className="model-detail-muted">默认思考 {preset.defaultThinkingLevel}</span>}
+        </label>;
+      })}
     </div> : <p role="status">没有匹配的模型。</p>)}
 
     {candidates.length > 0 && <section className="model-import-panel" aria-label="导入设置">
-      <div className="model-import-panel-head">
-        <strong>导入设置</strong>
-        <span>未填写统一覆盖时，自动使用各模型推荐容量（未知模型默认 128K / 8K）</span>
-      </div>
       <label className="model-check">
-        <input type="checkbox" checked={enableOnImport} disabled={saving} onChange={event => setEnableOnImport(event.target.checked)} />导入后立即启用所选模型
+        <input type="checkbox" checked={enableOnImport} disabled={saving} onChange={event => setEnableOnImport(event.target.checked)} />导入后立即启用
       </label>
-      <div className="settings-field-grid">
-        <div className="settings-field">
-          <label htmlFor="import-context">统一上下文容量（可选覆盖）</label>
-          <input id="import-context" type="number" min={8192} max={2000000} step={1} value={contextWindow} disabled={saving} onChange={event => setContextWindow(event.target.value)} placeholder="留空按各模型推荐值" />
-          <div className="model-preset-chips">
-            {contextPresets.slice(0, 4).map(item => <button key={item.value} type="button" className={contextWindow === String(item.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => setContextWindow(String(item.value))}>{item.label}</button>)}
+      <details className="model-advanced model-import-override">
+        <summary>统一覆盖导入容量（可选）</summary>
+        <div className="settings-field-grid">
+          <div className="settings-field">
+            <label htmlFor="import-context">统一上下文容量（可选覆盖）</label>
+            <input id="import-context" type="number" min={8192} max={2000000} step={1} value={contextWindow} disabled={saving} onChange={event => setContextWindow(event.target.value)} placeholder="留空按各模型推荐值" />
+            <div className="model-preset-chips">
+              {contextPresets.slice(0, 4).map(item => <button key={item.value} type="button" className={contextWindow === String(item.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => setContextWindow(String(item.value))}>{item.label}</button>)}
+            </div>
+          </div>
+          <div className="settings-field">
+            <label htmlFor="import-output">统一最大输出（可选覆盖）</label>
+            <input id="import-output" type="number" min={1} max={2000000} step={1} value={maxOutputTokens} disabled={saving} onChange={event => setMaxOutputTokens(event.target.value)} placeholder="留空按各模型推荐值" />
+            <div className="model-preset-chips">
+              {outputPresets.slice(0, 4).map(item => <button key={item.value} type="button" className={maxOutputTokens === String(item.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => setMaxOutputTokens(String(item.value))}>{item.label}</button>)}
+            </div>
           </div>
         </div>
-        <div className="settings-field">
-          <label htmlFor="import-output">统一最大输出（可选覆盖）</label>
-          <input id="import-output" type="number" min={1} max={2000000} step={1} value={maxOutputTokens} disabled={saving} onChange={event => setMaxOutputTokens(event.target.value)} placeholder="留空按各模型推荐值" />
-          <div className="model-preset-chips">
-            {outputPresets.slice(0, 4).map(item => <button key={item.value} type="button" className={maxOutputTokens === String(item.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => setMaxOutputTokens(String(item.value))}>{item.label}</button>)}
-          </div>
-        </div>
-      </div>
+      </details>
     </section>}
 
     {saveError && <p className="resource-error" role="alert">{saveError}</p>}
     {candidates.length > 100 && <p role="status">每次最多添加 100 个模型。</p>}
     <div className="settings-form-footer">
-      <span className="model-footer-hint">
-        {candidates.length
-          ? enableOnImport && platform.enabled && platform.configured
-            ? `将添加 ${candidates.length} 个模型并立即可供业务席位选择`
-            : `将添加 ${candidates.length} 个模型（导入后可随时在列表编辑参数或启停）`
-          : '勾选候选模型后可一步导入'}
-      </span>
+      {candidates.length > 0 && (!platform.enabled || !platform.configured) && <span className="model-footer-hint is-warn">
+        {!platform.configured ? '平台尚未保存 API Key，导入后需补齐密钥才可用' : '平台已停用，导入后需启用平台才可用'}
+      </span>}
       <div className="model-pane-actions">
         <button type="button" className="text-action" disabled={blocked || saving} onClick={cancel}>取消</button>
-        <button type="button" className="primary-action" disabled={blocked || saving || loading || !candidates.length || candidates.length > 100}
+        <button type="submit" className="primary-action" disabled={blocked || saving || loading || !candidates.length || candidates.length > 100}
           onClick={() => void save()}>{saving ? '添加中…' : `添加所选模型${candidates.length ? ` (${candidates.length})` : ''}`}</button>
       </div>
     </div>

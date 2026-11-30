@@ -48,7 +48,6 @@ function toDraft(result: Settings, creating: boolean): Draft {
     compactionKeepRecentTokens: result.compactionKeepRecentTokens?.toString() ?? '',
   };
 }
-const sourceLabel = (source?: Settings['contextSource']) => source === 'preset' ? '已核对的模型规格' : source === 'explicit' ? '手动配置' : '未知，请填写';
 
 function formatShortTokens(value: number) {
   if (value >= 1_000_000 && value % 1_000_000 === 0) return `${value / 1_000_000}M`;
@@ -270,12 +269,12 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
   const parsedCtx = draft?.contextWindow.trim() ? Number(draft.contextWindow.trim()) : NaN;
   const parsedOut = draft?.maxOutputTokens.trim() ? Number(draft.maxOutputTokens.trim()) : NaN;
   const capacityLooksValid = Number.isSafeInteger(parsedCtx) && parsedCtx >= 8192 && Number.isSafeInteger(parsedOut) && parsedOut >= 1 && parsedOut < parsedCtx;
-  const readinessHint = !draft ? ''
-    : !draft.enabled ? '已取消启用，保存后暂不可供业务席位选择'
-    : !ownerPlatform?.enabled ? '所属平台已停用，保存后暂不可供业务席位选择'
-    : !ownerPlatform?.configured ? '所属平台尚未保存 API Key，保存后暂不可供业务席位选择'
-    : !capacityLooksValid ? '补齐合法上下文容量与最大输出后可供业务席位选择'
-    : '配置已齐备，保存后立即可供业务席位选择';
+  const readinessWarning = !draft ? ''
+    : !draft.enabled ? '未启用，保存后暂不可供选择'
+    : !ownerPlatform?.enabled ? '所属平台已停用，保存后暂不可供选择'
+    : !ownerPlatform?.configured ? '所属平台尚未保存 API Key，保存后暂不可供选择'
+    : !capacityLooksValid ? '请填写合法上下文容量与最大输出'
+    : '';
   const showSpecSuggestion = Boolean(
     specHint && draft && (
       draft.contextWindow.trim() !== String(specHint.contextWindow)
@@ -305,8 +304,8 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
           </div>
         </div>
         {identityEdited && !creating && <p className="model-form-callout" role="status">模型标识已变更，已保留下方填写的容量参数，请核对无误后保存。</p>}
-        {showSpecSuggestion && specHint && <div className="model-spec-suggestion" role="status">
-          <span>检测到{specHint.source === 'preset' ? '内置预设' : ' Pi 规格库'}参考容量：<strong>{formatShortTokens(specHint.contextWindow)} / {formatShortTokens(specHint.maxOutputTokens)}</strong></span>
+        {showSpecSuggestion && specHint && <div className="model-spec-suggestion" role="status" title={specHint.source === 'preset' ? '来源：内置平台预设' : '来源：内置模型规格库'}>
+          <span>检测到推荐容量：<strong>{formatShortTokens(specHint.contextWindow)} / {formatShortTokens(specHint.maxOutputTokens)}</strong></span>
           <button type="button" className="text-action model-inline-btn" onClick={() => applySpecHint(specHint)}>填入参考规格</button>
         </div>}
         <div className="settings-field-grid model-capacity-fields">
@@ -316,9 +315,9 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
             <div className="model-preset-chips" role="group" aria-label="上下文容量快捷档位">
               {contextPresets.map(preset => <button key={preset.value} type="button" className={draft.contextWindow === String(preset.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => edit('contextWindow', String(preset.value))}>{preset.label}</button>)}
             </div>
-            <p id="model-context-help">输入与输出合计容量。{creating
-              ? (specApplied === 'default' ? '已预填保守默认 128K，可随时手动修改。' : specApplied === 'manual' ? '手动配置。' : `已按${specApplied === 'preset' ? '预设' : ' Pi '}规格预填，可随时手动修改。`)
-              : `来源：${identityEdited ? '核对后保存' : sourceLabel(settings?.contextSource)}。`}</p>
+            <p id="model-context-help">{creating && (specApplied === 'preset' || specApplied === 'pi')
+              ? '输入与输出合计上限，已按推荐规格预填。'
+              : '输入与输出合计上限。'}</p>
           </div>
           <div className="settings-field">
             <label htmlFor="model-output">最大输出能力（token）</label>
@@ -326,9 +325,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
             <div className="model-preset-chips" role="group" aria-label="最大输出快捷档位">
               {outputPresets.map(preset => <button key={preset.value} type="button" className={draft.maxOutputTokens === String(preset.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => edit('maxOutputTokens', String(preset.value))}>{preset.label}</button>)}
             </div>
-            <p id="model-output-help">{creating
-              ? (specApplied === 'default' ? '已预填保守默认 8K，须小于上下文容量。' : '可按模型文档手动调整，须小于上下文容量。')
-              : `来源：${identityEdited ? '核对后保存' : sourceLabel(settings?.outputSource)}。须小于上下文容量。`}</p>
+            <p id="model-output-help">须小于上下文容量。</p>
           </div>
         </div>
         {!creating && !identityEdited && !settings?.contextReady && <p className="resource-error" role="status">模型容量或输出能力尚未完整配置，补齐后才能发送消息。已有历史和草稿会保留。</p>}
@@ -338,10 +335,9 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
             <option value="legacy">使用模型默认行为</option>
             {modes.map(level => <option key={level} value={level}>{level === 'off' ? '关闭' : level}</option>)}
           </select>
-          <p>可选档位由模型能力决定。未显式选择时保留服务端默认行为。</p>
         </div>
         <div className="model-check-group">
-          <label className="model-check"><input ref={enabledCheckbox} type="checkbox" checked={draft.enabled} onChange={event => edit('enabled', event.target.checked)} />启用模型（向业务席位开放选择）</label>
+          <label className="model-check"><input ref={enabledCheckbox} type="checkbox" checked={draft.enabled} onChange={event => edit('enabled', event.target.checked)} />启用模型</label>
         </div>
         <details className="model-advanced"><summary>模型能力与兼容参数</summary>
           <div className="settings-field"><label>输入能力</label><div className="model-capability-levels">{(['text', 'image'] as const).map(kind => <label className="model-check" key={kind}><input type="checkbox" checked={draft.input.includes(kind)} onChange={event => edit('input', event.target.checked ? [...draft.input, kind] : draft.input.filter(item => item !== kind))} />{kind === 'text' ? '文本' : '图片'}</label>)}</div></div>
@@ -358,7 +354,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
       {error && <p className="resource-error" role="alert">{error}</p>}
       {needsReview && <div className="settings-review"><p>你的填写内容不会被替换。查看最新配置后，调整上方内容，再手动保存。</p><button type="button" className="text-action" onClick={loadLatest} disabled={loading || saving}>{loading ? '读取中…' : '查看最新配置'}</button>{latest && (creating ? <div aria-label="最新模型列表"><p role="status">已读取最新模型列表，请检查是否已有刚才添加的模型，再决定是否保存。</p><ul>{latestCatalog?.models.map(model => <li key={model.id}>{model.provider} / {model.model}</li>)}</ul></div> : <dl aria-label="最新模型配置"><dt>服务商</dt><dd>{latest.provider}</dd><dt>模型</dt><dd>{latest.model}</dd><dt>API 地址</dt><dd>{latest.baseUrl}</dd><dt>上下文容量</dt><dd>{latest.contextWindow ?? '未知'}</dd><dt>输出能力</dt><dd>{latest.maxOutputTokens ?? '未知'}</dd><dt>压缩预留量</dt><dd>{latest.compactionReserveTokens ?? '未知'}</dd><dt>近期原文</dt><dd>{latest.compactionKeepRecentTokens ?? '未知'}</dd><dt>推理模式</dt><dd>{!latest.thinkingExplicit ? '沿用旧请求（未指定开关）' : latest.thinkingMode === 'off' ? '关闭' : latest.thinkingMode}</dd><dt>API Key</dt><dd>{latest.configured ? '已配置，不显示密钥' : '未配置'}</dd></dl>)}</div>}
       <div className="settings-form-footer">
-        <span className={capacityLooksValid && draft.enabled && ownerPlatform?.enabled && ownerPlatform?.configured ? 'model-footer-hint is-ready' : 'model-footer-hint'}>{readinessHint}</span>
+        {readinessWarning && <span className="model-footer-hint is-warn">{readinessWarning}</span>}
         <div className="model-pane-actions">
           {cancel && <button type="button" className="text-action" disabled={saving} onClick={cancel}>取消</button>}
           <button type="submit" className="primary-action" disabled={saving || loading || (needsReview && !latest)}>{saving ? '保存中…' : needsReview ? '按最新版本保存' : '保存配置'}</button>
