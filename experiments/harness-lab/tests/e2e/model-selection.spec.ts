@@ -107,10 +107,13 @@ async function addModel(page: Page, lab: PiLab) {
   await addPlatform(page);
   await page.getByRole('button', { name: '手动添加', exact: true }).click();
   const subview = page.getByRole('region', { name: /手动添加模型/ });
+  // Conservative defaults are prefilled while manual input stays fully editable.
+  await expect(subview.getByLabel('上下文容量（token）', { exact: true })).toHaveValue('131072');
+  await expect(subview.getByLabel('最大输出能力（token）', { exact: true })).toHaveValue('8192');
+  await expect(subview.getByLabel('已确认该凭证可用于本系统的使用方式', { exact: true })).toHaveCount(0);
   await subview.getByLabel('模型 ID', { exact: true }).fill('deterministic-alternative');
   await subview.getByLabel('上下文容量（token）', { exact: true }).fill('32768');
   await subview.getByLabel('最大输出能力（token）', { exact: true }).fill('2048');
-  await subview.getByLabel('已确认该凭证可用于本系统的使用方式', { exact: true }).check();
   await subview.getByRole('button', { name: '保存配置', exact: true }).click();
   await expect(subview).toBeHidden();
   await expect(page.getByRole('button', { name: '编辑模型 deterministic-alternative', exact: true })).toBeEnabled();
@@ -198,15 +201,18 @@ test('administrators maintain the model catalog while ordinary seats select mode
     const editSubview = page.getByRole('region', { name: '编辑模型', exact: true });
     await editSubview.getByLabel('模型 ID', { exact: true }).fill('deterministic-reviewed');
     await editSubview.getByLabel('显示名称', { exact: true }).fill('deterministic-reviewed');
-    // Editing model identity preserves filled capacity values and only resets usage confirmation.
+    // Editing model identity preserves filled capacity values without requiring a per-model usage-confirmation checkbox.
     await expect(editSubview.getByLabel('上下文容量（token）', { exact: true })).toHaveValue('32768');
     await expect(editSubview.getByLabel('最大输出能力（token）', { exact: true })).toHaveValue('2048');
-    await expect(editSubview.getByLabel('已确认该凭证可用于本系统的使用方式', { exact: true })).not.toBeChecked();
-    await editSubview.getByLabel('已确认该凭证可用于本系统的使用方式', { exact: true }).check();
+    await expect(editSubview.getByLabel('已确认该凭证可用于本系统的使用方式', { exact: true })).toHaveCount(0);
     await editSubview.getByRole('group', { name: '上下文容量快捷档位', exact: true }).getByRole('button', { name: '64K', exact: true }).click();
     await editSubview.getByRole('group', { name: '最大输出快捷档位', exact: true }).getByRole('button', { name: '4K', exact: true }).click();
     await expect(editSubview.getByLabel('上下文容量（token）', { exact: true })).toHaveValue('65536');
     await expect(editSubview.getByLabel('最大输出能力（token）', { exact: true })).toHaveValue('4096');
+    // Sidebar navigation guard protects unsaved edits in the in-page subview.
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('button', { name: '能力中心', exact: true }).click();
+    await expect(editSubview).toBeVisible();
     page.once('dialog', dialog => dialog.dismiss());
     await editSubview.getByRole('button', { name: '取消', exact: true }).click();
     await expect(editSubview.getByLabel('模型 ID', { exact: true })).toHaveValue('deterministic-reviewed');
@@ -372,14 +378,18 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     await page.getByRole('button', { name: '选择内置模型', exact: true }).first().click();
     const importSubview = page.getByRole('region', { name: /导入模型/ });
     await importSubview.getByRole('checkbox', { name: /Kimi K2.8 Preview/ }).check();
+    // Import settings expand immediately once selected; disable before import to test toggling later.
+    await expect(importSubview.getByRole('region', { name: '导入设置', exact: true })).toBeVisible();
+    await importSubview.getByLabel('导入后立即启用所选模型', { exact: true }).uncheck();
     await importSubview.getByRole('button', { name: '添加所选模型 (1)', exact: true }).click();
     await expect(importSubview).toBeHidden();
-    await expect(page.getByText('所选模型已添加，请在下方核对容量和用途后启用。', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: '编辑模型 Kimi K2.8 Preview', exact: true }).click();
     const editSubview = page.getByRole('region', { name: '编辑模型', exact: true });
     await expect(editSubview.getByLabel('模型 ID', { exact: true })).toHaveValue('kimi-for-coding');
-    await expect(editSubview.getByLabel('启用模型', { exact: true })).not.toBeChecked();
+    await expect(editSubview.getByLabel('上下文容量（token）', { exact: true })).toHaveValue('262144');
+    await expect(editSubview.getByLabel('最大输出能力（token）', { exact: true })).toHaveValue('32768');
+    await expect(editSubview.getByLabel('启用模型（向业务席位开放选择）', { exact: true })).not.toBeChecked();
     await editSubview.getByText('模型能力与兼容参数', { exact: true }).click();
     await expect(editSubview.getByLabel('默认思考档位', { exact: true })).toHaveValue('low');
     // Regression guard: capability checkboxes must remain compact and arranged horizontally without inheriting full-width text-input styles.
@@ -392,8 +402,8 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     expect(Math.abs(textCheckboxBox!.y - imageCheckboxBox!.y)).toBeLessThanOrEqual(4);
     await editSubview.getByRole('checkbox', { name: 'off', exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('model-capabilities-advanced-desktop.png') });
-    expect(env.lab.modelCatalog().models.find(model => model.model === 'kimi-for-coding')).toMatchObject({ available: false, enabled: false, usageConfirmed: false, defaultThinkingLevel: 'low' });
-    await editSubview.getByRole('button', { name: '返回 · Kimi Code', exact: true }).click();
+    expect(env.lab.modelCatalog().models.find(model => model.model === 'kimi-for-coding')).toMatchObject({ available: false, enabled: false, contextWindow: 262144, maxOutputTokens: 32768, defaultThinkingLevel: 'low' });
+    await editSubview.getByRole('button', { name: 'Kimi Code', exact: true }).click();
     await expect(editSubview).toBeHidden();
 
     await page.setViewportSize({ width: 1060, height: 800 });
@@ -409,23 +419,22 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     await expect(editPlatformSubview).toBeHidden();
     await expect(page.getByText('平台连接配置已保存。', { exact: true })).toBeVisible();
 
-    // Toggling an incomplete model switch opens the in-page edit subview with capacity guidance.
+    // Since Kimi preset already carries verified capacity, toggling its inline switch enables it in one click!
     await page.getByRole('switch', { name: '启用或停用模型 Kimi K2.8 Preview', exact: true }).click();
-    await expect(editSubview).toBeVisible();
-    await expect(editSubview.getByText(/请先补齐上下文容量/)).toBeVisible();
-    await editSubview.getByRole('group', { name: '上下文容量快捷档位', exact: true }).getByRole('button', { name: '32K', exact: true }).click();
-    await editSubview.getByRole('group', { name: '最大输出快捷档位', exact: true }).getByRole('button', { name: '8K', exact: true }).click();
-    await editSubview.getByLabel('启用模型', { exact: true }).check();
-    await editSubview.getByLabel('已确认该凭证可用于本系统的使用方式', { exact: true }).check();
-    await editSubview.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(editSubview).toBeHidden();
-    await expect(page.getByRole('listitem').filter({ hasText: 'Kimi K2.8 Preview' })).toContainText('可供席位选择');
+    const kimiRow = page.getByRole('listitem').filter({ hasText: 'Kimi K2.8 Preview' });
+    await expect(kimiRow).toContainText('可供席位选择');
+    // Regression guard (#1): at 1060px desktop width, container queries must keep model titles wide and readable (never crushed vertically).
+    const kimiTitleBox = await kimiRow.locator('strong').boundingBox();
+    expect(kimiTitleBox).not.toBeNull();
+    expect(kimiTitleBox!.width).toBeGreaterThanOrEqual(110);
+    expect(kimiTitleBox!.height).toBeLessThanOrEqual(32);
     await page.screenshot({ path: test.info().outputPath('admin-platform-detail-desktop.png') });
 
-    // Registry aliases also trigger credential rebinding, even when the URL stays unchanged.
+    // Registry aliases also trigger credential rebinding with proactive inline warning before submit.
     await page.getByRole('button', { name: '编辑连接', exact: true }).click();
     await expect(editPlatformSubview.getByLabel('API Key', { exact: true })).toHaveValue('');
     await editPlatformSubview.getByLabel('服务商标识', { exact: true }).fill('kimi-official-alias');
+    await expect(editPlatformSubview.getByText(/保存时须重新填写对应的 API Key/)).toBeVisible();
     await editPlatformSubview.getByRole('button', { name: '保存连接', exact: true }).click();
     await expect(editPlatformSubview.locator('#platform-key-error')).toContainText('重新填写');
     await editPlatformSubview.getByLabel('API Key', { exact: true }).fill('kimi-test-replacement-key');
@@ -452,35 +461,48 @@ test('directory candidates can be saved selectively with optional one-step readi
   try {
     await loginAdministrator(page, env.administratorId);
     await openModelManagement(page);
-    await addPlatform(page, '目录平台', 'custom-directory', 'https://directory.invalid/v1', '/v1/models');
+    // Custom platform WITHOUT manual modelsPath still supports directory fetch via Option A auto-probing.
+    await addPlatform(page, '目录平台', 'custom-directory', 'https://directory.invalid/v1');
+    await expect(page.getByText('自动探测（默认）', { exact: true })).toBeVisible();
     const platform = env.lab.modelCatalog().platforms!.find(item => item.provider === 'custom-directory')!;
     const directory = `**/api/settings/platforms/${platform.id}/models`;
     let fail = false;
     await page.route(directory, route => route.request().method() !== 'GET' ? route.fallback() : fail
       ? route.fulfill({ status: 502, json: { error: { code: 'MODEL_DISCOVERY_FAILED', message: '无法读取平台目录，请手动填写模型 ID。' } } })
-      : route.fulfill({ json: { version: env.lab.modelCatalog().version, models: [{ id: 'candidate-a' }, { id: 'candidate-b' }] } }));
+      : route.fulfill({ json: {
+        version: env.lab.modelCatalog().version,
+        resolvedPath: '/v1/models',
+        models: [
+          { id: 'candidate-a', contextWindow: 200000, maxOutputTokens: 16384, specSource: 'directory' },
+          { id: 'candidate-b' },
+        ],
+      } }));
 
     await page.getByRole('button', { name: '获取模型', exact: true }).click();
     const importSubview = page.getByRole('region', { name: /导入模型/ });
-    await importSubview.getByRole('checkbox', { name: 'candidate-a', exact: true }).check();
+    await expect(importSubview.getByText('目录路径：/v1/models', { exact: true })).toBeVisible();
+    await importSubview.getByRole('checkbox', { name: /candidate-a/ }).check();
+    // Import settings expand immediately; uncheck enable to verify importing a disabled model with directory-reported capacity.
+    await importSubview.getByLabel('导入后立即启用所选模型', { exact: true }).uncheck();
     await importSubview.getByRole('button', { name: '添加所选模型 (1)', exact: true }).click();
     await expect(importSubview).toBeHidden();
     expect(env.lab.modelCatalog().models.filter(model => model.platformId === platform.id)).toMatchObject([
-      { model: 'candidate-a', enabled: false, usageConfirmed: false, available: false },
+      { model: 'candidate-a', enabled: false, usageConfirmed: true, contextWindow: 200000, maxOutputTokens: 16384, available: false },
     ]);
 
-    // Second import demonstrates existing deduplication + one-step usage/capacity/enable configuration.
+    // Second import demonstrates existing deduplication + expanded one-step default enable + uniform capacity override.
     await page.getByRole('button', { name: '获取模型', exact: true }).click();
     await expect(importSubview.getByText('candidate-a（已添加）', { exact: true })).toBeVisible();
-    await importSubview.getByRole('checkbox', { name: 'candidate-b', exact: true }).check();
-    await importSubview.getByText('导入时同时配置（可选，一步可用）', { exact: true }).click();
-    await importSubview.getByLabel('已确认该平台凭证可用于本系统的使用方式', { exact: true }).check();
-    await importSubview.getByLabel('统一上下文容量（token）', { exact: true }).fill('65536');
-    await importSubview.getByLabel('统一最大输出（token）', { exact: true }).fill('8192');
-    await importSubview.getByLabel('导入后立即启用所选模型（需先确认使用方式）', { exact: true }).check();
+    await importSubview.getByRole('checkbox', { name: /candidate-b/ }).check();
+    await expect(importSubview.getByLabel('导入后立即启用所选模型', { exact: true })).toBeChecked();
+    await importSubview.getByLabel('统一上下文容量（可选覆盖）', { exact: true }).fill('65536');
+    await importSubview.getByLabel('统一最大输出（可选覆盖）', { exact: true }).fill('8192');
     await importSubview.getByRole('button', { name: '添加所选模型 (1)', exact: true }).click();
     await expect(importSubview).toBeHidden();
     await expect(page.getByRole('listitem').filter({ hasText: 'candidate-b' })).toContainText('可供席位选择');
+    expect(env.lab.modelCatalog().models.find(model => model.model === 'candidate-b')).toMatchObject({
+      enabled: true, usageConfirmed: true, contextWindow: 65536, maxOutputTokens: 8192, available: true,
+    });
 
     // In-page model subview offers quick switching between models on the same platform with dirty guard.
     await page.getByRole('button', { name: '编辑模型 candidate-a', exact: true }).click();
@@ -496,7 +518,7 @@ test('directory candidates can be saved selectively with optional one-step readi
     fail = true;
     await page.getByRole('button', { name: '获取模型', exact: true }).click();
     await expect(importSubview.getByRole('alert')).toContainText('请手动填写模型 ID');
-    await importSubview.getByRole('button', { name: '改为手动填写', exact: true }).click();
+    await importSubview.getByRole('button', { name: '改为手动填写', exact: true }).first().click();
     const manualSubview = page.getByRole('region', { name: /手动添加模型/ });
     const field = manualSubview.getByLabel('模型 ID', { exact: true });
     await field.fill('manual-model');
@@ -612,7 +634,7 @@ test('personal defaults synchronize across settings and tabs while system change
     await otherTab.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(selector(otherTab)).toHaveAttribute('data-model-id', 'default');
 
-    await page.getByRole('button', { name: '设为系统默认', exact: true }).click();
+    await page.getByRole('button', { name: '设为默认', exact: true }).click();
     await expect(page.getByText('系统默认模型已更新。', { exact: true })).toBeVisible();
     expect(env.lab.modelChoices().defaultModelId).toBe(modelId);
     await otherTab.evaluate(() => window.dispatchEvent(new Event('focus')));

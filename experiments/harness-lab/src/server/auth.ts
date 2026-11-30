@@ -62,7 +62,7 @@ export async function registerAuth(app: FastifyInstance, access: AccessStore, co
     }
     if(!authRoute && path!=='/api/health' && !request.accountIdentity) throw unauthorized();
     const modelSettingsPath = path === '/api/settings/default-model' || /^\/api\/settings\/(?:model|models|platforms)(?:\/[^/]+)?$/.test(path)
-      || /^\/api\/settings\/platforms\/[^/]+\/(?:models|test)$/.test(path);
+      || /^\/api\/settings\/platforms\/[^/]+\/(?:models|test|model-spec)$/.test(path);
     const personalPath = /^\/api\/connectors\/[^/]+\/credential$/.test(path) || path === '/api/info' || path === '/api/models' || path === '/api/activity'
       || path === '/api/me/preferences/model'
       || /^\/api\/(?:workspaces|tasks|sessions)(?:\/|$)/.test(path)

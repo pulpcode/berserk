@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai';
 import { ModelSettingsStore } from '../../src/server/model-settings.js';
 import { configuredRuntime, modelReasoning } from '../../src/pi/model-runtime.js';
+import { enrichDiscoveredModels, lookupBuiltinModelSpec } from '../../src/pi/model-specs.js';
 import { loadServerConfig, resolveModelThinking, type LabConfig } from '../../src/server/config.js';
 import { RequestError } from '../../src/contracts/errors.js';
 import type { ModelPlatformUpdate } from '../../src/contracts/index.js';
@@ -240,9 +241,22 @@ it('supports optional one-step import readiness and enforces single-model deleti
   expect(() => store.prepareImport(platform.id, store.catalog().version, ['bad-cap'], {
     usageConfirmed: true, enabled: true, contextWindow: 8192, maxOutputTokens: 16384,
   })).toThrow(/最大输出量/);
+  expect(() => store.prepareImport(platform.id, store.catalog().version, ['equal-cap'], {
+    usageConfirmed: true, enabled: true, contextWindow: 8192, maxOutputTokens: 8192,
+  })).toThrow(/最大输出量必须小于上下文容量/);
+
+  // Pi built-in catalog lookup + per-model specs during batch import.
+  const kimiSpec = lookupBuiltinModelSpec({ provider: 'kimi-coding', baseUrl: 'https://api.kimi.com/coding', api: 'anthropic-messages' }, 'kimi-for-coding');
+  expect(kimiSpec).toMatchObject({ contextWindow: 262_144, maxOutputTokens: 32_768 });
+  const enriched = enrichDiscoveredModels(
+    { provider: 'deepseek', baseUrl: 'https://api.deepseek.com', api: 'openai-completions' },
+    [{ id: 'deepseek-v4-flash' }, { id: 'custom-dir-model', contextWindow: 65536, maxOutputTokens: 4096, specSource: 'directory' }],
+  );
+  expect(enriched[0]).toMatchObject({ id: 'deepseek-v4-flash', contextWindow: 1_000_000, maxOutputTokens: 384_000, specSource: 'pi' });
+  expect(enriched[1]).toMatchObject({ id: 'custom-dir-model', contextWindow: 65536, maxOutputTokens: 4096, specSource: 'directory' });
 
   const imported = store.prepareImport(platform.id, store.catalog().version, ['ready-model'], {
-    usageConfirmed: true, enabled: true, contextWindow: 65536, maxOutputTokens: 8192,
+    usageConfirmed: true, enabled: true, modelSpecs: { 'ready-model': { contextWindow: 65536, maxOutputTokens: 8192 } },
   });
   await store.saveImport(imported);
   expect(store.info(imported[0].id)).toMatchObject({

@@ -254,11 +254,18 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
   const platformModelParams = scope.params({id:{type:'string',minLength:1,maxLength:101}});
   app.get<{Params:{id:string}}>(`${scope.base}/settings/platforms/:id/models`, {preHandler:requireModelSettings,schema:{querystring:settingsQuery,params:platformModelParams}}, async request => {
     const version = lab.modelSettings().version;
-    const models = await lab.discoverModels(request.params.id);
+    const { models, resolvedPath } = await lab.discoverModels(request.params.id);
     authorizeModelSettings(request);
     if (lab.modelSettings().version !== version) throw new RequestError('MODEL_SETTINGS_CONFLICT', '平台或模型配置已更新，请重新获取模型。', 409);
-    return { version, models };
+    return { version, models, resolvedPath };
   });
+  app.get<{Params:{id:string};Querystring:{model:string}}>(`${scope.base}/settings/platforms/:id/model-spec`, {
+    preHandler: requireModelSettings,
+    schema: {
+      params: platformModelParams,
+      querystring: { type: 'object', additionalProperties: false, required: ['model'], properties: { model: { type: 'string', minLength: 1, maxLength: 200 } } },
+    },
+  }, async request => ({ spec: lab.lookupModelSpec(request.params.id, request.query.model) ?? null }));
   app.post<{Params:{id:string}}>(`${scope.base}/settings/platforms/:id/test`, {
     preHandler: requireModelSettings,
     schema: { querystring: settingsQuery, params: platformModelParams, body: { type: 'object', additionalProperties: false } },
@@ -276,6 +283,19 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
       enabled:{type:'boolean'},
       contextWindow:{type:'integer',minimum:8192,maximum:2000000},
       maxOutputTokens:{type:'integer',minimum:1,maximum:2000000},
+      modelSpecs:{
+        type:'object',
+        maxProperties:100,
+        additionalProperties:{
+          type:'object',
+          additionalProperties:false,
+          required:['contextWindow','maxOutputTokens'],
+          properties:{
+            contextWindow:{type:'integer',minimum:8192,maximum:2000000},
+            maxOutputTokens:{type:'integer',minimum:1,maximum:2000000},
+          },
+        },
+      },
     },
   }}}, async request => lab.importPlatformModels(request.params.id,request.body,() => authorizeModelSettings(request)));
   const uuid = { type: 'string', format: 'uuid' };

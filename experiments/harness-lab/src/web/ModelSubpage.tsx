@@ -38,14 +38,15 @@ export function ModelSubpage({ title, subtitle, backLabel = '返回模型管理'
   return <section ref={section} className="model-subpage" role="region" aria-labelledby={titleId} tabIndex={-1}>
     <header className="model-subpage-header">
       <div className="model-subpage-header-main">
-        <button type="button" className="text-action model-subpage-back" disabled={disabled} onClick={back}>
-          <ArrowLeft size={15} aria-hidden="true" />
-          <span>{backLabel}</span>
-        </button>
-        <div className="model-subpage-heading">
+        <div className="model-subpage-crumb">
+          <button type="button" className="text-action model-subpage-back" disabled={disabled} onClick={back}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>{backLabel}</span>
+          </button>
+          <span className="model-subpage-sep" aria-hidden="true">/</span>
           <h2 id={titleId}>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
         </div>
+        {subtitle && <p className="model-subpage-subtitle">{subtitle}</p>}
       </div>
       {headerExtra && <div className="model-subpage-header-extra">{headerExtra}</div>}
     </header>

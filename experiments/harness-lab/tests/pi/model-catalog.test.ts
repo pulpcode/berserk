@@ -325,10 +325,10 @@ it('supports single-model deletion, preserves default edit isolation, and runs r
   expect(lab.get(legacySession.id).modelId).toBe('default');
   expect(() => lab.start(legacySession.id, '模型已删除')).toThrow(/已不存在/);
 
-  // Platform connection test returns structured unsupported when modelsPath is unset.
-  const unsupported = await app.inject({ method: 'POST', url: `/api/settings/platforms/${second.platformId}/test` });
-  expect(unsupported.statusCode, unsupported.payload).toBe(200);
-  expect(unsupported.json()).toMatchObject({ ok: false, category: 'unsupported' });
+  // Platform connection test auto-probes standard models endpoints when modelsPath is unset (Option A).
+  const autoProbed = await app.inject({ method: 'POST', url: `/api/settings/platforms/${second.platformId}/test` });
+  expect(autoProbed.statusCode, autoProbed.payload).toBe(200);
+  expect(autoProbed.json()).toMatchObject({ ok: false, category: 'network' });
 
   // Configure modelsPath + test one-step enabled import.
   const withPath = await app.inject({ method: 'PUT', url: `/api/settings/platforms/${second.platformId}`, payload: {

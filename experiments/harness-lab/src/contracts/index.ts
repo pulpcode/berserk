@@ -197,7 +197,13 @@ export interface ModelPlatformUpdate {
   compat?: ModelCompatibility;
   expectedVersion: string;
 }
-export interface DiscoveredModel { id: string; name?: string }
+export interface DiscoveredModel {
+  id: string;
+  name?: string;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+  specSource?: 'directory' | 'pi' | 'preset';
+}
 export interface PlatformModelImport {
   expectedVersion: string;
   modelIds: string[];
@@ -205,12 +211,14 @@ export interface PlatformModelImport {
   enabled?: boolean;
   contextWindow?: number;
   maxOutputTokens?: number;
+  modelSpecs?: Record<string, { contextWindow: number; maxOutputTokens: number }>;
 }
 export interface PlatformConnectionTestResult {
   ok: boolean;
   latencyMs: number;
   httpStatus?: number;
   discoveredCount?: number;
+  resolvedPath?: string;
   category?: 'auth' | 'quota' | 'not_found' | 'unsupported' | 'network' | 'upstream';
   message: string;
 }

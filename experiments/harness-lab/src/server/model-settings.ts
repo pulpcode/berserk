@@ -7,7 +7,7 @@ import { RequestError } from '../contracts/errors.js';
 import { builtinModel, modelPlatformPreset } from '../contracts/model-presets.js';
 import { atomicWrite, checkDirectory, parseJsonStrict, readControlled } from '../resources/files.js';
 import { normalizeModelEndpoint, resolveModelParameters, resolveModelThinking, resolveModelCapabilities, validateModelCompat, modelParameterKeys, type LabConfig, type ModelParameterOverrides, type ResolvedModelParameters } from './config.js';
-import { discoverPlatformModels, remoteModelIdPattern, testPlatformConnection, validateModelsPath } from './model-discovery.js';
+import { discoverPlatformModelsWithMeta, remoteModelIdPattern, testPlatformConnection, validateModelsPath } from './model-discovery.js';
 
 type ModelIdentity = Pick<LabConfig, 'provider' | 'model' | 'baseUrl'>;
 export type ModelConfig = ModelIdentity & Pick<LabConfig, 'apiKey' | 'thinkingMode'> & ModelCapabilities & ResolvedModelParameters & {
@@ -209,7 +209,7 @@ export class ModelSettingsStore {
   }
   discover(id: string) {
     const platform = this.platformRecord(id);
-    return discoverPlatformModels(platform, platform.apiKey);
+    return discoverPlatformModelsWithMeta(platform, platform.apiKey);
   }
   testConnection(id: string) {
     const platform = this.platformRecord(id);
@@ -284,6 +284,7 @@ export class ModelSettingsStore {
   }
   prepareImport(platformId: string, expectedVersion: string, modelIds: string[], options?: {
     usageConfirmed?: boolean; enabled?: boolean; contextWindow?: number; maxOutputTokens?: number;
+    modelSpecs?: Record<string, { contextWindow: number; maxOutputTokens: number }>;
   }): PreparedSettings[] {
     this.checkVersion(expectedVersion);
     if (!modelIds.length || modelIds.length > 100 || modelIds.some(id => !remoteModelIdPattern.test(id))) throw invalid();
@@ -292,13 +293,22 @@ export class ModelSettingsStore {
     const preset = builtinModel(platform);
     const enabled = bool(options?.enabled, false);
     const usageConfirmed = bool(options?.usageConfirmed, false);
-    const parameterOverrides = {
+    const uniformOverrides = {
       ...(options?.contextWindow !== undefined ? { contextWindow: options.contextWindow } : {}),
       ...(options?.maxOutputTokens !== undefined ? { maxOutputTokens: options.maxOutputTokens } : {}),
     };
-    return [...new Set(modelIds)].filter(model => !existing.has(model)).map(model => this.prepare({
-      ...(preset?.model === model ? preset : {}), ...parameterOverrides, model, platformId, expectedVersion, enabled, usageConfirmed,
-    }, undefined, true));
+    return [...new Set(modelIds)].filter(model => !existing.has(model)).map(model => {
+      const perModel = options?.modelSpecs?.[model];
+      const perModelOverrides = perModel
+        ? { contextWindow: perModel.contextWindow, maxOutputTokens: perModel.maxOutputTokens }
+        : {};
+      return this.prepare({
+        ...(preset?.model === model ? preset : {}),
+        ...perModelOverrides,
+        ...uniformOverrides,
+        model, platformId, expectedVersion, enabled, usageConfirmed,
+      }, undefined, true);
+    });
   }
   prepareDefaultModel(modelId: string, expectedVersion: string): PreparedDefaultModel {
     this.checkVersion(expectedVersion);
