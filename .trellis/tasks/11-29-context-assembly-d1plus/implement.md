@@ -12,3 +12,10 @@
   - `npm run lint`: 0 errors（Pi/browser 边界检查通过）
   - `npm run build`: 通过
   - 60 个测试文件：59/60 通过（仅既有基线 `tests/pi/transport.test.ts` 在 Node v24.22.3 + fake timer 下存在与 `main` 一致的 `heartbeats=true` 既有失败，已在基线分支交叉复现确认与本改动无关；全部受影响的 8 套测试 `provider-payload`、`multi-provider-context`、`model-settings`、`model-thinking`、`model-permits`、`probe-map-query-scope`、`compaction`、`resource-preflight` 100% 全绿）。
+- [x] 线上 4316 服务叠加发布与验收（2026-11-29 UTC `13:49:50Z`）：
+  - 新发布版本：`axon-context-d1plus-20261129T134253Z-a7b720a8`（软链 `/home/ubuntu/axon/4316/current` 已原子切换）
+  - 继承父版本：`/home/ubuntu/axon/4316/releases/axon-model-management-ux-20261127T092700Z-e0ca9f40`（保留既有线上模型管理功能与全部运行数据）
+  - 叠加补丁：`main..e6021ac`（11 个后端源码与单测文件，SHA-256 `a7b720a8d3fbad3f2b2e245130c605aa208ebd826476cd616be5d3bf188990a9`）
+  - Linux 候选门禁（Node v24.14.0）：`npm run typecheck` 0 errors、`npm run lint` 0 errors（边界检查通过）、8 个目标 Vitest 套件 `67/67` 全通过
+  - 备份与归档目录：`/srv/axon-archive/axon-context-d1plus-20261129T134253Z-a7b720a8/`（含 `data-backup`、`previous-release.txt`、`overlay.patch`、`verification.json`）
+  - 线上验收：`axon-4316.service` 状态 `active`（PID `870927`），`GET /api/health` 返回 `{"ok":true}`，`GET /` 与 `GET /api/auth/session` 均为 HTTP `200`；`model-settings.json` SHA-256（`4123e799...`）与 53 份会话文件前后完全一致；4 个 SQLite 库（`capabilities` 37 表、`collaboration` 35 表、`commands` 1 表、`simulation` 4 表）`PRAGMA quick_check = ok`。
