@@ -5,6 +5,8 @@ import { useApi, ApiFailure } from './api';
 const parameterFields = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
 type ParameterField = typeof parameterFields[number];
 const thinkingLevels: ModelThinkingMode[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+export const DEFAULT_CONTEXT_WINDOW = 131072;
+export const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 export const contextPresets = [
   { label: '32K', value: 32768 },
   { label: '64K', value: 65536 },
@@ -21,17 +23,18 @@ export const outputPresets = [
 ] as const;
 
 type Draft = {
-  model: string; platformId: string; displayName: string; enabled: boolean; usageConfirmed: boolean;
+  model: string; platformId: string; displayName: string; enabled: boolean;
   input: Array<'text' | 'image'>; thinkingLevels: ModelThinkingMode[]; defaultThinkingLevel: 'legacy' | ModelThinkingMode;
   thinkingLevelMap: string; compat: string; thinkingMode: 'legacy' | ModelThinkingMode;
 } & Record<ParameterField, string>;
 
-function toDraft(result: Settings): Draft {
+type SpecHint = { contextWindow: number; maxOutputTokens: number; source: 'preset' | 'pi' };
+
+function toDraft(result: Settings, creating: boolean): Draft {
   return {
     platformId: result.platformId ?? '',
     displayName: result.displayName ?? '',
     enabled: result.enabled !== false,
-    usageConfirmed: result.usageConfirmed !== false,
     input: result.input ?? ['text'],
     thinkingLevels: result.thinkingLevels ?? [],
     defaultThinkingLevel: result.defaultThinkingLevel ?? 'legacy',
@@ -39,13 +42,20 @@ function toDraft(result: Settings): Draft {
     compat: JSON.stringify(result.compat ?? {}, null, 2),
     model: result.model,
     thinkingMode: result.thinkingExplicit === false || result.thinkingMode === undefined ? 'legacy' : result.thinkingMode,
-    contextWindow: result.contextWindow?.toString() ?? '',
-    maxOutputTokens: result.maxOutputTokens?.toString() ?? '',
+    contextWindow: result.contextWindow?.toString() ?? (creating ? String(DEFAULT_CONTEXT_WINDOW) : ''),
+    maxOutputTokens: result.maxOutputTokens?.toString() ?? (creating ? String(DEFAULT_MAX_OUTPUT_TOKENS) : ''),
     compactionReserveTokens: result.compactionReserveTokens?.toString() ?? '',
     compactionKeepRecentTokens: result.compactionKeepRecentTokens?.toString() ?? '',
   };
 }
 const sourceLabel = (source?: Settings['contextSource']) => source === 'preset' ? '已核对的模型规格' : source === 'explicit' ? '手动配置' : '未知，请填写';
+
+function formatShortTokens(value: number) {
+  if (value >= 1_000_000 && value % 1_000_000 === 0) return `${value / 1_000_000}M`;
+  if (value >= 1024 && value % 1024 === 0) return `${value / 1024}K`;
+  if (value >= 1000 && value % 1000 === 0) return `${value / 1000}K`;
+  return String(value);
+}
 
 function emptySettings(version: string): Settings {
   return {
@@ -64,7 +74,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
   platforms: ModelPlatform[];
   initialPlatformId: string;
   cancel?: () => void;
-  focusHint?: 'capacity' | 'usage' | 'enable';
+  focusHint?: 'capacity' | 'enable';
 }) {
   const { api } = useApi();
   const [settings, setSettings] = useState<Settings>();
@@ -76,14 +86,16 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
   const [error, setError] = useState('');
   const [needsReview, setNeedsReview] = useState(false);
   const [reload, setReload] = useState(0);
+  const [specResult, setSpecResult] = useState<{ key: string; spec: SpecHint }>();
+  const [specApplied, setSpecApplied] = useState<'default' | 'pi' | 'preset' | 'manual'>(creating ? 'default' : 'manual');
   const pending = useRef(false);
-  const changedParameters = useRef(new Set<ParameterField>());
+  const changedParameters = useRef(new Set<ParameterField>(creating ? ['contextWindow', 'maxOutputTokens'] : []));
+  const userTouchedCapacity = useRef(!creating);
   const capabilitiesEdited = useRef(false);
   const compatEdited = useRef(false);
   const modeEdited = useRef(false);
   const [identityEdited, setIdentityEdited] = useState(false);
   const contextInput = useRef<HTMLInputElement>(null);
-  const usageCheckbox = useRef<HTMLInputElement>(null);
   const enabledCheckbox = useRef<HTMLInputElement>(null);
   const focused = useRef(false);
 
@@ -94,7 +106,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
       if (creating) {
         if (current) setLatestCatalog(catalog);
         if (!catalog.platforms?.some(item => item.id === initialPlatformId)) throw new Error('平台已不存在，请返回平台列表。');
-        return { ...emptySettings(catalog.version), platformId: initialPlatformId, enabled: true, usageConfirmed: false };
+        return { ...emptySettings(catalog.version), platformId: initialPlatformId, enabled: true };
       }
       const profile = catalog.models.find(model => model.id === profileId);
       if (!profile) throw new Error('该模型已不在可用列表中，请重新打开模型管理。');
@@ -102,7 +114,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
     }).then(result => {
       if (!current) return;
       setSettings(previous => previous || result);
-      setDraft(previous => previous || toDraft(result));
+      setDraft(previous => previous || toDraft(result, creating));
       setLatest(result);
       setError('');
     }).catch((reason: unknown) => {
@@ -117,24 +129,71 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
     if (!draft || !focusHint || focused.current) return;
     focused.current = true;
     if (focusHint === 'capacity') contextInput.current?.focus();
-    else if (focusHint === 'usage') usageCheckbox.current?.focus();
     else if (focusHint === 'enable') enabledCheckbox.current?.focus();
   }, [draft, focusHint]);
+
+  // Look up Pi built-in model spec suggestions on model ID changes (non-intrusive; never overwrites manual capacity edits).
+  const lookupPlatformId = draft?.platformId ?? '';
+  const lookupModelId = draft?.model.trim() ?? '';
+  const lookupKey = lookupPlatformId && lookupModelId ? `${lookupPlatformId}:${lookupModelId}` : '';
+  const specHint = lookupKey && specResult?.key === lookupKey ? specResult.spec : undefined;
+  useEffect(() => {
+    if (!lookupKey) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void api<{ spec: SpecHint | null }>(
+        `/api/settings/platforms/${encodeURIComponent(lookupPlatformId)}/model-spec?model=${encodeURIComponent(lookupModelId)}`,
+      ).then(({ spec }) => {
+        if (!active) return;
+        setSpecResult(spec ? { key: lookupKey, spec } : undefined);
+        if (spec && creating && !userTouchedCapacity.current) {
+          changedParameters.current.add('contextWindow');
+          changedParameters.current.add('maxOutputTokens');
+          setSpecApplied(spec.source);
+          setDraft(previous => previous && {
+            ...previous,
+            contextWindow: String(spec.contextWindow),
+            maxOutputTokens: String(spec.maxOutputTokens),
+          });
+        }
+      }).catch(() => {
+        if (active) setSpecResult(undefined);
+      });
+    }, 220);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [api, lookupKey, lookupPlatformId, lookupModelId, creating]);
 
   function loadLatest() {
     if (pending.current) return;
     setLoading(true); setLatest(undefined); setLatestCatalog(undefined); setReload(value => value + 1);
+  }
+  function applySpecHint(spec: SpecHint) {
+    userTouchedCapacity.current = true;
+    changedParameters.current.add('contextWindow');
+    changedParameters.current.add('maxOutputTokens');
+    setSpecApplied(spec.source);
+    edited(true);
+    setDraft(previous => previous && {
+      ...previous,
+      contextWindow: String(spec.contextWindow),
+      maxOutputTokens: String(spec.maxOutputTokens),
+    });
   }
   function edit(field: keyof Draft, value: Draft[keyof Draft]) {
     edited(true);
     if (['thinkingLevels', 'thinkingLevelMap', 'defaultThinkingLevel'].includes(field)) capabilitiesEdited.current = true;
     if (field === 'compat') compatEdited.current = true;
     if (field === 'thinkingMode') modeEdited.current = true;
-    if (parameterFields.includes(field as ParameterField)) changedParameters.current.add(field as ParameterField);
+    if (parameterFields.includes(field as ParameterField)) {
+      changedParameters.current.add(field as ParameterField);
+      if (field === 'contextWindow' || field === 'maxOutputTokens') {
+        userTouchedCapacity.current = true;
+        setSpecApplied('manual');
+      }
+    }
     const identity = field === 'model' || field === 'platformId';
     if (identity) {
       setIdentityEdited(true);
-      // Keep any filled capacity values intact instead of wiping them; only reset usage confirmation for safety.
       if (draft) {
         for (const param of parameterFields) {
           if (draft[param].trim()) changedParameters.current.add(param);
@@ -143,7 +202,6 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
     }
     setDraft(previous => previous && {
       ...previous,
-      ...(identity ? { usageConfirmed: false } : {}),
       [field]: value,
     });
   }
@@ -157,6 +215,12 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
       const value = Number(draft[field]);
       if (!Number.isSafeInteger(value) || value <= 0) { setError('容量和压缩参数须为正整数。'); return; }
       parameters[field] = value;
+    }
+    const ctxVal = draft.contextWindow.trim() ? Number(draft.contextWindow.trim()) : undefined;
+    const outVal = draft.maxOutputTokens.trim() ? Number(draft.maxOutputTokens.trim()) : undefined;
+    if (ctxVal !== undefined && outVal !== undefined && Number.isSafeInteger(ctxVal) && Number.isSafeInteger(outVal) && outVal >= ctxVal) {
+      setError('最大输出能力必须小于上下文容量。');
+      return;
     }
     let compat: ModelCompatibility, map: Settings['thinkingLevelMap'];
     try {
@@ -172,7 +236,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
       model: draft.model.trim(),
       ...(draft.displayName.trim() ? { displayName: draft.displayName.trim() } : {}),
       enabled: draft.enabled,
-      usageConfirmed: draft.usageConfirmed,
+      usageConfirmed: true,
       input: draft.input,
       ...(capabilitiesEdited.current ? { thinkingLevels: draft.thinkingLevels, thinkingLevelMap: map, defaultThinkingLevel: draft.defaultThinkingLevel === 'legacy' ? null : draft.defaultThinkingLevel } : {}),
       ...(compatEdited.current ? { compat } : {}),
@@ -183,7 +247,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
       const path = creating ? '/api/settings/models' : `/api/settings/models/${encodeURIComponent(profileId)}`;
       const result = await api<ModelProfile>(path, payload, creating ? 'POST' : 'PUT');
       setSettings(result); setLatest(result); setNeedsReview(false);
-      setDraft(toDraft(result)); changedParameters.current.clear(); capabilitiesEdited.current = false; compatEdited.current = false; modeEdited.current = false; setIdentityEdited(false); edited(false);
+      setDraft(toDraft(result, false)); changedParameters.current.clear(); capabilitiesEdited.current = false; compatEdited.current = false; modeEdited.current = false; setIdentityEdited(false); edited(false);
       await saved(result);
     } catch (reason) {
       const uncertain = !(reason instanceof ApiFailure) || reason.code === 'MODEL_SETTINGS_CONFLICT' || reason.code === 'MODEL_SETTINGS_SAVE_FAILED';
@@ -202,11 +266,27 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
     } catch { /* The form shows a validation error on save. */ }
   }
 
+  const ownerPlatform = draft ? platforms.find(item => item.id === draft.platformId) : undefined;
+  const parsedCtx = draft?.contextWindow.trim() ? Number(draft.contextWindow.trim()) : NaN;
+  const parsedOut = draft?.maxOutputTokens.trim() ? Number(draft.maxOutputTokens.trim()) : NaN;
+  const capacityLooksValid = Number.isSafeInteger(parsedCtx) && parsedCtx >= 8192 && Number.isSafeInteger(parsedOut) && parsedOut >= 1 && parsedOut < parsedCtx;
+  const readinessHint = !draft ? ''
+    : !draft.enabled ? '已取消启用，保存后暂不可供业务席位选择'
+    : !ownerPlatform?.enabled ? '所属平台已停用，保存后暂不可供业务席位选择'
+    : !ownerPlatform?.configured ? '所属平台尚未保存 API Key，保存后暂不可供业务席位选择'
+    : !capacityLooksValid ? '补齐合法上下文容量与最大输出后可供业务席位选择'
+    : '配置已齐备，保存后立即可供业务席位选择';
+  const showSpecSuggestion = Boolean(
+    specHint && draft && (
+      draft.contextWindow.trim() !== String(specHint.contextWindow)
+      || draft.maxOutputTokens.trim() !== String(specHint.maxOutputTokens)
+    ),
+  );
+
   return <>
     {!draft ? <div className="settings-loading">{loading ? <p role="status">正在读取配置…</p> : <><p className="resource-error" role="alert">{error}</p><button type="button" className="text-action" onClick={loadLatest}>重试</button></>}</div> : <form className="model-settings-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={saving}>
         {focusHint === 'capacity' && <p className="model-form-callout" role="status">请先补齐上下文容量与最大输出能力，保存后即可启用模型。</p>}
-        {focusHint === 'usage' && <p className="model-form-callout" role="status">请先确认该平台凭证可用于本系统的使用方式，保存后即可启用模型。</p>}
         {!creating && platforms.length > 0 && <div className="settings-field">
           <label htmlFor="model-platform">所属平台</label>
           <select id="model-platform" required value={draft.platformId} onChange={event => edit('platformId', event.target.value)}>
@@ -224,7 +304,11 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
             <input id="model-id" value={draft.model} onChange={event => edit('model', event.target.value)} maxLength={200} required placeholder="输入平台提供的模型 ID" autoComplete="off" spellCheck={false} />
           </div>
         </div>
-        {identityEdited && <p className="model-form-callout" role="status">模型标识已变更，已保留上方填写的容量参数，请核对无误后重新确认使用方式。</p>}
+        {identityEdited && !creating && <p className="model-form-callout" role="status">模型标识已变更，已保留下方填写的容量参数，请核对无误后保存。</p>}
+        {showSpecSuggestion && specHint && <div className="model-spec-suggestion" role="status">
+          <span>检测到{specHint.source === 'preset' ? '内置预设' : ' Pi 规格库'}参考容量：<strong>{formatShortTokens(specHint.contextWindow)} / {formatShortTokens(specHint.maxOutputTokens)}</strong></span>
+          <button type="button" className="text-action model-inline-btn" onClick={() => applySpecHint(specHint)}>填入参考规格</button>
+        </div>}
         <div className="settings-field-grid model-capacity-fields">
           <div className="settings-field">
             <label htmlFor="model-context">上下文容量（token）</label>
@@ -232,7 +316,9 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
             <div className="model-preset-chips" role="group" aria-label="上下文容量快捷档位">
               {contextPresets.map(preset => <button key={preset.value} type="button" className={draft.contextWindow === String(preset.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => edit('contextWindow', String(preset.value))}>{preset.label}</button>)}
             </div>
-            <p id="model-context-help">输入与输出合计容量。来源：{identityEdited ? '核对后保存' : sourceLabel(settings?.contextSource)}。</p>
+            <p id="model-context-help">输入与输出合计容量。{creating
+              ? (specApplied === 'default' ? '已预填保守默认 128K，可随时手动修改。' : specApplied === 'manual' ? '手动配置。' : `已按${specApplied === 'preset' ? '预设' : ' Pi '}规格预填，可随时手动修改。`)
+              : `来源：${identityEdited ? '核对后保存' : sourceLabel(settings?.contextSource)}。`}</p>
           </div>
           <div className="settings-field">
             <label htmlFor="model-output">最大输出能力（token）</label>
@@ -240,7 +326,9 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
             <div className="model-preset-chips" role="group" aria-label="最大输出快捷档位">
               {outputPresets.map(preset => <button key={preset.value} type="button" className={draft.maxOutputTokens === String(preset.value) ? 'model-preset-chip is-selected' : 'model-preset-chip'} onClick={() => edit('maxOutputTokens', String(preset.value))}>{preset.label}</button>)}
             </div>
-            <p id="model-output-help">来源：{identityEdited ? '核对后保存' : sourceLabel(settings?.outputSource)}。不能超过上下文容量。</p>
+            <p id="model-output-help">{creating
+              ? (specApplied === 'default' ? '已预填保守默认 8K，须小于上下文容量。' : '可按模型文档手动调整，须小于上下文容量。')
+              : `来源：${identityEdited ? '核对后保存' : sourceLabel(settings?.outputSource)}。须小于上下文容量。`}</p>
           </div>
         </div>
         {!creating && !identityEdited && !settings?.contextReady && <p className="resource-error" role="status">模型容量或输出能力尚未完整配置，补齐后才能发送消息。已有历史和草稿会保留。</p>}
@@ -253,8 +341,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
           <p>可选档位由模型能力决定。未显式选择时保留服务端默认行为。</p>
         </div>
         <div className="model-check-group">
-          <label className="model-check"><input ref={enabledCheckbox} type="checkbox" checked={draft.enabled} onChange={event => edit('enabled', event.target.checked)} />启用模型</label>
-          <label className="model-check"><input ref={usageCheckbox} type="checkbox" checked={draft.usageConfirmed} onChange={event => edit('usageConfirmed', event.target.checked)} />已确认该凭证可用于本系统的使用方式</label>
+          <label className="model-check"><input ref={enabledCheckbox} type="checkbox" checked={draft.enabled} onChange={event => edit('enabled', event.target.checked)} />启用模型（向业务席位开放选择）</label>
         </div>
         <details className="model-advanced"><summary>模型能力与兼容参数</summary>
           <div className="settings-field"><label>输入能力</label><div className="model-capability-levels">{(['text', 'image'] as const).map(kind => <label className="model-check" key={kind}><input type="checkbox" checked={draft.input.includes(kind)} onChange={event => edit('input', event.target.checked ? [...draft.input, kind] : draft.input.filter(item => item !== kind))} />{kind === 'text' ? '文本' : '图片'}</label>)}</div></div>
@@ -271,7 +358,7 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
       {error && <p className="resource-error" role="alert">{error}</p>}
       {needsReview && <div className="settings-review"><p>你的填写内容不会被替换。查看最新配置后，调整上方内容，再手动保存。</p><button type="button" className="text-action" onClick={loadLatest} disabled={loading || saving}>{loading ? '读取中…' : '查看最新配置'}</button>{latest && (creating ? <div aria-label="最新模型列表"><p role="status">已读取最新模型列表，请检查是否已有刚才添加的模型，再决定是否保存。</p><ul>{latestCatalog?.models.map(model => <li key={model.id}>{model.provider} / {model.model}</li>)}</ul></div> : <dl aria-label="最新模型配置"><dt>服务商</dt><dd>{latest.provider}</dd><dt>模型</dt><dd>{latest.model}</dd><dt>API 地址</dt><dd>{latest.baseUrl}</dd><dt>上下文容量</dt><dd>{latest.contextWindow ?? '未知'}</dd><dt>输出能力</dt><dd>{latest.maxOutputTokens ?? '未知'}</dd><dt>压缩预留量</dt><dd>{latest.compactionReserveTokens ?? '未知'}</dd><dt>近期原文</dt><dd>{latest.compactionKeepRecentTokens ?? '未知'}</dd><dt>推理模式</dt><dd>{!latest.thinkingExplicit ? '沿用旧请求（未指定开关）' : latest.thinkingMode === 'off' ? '关闭' : latest.thinkingMode}</dd><dt>API Key</dt><dd>{latest.configured ? '已配置，不显示密钥' : '未配置'}</dd></dl>)}</div>}
       <div className="settings-form-footer">
-        <span className="model-footer-hint">{creating ? '凭证、容量与使用方式确认后可供业务席位选择' : settings?.source === 'local' ? '当前使用已保存的配置' : '当前使用部署默认配置'}</span>
+        <span className={capacityLooksValid && draft.enabled && ownerPlatform?.enabled && ownerPlatform?.configured ? 'model-footer-hint is-ready' : 'model-footer-hint'}>{readinessHint}</span>
         <div className="model-pane-actions">
           {cancel && <button type="button" className="text-action" disabled={saving} onClick={cancel}>取消</button>}
           <button type="submit" className="primary-action" disabled={saving || loading || (needsReview && !latest)}>{saving ? '保存中…' : needsReview ? '按最新版本保存' : '保存配置'}</button>

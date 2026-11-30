@@ -82,3 +82,18 @@ npx playwright test tests/e2e/model-selection.spec.ts tests/e2e/access.spec.ts
   * `/` 与 `/models` 均返回 HTTP 200 并引用新产物，`/assets/index-j1cYkp2m.js`、`/assets/index-Dg0Ik5pn.css` 及 `brand/axon-wordmark.svg`、`brand/axon-app-icon.svg`、`favicon.ico` 均为 HTTP 200；
   * `/api/auth/session` 返回正式登录模式（6 业务席位 + 1 管理员账号）；未鉴权调用 `DELETE /api/settings/models/test` 与 `POST /api/settings/platforms/test/test` 均返回 `401`；
   * `model-settings.json` 切换前后 SHA-256 一致；`collaboration.sqlite` `PRAGMA quick_check=ok`（7 账号、45 任务）。
+
+---
+
+## 5. 二轮 UI/UX 精修、受控自动探测与容量预填实施记录（2026-11-30）
+
+* **方案文档**：[ui-ux-polish-plan.md](ui-ux-polish-plan.md)（独立提交 `0059e3d`）
+* **主要变更**：
+  * **UI/UX 1–10 项全量落地**：CSS Container Queries 消除 1060px–1280px 窄桌面宽下的纵向挤压（`container-name: model-page` / `model-card`）；顶部成功/错误反馈条视觉升级；平台启停 Switch 紧邻标题并收紧 32px 工具按钮与“设为默认”文案；三层清晰状态色调；精简添加平台步骤与重复返回；单源去重与获取失败就地重试/手动兜底；平台连接变更前置告警与模型页底就绪态实时预览；侧栏与 `beforeunload` 离开拦截守卫；紧凑面包屑页头与系统默认不可用时的“去配置”直达入口。
+  * **受控同源自动探测（方案 A）**：未填写 `modelsPath` 时自动按协议最多尝试 2 个标准同源路径（仅 404/405 回退，其余状态立即停止，全程经 `createPinnedMcpFetch` 且零 token 消耗），返回实际命中的 `resolvedPath`。
+  * **移除逐模型用途确认门禁（方案 U1）**：合规提示前置在添加平台 API Key 下方，前端移除逐模型勾选并固定提交 `usageConfirmed: true`；后端保留 schema 8 向后兼容。
+  * **三级容量预填与严格校验**：目录接口上报 → `@earendil-works/pi-ai/providers/all` 内置目录与项目预设 → 保守兜底 `128K / 8K`，全流程保留人工输入与覆盖；容量校验收紧为严格 `maxOutputTokens < contextWindow`。
+* **本地全量验证**：
+  * `tsc --noEmit`、`eslint . && node scripts/check-boundaries.mjs`、`vite build` 全部通过；
+  * 12 个 Vitest 后端与权限测试集 **119/119** 全部通过；
+  * 4 个桌面端 Playwright E2E 测试集 **41/41** 全部通过，并核验 1060px 与 1440px 截图无挤压、无遮挡。

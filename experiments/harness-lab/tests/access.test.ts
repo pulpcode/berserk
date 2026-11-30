@@ -238,7 +238,10 @@ describe('authenticated task scopes',()=>{
     const directory = `/api/settings/platforms/${platform.id}/models`;
     expect((await member.call(directory)).statusCode).toBe(403);
     expect((await member.call(directory, { expectedVersion: platform.version, modelIds: ['other'] })).statusCode).toBe(403);
-    expect((await admin.call(directory)).json().error.code).toBe('MODEL_DISCOVERY_UNSUPPORTED');
+    expect((await admin.call(directory)).json().error.code).toBe('MODEL_NOT_CONFIGURED');
+    const specPath = `/api/settings/platforms/${platform.id}/model-spec?model=kimi-for-coding`;
+    expect((await member.call(specPath)).statusCode).toBe(403);
+    expect((await admin.call(specPath)).statusCode).toBe(200);
     expect((await admin.call(`/api/settings/platforms/${platform.id}`,input,'PUT')).json().error.code).toBe('MODEL_SETTINGS_CONFLICT');
     const model = await admin.call('/api/settings/models',{platformId:platform.id,model:'k3.1-pro',displayName:'Kimi K3.1 Pro',enabled:false,usageConfirmed:false,thinkingLevels:[],thinkingLevelMap:{off:null},expectedVersion:platform.version});
     expect(model.statusCode,model.body).toBe(201); expect(model.json()).toMatchObject({configured:false,contextReady:false,available:false,platformId:platform.id});

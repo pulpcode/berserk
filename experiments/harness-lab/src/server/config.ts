@@ -114,7 +114,7 @@ export function resolveModelParameters(identity: { provider: string; model: stri
   const maxOutputTokens = values.maxOutputTokens ?? (preset ? 393216 : null);
   const compactionReserveTokens = values.compactionReserveTokens ?? (contextWindow === null ? null : Math.min(16384, Math.floor(contextWindow / 4)));
   const compactionKeepRecentTokens = values.compactionKeepRecentTokens ?? (contextWindow === null || compactionReserveTokens === null ? null : Math.min(20000, Math.floor((contextWindow - compactionReserveTokens) / 2)));
-  if (contextWindow !== null && maxOutputTokens !== null && maxOutputTokens > contextWindow) throw new Error('模型最大输出量不能超过上下文容量。');
+  if (contextWindow !== null && maxOutputTokens !== null && maxOutputTokens >= contextWindow) throw new Error('模型最大输出量必须小于上下文容量。');
   if (compactionKeepRecentTokens !== null && compactionKeepRecentTokens < 1) throw new Error('上下文容量不足，请调整压缩预留量。');
   if (contextWindow !== null && compactionReserveTokens !== null && compactionKeepRecentTokens !== null && compactionReserveTokens + compactionKeepRecentTokens >= contextWindow) throw new Error('压缩预留量与近期保留量之和必须小于上下文容量。');
   return { contextWindow, maxOutputTokens, compactionReserveTokens, compactionKeepRecentTokens,

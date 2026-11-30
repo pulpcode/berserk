@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Cpu, SlidersHorizontal } from 'lucide-react';
+import { Cpu, SlidersHorizontal } from 'lucide-react';
 import type { ModelApi, ModelCatalog, ModelCompatibility, ModelPlatform, ModelPlatformUpdate } from '../contracts/index';
 import { modelPlatformPresets } from '../contracts/model-presets';
 import { ApiFailure, useApi } from './api';
@@ -39,6 +39,13 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
 
   const selectedPreset = modelPlatformPresets.find(item => item.provider === presetId);
   const isCustomCreate = !platform && presetId === 'custom';
+  const destinationChanged = Boolean(
+    platform?.configured && (
+      draft.baseUrl.trim().replace(/\/+$/, '') !== platform.baseUrl.replace(/\/+$/, '')
+      || draft.provider.trim() !== platform.provider
+      || draft.api !== platform.api
+    ),
+  );
 
   function change(field: keyof Draft, value: string | boolean) {
     setDraft(previous => ({ ...previous, [field]: value }));
@@ -67,7 +74,7 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
     setKeyError('');
   }
   function backToPresets() {
-    if (dirty && !window.confirm('返回选择平台将放弃当前未保存的内容。是否继续？')) return;
+    if (dirty && !window.confirm('更换平台类型将放弃当前未保存的内容。是否继续？')) return;
     setPresetId('');
     setDraft(empty());
     setDirty(false);
@@ -153,24 +160,23 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
             <strong>自定义配置</strong>
             <span className="model-protocol-pill">OpenAI / Anthropic</span>
           </div>
-          <p>手动填写任意 HTTPS 接口地址、协议类型和可选的模型目录路径。</p>
+          <p>手动填写任意 HTTPS 接口地址与协议类型；保存后支持自动探测目录模型。</p>
         </button>
-      </div>
-      <div className="settings-form-footer">
-        <span />
-        <button type="button" className="text-action" onClick={cancel}>取消</button>
       </div>
     </div>;
   }
 
   return <form className="model-settings-form" onSubmit={event => { event.preventDefault(); void save(); }}>
     <fieldset disabled={saving}>
-      {!platform && <button type="button" className="text-action model-pane-back" onClick={backToPresets}>
-        <ArrowLeft size={14} aria-hidden="true" />更换平台类型
-      </button>}
-      {selectedPreset && <div className="platform-preset-summary">
-        <div><strong>{selectedPreset.name}</strong><span className="model-protocol-pill">{selectedPreset.api === 'anthropic-messages' ? 'Anthropic Messages' : 'OpenAI Chat Completions'}</span></div>
-        <code>{draft.baseUrl}</code>
+      {!platform && (selectedPreset || isCustomCreate) && <div className="platform-preset-summary">
+        <div className="platform-preset-summary-main">
+          <div className="platform-preset-summary-title">
+            <strong>{selectedPreset ? selectedPreset.name : '自定义配置'}</strong>
+            <span className="model-protocol-pill">{draft.api === 'anthropic-messages' ? 'Anthropic Messages' : 'OpenAI Chat Completions'}</span>
+          </div>
+          {selectedPreset && <code>{draft.baseUrl}</code>}
+        </div>
+        <button type="button" className="text-action model-inline-btn" onClick={backToPresets}>更换预设</button>
       </div>}
       <div className="settings-field">
         <label htmlFor="platform-name">平台名称</label>
@@ -179,7 +185,8 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
       <div className="settings-field">
         <label htmlFor="platform-key">API Key</label>
         <input id="platform-key" type="password" value={draft.apiKey} onChange={event => change('apiKey', event.target.value)} maxLength={4096} autoComplete="new-password" spellCheck={false} aria-invalid={Boolean(keyError)} aria-describedby={keyError ? 'platform-key-error' : 'platform-key-status'} placeholder={platform?.configured ? '留空保留当前密钥' : '输入平台提供的密钥'} />
-        <p id="platform-key-status">{platform?.configured ? '已保存。填写新值可更新密钥。' : '未配置。可先保存平台，稍后填写密钥。'}</p>
+        <p id="platform-key-status">{platform?.configured ? '已保存。填写新值可更新密钥；请确保凭证符合服务商条款并可用于本系统调用。' : '未配置。可先保存平台，稍后填写密钥；请确保凭证符合服务商条款并可用于本系统调用。'}</p>
+        {destinationChanged && !draft.apiKey.trim() && !keyError && <p className="model-form-callout model-field-callout" role="status">接口地址、服务商标识或协议已变更，保存时须重新填写对应的 API Key。</p>}
         {keyError && <p id="platform-key-error" className="resource-error" role="alert">{keyError}</p>}
       </div>
       {(platform || isCustomCreate) && <>
@@ -202,7 +209,7 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
         </div>
       </>}
       <label className="model-check"><input type="checkbox" checked={draft.enabled} onChange={event => change('enabled', event.target.checked)} />启用平台</label>
-      <details className="model-advanced" open={isCustomCreate ? undefined : false}>
+      <details className="model-advanced" open={false}>
         <summary>高级连接设置</summary>
         {selectedPreset && <>
           <div className="settings-field">
@@ -224,9 +231,9 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
           </div>
         </>}
         <div className="settings-field">
-          <label htmlFor="platform-models-path">模型目录路径</label>
-          <input id="platform-models-path" value={draft.modelsPath} onChange={event => change('modelsPath', event.target.value)} maxLength={301} placeholder="例如 /v1/models" spellCheck={false} />
-          <p>仅填写平台已确认支持的同站点目录路径。配置后支持「获取模型」和「测试连接」。</p>
+          <label htmlFor="platform-models-path">模型目录路径（可选）</label>
+          <input id="platform-models-path" value={draft.modelsPath} onChange={event => change('modelsPath', event.target.value)} maxLength={301} placeholder="留空自动探测，例如 /v1/models" spellCheck={false} />
+          <p>留空时将自动探测同源标准目录路径（如 <code>/v1/models</code>）；仅在平台使用特殊目录路径时填写。</p>
         </div>
         <div className="settings-field">
           <label htmlFor="platform-compat">平台默认兼容参数（JSON）</label>
@@ -242,8 +249,11 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
       {reviewed && <p role="status">最新平台：{latest ? `${latest.name} · ${latest.baseUrl}` : '当前尚无对应平台'}。再次保存将使用最新版本。</p>}
     </div>}
     <div className="settings-form-footer">
-      <button type="button" className="text-action" disabled={saving} onClick={cancel}>取消</button>
-      <button type="submit" className="primary-action" disabled={(!platform && !presetId) || saving || (conflict && !reviewed)}>{saving ? '保存中…' : '保存连接'}</button>
+      <span className="model-footer-hint">{platform ? '修改后点击保存立即生效' : '保存后即可拉取目录模型或手动添加模型'}</span>
+      <div className="model-pane-actions">
+        <button type="button" className="text-action" disabled={saving} onClick={cancel}>取消</button>
+        <button type="submit" className="primary-action" disabled={(!platform && !presetId) || saving || (conflict && !reviewed)}>{saving ? '保存中…' : '保存连接'}</button>
+      </div>
     </div>
   </form>;
 }

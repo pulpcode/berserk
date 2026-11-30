@@ -1,3 +1,4 @@
+import { enrichDiscoveredModels, lookupBuiltinModelSpec } from './model-specs.js';
 import { RequestMcpTools } from './mcp-tools.js';
 import { MCP_ADMISSION_V2, mcpConnectorReferences, readMcpAdmission } from './mcp-history.js';
 import type { ConnectorReference } from '../contracts/connectors.js';
@@ -426,7 +427,15 @@ export class PiLab {
   modelSettings(): ModelSettings { return this.settings.info(); }
   modelCatalog(): ModelCatalog { return this.settings.catalog(); }
   modelChoices(): ModelChoices { return this.settings.choices(); }
-  discoverModels(platformId: string) { return this.settings.discover(platformId); }
+  async discoverModels(platformId: string) {
+    const platform = this.settings.platform(platformId);
+    const result = await this.settings.discover(platformId);
+    return { models: enrichDiscoveredModels(platform, result.models), resolvedPath: result.resolvedPath };
+  }
+  lookupModelSpec(platformId: string, modelId: string) {
+    const platform = this.settings.platform(platformId);
+    return lookupBuiltinModelSpec(platform, modelId);
+  }
   testModelPlatform(platformId: string) { return this.settings.testConnection(platformId); }
 
   private runtimeForModel(id: string): ModelRuntime {
@@ -572,6 +581,7 @@ export class PiLab {
         enabled: input.enabled,
         contextWindow: input.contextWindow,
         maxOutputTokens: input.maxOutputTokens,
+        modelSpecs: input.modelSpecs,
       });
       const runtimes = await Promise.all(models.map(async model => {
         try { return await configuredRuntime({ ...this.currentConfig, ...model }); }
