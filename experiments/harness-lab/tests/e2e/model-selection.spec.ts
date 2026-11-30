@@ -391,7 +391,11 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     await expect(editSubview.getByLabel('最大输出能力（token）', { exact: true })).toHaveValue('32768');
     await expect(editSubview.getByLabel('启用模型', { exact: true })).not.toBeChecked();
     await editSubview.getByText('模型能力与兼容参数', { exact: true }).click();
+    await expect(editSubview.getByRole('radio', { name: '支持思考（可关闭）', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(editSubview.getByLabel('默认思考档位', { exact: true })).toHaveValue('low');
+    // Anthropic platform hides OpenAI-specific thinking parameter format and nests raw JSON by default.
+    await expect(editSubview.getByLabel('思考参数格式', { exact: true })).toHaveCount(0);
+    await expect(editSubview.getByLabel('思考档位映射（JSON）', { exact: true })).toBeHidden();
     // Regression guard: capability checkboxes must remain compact and arranged horizontally without inheriting full-width text-input styles.
     const textCheckboxBox = await editSubview.getByRole('checkbox', { name: '文本', exact: true }).boundingBox();
     const imageCheckboxBox = await editSubview.getByRole('checkbox', { name: '图片', exact: true }).boundingBox();
@@ -400,7 +404,7 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     expect(textCheckboxBox!.width).toBeLessThanOrEqual(24);
     expect(textCheckboxBox!.height).toBeLessThanOrEqual(24);
     expect(Math.abs(textCheckboxBox!.y - imageCheckboxBox!.y)).toBeLessThanOrEqual(4);
-    await editSubview.getByRole('checkbox', { name: 'off', exact: true }).scrollIntoViewIfNeeded();
+    await editSubview.getByRole('checkbox', { name: 'low', exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath('model-capabilities-advanced-desktop.png') });
     expect(env.lab.modelCatalog().models.find(model => model.model === 'kimi-for-coding')).toMatchObject({ available: false, enabled: false, contextWindow: 262144, maxOutputTokens: 32768, defaultThinkingLevel: 'low' });
     await editSubview.getByRole('button', { name: 'Kimi Code', exact: true }).click();
@@ -742,9 +746,27 @@ test('system default switcher, legacy default edit isolation, inline switches, s
     await page.getByRole('button', { name: /^编辑模型 / }).first().click();
     const editSubview = page.getByRole('region', { name: '编辑模型', exact: true });
     await editSubview.getByLabel('显示名称', { exact: true }).fill('历史默认模型');
+    // Structured thinking UI: OpenAI platform switches to always-on thinking + DeepSeek format without hand-writing JSON.
+    await editSubview.getByText('模型能力与兼容参数', { exact: true }).click();
+    await expect(editSubview.getByRole('radio', { name: '跟随服务端默认', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(editSubview.getByLabel('思考参数格式', { exact: true })).toHaveCount(0);
+    await editSubview.getByRole('radio', { name: '始终思考', exact: true }).click();
+    await editSubview.getByRole('checkbox', { name: 'medium', exact: true }).check();
+    await editSubview.getByLabel('默认思考档位', { exact: true }).selectOption('medium');
+    await editSubview.getByLabel('思考参数格式', { exact: true }).selectOption('deepseek');
+    // Nested JSON escape hatch stays synced with structured controls when expanded.
+    await editSubview.getByText('自定义协议参数（JSON）', { exact: true }).click();
+    await expect(editSubview.getByLabel('思考档位映射（JSON）', { exact: true })).toHaveValue(/"off": null/);
+    await expect(editSubview.getByLabel('模型兼容参数覆盖（JSON）', { exact: true })).toHaveValue(/"thinkingFormat": "deepseek"/);
     await editSubview.getByRole('button', { name: '保存配置', exact: true }).click();
     await expect(editSubview).toBeHidden();
-    expect(env.lab.modelCatalog().models.find(item => item.id === 'default')?.displayName).toBe('历史默认模型');
+    expect(env.lab.modelCatalog().models.find(item => item.id === 'default')).toMatchObject({
+      displayName: '历史默认模型',
+      thinkingLevels: ['medium', 'high'],
+      defaultThinkingLevel: 'medium',
+      thinkingLevelMap: { off: null },
+      compat: { thinkingFormat: 'deepseek' },
+    });
     expect(env.lab.modelCatalog().models.find(item => item.id === modelId)?.displayName).toBe('deterministic-alternative');
 
     // Single-model deletion removes the non-default model while keeping its platform.

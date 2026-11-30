@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ModelSettings as Settings, ModelSettingsUpdate, ModelCatalog, ModelProfile, ModelPlatform, ModelThinkingMode, ModelCompatibility } from '../contracts/index';
 import { useApi, ApiFailure } from './api';
+import {
+  applyThinkingCapabilityMode,
+  deriveThinkingCapability,
+  openAiThinkingFormatOptions,
+  readThinkingFormat,
+  sanitizeCompatForApi,
+  thinkingStrengthLevels,
+  toggleThinkingStrength,
+  writeThinkingFormat,
+  type ThinkingCapabilityMode,
+  type ThinkingStrengthLevel,
+} from './model-thinking-form';
 
 const parameterFields = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
 type ParameterField = typeof parameterFields[number];
-const thinkingLevels: ModelThinkingMode[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export const DEFAULT_CONTEXT_WINDOW = 131072;
 export const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 export const contextPresets = [
@@ -199,10 +210,47 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
         }
       }
     }
-    setDraft(previous => previous && {
-      ...previous,
-      [field]: value,
+    const nextPlatform = field === 'platformId' ? platforms.find(item => item.id === value) : undefined;
+    setDraft(previous => {
+      if (!previous) return previous;
+      let nextCompat = previous.compat;
+      if (nextPlatform) {
+        const sanitized = sanitizeCompatForApi(previous.compat, nextPlatform.api);
+        if (sanitized.changed) {
+          nextCompat = sanitized.compat;
+          compatEdited.current = true;
+        }
+      }
+      return {
+        ...previous,
+        compat: nextCompat,
+        [field]: value,
+      };
     });
+  }
+  function setThinkingCapability(nextMode: ThinkingCapabilityMode) {
+    if (!draft) return;
+    const updated = applyThinkingCapabilityMode(draft, nextMode);
+    capabilitiesEdited.current = true;
+    if (updated.thinkingMode !== draft.thinkingMode) modeEdited.current = true;
+    edited(true);
+    setDraft(previous => previous && { ...previous, ...updated });
+  }
+  function setThinkingStrength(level: ThinkingStrengthLevel, checked: boolean) {
+    if (!draft) return;
+    const currentMode = deriveThinkingCapability(draft.thinkingLevels, draft.thinkingLevelMap, draft.defaultThinkingLevel);
+    if (currentMode === 'default') return;
+    const updated = toggleThinkingStrength(draft, currentMode, level, checked);
+    capabilitiesEdited.current = true;
+    if (updated.thinkingMode !== draft.thinkingMode) modeEdited.current = true;
+    edited(true);
+    setDraft(previous => previous && { ...previous, ...updated });
+  }
+  function setThinkingFormat(format: string) {
+    if (!draft) return;
+    compatEdited.current = true;
+    edited(true);
+    setDraft(previous => previous && { ...previous, compat: writeThinkingFormat(previous.compat, format) });
   }
   async function save() {
     const base = needsReview ? latest : settings;
@@ -266,6 +314,13 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
   }
 
   const ownerPlatform = draft ? platforms.find(item => item.id === draft.platformId) : undefined;
+  const thinkingCapability = draft
+    ? deriveThinkingCapability(draft.thinkingLevels, draft.thinkingLevelMap, draft.defaultThinkingLevel)
+    : 'default';
+  const currentThinkingFormat = draft ? readThinkingFormat(draft.compat) : '';
+  const thinkingFormatChoices = currentThinkingFormat && !openAiThinkingFormatOptions.some(item => item.value === currentThinkingFormat)
+    ? [...openAiThinkingFormatOptions, { value: currentThinkingFormat, label: `自定义（${currentThinkingFormat}）` }]
+    : openAiThinkingFormatOptions;
   const parsedCtx = draft?.contextWindow.trim() ? Number(draft.contextWindow.trim()) : NaN;
   const parsedOut = draft?.maxOutputTokens.trim() ? Number(draft.maxOutputTokens.trim()) : NaN;
   const capacityLooksValid = Number.isSafeInteger(parsedCtx) && parsedCtx >= 8192 && Number.isSafeInteger(parsedOut) && parsedOut >= 1 && parsedOut < parsedCtx;
@@ -340,11 +395,58 @@ export function ModelSettings({ saved, profileId, creating, edited, busy, platfo
           <label className="model-check"><input ref={enabledCheckbox} type="checkbox" checked={draft.enabled} onChange={event => edit('enabled', event.target.checked)} />启用模型</label>
         </div>
         <details className="model-advanced"><summary>模型能力与兼容参数</summary>
-          <div className="settings-field"><label>输入能力</label><div className="model-capability-levels">{(['text', 'image'] as const).map(kind => <label className="model-check" key={kind}><input type="checkbox" checked={draft.input.includes(kind)} onChange={event => edit('input', event.target.checked ? [...draft.input, kind] : draft.input.filter(item => item !== kind))} />{kind === 'text' ? '文本' : '图片'}</label>)}</div></div>
-          <div className="settings-field"><label>已核实的思考档位</label><div className="model-capability-levels">{thinkingLevels.map(level => <label className="model-check" key={level}><input type="checkbox" checked={draft.thinkingLevels.includes(level)} onChange={event => edit('thinkingLevels', event.target.checked ? [...draft.thinkingLevels, level] : draft.thinkingLevels.filter(item => item !== level))} />{level}</label>)}</div><p>始终思考的模型不勾选 off，并在下方映射中明确填写 "off": null。未核实的档位不要添加。</p></div>
-          <div className="settings-field"><label htmlFor="model-default-thinking">默认思考档位</label><select id="model-default-thinking" value={draft.defaultThinkingLevel} onChange={event => edit('defaultThinkingLevel', event.target.value)}><option value="legacy">服务端默认</option>{draft.thinkingLevels.map(level => <option key={level} value={level}>{level}</option>)}</select></div>
-          <div className="settings-field"><label htmlFor="model-thinking-map">思考档位映射（JSON）</label><textarea id="model-thinking-map" rows={4} value={draft.thinkingLevelMap} onChange={event => edit('thinkingLevelMap', event.target.value)} spellCheck={false} /></div>
-          <div className="settings-field"><label htmlFor="model-compat">模型兼容参数覆盖（JSON）</label><textarea id="model-compat" rows={4} value={draft.compat} onChange={event => edit('compat', event.target.value)} spellCheck={false} /><p>按字段覆盖平台默认值；留空对象沿用平台配置。</p></div>
+          <div className="settings-field">
+            <label>输入能力</label>
+            <div className="model-capability-levels">{(['text', 'image'] as const).map(kind => <label className="model-check" key={kind}><input type="checkbox" checked={draft.input.includes(kind)} onChange={event => edit('input', event.target.checked ? [...draft.input, kind] : draft.input.filter(item => item !== kind))} />{kind === 'text' ? '文本' : '图片'}</label>)}</div>
+          </div>
+          <div className="settings-field">
+            <label id="model-thinking-capability-label">思考能力</label>
+            <div className="model-segmented" role="radiogroup" aria-labelledby="model-thinking-capability-label">
+              {([
+                { value: 'default', label: '跟随服务端默认' },
+                { value: 'toggle', label: '支持思考（可关闭）' },
+                { value: 'always', label: '始终思考' },
+              ] as const).map(option => <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={thinkingCapability === option.value}
+                className={thinkingCapability === option.value ? 'model-segmented-btn is-selected' : 'model-segmented-btn'}
+                onClick={() => setThinkingCapability(option.value)}
+              >{option.label}</button>)}
+            </div>
+            {thinkingCapability === 'always' && <p>始终开启思考，不可关闭。</p>}
+          </div>
+          {thinkingCapability !== 'default' && <>
+            <div className="settings-field">
+              <label>支持的思考强度</label>
+              <div className="model-capability-levels">
+                {thinkingStrengthLevels.map(level => <label className="model-check" key={level}>
+                  <input type="checkbox" checked={draft.thinkingLevels.includes(level)} onChange={event => setThinkingStrength(level, event.target.checked)} />
+                  {level}
+                </label>)}
+              </div>
+            </div>
+            <div className={ownerPlatform?.api === 'openai-completions' ? 'settings-field-grid' : undefined}>
+              <div className="settings-field">
+                <label htmlFor="model-default-thinking">默认思考档位</label>
+                <select id="model-default-thinking" value={draft.defaultThinkingLevel} onChange={event => edit('defaultThinkingLevel', event.target.value)}>
+                  <option value="legacy">服务端默认</option>
+                  {draft.thinkingLevels.map(level => <option key={level} value={level}>{level === 'off' ? '关闭（off）' : level}</option>)}
+                </select>
+              </div>
+              {ownerPlatform?.api === 'openai-completions' && <div className="settings-field">
+                <label htmlFor="model-thinking-format">思考参数格式</label>
+                <select id="model-thinking-format" value={currentThinkingFormat} onChange={event => setThinkingFormat(event.target.value)}>
+                  {thinkingFormatChoices.map(item => <option key={item.value || 'auto'} value={item.value}>{item.label}</option>)}
+                </select>
+              </div>}
+            </div>
+          </>}
+          <details className="model-advanced-nested"><summary>自定义协议参数（JSON）</summary>
+            <div className="settings-field"><label htmlFor="model-thinking-map">思考档位映射（JSON）</label><textarea id="model-thinking-map" rows={4} value={draft.thinkingLevelMap} onChange={event => edit('thinkingLevelMap', event.target.value)} spellCheck={false} /></div>
+            <div className="settings-field"><label htmlFor="model-compat">模型兼容参数覆盖（JSON）</label><textarea id="model-compat" rows={4} value={draft.compat} onChange={event => edit('compat', event.target.value)} spellCheck={false} /><p>按字段覆盖平台默认值；留空对象沿用平台配置。</p></div>
+          </details>
         </details>
         <details className="model-advanced"><summary>高级压缩参数</summary><p className="resource-help">通常无需修改。留空使用服务端解析值；同一模型保留已有设置。</p><div className="settings-field-grid">
           <div className="settings-field"><label htmlFor="model-reserve">压缩预留量（token）</label><input id="model-reserve" type="number" min={1} step={1} max={2000000} value={draft.compactionReserveTokens} onChange={event => edit('compactionReserveTokens', event.target.value)} aria-describedby="model-compaction-help" /></div>
