@@ -47,7 +47,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     let dismissedAnalysisPanelFocus="";
     let analysisSelection: string | undefined;
     const annotationRuntime=createAnnotationRuntime(instance,()=>latest.current.annotations);
-    const sourceLabels=createSourceLabels(instance,key=>{if(latest.current.annotations?.edit&&!latest.current.annotations.edit.paused)return;latest.current.annotations?.pick([]);latest.current.select(key);});
+    const sourceLabels=createSourceLabels(instance,(key,event)=>{if(annotationRuntime.ownsDrawingClick(event))return;latest.current.annotations?.pick([]);latest.current.select(key);});
     const basemapRuntime=createBasemapRuntime(instance,setStatus);basemap.current=basemapRuntime;
     instance.addControl(new NavigationControl(), 'bottom-left');
     const update = () => {
@@ -115,7 +115,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     instance.on('load',update);
     instance.on('zoomend',()=>sourceLabels.update(latest.current.objects,latest.current.selected,latest.current.sourceTimes,!latest.current.annotations?.edit || latest.current.annotations.edit.paused));
     instance.on('click', event => {
-      if(latest.current.annotations?.edit && !latest.current.annotations.edit.paused)return;
+      if(annotationRuntime.ownsDrawingClick(event.originalEvent))return;
       const hits=instance.queryRenderedFeatures(event.point);
       if(hits.some(feature=>feature.properties?.group && feature.properties?.objectId)){latest.current.select('');return;}
       const feature=hits.find(feature=>['business:symbols','business:point-halo','business:resources','business:roads','business:areas','business:execution-tracks'].includes(feature.layer.id) && feature.properties?.key);

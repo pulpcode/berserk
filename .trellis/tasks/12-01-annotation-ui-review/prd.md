@@ -1,6 +1,6 @@
 # 桌面地图标绘交互调整
 
-**状态**　已按审阅意见确认连续标绘，进入实施。基线为本地 `main` 的 `539cd09`，审阅分支为 `codex/annotation-ui-review`。[看图审阅](design.md) · [实施与验证安排](implement.md)
+**状态**　连续标绘已按审阅意见实施并通过本地验收。基线为本地 `main` 的 `539cd09`，审阅分支为 `codex/annotation-ui-review`。[看图审阅](design.md) · [实施与验证安排](implement.md)
 
 ## 目标
 

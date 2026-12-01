@@ -37,3 +37,11 @@ npm run test:e2e -- annotations.spec.ts map-symbols.spec.ts
 浏览器检查需同时观察屏幕状态、焦点和地图动作，并核对草稿修订、发布记录、任务当前版本与固定引用。分别保存一次宽屏和窄分屏证据。若回归仅出现在同点显示，可单独回退第三步的渲染及列表修改，前两步无需迁移数据。[快照与回执契约](../../spec/backend/map-annotations.md#ownership-and-snapshots) · [地图选择契约](../../spec/backend/map-annotations.md#map-interaction)
 
 审阅批准并完成实现后，再同步项目中关于工具展开方式、编辑状态与同点显示的前端规范。[专业标号规范](../../spec/frontend/map-symbols.md) · [现有浏览器回归](../../../experiments/harness-lab/tests/e2e/annotations.spec.ts)
+
+
+## 实装验收记录
+
+- 190 项标绘、专业标号及关联地图单测通过。类型检查和生产构建通过。Lint 返回零错误，既有的两条警告位于 `InteractionCard.tsx`。
+- 56 项 Chrome 端到端用例通过，覆盖标绘、标号渲染和共用态势地图。包括在同一坐标连续放置两个同类点，再切换另一种标号，核对每次保存的修订、对象身份和写入次数。
+- 已确认浏览版本后原编辑字段和焦点可恢复，同一对象收起再拖动会保存新坐标。保存结果待确认时可以独立开关预览，查原回执后再继续放置。
+- 宽屏和桌面分屏均已在真实浏览器内截图。两张图来自同一组已保存对象和搜索条件。[分屏实装](visuals/05-implemented-split.png) · [宽屏实装](visuals/06-implemented-wide.png)

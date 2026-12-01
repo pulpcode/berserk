@@ -54,4 +54,12 @@
 | 编辑与回执 | 按原始编辑依据和当前有效输入判断实际差异，另保留无效文本的编辑状态。地图预览可见性与「未保存」各自判断。发布、导入和查回执成功使用普通状态反馈，错误与不确定回执保留现有恢复入口。修订号取对应操作的回执。[对象表单](../../../experiments/harness-lab/src/web/annotations/FeatureEditor.tsx) · [已有差异比较](../../../experiments/harness-lab/src/web/annotations/edit-changes.ts) · [读写及回执](../../../experiments/harness-lab/src/web/annotations/useAnnotations.ts) |
 | 同点选择 | 按可见点坐标分组，复用项目中同坐标来源点的呈现思路。保留标注已有的组、图层和对象三元身份。代表图标沿用当前选中项或原有绘制顺序最上方的成员，点选和键盘激活均传回全部成员。标号几何、朝向和专业颜色保留原义。[标注渲染](../../../experiments/harness-lab/src/web/annotations/map-runtime.ts) · [已有同点处理](../../../experiments/harness-lab/src/web/situation/source-symbols.ts) |
 
-**仍需在实现时复验的风险。** 基线用例在收起工具后立即计算屏幕坐标，曾连续错过对象。等待画布和投影尺寸一致后，首次点击列出全部 5 个。实施时既要检查切换瞬间对屏幕上可见图标的首击，也要检查布局稳定后的选取。现有记录不足以判定根因。[原浏览器用例](../../../experiments/harness-lab/tests/e2e/annotations.spec.ts#L447)
+**工具收起后的首次点选。** 初次评审时，使用收起前的投影坐标曾点空。实装验收分别点击屏幕上可见的代表图标、用键盘激活数量、按布局稳定后的地图投影点选，三条路径都能列出同一处的五个对象。[浏览器回归用例](../../../experiments/harness-lab/tests/e2e/annotations.spec.ts)
+
+## 浏览器实装截图
+
+在「救援力量」图层的同一位置连续保存两艘消防艇，再改选水罐消防车并保存。地图上的数字 2 可以展开两艘艇的对象列表，标号库保留了搜索词 `6.2.`，当前仍可继续放置水罐消防车。截图使用本地回归底图。
+
+![桌面分屏中的实装效果，地图上保留三个已保存对象，下方标号库仍可继续换选。](visuals/05-implemented-split.png)
+
+[查看宽屏实装截图，标号库位于地图右侧](visuals/06-implemented-wide.png)

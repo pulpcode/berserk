@@ -40,6 +40,18 @@ async function setup(page:Page, basemap?: (origin:string)=>unknown, reply: Param
  return {lab,actor,task,session,second,requests,errors,dropNextAction:()=>{dropAction=true;},tiles:()=>tiles,fake,close:async()=>{page.on('dialog',dialog=>dialog.accept());await page.goto('about:blank');await page.unrouteAll({behavior:'wait'});await app.close();await rm(dir,{recursive:true,force:true});}};
 }
 async function openTools(page:Page){const button=page.getByRole('button',{name:'标绘工具',exact:true});if(await button.getAttribute('aria-expanded')!=='true')await button.click();}
+async function addByCoordinates(page:Page){
+ await openTools(page);
+ const more=page.getByRole('button',{name:'更多',exact:true});
+ if(await more.getAttribute('aria-expanded')!=='true')await more.click();
+ await page.getByRole('button',{name:'坐标新增',exact:true}).click();
+}
+async function openCatalog(page:Page){
+ await openTools(page);
+ const button=page.getByRole('button',{name:'标号库',exact:true});
+ if(await button.getAttribute('aria-expanded')!=='true')await button.click();
+ return page.getByRole('region',{name:'专业标号库',exact:true});
+}
 async function openProperties(page:Page){const section=page.locator('.annotation-more-properties');if(await section.getAttribute('open')===null)await section.locator(':scope > summary').click();}
 async function openSymbolReplacement(page:Page){const button=page.getByRole('button',{name:'更换图标',exact:true});if(await button.getAttribute('aria-expanded')==='false')await button.click();}
 async function saveDraw(page:Page){await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);}
@@ -50,12 +62,12 @@ async function pickOwn(page:Page,name:string){await openLayers(page);await expan
 async function addLayer(page:Page,name:string){await openLayers(page);await expandGroup(page,'本会话标注');await page.getByRole('region',{name:/^本会话标注 /}).getByRole('button',{name:'新建图层',exact:true}).click();await page.getByLabel('新图层名称').fill(name);await page.getByRole('button',{name:'添加图层',exact:true}).click();await expect(page.getByLabel('新图层名称')).not.toBeVisible();}
 async function layer(page:Page){await addLayer(page,'集合点');await expect(page.locator('.annotation-heading')).toContainText('草稿 r1');}
 async function groupMore(group:import('@playwright/test').Locator){const button=group.locator(':scope > .annotation-tree-row .annotation-tree-more > button');if(await button.getAttribute('aria-expanded')==='false')await button.click();}
-async function point(page:Page,name='集合点 A') {await openTools(page);await page.getByRole('button',{name:'坐标新增',exact:true}).click();await page.getByLabel('对象名称',{exact:true}).fill(name);await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);}
+async function point(page:Page,name='集合点 A') {await openTools(page);await addByCoordinates(page);await page.getByLabel('对象名称',{exact:true}).fill(name);await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);}
 
 test('independent drafts, fixed publication, current selection and native annotation reference',async({page})=>{
  const env=await setup(page);try{
   await layer(page);await point(page);await expect(page.locator('.annotation-heading')).toContainText('草稿 r2');
-  await openVersions(page);await page.getByText('标注集名称与发布',{exact:true}).click();await page.getByLabel('发布名称',{exact:true}).fill('集合点发布版');await page.getByRole('button',{name:'发布此保存修订'}).click();await expect(page.getByRole('alert')).toContainText('任务当前标注保持不变');
+  await openVersions(page);await page.getByText('标注集名称与发布',{exact:true}).click();await page.getByLabel('发布名称',{exact:true}).fill('集合点发布版');await page.getByRole('button',{name:'发布此保存修订'}).click();await expect(page.getByRole('status').filter({hasText:'已发布'})).toContainText('任务当前标注保持不变');
   expect(env.lab.annotations!.current(env.actor,env.task.id).sequence).toBe(0);
   await page.getByText('我的草稿与已发布版本',{exact:true}).click();await page.getByRole('button',{name:'添加发布版参考'}).click();await openLayers(page);await expect(page.getByRole('region',{name:'参考标注 集合点发布版'})).toBeVisible();
   const reference=page.getByRole('region',{name:'参考标注 集合点发布版'});await expandGroup(page,'参考标注 集合点发布版');await expect(reference.getByRole('button',{name:'显示集合点',exact:true})).toHaveAttribute('aria-pressed','false');await expect(reference.getByRole('button',{name:'删除对象'})).toHaveCount(0);
@@ -75,8 +87,8 @@ test('official Terra Draw supports point line polygon Chinese labels, edit and c
  const env=await setup(page);try{
   await layer(page);const canvas=page.locator('.maplibregl-canvas');await expect(canvas).toBeVisible();await expect.poll(env.tiles).toBeGreaterThan(0);
   const toolbar=page.getByRole('group',{name:'标注绘制工具'});
-  for(const name of ['绘制点','绘制线','绘制面','放置文字','坐标新增']){const tool=toolbar.getByRole('button',{name,exact:true});await expect(tool).toHaveText('');await expect(tool).toHaveAttribute('title',name);}
-  expect((await toolbar.boundingBox())!.width).toBeLessThanOrEqual(340);await expect(toolbar.locator('.annotation-toolbar-target')).toHaveAttribute('title','当前绘制图层：集合点');
+  for(const [name,label] of [['绘制点','点'],['绘制线','线'],['绘制面','面'],['放置文字','文字']]){await expect(toolbar.getByRole('button',{name,exact:true})).toContainText(label!);}
+  await expect(page.getByRole('combobox',{name:'绘制到',exact:true}).locator('option:checked')).toHaveText('集合点');
   const box=(await canvas.boundingBox())!;const x=box.x+box.width/2,y=box.y+box.height/2;
   await page.getByRole('button',{name:'绘制点',exact:true}).click();await expect(page.getByRole('button',{name:'绘制点',exact:true})).toHaveAttribute('aria-pressed','true');await expect(toolbar.getByRole('status')).toContainText('点击地图放置');await page.mouse.click(x,y);await saveDraw(page);await expect(page.locator('.annotation-heading')).toContainText('草稿 r2');
   await page.getByRole('button',{name:'绘制线',exact:true}).click();await page.mouse.click(x-60,y-30);page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'工作待办',exact:true}).click();await expect(page.getByRole('button',{name:'退出绘制'})).toBeVisible();await page.mouse.click(x+40,y+20);await page.mouse.dblclick(x+100,y+50);await saveDraw(page);await expect(page.locator('.annotation-heading')).toContainText('草稿 r3');
@@ -102,8 +114,11 @@ test('CAS retains form and no WebGL still permits explicit coordinate editing',a
 
 test('lost save response reconciles exactly once and clears only the submitted buffer',async({page})=>{
  const env=await setup(page);try{
-  await layer(page);await page.getByRole('button',{name:'坐标新增',exact:true}).click();await page.getByLabel('对象名称',{exact:true}).fill('回执集合点');env.dropNextAction();await page.getByRole('button',{name:'保存对象',exact:true}).click();
+  await layer(page);await addByCoordinates(page);await page.getByLabel('对象名称',{exact:true}).fill('回执集合点');env.dropNextAction();await page.getByRole('button',{name:'保存对象',exact:true}).click();
   await expect(page.getByText('保存结果待确认',{exact:true})).toBeVisible();const binding=env.lab.annotations!.binding(env.actor,env.session.id);expect(binding.draft!.headRevision).toBe(2);
+  await openLayers(page);const preview=page.getByRole('checkbox',{name:'未保存对象预览'});const marker=page.locator('.annotation-label').filter({hasText:'回执集合点'});
+  await expect(marker).toContainText('未保存');await preview.uncheck();await expect(marker).toHaveCount(0);
+  await preview.check();await expect(marker).toContainText('未保存');await page.getByRole('button',{name:'关闭图层与对象'}).click();
   await page.getByRole('button',{name:'查询保存回执'}).click();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);await expect(page.locator('.annotation-heading')).toContainText('草稿 r2');await expect(page.locator('.annotation-heading')).not.toContainText('未保存');
   expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(2);expect(env.requests.filter(item=>item.path.endsWith('/annotation/actions')&&item.body.action==='apply')).toHaveLength(1);
  }finally{await env.close();}
@@ -178,10 +193,11 @@ test('three columns resize by keyboard and pointer while map fills available hei
 test('overlapping draft and publication objects select their exact read-only group',async({page})=>{
  const env=await setup(page);try{
   await layer(page);await point(page,'重叠 A');await point(page,'重叠 B');
-  await openVersions(page);await page.getByText('标注集名称与发布',{exact:true}).click();await page.getByLabel('发布名称',{exact:true}).fill('重叠发布版');await page.getByRole('button',{name:'发布此保存修订'}).click();await expect(page.getByRole('alert')).toContainText('任务当前标注保持不变');
+  await openVersions(page);await page.getByText('标注集名称与发布',{exact:true}).click();await page.getByLabel('发布名称',{exact:true}).fill('重叠发布版');await page.getByRole('button',{name:'发布此保存修订'}).click();await expect(page.getByRole('status').filter({hasText:'已发布'})).toContainText('任务当前标注保持不变');
   await page.getByText('我的草稿与已发布版本',{exact:true}).click();await page.getByRole('button',{name:'添加发布版参考'}).click();await openLayers(page);const ref=page.getByRole('region',{name:'参考标注 重叠发布版'});await expandGroup(page,'参考标注 重叠发布版');await ref.getByRole('button',{name:'显示集合点',exact:true}).click();await groupMore(ref);await ref.getByRole('button',{name:'定位此组'}).click();
-  await expect.poll(async()=>{const box=(await page.locator('.maplibregl-canvas').boundingBox())!;await page.mouse.click(box.x+box.width/2,box.y+box.height/2);return page.locator('.annotation-overlap > button').count();}).toBe(4);
-  await page.locator('.annotation-overlap').getByRole('button',{name:'重叠发布版 · 集合点 · 重叠 B',exact:true}).click();await expect(page.locator('.annotation-detail')).toContainText('重叠发布版');await expect(page.locator('.annotation-detail h3')).toContainText('重叠 B');await expect(page.getByRole('button',{name:'编辑属性与坐标'})).toHaveCount(0);await expect(page.getByRole('button',{name:'复制到编辑图层'})).toBeVisible();expect(env.errors).toEqual([]);await page.screenshot({path:test.info().outputPath('overlap-read-only-reference.png')});
+  const count=page.getByRole('button',{name:'此处有 4 个标注，选择对象'});
+  await count.focus();await count.press('Enter');await expect(page.getByRole('heading',{name:'此处有 4 个标注'})).toBeVisible();
+  await page.locator('.annotation-overlap').getByRole('button').filter({hasText:'重叠 B'}).filter({hasText:'重叠发布版'}).click();await expect(page.locator('.annotation-detail')).toContainText('重叠发布版');await expect(page.locator('.annotation-detail h3')).toContainText('重叠 B');await expect(page.getByRole('button',{name:'编辑属性与坐标'})).toHaveCount(0);await expect(page.getByRole('button',{name:'复制到编辑图层'})).toBeVisible();expect(env.errors).toEqual([]);await page.screenshot({path:test.info().outputPath('overlap-read-only-reference.png')});
  }finally{await env.close();}
 });
 
@@ -221,7 +237,7 @@ test('layer tree separates expansion visibility and drawing target, including em
   const revision=env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision;
   await page.getByRole('button',{name:'绘制线',exact:true}).click();await openLayers(page);
   await own.getByRole('button',{name:'隐藏空白图层',exact:true}).click();await expect(target).toContainText('绘制已暂停');await expect(page.getByRole('button',{name:'绘制线',exact:true})).toBeDisabled();
-  await target.getByRole('button',{name:'显示并继续',exact:true}).click();await expect(page.getByRole('button',{name:'继续未完成绘制',exact:true})).toBeEnabled();page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'退出绘制',exact:true}).click();
+  await target.getByRole('button',{name:'显示并继续',exact:true}).click();await expect(page.getByRole('button',{name:'绘制线',exact:true})).toHaveAttribute('aria-pressed','true');page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'退出绘制',exact:true}).click();
   await own.getByRole('button',{name:'隐藏集合点',exact:true}).click();await own.getByRole('button',{name:'设为绘制目标：集合点',exact:true}).click();await expect(target).toContainText('新标注将添加到：集合点');await expect(own.getByRole('button',{name:'隐藏集合点',exact:true})).toHaveAttribute('aria-pressed','true');
   expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(revision);
   // A lost add response must not select a speculative target or allow a duplicate write.
@@ -239,7 +255,7 @@ test('layer tree separates expansion visibility and drawing target, including em
   // Both trees use one active detail: closing an annotation must not revive the previous source object.
   const sourceItem=mapFixtures('selection','2026-10-11').objects.find(item=>item.ref.objectType==='resource')!;
   await page.route('**/api/context/catalog',route=>route.fulfill({json:{systems:[{id:'situation',name:'选择回归来源',objectTypes:['resource'],capabilities:['situation_current'],areas:[]}]}}));
-  await page.route('**/api/context/situation',route=>route.fulfill({json:{systemId:'situation',query:route.request().postDataJSON(),queriedAt:'2026-10-13T00:00:00Z',data:{items:[sourceItem],hasMore:false,nextCursor:null,unknownRefs:[],changeCursor:'1',asOf:'2026-10-13T00:00:00Z'}}}));
+  await page.route(url=>url.pathname==='/api/context/situation',route=>route.fulfill({json:{systemId:'situation',query:route.request().postDataJSON(),queriedAt:'2026-10-13T00:00:00Z',data:{items:[sourceItem],hasMore:false,nextCursor:null,unknownRefs:[],changeCursor:'1',asOf:'2026-10-13T00:00:00Z'}}}));
   await expandGroup(page,'来源态势');await page.locator('.source-query-controls > summary').click();await page.getByRole('button',{name:'刷新态势',exact:true}).click();await page.getByRole('button',{name:'查看全部获准态势',exact:true}).click();
   await page.getByRole('region',{name:'来源态势',exact:true}).getByRole('button',{name:'展开资源池',exact:true}).click();await page.getByRole('region',{name:'来源态势',exact:true}).getByRole('button',{name:new RegExp(sourceItem.name)}).click();await expect(page.locator('.situation-detail')).toBeVisible();
   await pickOwn(page,'集合点 A point');await expect(page.locator('.situation-detail')).not.toBeVisible();await expect(page.getByRole('region',{name:'标注对象操作'})).toBeVisible();await page.getByRole('button',{name:'关闭标注对象',exact:true}).click();await expect(sidebar).toBeVisible();await expect(page.locator('.situation-detail')).not.toBeVisible();
@@ -295,9 +311,11 @@ test('basemap switches preserve selected annotations, camera, visibility, and un
   expect(env.lab.annotations!.binding(env.actor,env.session.id)).toEqual(saved);
   await page.getByRole('button',{name:'关闭标注对象',exact:true}).click();
   if(await page.locator('.annotation-sidebar').isVisible())await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
-  const box=(await canvas.boundingBox())!,x=box.x+box.width/2,y=box.y+box.height/2;
-  await page.getByRole('button',{name:'绘制线',exact:true}).click();await page.mouse.click(x-100,y-50);
-  const first=await page.evaluate(({x,y})=>window.__basemapTestMap!.unproject([x,y]).toArray(),{x:box.width/2-100,y:box.height/2-50});
+  await page.getByRole('button',{name:'绘制线',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>{const map=window.__basemapTestMap!,p=map.project(map.getCenter()),box=map.getContainer().getBoundingClientRect();return Math.abs(p.x-box.width/2)+Math.abs(p.y-box.height/2);})).toBeLessThan(1);
+  const box=(await canvas.boundingBox())!,x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2);
+  const first=await page.evaluate(({x,y})=>{const map=window.__basemapTestMap!,rect=map.getContainer().getBoundingClientRect();return map.unproject([x-rect.x,y-rect.y]).toArray();},{x:x-100,y:y-50});
+  await page.mouse.click(x-100,y-50);
   const drawingCamera=await mapSnapshot(page);
   vector.offline();await switcher.getByRole('button',{name:'路网',exact:true}).click();
   // Force a new basemap request while retaining TerraDraw and its first vertex.
@@ -425,7 +443,7 @@ test('single map tools pause incomplete geometry, retain form and preview, witho
   await expect(page.getByRole('button',{name:'保存对象',exact:true})).toBeVisible();expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(1);
   await page.getByLabel('对象名称',{exact:true}).fill('拟定水域接近路线');await openProperties(page);await page.getByLabel('路线末端').selectOption('arrow');
   await page.getByRole('button',{name:'标绘工具',exact:true}).click();await expect(page.locator('.annotation-tools-dock')).toBeHidden();await expect(page.locator('.annotation-label')).toContainText('未保存 · 拟定水域接近路线');
-  await openLayers(page);await page.getByLabel('草稿 / 未保存预览',{exact:true}).uncheck();await expect(page.locator('.annotation-label')).toHaveCount(0);await page.getByLabel('草稿 / 未保存预览',{exact:true}).check();
+  await openLayers(page);await page.getByRole('checkbox',{name:/^(未保存对象预览|对象编辑预览)$/}).uncheck();await expect(page.locator('.annotation-label')).toHaveCount(0);await page.getByRole('checkbox',{name:/^(未保存对象预览|对象编辑预览)$/}).check();
   await openTools(page);await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('拟定水域接近路线');await saveDraw(page);
   const binding=env.lab.annotations!.binding(env.actor,env.session.id);const feature=env.lab.annotations!.privateVersion(env.actor,binding.draft!.setId,2).document.layers[0]!.features[0]!;
   expect(feature.informationRole).toBe('plan');expect(feature.style?.lineEnd).toBe('arrow');expect(feature.geometry.type).toBe('LineString');if(feature.geometry.type==='LineString'){expect(feature.geometry.coordinates[0][0]).toBeCloseTo(first[0],5);expect(feature.geometry.coordinates[0][1]).toBeCloseTo(first[1],5);expect(feature.geometry.coordinates).toHaveLength(3);}
@@ -437,16 +455,29 @@ test('single map tools pause incomplete geometry, retain form and preview, witho
 test('professional symbols keep identity, orientation and information role through editing and overlapping selection',async({page})=>{
  await captureMap(page);const env=await setup(page);
  try {
-  await layer(page);await expect(page.getByRole('group',{name:'专业标号目录'}).getByRole('button')).toHaveCount(22);
+  await layer(page);await openCatalog(page);await expect(page.getByRole('group',{name:'专业标号目录'}).getByRole('button')).toHaveCount(22);await page.getByRole('button',{name:'收起标号库'}).click();
   const symbols=[['水罐消防车','xf3013-2020.6.2.1'],['救护车','xf3013-2020.6.2.30'],['消防艇','xf3013-2020.6.2.37'],['冲锋舟','app.rescue-inflatable-boat'],['救援舰船','app.rescue-vessel']] as const;
   for(const [name,id] of symbols){
-   await page.getByRole('button',{name:'坐标新增',exact:true}).click();await openSymbolReplacement(page);await page.getByLabel('查找专业标号').fill(name);await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:new RegExp(`^${name}`)}).click();await page.getByLabel('对象名称',{exact:true}).fill(name);await page.getByLabel('图标尺寸（px）').fill('48');await page.getByLabel('真北方向（°）').fill('30');await saveDraw(page);
+   await addByCoordinates(page);await openSymbolReplacement(page);await page.getByRole('searchbox',{name:'查找专业标号'}).fill(name);await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:new RegExp(`^${name}`)}).click();await page.getByLabel('对象名称',{exact:true}).fill(name);await page.getByLabel('图标尺寸（px）').fill('48');await page.getByLabel('真北方向（°）').fill('30');await saveDraw(page);
    const binding=env.lab.annotations!.binding(env.actor,env.session.id);const feature=env.lab.annotations!.privateVersion(env.actor,binding.draft!.setId,binding.draft!.headRevision).document.layers[0]!.features.at(-1)!;expect(feature.style).toMatchObject({symbolId:id,iconSize:48,heading:30});expect(feature.informationRole).toBe('plan');
   }
   await page.evaluate(()=>window.__basemapTestMap!.jumpTo({center:[116.4,39.9],zoom:14}));
-  await page.getByRole('button',{name:'收起标绘工具',exact:true}).click();await expect.poll(()=>page.evaluate(()=>window.__basemapTestMap!.queryRenderedFeatures().filter(f=>f.layer.id.includes(':symbols:')).length)).toBeGreaterThanOrEqual(5);
-  const position=await page.evaluate(()=>{const p=window.__basemapTestMap!.project([116.4,39.9]);return {x:p.x,y:p.y};});const box=(await page.locator('.maplibregl-canvas').boundingBox())!;await page.mouse.click(box.x+position.x,box.y+position.y);
-  await expect(page.getByText('此处有多个标注，请选择',{exact:true})).toBeVisible();await expect(page.locator('.annotation-overlap>button')).toHaveCount(5);
+  await page.getByRole('button',{name:'收起标绘工具',exact:true}).click();
+  // Use the visible marker anchor for the very first click after layout changes.
+  const count=page.getByRole('button',{name:'此处有 5 个标注，选择对象'});
+  const anchor=await count.evaluate(button=>{const r=button.closest('.annotation-marker')!.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+  await page.mouse.click(anchor.x,anchor.y);await expect(page.getByRole('heading',{name:'此处有 5 个标注'})).toBeVisible();
+  await page.getByRole('button',{name:'关闭重叠对象选择',exact:true}).click();
+  await count.focus();await count.press('Enter');await expect(page.getByRole('heading',{name:'此处有 5 个标注'})).toBeVisible();
+  await page.getByRole('button',{name:'关闭重叠对象选择',exact:true}).click();
+  // Also exercise the representative map symbol itself with the current projection.
+  await expect.poll(()=>page.evaluate(()=>{
+    const map=window.__basemapTestMap!,center=map.project(map.getCenter()),box=map.getContainer().getBoundingClientRect();
+    return Math.abs(center.x-box.width/2)+Math.abs(center.y-box.height/2);
+  })).toBeLessThan(1);
+  const position=await page.evaluate(()=>{const map=window.__basemapTestMap!,p=map.project([116.4,39.9]),box=map.getContainer().getBoundingClientRect();return {x:box.left+p.x,y:box.top+p.y};});
+  await page.mouse.click(position.x,position.y);await expect(page.getByRole('heading',{name:'此处有 5 个标注'})).toBeVisible();
+  for(const [name] of symbols)await expect(page.locator('.annotation-overlap').getByRole('button').filter({hasText:name})).toHaveCount(1);
   await page.screenshot({path:test.info().outputPath('professional-symbol-overlap.png')});
   await page.getByRole('button',{name:'关闭重叠对象选择',exact:true}).click();
   const binding=env.lab.annotations!.binding(env.actor,env.session.id);const features=env.lab.annotations!.privateVersion(env.actor,binding.draft!.setId,binding.draft!.headRevision).document.layers[0]!.features;
@@ -457,7 +488,7 @@ test('professional symbols keep identity, orientation and information role throu
   await openTools(page);await page.screenshot({path:test.info().outputPath('professional-single-map-open.png')});
   await page.setViewportSize({width:1000,height:900});await page.screenshot({path:test.info().outputPath('professional-single-map-narrow.png')});
   expect(env.lab.annotations!.current(env.actor,env.task.id).sequence).toBe(0);
-  await openVersions(page);await page.getByText('标注集名称与发布',{exact:true}).click();await page.getByLabel('发布名称',{exact:true}).fill('消防与水域救援部署');await page.getByRole('button',{name:'发布此保存修订',exact:true}).click();await expect(page.getByRole('alert')).toContainText('任务当前标注保持不变');
+  await openVersions(page);await page.getByText('标注集名称与发布',{exact:true}).click();await page.getByLabel('发布名称',{exact:true}).fill('消防与水域救援部署');await page.getByRole('button',{name:'发布此保存修订',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'已发布'})).toContainText('任务当前标注保持不变');
   expect(env.lab.annotations!.current(env.actor,env.task.id).sequence).toBe(0);
   await page.getByText('我的草稿与已发布版本',{exact:true}).click();await page.getByRole('button',{name:'比较并设为当前',exact:true}).click();await page.getByRole('button',{name:'设为当前标注',exact:true}).click();
   await expect.poll(()=>env.lab.annotations!.current(env.actor,env.task.id).sequence).toBe(1);
@@ -473,9 +504,9 @@ test('source polling and inspection preserve the independent draft target, form 
  try {
   let revision=1,queries=0;const sourceItem=mapFixtures('parallel-source','2026-10-11').objects.find(item=>item.ref.objectType==='resource')!;
   await page.route('**/api/context/catalog',route=>route.fulfill({json:{systems:[{id:sourceItem.ref.systemId,name:'刷新验证来源',objectTypes:['resource'],capabilities:['situation_current'],areas:[]}]}}));
-  await page.route('**/api/context/situation',route=>{queries++;return route.fulfill({json:{systemId:sourceItem.ref.systemId,query:route.request().postDataJSON(),queriedAt:'2026-10-25T03:00:00Z',data:{items:[{...sourceItem,revision,geometry:{type:'Point',coordinates:[116.4+revision*.001,39.9]}}],hasMore:false,nextCursor:null,unknownRefs:[],changeCursor:String(revision),asOf:'2026-10-25T03:00:00Z'}}});});
+  await page.route(url=>url.pathname==='/api/context/situation',route=>{queries++;return route.fulfill({json:{systemId:sourceItem.ref.systemId,query:route.request().postDataJSON(),queriedAt:'2026-10-25T03:00:00Z',data:{items:[{...sourceItem,revision,geometry:{type:'Point',coordinates:[116.4+revision*.001,39.9]}}],hasMore:false,nextCursor:null,unknownRefs:[],changeCursor:String(revision),asOf:'2026-10-25T03:00:00Z'}}});});
   await openLayers(page);await expandGroup(page,'来源态势');await page.locator('.source-query-controls > summary').click();await page.getByRole('button',{name:'刷新态势',exact:true}).click();await page.getByRole('button',{name:'查看全部获准态势',exact:true}).click();await expect.poll(()=>queries).toBeGreaterThan(0);
-  await layer(page);await page.getByRole('button',{name:'坐标新增',exact:true}).click();await page.getByLabel('对象名称',{exact:true}).fill('保持中的部署输入');
+  await layer(page);await addByCoordinates(page);await page.getByLabel('对象名称',{exact:true}).fill('保持中的部署输入');
   const binding=env.lab.annotations!.binding(env.actor,env.session.id);const writes=env.requests.filter(r=>r.path.endsWith('/annotation/actions')).length;
   const camera=await mapSnapshot(page);const before=queries;revision=2;await page.clock.fastForward(16000);await expect.poll(()=>queries).toBeGreaterThan(before);await expect.poll(async()=>JSON.stringify((await mapSnapshot(page)).business)).toContain('116.402');expect({...await mapSnapshot(page),business:null}).toEqual({...camera,business:null});
   await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('保持中的部署输入');expect(env.lab.annotations!.binding(env.actor,env.session.id)).toEqual(binding);expect(env.requests.filter(r=>r.path.endsWith('/annotation/actions'))).toHaveLength(writes);
@@ -511,14 +542,17 @@ test('entry hints explain global, task and editable conversation maps without cr
 test('symbol selection places directly, compact properties retain drafts, and saves preserve the camera',async({page})=>{
  await captureMap(page);const env=await setup(page);
  try {
-  await page.getByRole('button',{name:'新建标绘图层',exact:true}).click();
-  await page.getByLabel('新图层名称').fill('集合点');await page.getByRole('button',{name:'添加图层',exact:true}).click();
+  await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
+  await expect(page.getByRole('group',{name:'专业标号目录'})).not.toBeVisible();
+  await page.getByLabel('标绘图层名称').fill('集合点');await page.getByRole('button',{name:'创建标绘图层',exact:true}).click();
   await expect(page.locator('.annotation-heading')).toContainText('草稿 r1');
   await page.evaluate(()=>window.__basemapTestMap!.jumpTo({center:[116.4,39.9],zoom:12,bearing:27,pitch:35}));
   const camera=async()=>{const {center,zoom,bearing,pitch}=await mapSnapshot(page);return {center,zoom,bearing,pitch};};
-  await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true}).click();
-  await expect(page.getByRole('button',{name:'绘制点',exact:true})).toHaveAttribute('aria-pressed','true');
-  await expect(page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'救护车 标准 6.2.30',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'使用普通点',exact:true})).toBeDisabled();
+  await openCatalog(page);await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true}).click();
+  await expect(page.getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'救护车 标准 6.2.30',exact:true})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'结束放置',exact:true})).toBeVisible();
+  await expect(page.locator('.annotation-heading')).not.toContainText('未保存');
   const canvas=page.locator('.maplibregl-canvas');const box=(await canvas.boundingBox())!;
   await page.mouse.click(box.x+box.width*.4,box.y+box.height*.55);
   await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('水罐消防车');
@@ -555,10 +589,143 @@ test('symbol selection places directly, compact properties retain drafts, and sa
 });
 
 
+test('continuous catalog placement retains selection and search, writes once per object and releases the map on exit',async({page})=>{
+ await captureMap(page);await localVectorTiles(page);
+ const env=await setup(page,origin=>({...basemapFixture(origin),defaultView:'hybrid'}));
+ try {
+  await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
+  const layerName=page.getByLabel('标绘图层名称');
+  await expect(page.getByRole('button',{name:'创建标绘图层'})).toBeDisabled();
+  await layerName.fill('岸线巡查');await layerName.press('Enter');
+  const target=page.getByRole('combobox',{name:'绘制到',exact:true});
+  await expect(target.locator('option:checked')).toHaveText('岸线巡查');
+  await target.selectOption({label:'新建图层'});await layerName.fill('救援力量');await layerName.press('Enter');
+  await expect(target.locator('option:checked')).toHaveText('救援力量');await expect(page.locator('.annotation-sidebar')).toBeHidden();
+  await page.setViewportSize({width:1000,height:900});
+  const layout=page.locator('.annotation-layout'),dock=page.locator('.annotation-tools-dock');
+  await page.evaluate(()=>window.__basemapTestMap!.jumpTo({center:[116.4,39.9],zoom:12}));
+  const width=(await layout.boundingBox())!.width;expect(width).toBeGreaterThan(740);expect(width).toBeLessThan(780);
+  await expect.poll(async()=>(await dock.boundingBox())!.height).toBeLessThanOrEqual(52);
+  await layout.screenshot({path:test.info().outputPath('toolbar-split.png')});
+  const catalog=await openCatalog(page),search=catalog.getByRole('searchbox');
+  await expect(search).toBeFocused();await search.fill('6.2.');
+  const truck=catalog.getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true});
+  const boat=catalog.getByRole('button',{name:'消防艇 标准 6.2.37',exact:true});
+  await truck.click();await boat.click();await expect(boat).toHaveAttribute('aria-pressed','true');
+  const scroll=catalog.locator('.annotation-symbol-grid');
+  const savedScroll=await scroll.evaluate(el=>el.scrollTop);
+  const heading=page.locator('.annotation-map-status');await expect(heading).toHaveText('草稿 r2');
+  await layout.screenshot({path:test.info().outputPath('catalog-split.png')});
+  const writes=()=>env.requests.filter(row=>row.path.endsWith('/annotation/actions')).length;
+  const revision=()=>env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision;
+  const before=writes(),canvas=page.locator('.maplibregl-canvas');
+  async function clickMap(x:number,y:number){
+    const box=(await canvas.boundingBox())!;await page.mouse.click(box.x+box.width*x,box.y+box.height*y);
+  }
+  for(const [index,symbol] of ['消防艇','消防艇','水罐消防车'].entries()){
+    if(index===2)await truck.click();
+    if(index===1){
+      const draft=env.lab.annotations!.binding(env.actor,env.session.id).draft!;
+      const first=env.lab.annotations!.privateVersion(env.actor,draft.setId,draft.headRevision).document.layers[1]!.features[0]!;
+      if(first.geometry.type!=='Point')throw new Error('预期第一个标绘为点');
+      const point=await page.evaluate(coords=>{const map=window.__basemapTestMap!,p=map.project(coords),r=map.getContainer().getBoundingClientRect();return {x:r.x+p.x,y:r.y+p.y};},first.geometry.coordinates);
+      await page.mouse.click(point.x,point.y);
+    }else await clickMap(.22+.09*index,.30);
+    await expect(page.getByRole('region',{name:'对象编辑面板'})).toBeVisible();
+    await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue(symbol);
+    await expect(catalog).toBeHidden();await expect(heading).toContainText('未保存');expect(writes()).toBe(before+index);
+    await saveDraw(page);await expect(catalog).toBeVisible();await expect(search).toHaveValue('6.2.');
+    await expect(heading).toHaveText(`草稿 r${index+3}`);expect(revision()).toBe(index+3);
+    if(index===0)expect(await scroll.evaluate(el=>el.scrollTop)).toBe(savedScroll);
+  }
+  const draft=env.lab.annotations!.binding(env.actor,env.session.id).draft!;
+  const saved=env.lab.annotations!.privateVersion(env.actor,draft.setId,draft.headRevision).document.layers;
+  expect(saved[0]!.features).toHaveLength(0);expect(saved[1]!.features.map(feature=>feature.style?.symbolId)).toEqual(['xf3013-2020.6.2.37','xf3013-2020.6.2.37','xf3013-2020.6.2.1']);
+  expect(new Set(saved[1]!.features.map(feature=>feature.objectId)).size).toBe(3);
+  await layout.screenshot({path:test.info().outputPath('continuous-split.png')});
+  await page.setViewportSize({width:1440,height:960});await expect(truck).toHaveAttribute('aria-pressed','true');
+  await layout.screenshot({path:test.info().outputPath('continuous-wide.png')});
+  await page.setViewportSize({width:1000,height:900});
+  await page.getByRole('button',{name:'结束放置'}).click();await clickMap(.12,.18);await expect(page.locator('.annotation-feature-form')).toHaveCount(0);
+  await boat.click();await clickMap(.23,.35);await expect(page.getByRole('region',{name:'对象编辑面板'})).toBeVisible();page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'取消编辑'}).click();
+  await expect(catalog).toBeVisible();await expect(page.getByRole('button',{name:'结束放置'})).toHaveCount(0);await clickMap(.13,.22);
+  await expect(page.locator('.annotation-feature-form')).toHaveCount(0);expect(revision()).toBe(5);expect(writes()).toBe(before+3);expect(env.errors).toEqual([]);
+ }finally{await env.close();}
+});
+
+test('continuous symbol placement resumes after its original receipt and ends on revoked write access',async({page})=>{
+ const env=await setup(page);
+ try {
+  await layer(page);await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
+  const catalog=await openCatalog(page);const boat=catalog.getByRole('button',{name:/^消防艇 /});await boat.click();
+  const canvas=page.locator('.maplibregl-canvas');
+  async function clickMap(){await canvas.click({position:{x:130,y:150}});}
+  await clickMap();await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('消防艇');
+  env.dropNextAction();await page.getByRole('button',{name:'保存对象'}).click();await expect(page.getByText('保存结果待确认',{exact:true})).toBeVisible();
+  await clickMap();await expect(catalog).toBeHidden();await expect(page.getByRole('button',{name:'保存对象'})).toBeDisabled();
+  await page.getByRole('button',{name:'查询保存回执'}).click();await expect(boat).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.annotation-map-status')).toHaveText('草稿 r2');
+  const binding=env.lab.annotations!.binding(env.actor,env.session.id);const path=`**/api/sessions/${env.session.id}/annotation`;
+  await page.route(path,route=>route.fulfill({json:{...binding,writable:false}}));await page.getByRole('button',{name:'刷新标注'}).click();
+  await expect(page.locator('.annotation-map-status')).toContainText('只读');await clickMap();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);
+  await page.unroute(path);await page.getByRole('button',{name:'刷新标注'}).click();await expect(boat).toHaveAttribute('aria-pressed','false');
+  await clickMap();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);
+  expect(env.requests.filter(row=>row.path.endsWith('/annotation/actions')&&row.body.action==='apply')).toHaveLength(1);
+  expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(2);expect(env.errors).toEqual([]);
+ }finally{await env.close();}
+});
+
+test('clean previews, invalid inputs and version panel keyboard focus track the same object',async({page})=>{
+ const env=await setup(page);
+ try {
+  await layer(page);await point(page,'岸边集合点');
+  const revision=()=>env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision;
+  const actions=()=>env.requests.filter(row=>row.path.endsWith('/annotation/actions')).length;
+  const status=page.locator('.annotation-map-status'),editor=page.getByRole('region',{name:'对象编辑面板'}),name=page.getByLabel('对象名称',{exact:true});
+  const initialActions=actions();await pickOwn(page,'岸边集合点 point');await page.getByRole('button',{name:'编辑属性与坐标'}).click();
+  await expect(status).toHaveText('草稿 r2');await expect(editor.locator('.annotation-panel-heading')).toHaveText('对象编辑');
+  await expect(page.locator('.annotation-label').filter({hasText:'岸边集合点'})).not.toContainText('未保存');
+  await openSymbolReplacement(page);const search=editor.getByRole('searchbox');await search.fill('消防艇');await search.press('Enter');
+  await expect(status).toHaveText('草稿 r2');await editor.getByRole('button',{name:'更换图标'}).click();
+  await name.fill('临时名称');await expect(status).toContainText('未保存');await expect(page.locator('.annotation-label').filter({hasText:'临时名称'})).toContainText('未保存');
+  const versions=page.getByRole('button',{name:'版本与发布',exact:true}),panel=page.locator('.annotation-management');
+  await versions.focus();await versions.press('Enter');await expect(panel).toBeVisible();await expect(editor).toBeHidden();
+  await expect(panel.getByRole('button',{name:'关闭版本与发布'})).toBeFocused();
+  const back=panel.getByRole('button',{name:'返回对象编辑'});await back.click({trial:true});
+  await expect.poll(()=>back.evaluate(button=>{const r=button.getBoundingClientRect();return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})).toBe(true);
+  await panel.screenshot({path:test.info().outputPath('versions-return.png')});
+  await back.focus();await back.press('Enter');await expect(name).toBeFocused();await expect(name).toHaveValue('临时名称');
+  await name.fill('岸边集合点');await expect(status).toHaveText('草稿 r2');
+  await openProperties(page);
+  for(const [title,label] of [['坐标','坐标 JSON（经度在前）'],['业务属性','业务属性 JSON']] as const){
+    await editor.locator('summary').filter({hasText:new RegExp('^'+title+'$')}).click();
+    const input=editor.getByLabel(label);const initial=await input.inputValue();
+    await input.fill('{');await expect(status).toContainText('未保存');
+    await versions.click();await panel.getByRole('button',{name:'关闭版本与发布'}).press('Escape');await expect(input).toBeFocused();await expect(input).toHaveValue('{');
+    await input.fill(initial);await expect(status).toHaveText('草稿 r2');
+  }
+  await saveDraw(page);expect(revision()).toBe(2);expect(actions()).toBe(initialActions);expect(env.errors).toEqual([]);
+ }finally{await env.close();}
+});
+
+test('confirmed save with unavailable refreshed revision keeps receipt and reload recovery distinct',async({page})=>{
+ const env=await setup(page);
+ try {
+  await layer(page);const draft=env.lab.annotations!.binding(env.actor,env.session.id).draft!;
+  await addByCoordinates(page);await page.getByLabel('对象名称',{exact:true}).fill('等待刷新');
+  const next=`**/api/annotations/${draft.setId}/revisions/2`;
+  await page.route(next,route=>route.fulfill({status:503,json:{error:{code:'UNAVAILABLE',message:'保存版本暂不可读'}}}));
+  await saveDraw(page);await expect(page.getByRole('alert')).toContainText('保存版本暂不可读');
+  await expect(page.getByRole('status').filter({hasText:'已保存到会话草稿 r2'})).toBeVisible();await expect(page.locator('.annotation-map-status')).toContainText('草稿 r1');
+  await page.unroute(next);await page.getByRole('button',{name:'刷新标注'}).click();await expect(page.locator('.annotation-map-status')).toHaveText('草稿 r2');
+  expect(env.requests.filter(row=>row.path.endsWith('/annotation/actions')&&row.body.action==='apply')).toHaveLength(1);expect(env.errors).toEqual([]);
+ }finally{await env.close();}
+});
+
 test('read-only entry after a refresh failure still guards unsaved plotting input',async({page})=>{
  const env=await setup(page);
  try {
-  await layer(page);await page.getByRole('button',{name:'坐标新增',exact:true}).click();
+  await layer(page);await addByCoordinates(page);
   await page.getByLabel('对象名称',{exact:true}).fill('刷新失败后保留的输入');
   const origin=page.url();const writes=env.requests.filter(r=>r.path.endsWith('/annotation/actions')).length;
   await page.route(`**/api/sessions/${env.session.id}/annotation`,route=>route.abort());
@@ -594,7 +761,7 @@ test('rotation handle shares the numeric draft, preserves camera and coordinates
  await captureMap(page);const env=await setup(page);
  try{
   await layer(page);await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();await page.evaluate(()=>window.__basemapTestMap!.jumpTo({center:[116.4,39.9],zoom:12}));
-  await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true}).click();
+  await openCatalog(page);await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true}).click();
   const canvas=page.locator('.maplibregl-canvas'),box=(await canvas.boundingBox())!;await page.mouse.click(box.x+box.width*.43,box.y+box.height*.42);
   const angle=page.getByLabel('真北方向（°）'),handle=page.getByRole('button',{name:'旋转标号方向',exact:true});
   await expect(handle).toBeVisible();await expect(angle).toHaveValue('');await expect(page.locator('.annotation-rotation-angle')).toHaveText('真北 90°');
@@ -626,7 +793,13 @@ test('rotation handle shares the numeric draft, preserves camera and coordinates
   await page.setViewportSize({width:1440,height:960});await pickOwn(page,'旋转消防车 point');await page.getByRole('button',{name:'编辑属性与坐标',exact:true}).click();await dragRotation(page,70);page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'取消编辑',exact:true}).click();await expect(handle).not.toBeVisible();
   expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(2);expect(env.lab.annotations!.privateVersion(env.actor,binding.draft!.setId,2).document.layers[0]!.features[0]!.style?.heading).toBe(42);
   await pickOwn(page,'旋转消防车 point');await page.getByRole('button',{name:'编辑属性与坐标',exact:true}).click();await handle.click({position:{x:5,y:15}});await expect(angle).toHaveValue('42');await expect(page.locator('.annotation-heading')).not.toContainText('未保存');
-  await page.getByRole('button',{name:'收起对象编辑',exact:true}).click();await openLayers(page);await page.getByLabel('草稿 / 未保存预览',{exact:true}).uncheck();await pickOwn(page,'旋转消防车 point');await page.getByRole('button',{name:'拖动及顶点编辑',exact:true}).click();await openLayers(page);await page.getByLabel('草稿 / 未保存预览',{exact:true}).check();await page.getByRole('button',{name:'继续对象编辑',exact:true}).click();await expect(handle).not.toBeVisible();expect(env.errors).toEqual([]);
+  await page.getByRole('button',{name:'收起对象编辑',exact:true}).click();await openLayers(page);await page.getByRole('checkbox',{name:/^(未保存对象预览|对象编辑预览)$/}).uncheck();await pickOwn(page,'旋转消防车 point');await page.getByRole('button',{name:'拖动及顶点编辑',exact:true}).click();await openLayers(page);await page.getByRole('checkbox',{name:/^(未保存对象预览|对象编辑预览)$/}).check();await page.getByRole('button',{name:'继续对象编辑',exact:true}).click();await expect(handle).not.toBeVisible();
+  const selected=await rotationPoint(page);await page.mouse.move(selected.x,selected.y);await page.mouse.down();
+  await page.mouse.move(selected.x-48,selected.y+22,{steps:6});await page.mouse.up();
+  await expect(page.locator('.annotation-map-status')).toContainText('未保存');await expect(handle).toBeVisible();
+  const moved=await rotationPoint(page);expect(moved.coordinates).not.toEqual(feature.geometry.coordinates);
+  await saveDraw(page);const edited=env.lab.annotations!.privateVersion(env.actor,binding.draft!.setId,3).document.layers[0]!.features[0]!;
+  expect(edited.objectId).toBe(feature.objectId);expect(edited.geometry.coordinates).toEqual(moved.coordinates);expect(edited.style?.heading).toBe(42);expect(env.errors).toEqual([]);
  }finally{await env.close();}
 });
 
@@ -634,7 +807,7 @@ test('rotation guards restore pointer and gesture state across pause, hidden pre
  await captureMap(page);const env=await setup(page);
  try{
   await layer(page);await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();await page.evaluate(()=>window.__basemapTestMap!.jumpTo({center:[116.4,39.9],zoom:12}));
-  await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true}).click();
+  await openCatalog(page);await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'水罐消防车 标准 6.2.1',exact:true}).click();
   const canvas=page.locator('.maplibregl-canvas'),box=(await canvas.boundingBox())!;await page.mouse.click(box.x+box.width*.43,box.y+box.height*.42);
   const handle=page.getByRole('button',{name:'旋转标号方向',exact:true}),angle=page.getByLabel('真北方向（°）');await expect(handle).toBeVisible();
   await page.evaluate(()=>window.__basemapTestMap!.scrollZoom.disable());
@@ -648,7 +821,7 @@ test('rotation guards restore pointer and gesture state across pause, hidden pre
   const cameraBeforePan=await rotationCamera(page);await page.mouse.move(box.x+80,box.y+100);await page.mouse.down();await page.mouse.move(box.x+125,box.y+125,{steps:5});await page.mouse.up();await expect.poll(async()=>(await rotationCamera(page)).center).not.toEqual(cameraBeforePan.center);await page.evaluate(camera=>window.__basemapTestMap!.jumpTo({center:camera.center as [number,number],zoom:camera.zoom,bearing:camera.bearing,pitch:camera.pitch}),cameraBeforePan);
   await page.getByRole('button',{name:'标绘工具',exact:true}).click();await expect(handle).not.toBeVisible();await openTools(page);await expect(handle).toBeVisible();
   await page.getByRole('button',{name:'收起对象编辑',exact:true}).click();await expect(handle).not.toBeVisible();await page.getByRole('button',{name:'继续对象编辑 · 未保存',exact:true}).click();await expect(handle).toBeVisible();
-  await openLayers(page);await page.getByLabel('草稿 / 未保存预览',{exact:true}).uncheck();await expect(handle).not.toBeVisible();await page.getByLabel('草稿 / 未保存预览',{exact:true}).check();await expect(handle).toBeVisible();
+  await openLayers(page);await page.getByRole('checkbox',{name:/^(未保存对象预览|对象编辑预览)$/}).uncheck();await expect(handle).not.toBeVisible();await page.getByRole('checkbox',{name:/^(未保存对象预览|对象编辑预览)$/}).check();await expect(handle).toBeVisible();
   const own=page.getByRole('region',{name:/^本会话标注 /});await expandGroup(page,'本会话标注');await own.getByRole('button',{name:'隐藏集合点',exact:true}).click();await expect(handle).not.toBeVisible();await own.getByRole('button',{name:'显示集合点',exact:true}).click();await expect(handle).toBeVisible();await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
   await openSymbolReplacement(page);await page.getByRole('group',{name:'专业标号目录'}).getByRole('button',{name:'集结地 标准 6.1.27',exact:true}).click();await expect(handle).not.toBeVisible();await expect(angle).toHaveCount(0);
   await openSymbolReplacement(page);await page.getByRole('button',{name:'改用普通点',exact:true}).click();await expect(handle).not.toBeVisible();
@@ -680,7 +853,7 @@ test('compact editor retains hidden styles and metadata while keeping advanced f
   await page.mouse.move(exterior.x,exterior.y);await page.mouse.down();await page.mouse.move(exterior.x-45,exterior.y+10,{steps:5});await page.mouse.up();await expect.poll(async()=>(await rotationCamera(page)).center).not.toEqual(cameraBeforeExpansion.center);await page.evaluate(()=>window.__basemapTestMap!.stop());
   const zoomBeforeWheel=(await rotationCamera(page)).zoom;await page.mouse.move(exterior.x,exterior.y);await page.mouse.wheel(0,-160);await expect.poll(async()=>(await rotationCamera(page)).zoom).toBeGreaterThan(zoomBeforeWheel);await page.evaluate(()=>window.__basemapTestMap!.stop());
   await expect(page.locator('.annotation-current-symbol')).toContainText('标准 6.2.1');await expect(page.getByLabel('图标尺寸（px）')).not.toBeVisible();await expect(page.getByLabel('业务属性 JSON')).not.toBeVisible();
-  await openSymbolReplacement(page);expect((await card.boundingBox())!.height).toBeGreaterThan(compact.height+40);await page.getByLabel('查找专业标号').fill('消防车');await page.getByLabel('查找专业标号').press('Enter');await page.getByRole('button',{name:'更换图标',exact:true}).click();await expect(page.getByLabel('真北方向（°）')).toHaveValue('23');await expect(page.locator('.annotation-heading')).not.toContainText('未保存');expect(env.requests.filter(r=>r.path.endsWith('/annotation/actions'))).toHaveLength(writes);
+  await openSymbolReplacement(page);expect((await card.boundingBox())!.height).toBeGreaterThan(compact.height+40);await page.getByRole('searchbox',{name:'查找专业标号'}).fill('消防车');await page.getByRole('searchbox',{name:'查找专业标号'}).press('Enter');await page.getByRole('button',{name:'更换图标',exact:true}).click();await expect(page.getByLabel('真北方向（°）')).toHaveValue('23');await expect(page.locator('.annotation-heading')).not.toContainText('未保存');expect(env.requests.filter(r=>r.path.endsWith('/annotation/actions'))).toHaveLength(writes);
   await page.screenshot({path:test.info().outputPath('editor-simplified-wide.png')});
   await page.getByLabel('对象名称',{exact:true}).fill('保留属性已更新');await saveDraw(page);
   const binding=env.lab.annotations!.binding(env.actor,env.session.id),saved=()=>env.lab.annotations!.privateVersion(env.actor,binding.draft!.setId,env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).document.layers[0]!.features[0]!;
@@ -703,7 +876,7 @@ test('object edit preserves defaults, protects references and explicitly merges 
   env.lab.annotations!.action(env.actor,env.session.id,{action:'apply',clientActionId:randomUUID(),expectedRevision:1,operations:[{op:'add_object',layerId,feature:original}]});
   await page.getByRole('button',{name:'刷新标注',exact:true}).click();await expect(page.locator('.annotation-heading')).toContainText('草稿 r2');await pickOwn(page,'整合冲锋舟 point');await page.getByRole('button',{name:'编辑属性与坐标'}).click();
   await page.getByLabel('真北方向（°）').fill('90');await expect(page.getByText('这些修改尚未保存，Agent 只能读取已保存内容。')).toBeVisible();
-  const beforeUrl=page.url();await openLayers(page);await page.getByLabel('草稿 / 未保存预览').uncheck();await pickOwn(page,'整合冲锋舟 point');await page.getByRole('button',{name:'引用此对象',exact:true}).click();expect(page.url()).toBe(beforeUrl);await expect(page.getByText('请先保存或取消本地修改，再引用已保存内容。')).toBeVisible();await page.getByRole('button',{name:'继续对象编辑 · 未保存',exact:true}).click();await expect(page.getByLabel('真北方向（°）')).toHaveValue('90');
+  const beforeUrl=page.url();await openLayers(page);await page.getByRole('checkbox',{name:'未保存对象预览'}).uncheck();await pickOwn(page,'整合冲锋舟 point');await page.getByRole('button',{name:'引用此对象',exact:true}).click();expect(page.url()).toBe(beforeUrl);await expect(page.getByText('请先保存或取消本地修改，再引用已保存内容。')).toBeVisible();await page.getByRole('button',{name:'继续对象编辑 · 未保存',exact:true}).click();await expect(page.getByLabel('真北方向（°）')).toHaveValue('90');
   env.lab.annotations!.action(env.actor,env.session.id,{action:'apply',clientActionId:randomUUID(),expectedRevision:2,operations:[{op:'update_object',objectId:original.objectId,changes:{name:'Agent 救援一队',attributes:{count:5,unknown:null,contact:'张队'}}}]});
   await page.getByRole('button',{name:'刷新标注',exact:true}).click();await expect(page.locator('.annotation-heading')).toContainText('草稿 r3');await page.getByRole('button',{name:'保存对象',exact:true}).click();
   await expect(page.getByRole('region',{name:'核对对象修改'})).toContainText('Agent 救援一队');expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(3);
@@ -766,7 +939,7 @@ test('switching a baseline before first save stops old object edits even when ID
 
 test('missing original receipt keeps the same pending action without resend or discarded input',async({page})=>{
  const env=await setup(page);try{
-  await layer(page);await page.getByRole('button',{name:'坐标新增',exact:true}).click();await page.getByLabel('对象名称',{exact:true}).fill('未知保存结果');env.dropNextAction();await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.getByText('保存结果待确认',{exact:true})).toBeVisible();
+  await layer(page);await addByCoordinates(page);await page.getByLabel('对象名称',{exact:true}).fill('未知保存结果');env.dropNextAction();await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.getByText('保存结果待确认',{exact:true})).toBeVisible();
   const pattern='**/api/annotation-actions/*';await page.route(pattern,route=>route.fulfill({json:null}));await page.getByRole('button',{name:'查询保存回执'}).click();await expect(page.getByText('尚未查询到回执；未自动重试，编辑内容仍保留。',{exact:true})).toBeVisible();await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('未知保存结果');await expect(page.getByRole('button',{name:'保存对象',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'取消编辑',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'放弃本地修改',exact:true})).toHaveCount(0);expect(env.requests.filter(item=>item.path.endsWith('/annotation/actions')&&item.body.action==='apply')).toHaveLength(1);
   await page.unroute(pattern);await page.getByRole('button',{name:'查询保存回执'}).click();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(2);
  }finally{await env.close();}
@@ -794,7 +967,7 @@ test('ordinary service validation keeps editable input and does not impersonate 
 
 test('new local object merges into a newer saved revision exactly once',async({page})=>{
  const env=await setup(page);try{
-  await layer(page);await page.getByRole('button',{name:'坐标新增',exact:true}).click();await page.getByLabel('对象名称',{exact:true}).fill('并发新增点');
+  await layer(page);await addByCoordinates(page);await page.getByLabel('对象名称',{exact:true}).fill('并发新增点');
   const binding=env.lab.annotations!.binding(env.actor,env.session.id);env.lab.annotations!.action(env.actor,env.session.id,{action:'apply',clientActionId:randomUUID(),expectedRevision:1,operations:[{op:'rename_set',title:'Agent已更新标题'}]});
   await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.getByRole('region',{name:'核对对象修改'})).toBeVisible();await expect(page.locator('.annotation-conflict')).toHaveCount(0);expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(2);
   await page.getByRole('button',{name:'合并我的修改并保存',exact:true}).click();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);
@@ -817,7 +990,7 @@ test('changed object kind or deleted original layer stops the old form without r
 
 test('resource form keeps unknowns and evidence, rejects multi-entity individual, and saves through real draft',async({page})=>{
  const env=await setup(page);try{
-  await layer(page);await page.getByRole('button',{name:'坐标新增',exact:true}).click();await page.getByLabel('对象名称',{exact:true}).fill('港区救援资源');
+  await layer(page);await addByCoordinates(page);await page.getByLabel('对象名称',{exact:true}).fill('港区救援资源');
   await page.getByText('资源信息 · 可选',{exact:true}).click();await page.getByRole('combobox',{name:'标注代表什么',exact:true}).selectOption('actual_resource');await page.getByRole('combobox',{name:'资源类别',exact:true}).selectOption('vessel');await page.getByRole('combobox',{name:'单个资源还是汇总',exact:true}).selectOption('individual');await page.getByLabel('填写数量',{exact:true}).check();await page.getByRole('combobox',{name:'单位',exact:true}).selectOption('艘');await page.getByLabel('数量范围',{exact:true}).fill('港区一队');
   await page.getByText('数量的依据、时间与条件',{exact:true}).click();await page.getByLabel('数量依据说明',{exact:true}).fill('值班员报告，等待核实');await page.getByLabel('报告时间',{exact:true}).fill('2026-11-02T10:00:00+08:00');await page.getByLabel('生效时间',{exact:true}).fill('2026-11-02T10:00:00+08:00');await page.getByLabel('失效时间',{exact:true}).fill('2026-11-03T10:00:00+08:00');await page.getByLabel('适用条件（每行一项）',{exact:true}).fill('天气允许\n现场确认');
   await page.getByLabel('数量（留空为未知）',{exact:true}).fill('2');await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.locator('.annotation-feature-form [role="alert"]')).toBeVisible();expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(1);
@@ -860,9 +1033,9 @@ test('explicit source import uses the real controlled route and preserves source
   const item={ref,name:'海港救援船一号（来源对象）',revision:1,areaIds:[],effectiveAt:null,validTime:null,geometry:{type:'Point' as const,coordinates:[116.4,39.9] as [number,number]},properties:{},resourceData:{entityId:'boat-entity',resource:{meaning:'actual_resource' as const,category:'vessel' as const,granularity:'individual' as const}}};
   const data={systemId:'source',asOf:'2026-11-02T04:00:00Z',items:[item],limit:100,nextCursor:null,hasMore:false,timeUnknownCount:0,unknownRefs:[],changeCursor:'fixed'};
   env.lab.annotations!.context=new ContextService({systems:[{id:'source',name:'验证来源',adapter:'mock-situation-http',baseUrl:'http://127.0.0.1:4401',tokenEnv:'TOKEN'}],scopes:[{id:'scope',name:'范围',systemIds:['source'],seatIds:['a']}]},{TOKEN:'synthetic'},{fetch:async()=>new Response(JSON.stringify({...data,limit:20}),{headers:{'Content-Type':'application/json'}})});
-  await page.route('**/api/context/catalog',route=>route.fulfill({json:{systems:[{id:'source',name:'验证来源',capabilities:['situation_current'],objectTypes:['resource'],areas:[]}]}}));await page.route('**/api/context/situation',route=>route.fulfill({json:{systemId:'source',query:route.request().postDataJSON(),queriedAt:'2026-11-02T04:00:01Z',data}}));
+  await page.route('**/api/context/catalog',route=>route.fulfill({json:{systems:[{id:'source',name:'验证来源',capabilities:['situation_current'],objectTypes:['resource'],areas:[]}]}}));await page.route(url=>url.pathname==='/api/context/situation',route=>route.fulfill({json:{systemId:'source',query:route.request().postDataJSON(),queriedAt:'2026-11-02T04:00:01Z',data}}));
   await layer(page);await page.reload();await openLayers(page);await page.getByRole('button',{name:'展开来源态势',exact:true}).click();await page.getByText('筛选来源与范围',{exact:true}).click();await page.getByRole('button',{name:'查看全部获准态势',exact:true}).click();await page.getByRole('button',{name:'展开资源池',exact:true}).click();await page.getByRole('button',{name:new RegExp('海港救援船一号')}).first().click();
-  expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(1);await page.getByText('导入为会话标注',{exact:true}).click();await expect(page.getByText(/来源提供了实体标识/)).toBeVisible();await page.getByRole('button',{name:'确认导入到草稿',exact:true}).click();await expect(page.getByRole('button',{name:'已保存到会话草稿',exact:true})).toBeVisible();
+  expect(env.lab.annotations!.binding(env.actor,env.session.id).draft!.headRevision).toBe(1);await page.getByText('导入为会话标注',{exact:true}).click();await expect(page.getByText(/来源提供了实体标识/)).toBeVisible();await page.getByRole('button',{name:'确认导入到草稿',exact:true}).click();await expect(page.getByRole('button',{name:'已保存到会话草稿',exact:true})).toBeVisible();await expect(page.getByRole('status').filter({hasText:'已导入会话草稿 r2'})).toBeVisible();
   const draft=env.lab.annotations!.binding(env.actor,env.session.id).draft!;const feature=env.lab.annotations!.version(env.actor,env.task.id,{setId:draft.setId,revision:draft.headRevision}).document.layers[0].features[0];expect(feature.resourceAssociation).toEqual({source:ref,sourceRevision:1,entityId:'boat-entity'});expect(feature.resource).toEqual(item.resourceData.resource);expect(env.lab.annotations!.current(env.actor,env.task.id).sequence).toBe(0);
   expect(env.requests.filter(r=>r.path.endsWith('/annotation/from-source'))).toHaveLength(1);expect(env.requests.find(r=>r.path.endsWith('/annotation/from-source'))!.body).not.toHaveProperty('resourceAssociation');await page.screenshot({path:test.info().outputPath('resource-controlled-import-1440.png')});expect(env.errors).toEqual([]);
  }finally{await env.close();}
@@ -901,7 +1074,7 @@ for (const position of [undefined, 'interior'] as const) test(`resource statisti
   expect(results.find(r=>r.toolName==='spatial_analyze')!.spatialResult!.values).toEqual({total:3,interior:1,boundary:1,exterior:1});
   const summary=results.at(-1)!.resourceResult!;expect(summary.summary.itemCount).toBe(position?1:3);expect(summary.items.map(item=>item.name).sort()).toEqual(position?['已分配救援船']:['已分配救援船','范围外救援船','边界救援船'].sort());
   const calls=env.fake.calls.length;
-  await page.goto(`/?session=${env.session.id}`);await page.getByText('处理过程 · 3 次工具调用（查询资源、空间分析）',{exact:true}).click();const tools=page.locator('.tool-result').filter({has:page.locator('.resource-result-card')});await tools.last().locator(':scope > summary').click();const card=tools.last().getByRole('region',{name:'资源查询结果'});await expect(card).toContainText('资源统计结果');const scope=card.locator('.resource-statistics');await expect(scope).toContainText(position?'空间位置：范围内部':'空间位置：按所选空间结果集合统计');if(!position)await expect(scope).not.toContainText('范围内部');
+  await page.goto(`/?session=${env.session.id}`);await page.getByRole('button',{name:/^已完成(?:，用时 .+)?$/}).click();await page.getByText('处理过程 · 3 次工具调用（查询资源、空间分析）',{exact:true}).click();const tools=page.locator('.tool-result').filter({has:page.locator('.resource-result-card')});await tools.last().locator(':scope > summary').click();const card=tools.last().getByRole('region',{name:'资源查询结果'});await expect(card).toContainText('资源统计结果');const scope=card.locator('.resource-statistics');await expect(scope).toContainText(position?'空间位置：范围内部':'空间位置：按所选空间结果集合统计');if(!position)await expect(scope).not.toContainText('范围内部');
   await expect(scope.locator('dt').filter({hasText:'统计范围内条目'}).locator('+ dd')).toHaveText(`${position?1:3} 项`);await expect(card).toContainText('已分配');await card.getByText('数据与任务关系覆盖情况',{exact:true}).click();await expect(card).toContainText('来源只覆盖部分港区');await expect(card).toContainText('任务关系：部分');await expect(card).toContainText('位置无法判断 1 项');await card.scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath(`resource-statistic-${position??'collection'}-1440.png`)});
   await page.setViewportSize({width:1280,height:960});await page.getByRole('button',{name:'打开态势地图',exact:true}).click();const separator=page.getByRole('separator',{name:'调整对话与地图宽度'});await separator.focus();await separator.press('Home');const map=page.getByRole('complementary',{name:'地图工作区'});await expect(map.locator('.annotation-heading')).toContainText('草稿 r1');await expect(map.locator('.maplibregl-canvas')).toBeVisible();await card.scrollIntoViewIfNeeded();await expect(scope).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.screenshot({path:test.info().outputPath(`resource-statistic-${position??'collection'}-1280-split.png`)});expect(env.fake.calls.length).toBe(calls);expect(env.errors).toEqual([]);
  }finally{await env.close();}

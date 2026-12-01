@@ -1,6 +1,8 @@
 import { describe,it,expect } from 'vitest';
-import type { AnnotationFeature } from '../src/contracts/annotations';
-import { compareFeatureEdits,featureUpdate,mergeFeatureEdits,preserveUntouchedFields,sameValue } from '../src/web/annotations/edit-changes';
+import type { AnnotationFeature, AnnotationReceipt } from '../src/contracts/annotations';
+import type { ResourceEvidence } from '../src/contracts/task-resources';
+import { compareFeatureEdits,editEvidenceNote,featureUpdate,mergeFeatureEdits,preserveUntouchedFields,sameValue } from '../src/web/annotations/edit-changes';
+import { annotationReceiptMessage } from '../src/web/annotations/useAnnotations';
 const feature:AnnotationFeature={objectId:'boat',kind:'point',name:'冲锋舟1',geometry:{type:'Point',coordinates:[116,39]},style:{symbolId:'app.rescue-inflatable-boat',heading:45,iconSize:48},attributes:{count:4,unknown:null},sourceRefs:[{systemId:'s',objectType:'boat',objectId:'1'}]};
 const at=(value:AnnotationFeature,layerId='rescue')=>({feature:value,layerId});
 describe('minimal annotation edit and three-way comparison',()=>{
@@ -72,4 +74,29 @@ it('keeps untouched resource facts, timestamps, evidence and identity during ord
  expect(featureUpdate(at(latest),merged)!.changes.resource).toEqual(merged.feature.resource);
  const divergent={...original,resource:{...original.resource!,availability:{state:'unavailable' as const,evidence:[{kind:'declaration' as const,note:'检修'}]}}};
  expect(mergeFeatureEdits(at(divergent),compareFeatureEdits(at(original),at(local),at(divergent)),{})).toBeUndefined();
+});
+
+it('restores separate saved declarations without restoring a deliberately removed source',()=>{
+ const source:ResourceEvidence={kind:'source',ref:{systemId:'s',objectType:'resource',objectId:'boat'},revision:8};
+ const original:ResourceEvidence[]=[{kind:'declaration',note:'值班报告'},source,{kind:'declaration',note:'现场复核'}];
+ const changed=editEvidenceNote(original,original,'临时修改');
+ expect(changed).toEqual([source,{kind:'declaration',note:'临时修改'}]);
+ expect(editEvidenceNote(changed,original,'值班报告\n现场复核')).toBe(original);
+ expect(editEvidenceNote([],original,'值班报告\n现场复核')).toEqual([original[0],original[2]]);
+});
+
+describe('confirmed annotation write feedback',()=>{
+ const receipt:AnnotationReceipt={clientActionId:'saved',taskId:'task',action:'apply',committedAt:'2026-12-01T10:00:00Z'};
+ const savedRef={setId:'draft',revision:3};
+ it('reports the saved draft or imported source with its own revision',()=>{
+  expect(annotationReceiptMessage({...receipt,afterRef:savedRef})).toBe('已保存到会话草稿 r3。');
+  expect(annotationReceiptMessage({...receipt,action:'create_draft',ref:savedRef})).toBe('已保存到会话草稿 r3。');
+  expect(annotationReceiptMessage({...receipt,action:'from_source',afterRef:savedRef})).toBe('已导入会话草稿 r3。');
+  expect(annotationReceiptMessage(receipt)).toBe('已保存到会话草稿。');
+ });
+ it('identifies the published title without borrowing a draft revision or announcing adoption',()=>{
+  const publication={publicationId:'published',title:'东港救援',note:'',hash:'hash',taskId:'task',publishedAt:receipt.committedAt,publishedByUserId:'user'};
+  expect(annotationReceiptMessage({...receipt,action:'publish',ref:{publicationId:'published'},publication})).toBe('已发布「东港救援」，任务当前标注保持不变。');
+  expect(annotationReceiptMessage({...receipt,action:'set_current',ref:{publicationId:'published'}})).toBe('已设为任务当前标注。');
+ });
 });

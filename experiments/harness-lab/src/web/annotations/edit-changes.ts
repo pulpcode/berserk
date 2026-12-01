@@ -1,4 +1,5 @@
 import type { AnnotationFeature, AnnotationOperation } from '../../contracts/annotations';
+import type { ResourceEvidence } from '../../contracts/task-resources';
 
 const fields = ['name', 'note', 'informationRole', 'geometry', 'sourceRefs'] as const;
 const labels: Record<string, string> = {name:'名称',note:'备注',informationRole:'信息性质',geometry:'坐标',sourceRefs:'来源关联',layerId:'所属图层',meaning:'标注含义',category:'资源类别',granularity:'资源粒度',quantity:'数量',taskRelations:'任务关系',availability:'可用状态',position:'位置含义',heading:'方向',iconSize:'图标尺寸',symbolId:'图标',label:'地图标签',color:'颜色',fillColor:'填充色',opacity:'透明度',size:'点大小',width:'线宽',lineStyle:'线型',symbol:'点符号',lineEnd:'路线末端'};
@@ -15,6 +16,19 @@ export function sameValue(a:unknown,b:unknown):boolean {
   const left=a as Record<string,unknown>,right=b as Record<string,unknown>;
   const keys=Object.keys(left).filter(key=>left[key]!==undefined),other=Object.keys(right).filter(key=>right[key]!==undefined);
   return keys.length===other.length&&keys.every(key=>Object.hasOwn(right,key)&&sameValue(left[key],right[key]));
+}
+
+// The form displays declarations in one text area; restoring its text must restore
+// separate saved declarations and their positions among the source references.
+export function editEvidenceNote(evidence:ResourceEvidence[],original:ResourceEvidence[]|undefined,note:string):ResourceEvidence[] {
+  const references=evidence.filter(item=>item.kind!=='declaration');
+  if(original){
+    const declarations=original.filter(item=>item.kind==='declaration');
+    if(note===declarations.map(item=>item.note).join('\n')){
+      return sameValue(references,original.filter(item=>item.kind!=='declaration')) ? original : [...references,...declarations];
+    }
+  }
+  return note.trim() ? [...references,{kind:'declaration',note}] : references;
 }
 
 // Compare displayed initial/current values, but keep the exact saved absence of untouched values.

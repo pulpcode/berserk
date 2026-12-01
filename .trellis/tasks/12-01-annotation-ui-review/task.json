@@ -3,7 +3,7 @@
   "name": "annotation-ui-review",
   "title": "桌面地图标绘工具交互与布局调整",
   "description": "通过桌面效果图审阅建图层与基础工具、编辑及发布反馈、同坐标点标注的交互调整。",
-  "status": "planning",
+  "status": "review",
   "dev_type": "frontend",
   "scope": "map-annotations",
   "package": null,
@@ -21,6 +21,6 @@
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "已完成实现与本地验收，分屏及宽屏实装截图见 design.md。",
   "meta": {}
 }
