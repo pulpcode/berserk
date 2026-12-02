@@ -149,7 +149,9 @@ export class CapabilityManagement {
       if(input.copyFrom){const source=input.copyFrom.revisionId?await this.capabilities.resolve(input.copyFrom as ExpertRef):await this.capabilities.current(input.copyFrom.expertId);if(!source.modes.some(mode=>mode==='interactive'||mode==='delegated'))throw invalid('仅可复制交互专家或子专家。');
         content={...draftContentFromRevision(source),name:`${source.name}（副本）`.slice(0,120),
           instructions:source.instructions||'请填写专家的工作方法及交付要求。',
-          allowedTools:source.allowedTools??this.options.tools().map(tool=>tool.id)};}
+          allowedTools:source.allowedTools??this.options.tools()
+            .filter(tool=>source.modes.includes('delegated')||tool.id!=='subagent_artifact_save')
+            .map(tool=>tool.id)};}
       this.auth(actor);const id=`expert-${randomUUID()}`;const draft:ExpertDraft={expertId:id,draftRevision:1,draftDigest:capabilityDigest(content),content,baseRevisionId:null,updatedAt:now(),updatedBy:actor.userId};
       this.tx(()=>{this.db.prepare('INSERT INTO r2_experts(expert_id,archived,created_at,created_by) VALUES(?,0,?,?)').run(id,now(),actor.userId);this.saveDraft(draft);this.db.prepare('INSERT INTO r2_policies VALUES(?,?)').run(id,JSON.stringify({mode:'none',seatIds:[],revision:0}));this.audit(actor,id,'created',{copyFrom:input.copyFrom??null});this.receipt(actor,input.clientActionId,key,{expertId:id});});return this.get(id);
     });

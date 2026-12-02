@@ -1,10 +1,14 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 
 export interface DockerCommandOptions {
   input?: Buffer;
+  signal?: AbortSignal;
+  /** Closing stdin requests cleanup from the in-container call supervisor. */
+  completionMarker?: string;
   onData?: (data: Buffer) => void;
   maxBytes?: number;
   timeoutMs?: number;
@@ -12,43 +16,90 @@ export interface DockerCommandOptions {
 export interface DockerCommandResult { code: number; stdout: Buffer; stderr: Buffer }
 export type DockerRunner = (args: string[], options?: DockerCommandOptions) => Promise<DockerCommandResult>;
 
+const supervisor = readFileSync(new URL('./call-supervisor.py', import.meta.url), 'utf8');
+class DockerCallInterrupted extends Error {}
+class DockerTransportFailure extends Error {}
+
 /** Runs Docker's control client only. User shell text is always an argument to container exec. */
 export const runDocker: DockerRunner = (args, options = {}) => new Promise((resolve, reject) => {
+  if (options.signal?.aborted) { reject(new DockerCallInterrupted('本次执行已取消。')); return; }
   const child = spawn('docker', args, {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: Object.fromEntries(['PATH', 'HOME', 'DOCKER_CONFIG', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']
       .flatMap(key => process.env[key] === undefined ? [] : [[key, process.env[key]!]])),
   });
+  // Docker transport errors and user programs can return identical exit codes.
+  const cleanExit = options.completionMarker ? Buffer.from(options.completionMarker) : undefined;
   const stdout: Buffer[] = [], stderr: Buffer[] = [];
   let failure: Error | undefined, bytes = 0;
-  const timer = options.timeoutMs ? setTimeout(() => {
-    failure = new Error('执行环境控制操作超时，需核对容器清理状态。');
-    child.kill('SIGKILL');
-  }, options.timeoutMs) : undefined;
+  let interrupted: DockerCallInterrupted | undefined;
+  let cleanupTimer: NodeJS.Timeout | undefined;
+  const interrupt = (message: string) => {
+    if (interrupted || failure) return;
+    interrupted = new DockerCallInterrupted(message);
+    if (cleanExit) {
+      child.stdin.end();
+      // The image reaper has a five-second deadline. Loss of its acknowledgement
+      // is a transport failure and follows the request's existing teardown path.
+      cleanupTimer = setTimeout(() => {
+        failure = new DockerTransportFailure('未能确认本次执行已停止。');
+        child.kill('SIGKILL');
+      }, 8000);
+    } else child.kill('SIGKILL');
+  };
+  const abort = () => interrupt('本次执行已取消。');
+  options.signal?.addEventListener('abort', abort, { once: true });
+  const timer = options.timeoutMs ? setTimeout(() => interrupt('执行环境控制操作超时。'), options.timeoutMs) : undefined;
   const receive = (chunk: Buffer, error: boolean) => {
-    if (failure) return;
+    if (failure || interrupted) return;
     bytes += chunk.length;
     if (bytes > (options.maxBytes ?? (options.onData ? 100 * 1024 * 1024 : 1024 * 1024))) {
-      failure = new Error('文件或命令输出超过读取上限，请使用脚本分块处理。');
-      child.kill('SIGKILL');
+      interrupt('文件或命令输出超过读取上限，请使用脚本分块处理。');
       return;
     }
     if (options.onData) {
-      try { options.onData(chunk); } catch { failure = new Error('命令输出接收失败。'); child.kill('SIGKILL'); }
+      try { options.onData(chunk); } catch { interrupt('命令输出接收失败。'); }
     } else {
       (error ? stderr : stdout).push(chunk);
     }
   };
   child.stdout.on('data', (chunk: Buffer) => receive(chunk, false));
-  child.stderr.on('data', (chunk: Buffer) => receive(chunk, true));
+  let pending = Buffer.alloc(0);
+  child.stderr.on('data', (chunk: Buffer) => {
+    if (!cleanExit) { receive(chunk, true); return; }
+    // Pass stderr through immediately, retaining only a possible trailing acknowledgement.
+    const data = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+    let tail = Math.min(cleanExit.length, data.length);
+    while (tail > 0 && !data.subarray(data.length - tail).equals(cleanExit.subarray(0, tail))) tail--;
+    if (tail < data.length) receive(data.subarray(0, data.length - tail), true);
+    pending = Buffer.from(data.subarray(data.length - tail));
+  });
   child.stdin.on('error', () => { /* Exit status reports an early-close failure. */ });
-  child.on('error', () => { failure = new Error('Docker 不可用，文件执行已关闭。'); });
+  child.on('error', () => { failure = new DockerTransportFailure('Docker 不可用，文件执行已关闭。'); });
   child.on('close', code => {
     if (timer) clearTimeout(timer);
+    if (cleanupTimer) clearTimeout(cleanupTimer);
+    options.signal?.removeEventListener('abort', abort);
     if (failure) reject(failure);
+    else if (cleanExit && (!pending.equals(cleanExit) || code === null)) {
+      reject(new DockerTransportFailure('未能确认本次执行已清理。'));
+    } else if (interrupted) reject(interrupted);
     else resolve({ code: code ?? 137, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) });
   });
-  child.stdin.end(options.input);
+  if (cleanExit) {
+    // Leave the control stream open after the payload. Respect backpressure so
+    // cancelling a large upload closes stdin without flushing the entire buffer.
+    const input = options.input ?? Buffer.alloc(0);
+    let offset = 0;
+    const send = () => {
+      while (!interrupted && !child.stdin.destroyed && offset < input.length) {
+        const bytes = input.subarray(offset, offset + 65536);
+        offset += bytes.length;
+        if (!child.stdin.write(bytes)) { child.stdin.once('drain', send); return; }
+      }
+    };
+    send();
+  } else child.stdin.end(options.input);
 });
 
 export interface ExecutionOptions {
@@ -57,6 +108,7 @@ export interface ExecutionOptions {
   enabled?: boolean;
   cpus?: number;
   memoryMiB?: number;
+  tmpfsMiB?: number;
   pidsLimit?: number;
   maxReadBytes?: number;
   maxOutputBytes?: number;
@@ -92,11 +144,11 @@ export class DockerExecutionService {
     const uid = options.uid ?? process.getuid?.() ?? 1000;
     const gid = options.gid ?? process.getgid?.() ?? 1000;
     this.options = { image: 'berserk-file-runtime:w01-5', enabled: true, cpus: 2, memoryMiB: 1024,
-      pidsLimit: 128, maxReadBytes: 100 * 1024 * 1024, maxOutputBytes: 100 * 1024 * 1024,
+      tmpfsMiB: 512, pidsLimit: 128, maxReadBytes: 100 * 1024 * 1024, maxOutputBytes: 100 * 1024 * 1024,
       uid: uid === 0 ? 1000 : uid, gid: gid === 0 ? 1000 : gid, ...options };
     if (!this.options.instanceId || !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(this.options.image)
       || !Number.isFinite(this.options.cpus) || this.options.cpus <= 0
-      || ![this.options.memoryMiB, this.options.pidsLimit, this.options.maxReadBytes, this.options.maxOutputBytes, this.options.uid, this.options.gid].every(n => Number.isSafeInteger(n) && n > 0)) {
+      || ![this.options.memoryMiB, this.options.tmpfsMiB, this.options.pidsLimit, this.options.maxReadBytes, this.options.maxOutputBytes, this.options.uid, this.options.gid].every(n => Number.isSafeInteger(n) && n > 0)) {
       throw new Error('执行环境配置无效。');
     }
     this.owner = createHash('sha256').update(options.instanceId).digest('hex').slice(0, 24);
@@ -156,14 +208,25 @@ export class RequestSandbox {
     scope.signal?.addEventListener('abort', this.abort, { once: true });
     if (scope.signal?.aborted) this.stopped = true;
   }
+  get maxReadBytes(): number { return this.service.options.maxReadBytes; }
   private assertActive() {
     if (this.stopped || this.scope.signal?.aborted) throw new Error('本次文件执行已停止；已保存文件不会回滚。');
     if (!this.service.status().available) throw new Error(this.service.status().reason ?? unavailable);
   }
-  private async ensureStarted() {
+  private async ensureStarted(signal?: AbortSignal) {
     this.assertActive();
     this.starting ??= this.start();
-    await this.starting;
+    if (signal) {
+      const starting = this.starting;
+      let cancel!: () => void;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          cancel = () => reject(new DockerCallInterrupted('本次执行已取消。'));
+          signal.addEventListener('abort', cancel, { once: true });
+          starting.then(resolve, reject);
+        });
+      } finally { signal.removeEventListener('abort', cancel); }
+    } else await this.starting;
     this.assertActive();
   }
   private async start() {
@@ -187,7 +250,7 @@ export class RequestSandbox {
       '--label', `io.berserk.harness.request=${this.scope.requestId}`, '--network=none', '--read-only', '--init',
       '--cap-drop=ALL', '--security-opt=no-new-privileges:true', '--user', `${uid}:${gid}`,
       '--cpus', String(cpus), '--memory', `${memoryMiB}m`, '--memory-swap', `${memoryMiB}m`, '--pids-limit', String(pidsLimit),
-      '--tmpfs', '/tmp:rw,nosuid,nodev,size=268435456,mode=1777', '--workdir', '/workspace',
+      '--tmpfs', `/tmp:rw,nosuid,nodev,size=${this.service.options.tmpfsMiB * 1024 * 1024},mode=1777`, '--workdir', '/workspace',
       '--mount', `type=bind,src=${roots[0]},dst=/workspace`, '--mount', `type=bind,src=${roots[1]},dst=/logs,readonly`,
       ...(skillRoot ? ['--mount', `type=bind,src=${skillRoot},dst=/skills,readonly`] : []),
       '--env', 'HOME=/tmp', '--env', 'LANG=C.UTF-8', '--env', 'PYTHONDONTWRITEBYTECODE=1', '--env', 'MPLCONFIGDIR=/tmp/matplotlib',
@@ -206,58 +269,65 @@ export class RequestSandbox {
     void operation.finally(() => this.inFlight.delete(operation)).catch(() => {});
     return operation;
   }
-  private async helper(operation: string, path: string, input?: Buffer, extra: string[] = []): Promise<Buffer> {
-    await this.ensureStarted();
+  private async runCall(pythonArgs: string[], options: DockerCommandOptions): Promise<DockerCommandResult> {
+    if (options.signal?.aborted) throw new DockerCallInterrupted('本次执行已取消。');
+    await this.ensureStarted(options.signal);
     this.assertActive();
+    if (options.signal?.aborted) throw new DockerCallInterrupted('本次执行已取消。');
+    const completionMarker = '\x1e' + randomUUID() + '\x1f';
     let result: DockerCommandResult;
     try {
-      result = await this.track(this.service.runner(['exec', '-i', this.name, 'python', '-I', '/opt/berserk/files.py', operation, path,
-        String(this.service.options.maxReadBytes), ...extra], { input, maxBytes: this.service.options.maxReadBytes + 1024, timeoutMs: 30_000 }));
-    } catch (error) { await this.stop(); throw error; }
-    this.assertActive();
-    if (result.code >= 128) { await this.stop(); throw new Error('文件执行异常，执行环境已清理。'); }
-    // Expected file errors do not destroy a healthy sandbox; the Agent can fix the path and retry.
+      result = await this.track(this.service.runner(['exec', '-i', this.name, 'python', '-I', '-c', supervisor,
+        String(options.input?.length ?? 0), completionMarker, ...pythonArgs], { ...options, completionMarker }));
+    } catch (error) {
+      if (this.stopped || this.scope.signal?.aborted) throw new DockerCallInterrupted('本次文件执行已取消；已保存文件不会回滚。');
+      if (error instanceof DockerCallInterrupted) throw error;
+      if (options.signal?.aborted && !(error instanceof DockerTransportFailure)) throw new DockerCallInterrupted('本次执行已取消。');
+      await this.stop();
+      throw error;
+    }
+    if (this.stopped || this.scope.signal?.aborted) throw new DockerCallInterrupted('本次文件执行已取消；已保存文件不会回滚。');
+    if (result.code >= 128) {
+      await this.stop();
+      throw new Error('执行环境异常或未能确认后代进程已清理。');
+    }
+    if (options.signal?.aborted) throw new DockerCallInterrupted('本次执行已取消。');
+    return result;
+  }
+  /** Internal calls supply only repository-owned Python helpers and literal arguments. */
+  async runFileHelper(pythonArgs: string[], input?: Buffer, signal?: AbortSignal, maxBytes = this.service.options.maxReadBytes): Promise<Buffer> {
+    const result = await this.runCall(pythonArgs, { input, signal, maxBytes: maxBytes + 1024, timeoutMs: 30_000 });
     if (result.code) throw new Error(result.stderr.toString().trim() || '文件操作失败。');
     return result.stdout;
   }
-  readFile = (path: string): Promise<Buffer> => this.helper('read', path);
-  access = async (path: string): Promise<void> => { await this.helper('stat', path); };
-  writeFile = async (path: string, content: string): Promise<void> => { await this.helper('write', path, Buffer.from(content)); };
-  mkdir = async (path: string): Promise<void> => { await this.helper('mkdir', path); };
-  exists = async (path: string): Promise<boolean> => (await this.helper('exists', path)).toString() === 'true';
-  stat = async (path: string): Promise<{ isDirectory: () => boolean }> => {
-    const result: { directory: boolean } = JSON.parse((await this.helper('stat', path)).toString());
+  private helper(operation: string, path: string, input?: Buffer, extra: string[] = [], signal?: AbortSignal, maxBytes = this.service.options.maxReadBytes) {
+    return this.runFileHelper(['/opt/berserk/files.py', operation, path, String(maxBytes), ...extra], input, signal, maxBytes);
+  }
+  readFile = (path: string, signal?: AbortSignal, maxBytes?: number): Promise<Buffer> => this.helper('read', path, undefined, [], signal, maxBytes);
+  access = async (path: string, signal?: AbortSignal): Promise<void> => { await this.helper('stat', path, undefined, [], signal); };
+  writeFile = async (path: string, content: string, signal?: AbortSignal): Promise<void> => { await this.helper('write', path, Buffer.from(content), [], signal); };
+  mkdir = async (path: string, signal?: AbortSignal): Promise<void> => { await this.helper('mkdir', path, undefined, [], signal); };
+  exists = async (path: string, signal?: AbortSignal): Promise<boolean> => (await this.helper('exists', path, undefined, [], signal)).toString() === 'true';
+  stat = async (path: string, signal?: AbortSignal): Promise<{ isDirectory: () => boolean }> => {
+    const result: { directory: boolean } = JSON.parse((await this.helper('stat', path, undefined, [], signal)).toString());
     return { isDirectory: () => result.directory };
   };
-  readdir = async (path: string): Promise<string[]> => JSON.parse((await this.helper('ls', path)).toString());
-  glob = async (pattern: string, cwd: string, options: { ignore: string[]; limit: number }): Promise<string[]> =>
-    JSON.parse((await this.helper('find', cwd, undefined, [pattern, JSON.stringify(options)])).toString());
-  grep = async (path:string,options:{pattern:string;glob?:string;ignoreCase?:boolean;literal?:boolean;limit?:number}):Promise<unknown> => JSON.parse((await this.helper('grep',path,undefined,[JSON.stringify(options)])).toString());
-  detectImageMimeType = async (path: string): Promise<string | null> => {
-    const data = (await this.helper('image', path)).toString();
+  readdir = async (path: string, signal?: AbortSignal): Promise<string[]> => JSON.parse((await this.helper('ls', path, undefined, [], signal)).toString());
+  glob = async (pattern: string, cwd: string, options: { ignore: string[]; limit: number }, signal?: AbortSignal): Promise<string[]> =>
+    JSON.parse((await this.helper('find', cwd, undefined, [pattern, JSON.stringify(options)], signal)).toString());
+  grep = async (path:string,options:{pattern:string;glob?:string;ignoreCase?:boolean;literal?:boolean;limit?:number},signal?:AbortSignal):Promise<unknown> => JSON.parse((await this.helper('grep',path,undefined,[JSON.stringify(options)],signal)).toString());
+  detectImageMimeType = async (path: string, signal?: AbortSignal): Promise<string | null> => {
+    const data = (await this.helper('image', path, undefined, [], signal)).toString();
     return data || null;
   };
   exec = async (command: string, cwd: string, options: BashExecutionOptions): Promise<{ exitCode: number | null }> => {
     if (cwd !== '/workspace') throw new Error('命令工作目录必须为 /workspace。');
     if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new Error('命令超时参数无效。');
-    await this.ensureStarted();
-    this.assertActive();
-    const abort = () => { void this.stop().catch(() => this.service.markUnavailable()); };
-    options.signal?.addEventListener('abort', abort, { once: true });
-    try {
-      if (options.signal?.aborted) { await this.stop(); throw new Error('命令已取消。'); }
-      // Never forward env: it originates in Pi's host process, which contains model credentials.
-      const result = await this.track(this.service.runner(['exec', '-i', this.name, 'python', '-I', '/opt/berserk/command.py',
-        String(options.timeout ?? 0)], { input: Buffer.from(command), onData: options.onData, maxBytes: this.service.options.maxOutputBytes }));
-      if (options.signal?.aborted || this.stopped) { await this.stop(); throw new Error('命令已取消；已保存文件不会回滚。'); }
-      if (result.code >= 128) { await this.stop(); throw new Error('命令执行异常，执行环境已清理；已保存文件保留。'); }
-      if (result.code === 124 && options.timeout !== undefined) throw new Error(`命令超过 ${options.timeout} 秒并已停止。`);
-      return { exitCode: result.code };
-    } catch (error) {
-      // A transport failure may leave docker exec children running. Destroy the exact request scope.
-      if (!(error instanceof Error && error.message.startsWith('命令超过'))) await this.stop();
-      throw error;
-    } finally { options.signal?.removeEventListener('abort', abort); }
+    // The image resets cwd and environment. Pi's host environment never enters the container.
+    const result = await this.runCall(['/opt/berserk/command.py', String(options.timeout ?? 0)],
+      { input: Buffer.from(command), signal: options.signal, onData: options.onData, maxBytes: this.service.options.maxOutputBytes });
+    if (result.code === 124 && options.timeout !== undefined) throw new DockerCallInterrupted(`命令超过 ${options.timeout} 秒并已停止。`);
+    return { exitCode: result.code };
   };
   stop(): Promise<void> { return this.close(); }
   close(): Promise<void> {

@@ -33,7 +33,7 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   testSeats?: Array<{ id: string; name: string }>;
   hitlDemoEnabled?: boolean;
   fileLimits?: { maxFileBytes: number; maxAttachments: number };
-  execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; pidsLimit: number; uid: number; gid: number };
+  execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; tmpfsMiB?: number; pidsLimit: number; uid: number; gid: number };
 }
 export const modelParameterKeys = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
 export type ModelParameterOverrides = Partial<Record<typeof modelParameterKeys[number], number>>;
@@ -175,6 +175,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
     fileLimits: { maxFileBytes: integer(env, 'LAB_MAX_FILE_BYTES', 100 * 1024 * 1024, 1, 1024 * 1024 * 1024), maxAttachments: integer(env, 'LAB_MAX_ATTACHMENTS', 20, 1, 100) },
     execution: { enabled: env.LAB_EXECUTION_ENABLED !== 'false', image: env.LAB_EXECUTION_IMAGE || 'berserk-file-runtime:w01-5',
       cpus: integer(env, 'LAB_EXECUTION_CPUS', 2, 1, 32), memoryMb: integer(env, 'LAB_EXECUTION_MEMORY_MB', 1024, 128, 65536),
+      tmpfsMiB: integer(env, 'LAB_EXECUTION_TMPFS_MB', 512, 1, 65536),
       pidsLimit: integer(env, 'LAB_EXECUTION_PIDS', 128, 16, 4096),
       uid: integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647),
       gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647) },

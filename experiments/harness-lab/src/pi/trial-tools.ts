@@ -10,7 +10,7 @@ export const syntheticTrialToolNames: readonly string[] = [
 export const excludedTrialWriteTools: readonly string[] = ['work_item_action', 'handoff_import_file', 'simulation_command_send', 'annotation_from_source', 'annotation_action', 'annotation_from_analysis'];
 export function syntheticTrialTools(names: readonly string[]): ToolDefinition[] {
   return names.filter(name => syntheticTrialToolNames.includes(name)).map(name => defineTool({
-    name, label: `隔离模拟：${name}`,
+    name, executionMode: 'sequential', label: `隔离模拟：${name}`,
     description: '仅用于专家草稿隔离试用的明确合成测试替身；使用通用测试参数，不验证真实接口兼容性。不会查询正式数据、下发指令、写任务或产生真实业务回执。',
     parameters: Type.Object({ scenario: Type.Optional(Type.String({ maxLength: 2048 })) }, { additionalProperties: true }),
     execute: async () => {

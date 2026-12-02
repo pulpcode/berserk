@@ -78,7 +78,7 @@ test('delegated-only tools and connector actions are blocked; dual-mode use requ
   for (const internal of ['confirmation_demo', 'capability_authoring_catalog', 'capability_authoring_save']) {
     expect(catalogToolIds).not.toContain(internal);
   }
-  const blocked = ['ask_user','instructions_update','file_output','work_item_action','handoff_import_file',
+  const blocked = ['ask_user','instructions_update','file_output','subagent_artifact_promote','work_item_action','handoff_import_file',
     'simulation_command_send','annotation_from_source','annotation_action','annotation_from_analysis'];
   const config = {
     allowedTools: [...blocked,'subagent','read','bash'],
@@ -103,8 +103,11 @@ test('delegated-only tools and connector actions are blocked; dual-mode use requ
   const delegatedTeam = await draftAndValidation(env, {allowedTools:['subagent'], modes:['delegated'], delegateExperts:[{expertId:'role-reviewer'}]});
   expect(delegatedTeam.validation.valid).toBe(false);
   expect(delegatedTeam.validation.issues).toContainEqual(expect.objectContaining({code:'DELEGATION_INTERACTIVE_REQUIRED',severity:'error'}));
-  const cleanChild = await draftAndValidation(env, {allowedTools:['read'], modes:['delegated']});
+  const cleanChild = await draftAndValidation(env, {allowedTools:['read','subagent_artifact_save'], modes:['delegated']});
   expect(cleanChild.validation.valid).toBe(true);
+  const copiedGeneral = await env.management.create(actor, {clientActionId: randomUUID(), copyFrom: {expertId: 'axon-general'}});
+  expect(copiedGeneral.draft?.content.allowedTools).not.toContain('subagent_artifact_save');
+  expect(copiedGeneral.draft?.content.allowedTools).toContain('subagent_artifact_promote');
   await expect(env.management.prepareTrial(actor, cleanChild.id, {
     expectedDraftRevision: cleanChild.draft.draftRevision, validationId: cleanChild.validation.validationId, input: '合成任务', clientActionId: randomUUID(),
   })).rejects.toMatchObject({code:'CAPABILITY_CONFLICT'});
@@ -125,7 +128,7 @@ function publicationInput(validation: ExpertValidation, current: string | null =
 
 test('only published delegated targets can be bound and validation stays tied to the chosen revision', async () => {
   const env = await setup();
-  const child = await draftAndValidation(env,{modes:['delegated'],maxTurns:1});
+  const child = await draftAndValidation(env,{modes:['delegated'],maxTurns:1,allowedTools:['subagent_artifact_save']});
   const parent = await draftAndValidation(env,{delegateExperts:[{expertId:child.id}]});
   expect(parent.validation.issues.map(i=>i.code)).toContain('DELEGATION_TOOL_REQUIRED');
   expect(parent.validation.issues.map(i=>i.code)).toContain('DELEGATE_UNAVAILABLE');
@@ -137,7 +140,7 @@ test('only published delegated targets can be bound and validation stays tied to
   expect(invalid.issues.map(i=>i.code)).toEqual(['DELEGATION_SELF','DELEGATE_UNAVAILABLE','DELEGATE_UNAVAILABLE']);
   for (const id of [child.id,parent.id]) m.setPolicy(actor,id,{expectedRevision:0,mode:'all',seatIds:[],clientActionId:randomUUID()});
   const childFirst = await m.publish(actor,child.id,publicationInput(child.validation));
-  expect(await env.cap.current(child.id)).toMatchObject({selectable:false,modes:['delegated'],maxTurns:1,schemaVersion:3});
+  expect(await env.cap.current(child.id)).toMatchObject({selectable:false,modes:['delegated'],maxTurns:1,schemaVersion:3,allowedTools:['subagent_artifact_save']});
   const team = await m.save(actor,parent.id,{expectedDraftRevision:invalidDraft.draftRevision,
     content:{...parent.draft.content,allowedTools:['subagent']}});
   const reviewed = await m.validate(actor,parent.id,{expectedDraftRevision:team.draftRevision});

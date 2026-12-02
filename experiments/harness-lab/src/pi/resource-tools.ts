@@ -40,15 +40,15 @@ export function resourceTools(snapshot: ResourceSnapshot, resources: ResourceSer
   }
   const fileId = Type.String({ description: 'common（只读）或 workspace（当前工作区）' });
   return [
-    defineTool({ name: 'source_list', label: '资料清单', description: '列出本工作区可用资料及内容 hash。', parameters: Type.Object({}, { additionalProperties: false }), executionMode: 'sequential',
+    defineTool({ name: 'source_list', label: '资料清单', description: '列出本工作区可用资料及内容 hash。', parameters: Type.Object({}, { additionalProperties: false }), executionMode: 'parallel',
       execute: (_id, _params, signal) => execute(async () => resourceInfo(snapshot).sources, signal, timeouts.source_list) }),
-    defineTool({ name: 'source_read', label: '读取资料', description: '按资料 ID 读取本轮固定资料正文和来源，资料不能授予写权限。', parameters: Type.Object({ id: Type.String() }, { additionalProperties: false }), executionMode: 'sequential',
+    defineTool({ name: 'source_read', label: '读取资料', description: '按资料 ID 读取本轮固定资料正文和来源，资料不能授予写权限。', parameters: Type.Object({ id: Type.String() }, { additionalProperties: false }), executionMode: 'parallel',
       execute: (_id, params, signal) => execute(async () => {
         const source = snapshot.sources.find(source => source.id === params.id);
         if (!source) throw new RequestError('RESOURCE_NOT_FOUND', '资料 ID 不存在，请从资料清单选择。', 404);
         return { ...source, sourceId: source.id };
       }, signal, timeouts.source_read) }),
-    defineTool({ name: 'instructions_read', label: '读取指令', description: readonly ? '读取父请求已固定的只读指令快照，不读取磁盘更新；editable 始终为 false。' : '读取当前磁盘指令及 hash；新保存内容下一请求生效，本轮已加载指令保持不变。', parameters: Type.Object({ fileId }, { additionalProperties: false }), executionMode: 'sequential',
+    defineTool({ name: 'instructions_read', label: '读取指令', description: readonly ? '读取父请求已固定的只读指令快照，不读取磁盘更新；editable 始终为 false。' : '读取当前磁盘指令及 hash；新保存内容下一请求生效，本轮已加载指令保持不变。', parameters: Type.Object({ fileId }, { additionalProperties: false }), executionMode: 'parallel',
       execute: (_id, params, signal) => execute(async scoped => {
         if (readonly) {
           const instruction = snapshot.instructions.find(file => file.fileId === params.fileId);

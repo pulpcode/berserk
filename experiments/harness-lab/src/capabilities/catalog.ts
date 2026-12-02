@@ -8,7 +8,7 @@ function options(group: CapabilityToolOption['group'], subagentTier: Tier, entri
   }));
 }
 
-/** Only host-implemented foreground tools. Business grants are still enforced at runtime. */
+/** Configurable grants. The host registers only tools applicable to the execution role. */
 export const capabilityTools: CapabilityToolOption[] = [
   ...options('read', 1, [
     ['source_list', '列出资料'], ['source_read', '读取资料'], ['instructions_read', '读取工作区指令'],
@@ -16,8 +16,9 @@ export const capabilityTools: CapabilityToolOption[] = [
   ]),
   // Single-level delegation is available only on the parent.
   ...options('read', 4, [['ask_user', '询问用户'], ['subagent', '专家委派']]),
-  ...options('files', 3, [['write', '写入文件'], ['edit', '编辑文件'], ['bash', '运行脚本或命令']], true),
-  ...options('files', 4, [['file_output', '交付文件']], true),
+  ...options('files', 3, [['write', '写入文件'], ['edit', '编辑文件'], ['bash', '运行脚本或命令'],
+    ['subagent_artifact_save', '保存子专家候选产物']], true),
+  ...options('files', 4, [['file_output', '交付文件'], ['subagent_artifact_promote', '晋升候选产物']], true),
   ...options('files', 4, [['instructions_update', '更新工作区指令']]),
   ...options('read', 2, [
     ['information_search', '查询信息'], ['information_read', '读取信息'], ['situation_query', '查询态势'],

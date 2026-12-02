@@ -155,7 +155,7 @@ export async function createApp(lab: PiLab, serveWeb = false, backgroundOptions?
 
 async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<typeof apiScope>) {
   const params = scope.params({ id: { type: 'string', pattern: '^[0-9a-f-]{36}$' } });
-  await fileRoutes(app, lab.files, lab.config.fileLimits?.maxFileBytes ?? 100 * 1024 * 1024, scope);
+  await fileRoutes(app, lab, lab.config.fileLimits?.maxFileBytes ?? 100 * 1024 * 1024, scope);
   await collaborationRoutes(app, lab, scope);
   await workActivityRoutes(app, lab, scope);
   app.get(`${scope.base}/context/catalog`, {schema: {querystring: {type: 'object', additionalProperties: false}}}, async request => {
