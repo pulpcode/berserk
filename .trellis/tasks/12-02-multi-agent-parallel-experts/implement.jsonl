@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/backend/harness-lab.md", "reason": "Core PiLab session, compaction, subagent, and native history contracts"}
+{"file": ".trellis/spec/backend/files-execution.md", "reason": "RequestSandbox container, workspace files, command policy, and upload/download contracts"}
+{"file": ".trellis/spec/backend/hitl.md", "reason": "HITL confirmation gates, AskUser, Bash command policy, and sequential interaction constraints"}
+{"file": ".trellis/spec/backend/conversation-references.md", "reason": "Composer selections, child role input propagation, and composer-input history versioning"}
+{"file": ".trellis/spec/backend/capabilities.md", "reason": "R1 immutable expert bindings, delegated role experts, and execution manifests"}
+{"file": ".trellis/spec/backend/capabilities-r2.md", "reason": "R2 expert management drafts, trials, publication, lifecycle, and impact evaluation"}
+{"file": ".trellis/spec/backend/capabilities-r3.md", "reason": "R3 skill package activation and scoped runtime loading"}
+{"file": ".trellis/spec/frontend/harness-lab.md", "reason": "Desktop-only workbench UI, composer selections, SubagentCard, and SSE stream rules"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Cross-layer contract, schema versioning, and history compatibility discipline"}
+{"file": ".trellis/tasks/09-17-w01-4-subagent/design.md", "reason": "Original W01-4 single-layer subagent baseline design and compatibility reference"}

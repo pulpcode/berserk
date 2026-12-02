@@ -340,6 +340,8 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
   app.get<{ Params: { id: string; requestId: string } }>(`${scope.base}/sessions/:id/requests/:requestId/resources`, { schema: { params: scope.params({ id: uuid, requestId: uuid }) } }, async request => lab.getRequestResources(request.params.id, request.params.requestId, scope.seat(request)));
   app.get<{ Params: { id: string; compactionId: string } }>(`${scope.base}/sessions/:id/compactions/:compactionId`, { schema: { querystring: settingsQuery, params: resourceParams('compactionId') } }, async request => lab.getCompaction(request.params.id, request.params.compactionId, scope.seat(request)));
   app.get<{ Params: { id: string } }>(`${scope.base}/sessions/:id`, { schema: { params } }, async request => lab.get(request.params.id, scope.seat(request)));
+  app.get<{ Params: { id: string } }>(`${scope.base}/sessions/:id/delegatable-agents`, { schema: { params, querystring: settingsQuery } },
+    request => lab.delegatableAgents(request.params.id, scope.seat(request), principal(request)));
   app.post<{ Params: { id: string }; Body: PromptSuggestionRequest }>(`${scope.base}/sessions/:id/prompt-suggestion`, { schema: {
     params, querystring: settingsQuery, body: { type: 'object', additionalProperties: false,
       required: ['sourceRequestId', 'finalMessageId', 'expectedModelId'], properties: {

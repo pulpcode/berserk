@@ -14,7 +14,7 @@ import { CapabilityManagement } from '../capabilities/management.js';
 import { capabilityTools } from '../capabilities/catalog.js';
 import { authorizeExpertDefault, requireCapabilityAdministrator } from '../server/capability-authorization.js';
 import { CapabilityService, GENERAL_EXPERT_ID, skillRevision } from '../capabilities/service.js';
-import type { ExpertBinding, ExpertRevision, ExpertSessionSelection, ExecutionManifest } from '../contracts/capabilities.js';
+import type { ExpertBinding, ExpertRevision, ExpertSessionSelection, ExpertSummary, ExecutionManifest } from '../contracts/capabilities.js';
 import { SystemRoles } from '../access/system-roles.js';
 import { assertCapabilityMigrationReady } from './capability-migration.js';
 import { EXPERT_BINDING, EXECUTION_MANIFEST, expertBinding, decodeExecutionManifest } from './capability-history.js';
@@ -344,10 +344,13 @@ export class PiLab {
       resolve: async (skill,seatId,userId) => packageMethod(await lab.resolveSkillPackage(packageRef(skill),seatId,userId)),
     };
       await lab.skills.registerBuiltins(managedSkills);
+      const builtins = await lab.capabilities.registerBuiltins({
+        skills: await loadControlledSkills(['synthesis', 'review']),
+        roles: await loadAgentRoles(config.agentRolesDir),
+      });
+      lab.generalExpert = builtins.find(expert => expert.expertId === GENERAL_EXPERT_ID)!;
     } catch(error) {lab.skills?.close();lab.capabilities.close();database?.close();throw error;}
     if (lab.management && lab.access) lab.authoring = new AuthoringService(lab.management, lab.skills);
-    const builtins = await lab.capabilities.registerBuiltins({ skills: await loadControlledSkills(['synthesis', 'review']), roles: [] });
-    lab.generalExpert = builtins.find(expert => expert.expertId === GENERAL_EXPERT_ID)!;
     if (access && lab.capabilities.migrationStatus().state === 'none') SystemRoles.migrate(access.db);
     if (access) access.scenarioDirectorSeatId = () => lab.context?.config.simulation?.directorSeatId;
     await lab.files.initialize();
@@ -877,6 +880,24 @@ export class PiLab {
   async agents(workspaceId: string, seatId?: string): Promise<AgentInfo[]> {
     this.workspaces.get(workspaceId, seatId);
     return (await loadAgentRoles(this.config.agentRolesDir)).map(agentInfo);
+  }
+
+  async delegatableAgents(id: string, seatId: string, principalId: string): Promise<ExpertSummary[]> {
+    const authorize = () => {
+      const record = this.record(id, seatId);
+      this.access?.assertCanUseWorkspace(seatId);
+      if (this.access && this.access.workspaceIdentity(principalId)?.seatId !== seatId) {
+        throw new RequestError('AUTH_REQUIRED', '登录已失效。', 401);
+      }
+      return record;
+    };
+    const record = authorize();
+    if (record.service) return [];
+    // Reading a migrated legacy session must not append a binding to its history.
+    const parent = record.binding ? await this.capabilities.resolve(record.binding.expertRef, record.binding.digest) : this.generalExpert;
+    const agents = await this.capabilities.resolveDelegatable(parent, seatId, principalId);
+    authorize();
+    return agents;
   }
 
   get(id: string, seatId?: string): SessionSnapshot {

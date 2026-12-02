@@ -34,7 +34,9 @@ export const capabilityDigest = (value: unknown): string => createHash('sha256')
 export interface ControlledSkill { id: string; name: string; description: string; version: string; hash: string; content: string }
 export interface ControlledRole { name: string; description: string; tools: readonly string[]; systemPrompt: string; hash: string }
 export interface ExpertDefinition {
+  schemaVersion?: ExpertRevision['schemaVersion'];
   connectorRequirements?: ConnectorRequirement[];
+  delegateExperts?: ExpertRef[]; maxTurns?: number;
   expertId: string; releaseVersion: string; name: string; description: string; instructions: string;
   modes: CapabilityMode[]; selectable: boolean; system: boolean; allowedTools: string[] | null;
   skills: ControlledSkill[];
@@ -63,14 +65,31 @@ export function skillRevision(value: ControlledSkill & Partial<Pick<SkillRevisio
   return { ...body, revisionId: `skill-${digest}`, digest };
 }
 export function expertRevision(value: ExpertDefinition): ExpertRevision {
-  if (!idPattern.test(value.expertId) || !value.releaseVersion.trim() || !value.name.trim() || !value.description.trim()
+  if (value.schemaVersion !== undefined && ![1, 2, 3].includes(value.schemaVersion)
+    || value.schemaVersion === 2 && value.connectorRequirements === undefined
+    || !idPattern.test(value.expertId) || !value.releaseVersion.trim() || !value.name.trim() || !value.description.trim()
     || typeof value.instructions !== 'string' || Buffer.byteLength(value.instructions) > 65536
     || !value.modes.length || value.modes.some(mode => !['interactive', 'delegated', 'background', 'trial'].includes(mode))
     || typeof value.selectable !== 'boolean' || typeof value.system !== 'boolean'
     || (value.allowedTools !== null && (!Array.isArray(value.allowedTools) || value.allowedTools.some(tool => !idPattern.test(tool))))) throw invalid();
   const skills = value.skills.map(skillRevision).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   if (new Set(skills.map(skill => skill.id)).size !== skills.length) throw invalid();
-  const body = { schemaVersion: (value.connectorRequirements === undefined ? 1 : 2) as 1 | 2, ...(value.connectorRequirements === undefined ? {} : {connectorRequirements:connectorRequirements(value.connectorRequirements)}), expertId: value.expertId, releaseVersion: value.releaseVersion,
+  if (value.maxTurns !== undefined && (!Number.isInteger(value.maxTurns) || value.maxTurns < 1 || value.maxTurns > 50)) throw invalid();
+  if (value.delegateExperts !== undefined) {
+    if (!Array.isArray(value.delegateExperts) || value.delegateExperts.length > 32) throw invalid();
+    const seen = new Set<string>();
+    for (const ref of value.delegateExperts) {
+      validRef(ref);
+      if (ref.expertId === value.expertId || seen.has(ref.expertId)) throw invalid();
+      seen.add(ref.expertId);
+    }
+  }
+  const hasDelegationSchema = value.schemaVersion === 3 || value.delegateExperts !== undefined || value.maxTurns !== undefined;
+  const schemaVersion: ExpertRevision['schemaVersion'] = hasDelegationSchema ? 3 : value.connectorRequirements === undefined ? 1 : 2;
+  const body = { schemaVersion,
+    ...(value.delegateExperts === undefined ? {} : {delegateExperts: value.delegateExperts.map(({expertId, revisionId}) => ({expertId, revisionId}))}),
+    ...(value.maxTurns === undefined ? {} : {maxTurns: value.maxTurns}),
+    ...(value.connectorRequirements === undefined ? {} : {connectorRequirements:connectorRequirements(value.connectorRequirements)}), expertId: value.expertId, releaseVersion: value.releaseVersion,
     name: value.name, description: value.description, instructions: value.instructions,
     modes: [...new Set(value.modes)].sort(), selectable: value.selectable, system: value.system,
     allowedTools: value.allowedTools === null ? null : [...new Set(value.allowedTools)].sort(), skills };
@@ -78,8 +97,10 @@ export function expertRevision(value: ExpertDefinition): ExpertRevision {
   return { ...body, revisionId: `rev-${digest}`, digest };
 }
 function decodeExpert(value: unknown): ExpertRevision {
-  if (!object(value) || !exactKeys(value, ['schemaVersion', 'expertId', 'revisionId', 'releaseVersion', 'digest', 'name', 'description', 'instructions', 'modes', 'selectable', 'system', 'allowedTools', 'skills', ...(value.schemaVersion === 2 ? ['connectorRequirements'] : [])])
-    || ![1,2].includes(Number(value.schemaVersion)) || value.schemaVersion === 2 && value.connectorRequirements === undefined || !Array.isArray(value.skills) || !Array.isArray(value.modes)
+  if (!object(value) || !exactKeys(value, ['schemaVersion', 'expertId', 'revisionId', 'releaseVersion', 'digest', 'name', 'description', 'instructions', 'modes', 'selectable', 'system', 'allowedTools', 'skills',
+    ...(value.schemaVersion === 2 || value.schemaVersion === 3 ? ['connectorRequirements'] : []),
+    ...(value.schemaVersion === 3 ? ['delegateExperts', 'maxTurns'] : [])])
+    || ![1,2,3].includes(Number(value.schemaVersion)) || value.schemaVersion === 2 && value.connectorRequirements === undefined || !Array.isArray(value.skills) || !Array.isArray(value.modes)
     || value.skills.some(skill => !object(skill) || !exactKeys(skill, ['id', 'name', 'description', 'version', 'hash', 'content', 'revisionId', 'digest', ...(skill.schemaVersion === 2 ? ['schemaVersion','packageDigest','resourceRoot'] : [])]))) throw invalid();
   try {
     const decoded = expertRevision(value as unknown as ExpertDefinition);
@@ -88,7 +109,7 @@ function decodeExpert(value: unknown): ExpertRevision {
   } catch { throw invalid(); }
 }
 function validRef(ref: ExpertRef) {
-  if (!ref || !idPattern.test(ref.expertId) || !/^rev-[0-9a-f]{64}$/.test(ref.revisionId)) throw invalid();
+  if (!ref || typeof ref.expertId !== 'string' || !idPattern.test(ref.expertId) || typeof ref.revisionId !== 'string' || !/^rev-[0-9a-f]{64}$/.test(ref.revisionId)) throw invalid();
 }
 
 /** No user context, credentials or authority is stored in this content cache. */
@@ -144,11 +165,7 @@ export class CapabilityService {
         allowedTools: ['source_list', 'source_read', 'instructions_read', 'skill_read', 'read', 'ls', 'find', 'subagent', 'ask_user'], skills: methods },
     ];
     const result: ExpertRevision[] = [];
-    for (const definition of definitions) {
-      const prior = this.db.prepare('SELECT system FROM experts WHERE expert_id=?').get(definition.expertId);
-      if (prior && !prior.system) throw invalid();
-      result.push(await this.registerExpert(definition));
-    }
+    for (const definition of definitions) result.push(await this.registerExpert(definition));
     result.push(...await this.registerRoles(input.roles));
     return result;
   }
@@ -164,6 +181,9 @@ export class CapabilityService {
   async registerExpert(definition: ExpertDefinition, commit?: (revision: ExpertRevision) => void): Promise<ExpertRevision> {
     const revision = expertRevision(definition);
     return this.lock.run(async () => {
+      // Startup registration and request-captured builtin roles share the same ownership guard.
+      const owner = this.db.prepare('SELECT system FROM experts WHERE expert_id=?').get(revision.expertId);
+      if (revision.system && owner && !owner.system) throw invalid();
       // Content must be durable and verified before SQL references become visible.
       for (const skill of revision.skills) {
         const existing = this.db.prepare('SELECT skill_id,digest FROM skills WHERE revision_id=?').get(skill.revisionId);
@@ -205,10 +225,11 @@ export class CapabilityService {
     const row = this.db.prepare('SELECT digest FROM revisions WHERE expert_id=? AND revision_id=?').get(ref.expertId, ref.revisionId);
     if (!row || !digestPattern.test(String(row.digest))) throw invalid();
     const digest = String(row.digest);
-    if (expectedDigest !== undefined && expectedDigest !== digest) throw invalid();
+    if (ref.revisionId !== `rev-${digest}` || expectedDigest !== undefined && expectedDigest !== digest) throw invalid();
     const key = `${ref.revisionId}:${digest}`;
     const cached = this.cache.get(key);
     if (cached) {
+      if (cached.value.expertId !== ref.expertId) throw invalid();
       this.cache.delete(key); this.cache.set(key, cached); this.measurements.hits++;
       this.recordLoad(performance.now() - start);
       return structuredClone(cached.value);
@@ -264,11 +285,38 @@ export class CapabilityService {
   }
   async list(principalId?: string, seatId?: string): Promise<ExpertSummary[]> {
     const rows = this.db.prepare('SELECT expert_id,current_revision FROM experts WHERE selectable=1 ORDER BY expert_id').all();
-    return Promise.all(rows.filter(row => this.canUseSeat(String(row.expert_id), seatId) && !this.isArchived(String(row.expert_id))).map(async row => this.summary(await this.resolve({ expertId: String(row.expert_id), revisionId: String(row.current_revision) }), principalId, seatId)));
+    const summaries = await Promise.all(rows.filter(row => this.canUseSeat(String(row.expert_id), seatId) && !this.isArchived(String(row.expert_id))).map(async row => this.summary(await this.resolve({ expertId: String(row.expert_id), revisionId: String(row.current_revision) }), principalId, seatId)));
+    return summaries.filter(expert => expert.modes.includes('interactive'));
+  }
+  private async availableDelegates(refs: ExpertRef[], seatId: string, principalId?: string): Promise<ExpertSummary[]> {
+    const permitted = refs.filter(ref => this.availabilityFor(ref.expertId, ref.revisionId, principalId, seatId).available);
+    const revisions = await Promise.all(permitted.map(ref => this.resolve(ref)));
+    return revisions.filter(revision => revision.modes.includes('delegated'))
+      .map(revision => this.summary(revision, principalId, seatId))
+      .filter(summary => summary.availability.available);
+  }
+  async listDelegatable(seatId: string, principalId?: string): Promise<ExpertSummary[]> {
+    const rows = this.db.prepare('SELECT expert_id,current_revision FROM experts ORDER BY expert_id').all();
+    return this.availableDelegates(rows.map(row => ({expertId: String(row.expert_id), revisionId: String(row.current_revision)})), seatId, principalId);
+  }
+  async resolveDelegatable(parent: ExpertRevision, seatId: string, principalId?: string): Promise<ExpertSummary[]> {
+    if (parent.allowedTools !== null && !parent.allowedTools.includes('subagent')) return [];
+    if (!this.summary(parent, principalId, seatId).availability.available) return [];
+    let delegates: ExpertSummary[];
+    if (parent.expertId === GENERAL_EXPERT_ID) {
+      delegates = await this.listDelegatable(seatId, principalId);
+    } else if (parent.delegateExperts !== undefined) {
+      delegates = await this.availableDelegates(parent.delegateExperts, seatId, principalId);
+    } else {
+      // Historical interactive definitions could delegate to these two role IDs.
+      const rows = this.db.prepare("SELECT expert_id,current_revision FROM experts WHERE system=1 AND expert_id IN ('role-analyst','role-reviewer') ORDER BY expert_id").all();
+      delegates = await this.availableDelegates(rows.map(row => ({expertId: String(row.expert_id), revisionId: String(row.current_revision)})), seatId, principalId);
+    }
+    return this.summary(parent, principalId, seatId).availability.available ? delegates : [];
   }
   async detail(expertId: string, principalId?: string, seatId?: string): Promise<ExpertDetail> {
     const revision = await this.current(expertId);
-    if (!revision.selectable || !this.canUseSeat(expertId, seatId) || this.isArchived(expertId)) throw new RequestError('EXPERT_NOT_FOUND', '专家不存在或不可用。', 404);
+    if (!revision.selectable || !revision.modes.includes('interactive') || !this.canUseSeat(expertId, seatId) || this.isArchived(expertId)) throw new RequestError('EXPERT_NOT_FOUND', '专家不存在或不可用。', 404);
     return { ...this.summary(revision, principalId, seatId), instructions: revision.instructions, allowedTools: revision.allowedTools, ...(revision.connectorRequirements === undefined ? {} : {connectorRequirements:revision.connectorRequirements}) };
   }
   sessionExpert(revision: ExpertRevision, principalId?: string, seatId?: string): SessionExpert {
@@ -386,7 +434,7 @@ export class CapabilityService {
       let revision: ExpertRevision; let selectionSource: CreationIntent['selectionSource'] = 'explicit';
       if (input.expertRef) {
         revision = await this.current(input.expertRef.expertId);
-        if ((!revision.selectable && !input.allowUnselectable) || revision.revisionId !== input.expertRef.revisionId || revision.digest !== input.expectedDigest) throw changed();
+        if ((!input.allowUnselectable && (!revision.selectable || !revision.modes.includes('interactive'))) || revision.revisionId !== input.expertRef.revisionId || revision.digest !== input.expectedDigest) throw changed();
       } else {
         if (input.expectedDigest !== undefined) throw new RequestError('INVALID_INPUT', '内容摘要必须与所选专家一起提供。');
         const resolved = await input.resolveDefault?.(); selectionSource = resolved?.source ?? 'general';
