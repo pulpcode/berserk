@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Crosshair, Ellipsis, Eye, Layers, MapPin, Pentagon, Route, SquarePen, Type, X } from 'lucide-react';
-import type { AnnotationLayer } from '../../contracts/annotations';
+import { Check, Crosshair, Ellipsis, Eye, Layers, MapPin, Pentagon, Route, Shapes, SquarePen, Type, X } from 'lucide-react';
+import type { AnnotationFeature, AnnotationLayer } from '../../contracts/annotations';
 import { getMapSymbol } from '../../contracts/map-symbols';
+import { symbolAssetUrl } from '../map-symbols';
 import type { AnnotationMapEdit } from './map-runtime';
 import { SymbolPicker } from './SymbolPicker';
 
@@ -23,6 +24,7 @@ export interface DrawingToolsProps {
   targetHidden: boolean;
   busy: boolean;
   mode?: AnnotationMapEdit['mode'];
+  selectKind?: AnnotationFeature['kind'];
   editPaused: boolean;
   symbolId: string;
   hasForm: boolean;
@@ -31,6 +33,7 @@ export interface DrawingToolsProps {
   editorButtonRef: Ref<HTMLButtonElement>;
   layerName: string;
   creatingLayer: boolean;
+  catalogCollapsedSignal?: number;
   onLayerNameChange: (name: string) => void;
   onStartLayer: () => void;
   onCancelLayer: () => void;
@@ -40,20 +43,29 @@ export interface DrawingToolsProps {
   onDraw: (mode: DrawingMode) => void;
   onCoordinateAdd: () => void;
   onPickSymbol: (id: string) => void;
+  onFinishSelect?: () => void;
   onExitDraw: () => void;
   onResumeDraw: () => void;
   onResumeEditor: () => void;
+  onOpenCatalogNotify?: () => void;
+  onOpenTask?: () => void;
   onCollapse: () => void;
   children: ReactNode;
 }
 
 export function DrawingTools({
-  id, open, canWrite, layers, targetId, targetHidden, busy, mode, editPaused, symbolId,
-  hasForm, formDirty, editorOpen, editorButtonRef, layerName, creatingLayer,
+  id, open, canWrite, layers, targetId, targetHidden, busy, mode, selectKind, editPaused, symbolId,
+  hasForm, formDirty, editorOpen, editorButtonRef, layerName, creatingLayer, catalogCollapsedSignal,
   onLayerNameChange, onStartLayer, onCancelLayer, onCreateLayer, onTargetChange, onShowTarget,
-  onDraw, onCoordinateAdd, onPickSymbol, onExitDraw, onResumeDraw, onResumeEditor, onCollapse, children,
+  onDraw, onCoordinateAdd, onPickSymbol, onFinishSelect, onExitDraw, onResumeDraw, onResumeEditor,
+  onOpenCatalogNotify, onOpenTask, onCollapse, children,
 }: DrawingToolsProps) {
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [seenSignal, setSeenSignal] = useState(catalogCollapsedSignal);
+  if (catalogCollapsedSignal !== undefined && catalogCollapsedSignal !== seenSignal) {
+    setSeenSignal(catalogCollapsedSignal);
+    if (catalogOpen) setCatalogOpen(false);
+  }
   const catalogButton = useRef<HTMLButtonElement>(null);
   const catalogSearch = useRef<HTMLInputElement>(null);
   const targetSelect = useRef<HTMLSelectElement>(null);
@@ -65,6 +77,7 @@ export function DrawingTools({
   const showCreate = canWrite && (layers.length === 0 || creatingLayer);
   const showCatalog = open && canWrite && catalogOpen && !showCreate && !hasForm;
   const placingSymbol = mode === 'point' ? getMapSymbol(symbolId) : undefined;
+  const multiVertexSelect = mode === 'select' && (selectKind === 'line' || selectKind === 'polygon');
   const geometryInProgress = !!mode && !placingSymbol;
   const writingBlocked = busy || formDirty || geometryInProgress;
   const toolsDisabled = !targetId || targetHidden || hasForm || writingBlocked;
@@ -97,12 +110,32 @@ export function DrawingTools({
   let hint = '点击地图放置。';
   if (placingSymbol) hint = `点击地图放置「${placingSymbol.name}」。`;
   if (mode === 'line' || mode === 'polygon') hint = '单击添加顶点，双击完成。';
-  if (mode === 'select') hint = '拖动对象或顶点，完成后保存。';
+  if (mode === 'select') {
+    hint = multiVertexSelect
+      ? '拖动顶点或中点调整形状，完成后点「完成几何调整」。'
+      : '在地图上拖动对象调整位置。';
+  }
+  const exitLabel = placingSymbol ? '结束放置' : mode === 'select' ? '取消位置调整' : '退出绘制';
 
   return <>
+    {open && mode && (
+      <div className="annotation-draw-hud" role="region" aria-label="当前绘制状态">
+        {editPaused && <button type="button" disabled={!canWrite || busy || targetHidden} onClick={onResumeDraw}>{placingSymbol ? '继续放置' : mode === 'select' ? '继续调整' : '继续未完成绘制'}</button>}
+        {!editPaused && !targetHidden && canWrite && <span className="annotation-draw-hint" role="status">{hint}</span>}
+        {multiVertexSelect && !editPaused && !targetHidden && canWrite && onFinishSelect && (
+          <button type="button" className="primary-action" onClick={onFinishSelect}>
+            <Check size={14} aria-hidden="true" />完成几何调整
+          </button>
+        )}
+        <button type="button" onClick={onExitDraw}>{exitLabel}</button>
+      </div>
+    )}
     <aside id={id} className={`annotation-tools-dock${editing ? ' has-object-editor' : ''}`} hidden={!open} aria-label="标绘工具面板">
       <div className="annotation-editor-toolbar" hidden={editing} role="group" aria-label="标注绘制工具">
-        {!canWrite && <p className="annotation-readonly-hint">当前地图只读。请进入任务中的可编辑会话进行标绘。</p>}
+        {!canWrite && <>
+          <p className="annotation-readonly-hint">当前地图只读。请进入任务中的可编辑会话进行标绘。</p>
+          {onOpenTask && <button type="button" onClick={onOpenTask}>选择可编辑会话</button>}
+        </>}
         {showCreate && <form className="annotation-toolbar-create" onSubmit={event => {
           event.preventDefault();
           if (writingBlocked || !layerName.trim()) return;
@@ -133,13 +166,29 @@ export function DrawingTools({
                 <Icon size={16} strokeWidth={1.75} aria-hidden="true" />{label}
               </button>)}
           </div>
-          <button type="button" ref={catalogButton} className="annotation-catalog-toggle" aria-expanded={showCatalog} aria-controls={`${id}-catalog`} disabled={hasForm} onClick={() => {
-            if (showCatalog) closeCatalog();
-            else {
-              setCatalogOpen(true);
-              requestAnimationFrame(() => catalogSearch.current?.focus());
-            }
-          }}><Layers size={16} aria-hidden="true" />标号库</button>
+          <button
+            type="button"
+            ref={catalogButton}
+            className={`annotation-catalog-toggle${placingSymbol ? ' is-armed' : ''}`}
+            aria-label="标号库"
+            title={placingSymbol ? `标号库（当前放置：${placingSymbol.name}）` : '打开专业标号库'}
+            aria-expanded={showCatalog}
+            aria-controls={`${id}-catalog`}
+            disabled={hasForm}
+            onClick={() => {
+              if (showCatalog) closeCatalog();
+              else {
+                setCatalogOpen(true);
+                onOpenCatalogNotify?.();
+                requestAnimationFrame(() => catalogSearch.current?.focus());
+              }
+            }}
+          >
+            {placingSymbol
+              ? <img src={symbolAssetUrl(placingSymbol.id)} alt="" width="18" height="18" className="annotation-armed-thumb" />
+              : <Shapes size={16} aria-hidden="true" />}
+            <span>{placingSymbol ? `标号库 · ${placingSymbol.name}` : '标号库'}</span>
+          </button>
           <details className="annotation-tools-more" ref={more} onBlur={event => {
             if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
           }}>
@@ -154,11 +203,6 @@ export function DrawingTools({
           <SquarePen size={16} aria-hidden="true" />{resumeEditorLabel}
         </button>}
         <button type="button" className="icon-button annotation-tools-collapse" aria-label="收起标绘工具" title="收起标绘工具" onClick={onCollapse}><X size={16} aria-hidden="true" /></button>
-        {mode && <div className="annotation-draw-controls">
-          {editPaused && <button type="button" disabled={!canWrite || busy || targetHidden} onClick={onResumeDraw}>{placingSymbol ? '继续放置' : '继续未完成绘制'}</button>}
-          {!editPaused && !targetHidden && canWrite && <span className="annotation-draw-hint" role="status">{hint}</span>}
-          <button type="button" onClick={onExitDraw}>{placingSymbol ? '结束放置' : '退出绘制'}</button>
-        </div>}
       </div>
       {children}
     </aside>

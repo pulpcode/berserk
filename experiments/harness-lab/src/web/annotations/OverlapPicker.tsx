@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef } from 'react';
-import { Pentagon, Route, Type, X } from 'lucide-react';
+import { MapPin, X } from 'lucide-react';
 import type { AnnotationFeature, AnnotationLayer } from '../../contracts/annotations';
-import { symbolAssetUrl } from '../map-symbols';
+import type { SituationObject } from '../../contracts/context';
 import { annotationLabel } from './helpers';
+import { annotationFeatureIcon } from './LayerTree';
 import type { AnnotationMapGroup, AnnotationMapPick } from './map-runtime';
 import { annotationPickKey, visibleAnnotationLayers } from './point-groups';
+import { refKey } from '../situation/evidence';
+import { sourceCategories, sourceCategory } from '../situation/map-data';
 import './overlap.css';
 
 interface OverlapRow {
@@ -26,17 +29,18 @@ function duplicateLabels(pairs: Array<[string, string]>) {
   return duplicates;
 }
 
-function rowIcon(feature: AnnotationFeature) {
-  const icon = feature.style?.symbolId && symbolAssetUrl(feature.style.symbolId);
-  if (icon) return <img alt="" src={icon} width="30" height="30"/>;
-  if (feature.kind === 'point') return <span className={`annotation-symbol ${feature.style?.symbol || 'circle'}`} style={{ background: feature.style?.color || '#416858' }}/>;
-  const Icon = { line: Route, polygon: Pentagon, text: Type }[feature.kind];
-  return <Icon size={20} color={feature.style?.color} aria-hidden="true"/>;
-}
+const sourceCategoryMap = Object.fromEntries(sourceCategories);
 
-export function OverlapPicker({ groups, picks, select, close }: {
-  groups: AnnotationMapGroup[]; picks: AnnotationMapPick[];
-  select: (pick: AnnotationMapPick) => void; close: () => void;
+export function OverlapPicker({
+  groups, picks, sourceItems = [], sourceSystems = {}, select, selectSource, close,
+}: {
+  groups: AnnotationMapGroup[];
+  picks: AnnotationMapPick[];
+  sourceItems?: SituationObject[];
+  sourceSystems?: Record<string, string>;
+  select: (pick: AnnotationMapPick) => void;
+  selectSource?: (key: string) => void;
+  close: () => void;
 }) {
   const headingId = useId();
   const firstButton = useRef<HTMLButtonElement>(null);
@@ -68,32 +72,64 @@ export function OverlapPicker({ groups, picks, select, close }: {
     }
   }
   const rows = picks.map(pick => byKey.get(annotationPickKey(pick))).filter((row): row is OverlapRow => !!row);
-  if (!rows.length) return null;
+  const totalCount = rows.length + sourceItems.length;
+  if (!totalCount) return null;
+
   const first = rows[0];
-  const sharedVersion = rows.every(row => row.group.key === first.group.key);
-  const sharedLayer = rows.every(row => row.layer.layerId === first.layer.layerId && row.layer.name === first.layer.name);
-  const common = [sharedVersion && first.versionLabel, sharedLayer && first.layer.name].filter(Boolean).join(' / ');
+  const sharedVersion = first ? rows.every(row => row.group.key === first.group.key) : false;
+  const sharedLayer = first ? rows.every(row => row.layer.layerId === first.layer.layerId && row.layer.name === first.layer.name) : false;
+  const common = rows.length > 0 ? [sharedVersion && first?.versionLabel, sharedLayer && first?.layer.name].filter(Boolean).join(' / ') : '';
   const duplicateVersions = duplicateLabels(rows.map(row => [row.versionLabel, row.group.key]));
   const duplicateLayers = duplicateLabels(rows.map(row => [JSON.stringify([row.group.key, row.layer.name]), row.layer.layerId]));
   const nameCounts = new Map<string, number>();
   for (const row of rows) nameCounts.set(row.nameKey, (nameCounts.get(row.nameKey) ?? 0) + 1);
 
+  const mixed = rows.length > 0 && sourceItems.length > 0;
+  const headingText = sourceItems.length > 0
+    ? `此处有 ${totalCount} 个对象`
+    : `此处有 ${rows.length} 个标注`;
+
   return <section ref={panel} className="annotation-overlap" aria-labelledby={headingId} onKeyDown={event => {
     if (event.key === 'Escape') { event.stopPropagation(); dismiss(); }
   }}>
     <header className="annotation-panel-heading">
-      <h3 id={headingId}>此处有 {rows.length} 个标注</h3>
+      <h3 id={headingId}>{headingText}</h3>
       <button type="button" className="icon-button" aria-label="关闭重叠对象选择" onClick={dismiss}><X size={16} aria-hidden="true"/></button>
     </header>
+    {mixed && <h4 className="annotation-overlap-group-title">地图标注（{rows.length}）</h4>}
     {common && <p className="annotation-overlap-context">{common}</p>}
     {rows.map((row, index) => {
       const version = duplicateVersions.has(row.versionLabel) ? `${row.versionLabel}（${row.group.key}）` : row.versionLabel;
       const layer = duplicateLayers.has(JSON.stringify([row.group.key, row.layer.name])) ? `${row.layer.name}（${row.layer.layerId}）` : row.layer.name;
       const details = [!sharedVersion && version, !sharedLayer && layer, nameCounts.get(row.nameKey)! > 1 && `对象 ${row.pick.objectId}`].filter(Boolean).join(' / ');
       return <button key={annotationPickKey(row.pick)} ref={index === 0 ? firstButton : undefined} type="button" className="annotation-overlap-row" onClick={() => select(row.pick)}>
-        <span className="annotation-overlap-icon" aria-hidden="true">{rowIcon(row.feature)}</span>
+        <span className="annotation-overlap-icon" aria-hidden="true">{annotationFeatureIcon(row.feature, 28)}</span>
         <span className="annotation-overlap-name">{row.feature.name}{details && <small>{details}</small>}</span>
       </button>;
     })}
+    {sourceItems.length > 0 && selectSource && (
+      <>
+        <h4 className="annotation-overlap-group-title">来源态势 · 只读（{sourceItems.length}）</h4>
+        {sourceItems.map((item, idx) => {
+          const systemLabel = sourceSystems[item.ref.systemId] || item.ref.systemId;
+          const catLabel = sourceCategoryMap[sourceCategory(item)] || item.ref.objectType;
+          return (
+            <button
+              key={refKey(item.ref)}
+              ref={rows.length === 0 && idx === 0 ? firstButton : undefined}
+              type="button"
+              className="annotation-overlap-row"
+              onClick={() => selectSource(refKey(item.ref))}
+            >
+              <span className="annotation-overlap-icon" aria-hidden="true"><MapPin size={18} /></span>
+              <span className="annotation-overlap-name">
+                {item.name}
+                <small>{systemLabel} · {catLabel} · r{item.revision}</small>
+              </span>
+            </button>
+          );
+        })}
+      </>
+    )}
   </section>;
 }

@@ -1,6 +1,7 @@
 import type { TaskResource, ResourceEvidence, ResourceAssociation } from '../../contracts/task-resources';
 import { RESOURCE_CATEGORIES } from '../../contracts/task-resources';
 import { editEvidenceNote } from './edit-changes';
+import { IsoDateTimeField } from './StructuredInputs';
 
 export const resourceCategoryLabels: Record<string,string> = {vehicle:'车辆',fire_engine:'消防车',vessel:'船舶',rescue_boat:'救援船',facility:'设施',hydrant:'消火栓',unknown:'未知'};
 export const resourceRelationLabels: Record<string,string> = {all:'全部',assigned:'已分配',potential_support:'潜在支援',related:'任务相关',unconfirmed:'未确认'};
@@ -13,7 +14,7 @@ function Basis<T extends Fact>({name,value,original,onChange,choices}:{name:stri
     <label>{name}依据说明<textarea value={declarations.map(e=>e.note).join('\n')} maxLength={1000} onChange={e=>onChange({...value,evidence:editEvidenceNote(value.evidence,original?.evidence,e.target.value)})}/></label>
     {choices.length>0&&<label>添加已有依据<select value="" onChange={e=>{if(e.target.value==='')return;const chosen=choices[Number(e.target.value)];if(chosen&&!value.evidence.some(item=>JSON.stringify(item)===JSON.stringify(chosen)))onChange({...value,evidence:[...value.evidence,chosen]});}}><option value="">选择已保存对象的依据</option>{choices.map((e,i)=><option key={i} value={i}>{e.kind==='source'?`${e.ref.systemId} / ${e.ref.objectId} · r${e.revision}`:e.kind==='annotation'?`固定标注 ${e.objectId}`:e.note}</option>)}</select></label>}
     <p className="resource-help">至少填写一项依据。用户声明不等于来源系统已认证。</p>
-    {(['reportedAt','effectiveAt','validUntil'] as const).map((key,i)=><label key={key}>{['报告时间','生效时间','失效时间'][i]}<input value={value[key]??''} placeholder="例如 2026-11-02T10:00:00+08:00" onChange={e=>{const next={...value};if(e.target.value)next[key]=e.target.value;else delete next[key];onChange(next);}}/></label>)}
+    {(['reportedAt','effectiveAt','validUntil'] as const).map((key,i)=><IsoDateTimeField key={key} label={['报告时间','生效时间','失效时间'][i]!} value={value[key]??''} onChange={nextVal=>{const next={...value};if(nextVal)next[key]=nextVal;else delete next[key];onChange(next);}}/>)}
     <label>适用条件（每行一项）<textarea value={value.conditions?.join('\n')??''} onChange={e=>{const next={...value};const conditions=e.target.value.split('\n').filter(Boolean);if(conditions.length || original?.conditions?.length===0)next.conditions=conditions;else delete next.conditions;onChange(next);}}/></label>
   </details>;
 }

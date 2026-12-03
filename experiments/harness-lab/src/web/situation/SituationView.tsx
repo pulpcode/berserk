@@ -16,8 +16,8 @@ import { mergeSituationParts, objectStatus, readSituation, sourceCategories, sou
 import { SourceTree } from './SourceTree';
 import { SourceResourceDetails, SourceResourceSummary } from './SourceResourceDetails';
 const Canvas = lazy(()=>import('./MapCanvas'));
-export interface SituationViewProps { taskId?:string; readOnly?:boolean; sourceActions?: (item:SituationObject)=>ReactNode; analysis?: AnalysisMapState; workspaceControls?: ReactNode; focusRequest?: number; floating?: boolean; selectSource?: () => void; contentPanelTarget?: HTMLElement | null; contentPanelOpen?: boolean; openContentPanel?: () => void; closeContentPanel?: () => void; sourceVisibility?: (visible:boolean) => void; annotationSelected?: boolean; annotations?: AnnotationMapState; sourceVisible?: boolean; toolbarTarget?: HTMLElement | null; taskContext?: TaskContext; taskMode?: boolean; initial?: MapReference; compact?: boolean; reference: (item: SituationObject) => void; }
-export default function SituationView({ taskId,readOnly=false,sourceActions, analysis, workspaceControls, toolbarTarget, taskContext, taskMode=false, initial, compact=false, reference, annotations, annotationSelected=false, sourceVisible=true, contentPanelTarget, contentPanelOpen, openContentPanel, closeContentPanel, sourceVisibility, floating=false, selectSource, focusRequest }: SituationViewProps) {
+export interface SituationViewProps { taskId?:string; readOnly?:boolean; sourceActions?: (item:SituationObject)=>ReactNode; analysis?: AnalysisMapState; workspaceControls?: ReactNode; focusRequest?: number; floating?: boolean; selectSource?: () => void; contentPanelTarget?: HTMLElement | null; contentPanelOpen?: boolean; openContentPanel?: () => void; closeContentPanel?: () => void; sourceVisibility?: (visible:boolean) => void; annotationSelected?: boolean; annotations?: AnnotationMapState; sourceVisible?: boolean; toolbarTarget?: HTMLElement | null; taskContext?: TaskContext; taskMode?: boolean; initial?: MapReference; compact?: boolean; reference: (item: SituationObject) => void; refreshToken?: number; treeFilter?: string; externalSelect?: { key: string; token: number }; onSourceSnapshot?: (objects: SituationObject[], catalog?: ContextCatalog) => void; }
+export default function SituationView({ taskId,readOnly=false,sourceActions, analysis, workspaceControls, toolbarTarget, taskContext, taskMode=false, initial, compact=false, reference, annotations, annotationSelected=false, sourceVisible=true, contentPanelTarget, contentPanelOpen, openContentPanel, closeContentPanel, sourceVisibility, floating=false, selectSource, focusRequest, refreshToken, treeFilter, externalSelect, onSourceSnapshot }: SituationViewProps) {
   const root=useRef<HTMLElement>(null);
   const sourceTrigger=useRef<HTMLButtonElement|null>(null);const detailClose=useRef<HTMLButtonElement>(null);
   const [localPanel,setLocalPanel]=useState<HTMLElement|null>(null);const [panelOpen,setPanelOpen]=useState(false);const panelButton=useRef<HTMLButtonElement>(null);const [localSourceVisible,setLocalSourceVisible]=useState(true);const [locateRequest,setLocateRequest]=useState(0);
@@ -26,6 +26,11 @@ export default function SituationView({ taskId,readOnly=false,sourceActions, ana
   const client=useApi(); const [catalog,setCatalog]=useState<ContextCatalog>(); const [config,setConfig]=useState<MapConfig>(); const [setupError,setSetupError]=useState('');
   const [source,setSource]=useState(initial?.ref.systemId || ''); const [area,setArea]=useState(''); const [all,setAll]=useState(!taskMode); const [revision,setRevision]=useState(0);
   const [selected,setSelected]=useState(initial ? refKey(initial.ref) : ''); const [sourceState,setSourceState]=useState<{key:string;values:Record<string,SourceResult>}>(); const [errorState,setErrorState]=useState<{key:string;values:Record<string,string>}>(); const [busy,setBusy]=useState(false);
+  const [seenRefreshToken,setSeenRefreshToken]=useState(refreshToken);
+  if(refreshToken!==undefined && refreshToken!==seenRefreshToken){setSeenRefreshToken(refreshToken);setRevision(value=>value+1);}
+  const [seenExternalToken,setSeenExternalToken]=useState<number>();
+  if(externalSelect && externalSelect.token!==seenExternalToken){setSeenExternalToken(externalSelect.token);setSelected(externalSelect.key);}
+  useEffect(()=>{if(!externalSelect)return;const frame=requestAnimationFrame(()=>detailClose.current?.focus());return()=>cancelAnimationFrame(frame);},[externalSelect]);
   useEffect(()=>{if(!annotationSelected)return;let active=true;queueMicrotask(()=>{if(active){setSelected('');sourceTrigger.current=null;}});return()=>{active=false;};},[annotationSelected]);
   const [layers,setLayers]=useState<string[]>(sourceCategories.map(([kind])=>kind)); const generation=useRef(0);
   const contextKey=JSON.stringify(taskContext || null);
@@ -77,6 +82,7 @@ export default function SituationView({ taskId,readOnly=false,sourceActions, ana
   },[client,taskQuery,catalog,revision,taskMode,hasRange,all,area,stableInitial,source,stableContext,setSources,setErrors]);
   // Query results own the tree, selection and counts; local visibility only affects map geometry.
   const objects=useMemo(()=>uniqueObjects(Object.values(sources).flatMap(value=>value.items)),[sources]);
+  useEffect(()=>{onSourceSnapshot?.(objects,catalog);},[objects,catalog,onSourceSnapshot]);
   const displayObjects=useVehicleMotion(objects,sources,Object.values(errors).some(Boolean));
   const sourceTimes=useMemo(()=>Object.fromEntries(Object.entries(sources).map(([id,result])=>[id,result.snapshotClock?.businessNow || result.queriedAt])),[sources]);
   const mapObjects=useMemo(()=>visible?displayObjects.filter(item=>layers.includes(sourceCategory(item))):[],[displayObjects,layers,visible]);
@@ -94,7 +100,7 @@ export default function SituationView({ taskId,readOnly=false,sourceActions, ana
     {taskMode && !all && !hasRange && !area && !stableInitial && <p className="resource-help">尚未设置态势范围，请选择区域或查看全部获准态势。</p>}
   </>;
   const sceneTimes=[...new Set(Object.values(sources).flatMap(result=>result.snapshotClock?[result.snapshotClock.businessNow]:[]))];
-  const sourceTree=<SourceTree objects={objects} sourceTimes={sourceTimes} visible={visible} layers={layers} selected={selected} busy={busy} summary={`${scopeSummary}${sceneTimes.length?` · 场景时间 ${sceneTimes.join('、')}`:''}`} filters={filters} feedback={errorMessage}
+  const sourceTree=<SourceTree filter={treeFilter} objects={objects} sourceTimes={sourceTimes} visible={visible} layers={layers} selected={selected} busy={busy} summary={`${scopeSummary}${sceneTimes.length?` · 场景时间 ${sceneTimes.join('、')}`:''}`} filters={filters} feedback={errorMessage}
     toggleGroup={()=>{if(visible&&visibleSourceCategories(objects).every(([kind])=>layers.includes(kind)))setSourceVisible(false);else{setSourceVisible(true);setLayers(sourceCategories.map(([kind])=>kind));}}}
     toggleLayer={kind=>{if(!visible){setSourceVisible(true);setLayers([kind]);}else setLayers(old=>old.includes(kind)?old.filter(item=>item!==kind):[...old,kind]);}}
     select={(item,trigger)=>{sourceTrigger.current=trigger;annotations?.pick([]);selectSource?.();setPanelOpen(false);setSelected(refKey(item.ref));requestAnimationFrame(()=>detailClose.current?.focus());}}/>;

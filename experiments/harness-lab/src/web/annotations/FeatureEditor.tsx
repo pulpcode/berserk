@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type ReactNode } from 'react';
+import { Move } from 'lucide-react';
 import type { AnnotationFeature, AnnotationLayer } from '../../contracts/annotations';
 import type { SituationGeometry } from '../../contracts/context';
 import { validateAnnotationGeometry } from '../../contracts/annotation-geometry';
@@ -7,6 +8,7 @@ import { symbolAssetUrl } from '../map-symbols';
 import { SymbolPicker } from './SymbolPicker';
 import { preserveUntouchedFields, sameValue, type FeatureLocation } from './edit-changes';
 import { ResourceFields } from './ResourceFields';
+import { AttributeRowsEditor, PointCoordinateInputs } from './StructuredInputs';
 import { type ResourceEvidence, type TaskResource, decodeTaskResource, resourceEvidence } from '../../contracts/task-resources';
 import { randomUUID } from '../random-uuid';
 
@@ -17,11 +19,15 @@ interface FeatureEditorProps {
   taskId?: string;
   headingEditor?: Ref<FeatureHeadingEditor>;
   feature?: AnnotationFeature;
+  defaultPointCenter?: [number, number];
+  externalGeometry?: { geometry: SituationGeometry; token: number };
   existing?: boolean;
   base?: FeatureLocation;
   layers: AnnotationLayer[];
   layerId: string;
   busy: boolean;
+  canAdjustOnMap?: boolean;
+  onAdjustOnMap?: (currentFeature: AnnotationFeature, currentLayerId: string) => void;
   save: (feature:AnnotationFeature,layerId:string)=>Promise<boolean>;
   cancel: (saved?:boolean)=>void;
   dirty: (value:boolean)=>void;
@@ -37,14 +43,25 @@ function jsonInput(text:string):unknown {
   try { return JSON.parse(text); } catch { return text; }
 }
 
-export function FeatureEditor({evidenceChoices=[],taskId,headingEditor,feature,existing,base,layers,layerId,busy,save,cancel,dirty,preview,notice,review,saveDisabled,cancelDisabled}:FeatureEditorProps) {
+export function FeatureEditor({
+  evidenceChoices=[], taskId, headingEditor, feature, defaultPointCenter, externalGeometry,
+  existing, base, layers, layerId, busy, canAdjustOnMap, onAdjustOnMap,
+  save, cancel, dirty, preview, notice, review, saveDisabled, cancelDisabled,
+}:FeatureEditorProps) {
+  const fallbackCenter = defaultPointCenter ?? [116.4, 39.9];
   const [resource,setResource]=useState(feature?.resource);
   const [objectId]=useState(()=>feature?.objectId || randomUUID());
   const [role,setRole]=useState<AnnotationFeature['informationRole']>(feature ? feature.informationRole : 'plan');
   const [symbolId,setSymbolId]=useState(feature?.style?.symbolId || '');const [iconSize,setIconSize]=useState(feature?.style?.iconSize ?? 32);const [heading,setHeading]=useState(feature?.style?.heading?.toString() || '');const [lineEnd,setLineEnd]=useState(feature?.style?.lineEnd || 'none');
   const definition=getMapSymbol(symbolId);const pickerId=useId();const pickerButton=useRef<HTMLButtonElement>(null);const [pickerOpen,setPickerOpen]=useState(false);
   const [kind,setKind]=useState(feature?.kind || 'point'); const [name,setName]=useState(feature?.name || ''); const [note,setNote]=useState(feature?.note || ''); const [target,setTarget]=useState(layerId);
-  const [coordinates,setCoordinates]=useState(JSON.stringify(feature?.geometry.coordinates || [116.4,39.9],null,2)); const [attributes,setAttributes]=useState(JSON.stringify(feature?.attributes || {},null,2));
+  const [coordinates,setCoordinates]=useState(()=>JSON.stringify(feature?.geometry.coordinates || fallbackCenter,null,2));
+  const [seenGeoToken,setSeenGeoToken]=useState<number>();
+  if(externalGeometry && externalGeometry.token!==seenGeoToken){
+    setSeenGeoToken(externalGeometry.token);
+    setCoordinates(JSON.stringify(externalGeometry.geometry.coordinates,null,2));
+  }
+  const [attributes,setAttributes]=useState(JSON.stringify(feature?.attributes || {},null,2));
   const [color,setColor]=useState(feature?.style?.color || '#416858'); const [fillColor,setFillColor]=useState(feature?.style?.fillColor || '#416858'); const [label,setLabel]=useState(feature?.style?.label || '');
   const [symbol,setSymbol]=useState(feature?.style?.symbol || 'circle'); const [lineStyle,setLineStyle]=useState(feature?.style?.lineStyle || 'solid'); const [size,setSize]=useState(feature?.style?.size ?? 7); const [width,setWidth]=useState(feature?.style?.width ?? 3); const [opacity,setOpacity]=useState(feature?.style?.opacity ?? 0.35);const [error,setError]=useState('');
   useImperativeHandle(headingEditor,()=>({objectId,change(value){if(!busy && kind==='point' && definition?.orientation==='heading'){setHeading(String(value));setError('');}}}),[objectId,busy,kind,definition]);
@@ -55,7 +72,7 @@ export function FeatureEditor({evidenceChoices=[],taskId,headingEditor,feature,e
     lineEnd:kind==='line'?lineEnd:undefined,
   };
   const fields={...feature,objectId,kind,name:name.trim(),note:note.trim(),informationRole:role,style,resource};
-  const [initial]=useState<AnnotationFeature>(()=>({...fields,attributes:feature?.attributes || {},geometry:feature?.geometry || {type:'Point',coordinates:[116.4,39.9]}}));
+  const [initial]=useState<AnnotationFeature>(()=>({...fields,attributes:feature?.attributes || {},geometry:feature?.geometry || {type:'Point',coordinates:fallbackCenter}}));
   const geometryInput={type:kind==='line'?'LineString':kind==='polygon'?'Polygon':'Point',coordinates:jsonInput(coordinates)};
   const formValue={...fields,geometry:geometryInput,attributes:jsonInput(attributes)};
   const original={...initial,geometry:base?.feature.geometry ?? initial.geometry};
@@ -93,14 +110,22 @@ export function FeatureEditor({evidenceChoices=[],taskId,headingEditor,feature,e
       if(saved){dirty(false);cancel(true);}
     }catch(error){setError(error instanceof Error?error.message:'坐标格式无效。');}
   }
+  const adjustLabel = kind === 'line' || kind === 'polygon' ? '在图上调整顶点' : '在图上拖动位置';
   return <form className="annotation-feature-form" aria-label="标注对象编辑" onSubmit={event=>{event.preventDefault();void submit();}} onChange={()=>setError('')}>
     <div className="annotation-feature-fields">{notice&&<p className="annotation-edit-notice" role="status">{notice}</p>}{review}<fieldset disabled={busy}>
     {kind==='point'&&<><div className="annotation-current-symbol">{definition?<img src={symbolAssetUrl(definition.id)} alt="" width="36" height="36"/>:<span aria-hidden="true" className={`annotation-symbol ${symbol}`} style={{width:20,height:20,background:color}}/>}<div><strong>{definition?.name || '普通点'}</strong>{definition&&<small>{definition.sourceKind==='standard'?`标准 ${definition.standardRef}`:'应用扩展'}{definition.orientation==='upright'?' · 固定直立':''}</small>}</div><button ref={pickerButton} type="button" aria-label="更换图标" aria-expanded={pickerOpen} aria-controls={pickerId} onClick={()=>setPickerOpen(!pickerOpen)}>更换</button></div><div id={pickerId} className="annotation-symbol-replacement" hidden={!pickerOpen} onChange={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing&&event.target instanceof HTMLInputElement)event.preventDefault();}}><SymbolPicker value={symbolId} select={replaceSymbol}/>{symbolId&&<button type="button" onClick={()=>replaceSymbol('')}>改用普通点</button>}</div></>}
     <label>对象名称<input value={name} maxLength={200} onChange={e=>setName(e.target.value)}/></label>
     <div className={`annotation-primary-fields${kind==='point'&&definition?.orientation==='heading'?' has-heading':''}`}><label>信息性质<select value={role || ''} onChange={event=>setRole(event.target.value as AnnotationFeature['informationRole'] || undefined)}><option value="" disabled={!!feature?.informationRole}>未注明</option><option value="plan">拟定方案</option><option value="assessment">研判</option><option value="observation">现场记录</option></select></label>{kind==='point'&&definition?.orientation==='heading'&&<label>真北方向（°）<input type="number" min="0" max="359.99" step="any" value={heading} placeholder="未设置" onChange={event=>setHeading(event.target.value)}/></label>}</div>
     {kind==='point'&&definition?.orientation==='heading'&&<p className="annotation-direction-hint">可拖动图上手柄；0° 为真北。</p>}
+    {canAdjustOnMap && previewValue && onAdjustOnMap && (
+      <div className="annotation-inline-map-adjust">
+        <button type="button" onClick={() => onAdjustOnMap(previewValue!, target)}>
+          <Move size={14} aria-hidden="true" />{adjustLabel}
+        </button>
+      </div>
+    )}
     <details className="annotation-more-properties" open={!feature}><summary>更多属性</summary>
-      {!feature&&<label>对象类型<select value={kind} onChange={e=>{const value=e.target.value as AnnotationFeature['kind'];setKind(value);setCoordinates(value==='line'?'[[116.4,39.9],[116.41,39.91]]':value==='polygon'?'[[[116.4,39.9],[116.41,39.9],[116.41,39.91],[116.4,39.9]]]':'[116.4,39.9]');}}><option value="point">点</option><option value="line">线</option><option value="polygon">面</option><option value="text">文字注记</option></select></label>}
+      {!feature&&<label>对象类型<select value={kind} onChange={e=>{const value=e.target.value as AnnotationFeature['kind'];const [cx,cy]=fallbackCenter;setKind(value);setCoordinates(value==='line'?JSON.stringify([[cx,cy],[Math.round((cx+0.01)*1e6)/1e6,Math.round((cy+0.01)*1e6)/1e6]],null,2):value==='polygon'?JSON.stringify([[[cx,cy],[Math.round((cx+0.01)*1e6)/1e6,cy],[Math.round((cx+0.01)*1e6)/1e6,Math.round((cy+0.01)*1e6)/1e6],[cx,cy]]],null,2):JSON.stringify([cx,cy],null,2));}}><option value="point">点</option><option value="line">线</option><option value="polygon">面</option><option value="text">文字注记</option></select></label>}
       {kind==='polygon'&&<label>应用区域模板<select defaultValue="" onChange={event=>{if(!event.target.value)return;setColor(event.target.value==='search'?'#416858':'#a26913');setFillColor(event.target.value==='search'?'#416858':'#a26913');setLineStyle('dashed');setOpacity(0.18);if(!name || name==='新标注')setName(event.target.value==='search'?'搜救区域':'警戒区域');}}><option value="">自定义区域</option><option value="search">搜救区域（应用表达）</option><option value="warning">警戒区域（应用表达）</option></select></label>}
       <div className="annotation-style-fields">
         {kind==='point'&&!!symbolId&&<label>图标尺寸（px）<input type="number" min="20" max="64" value={iconSize} onChange={event=>setIconSize(Number(event.target.value))}/></label>}
@@ -113,8 +138,15 @@ export function FeatureEditor({evidenceChoices=[],taskId,headingEditor,feature,e
       <label>地图标签<input value={label} onChange={e=>setLabel(e.target.value)}/></label>
       <label>所属图层<select value={target} onChange={e=>setTarget(e.target.value)}>{layers.map(layer=><option key={layer.layerId} value={layer.layerId}>{layer.name}</option>)}</select></label>
       <label>备注<textarea rows={2} value={note} onChange={e=>setNote(e.target.value)}/></label>
-      <details open={!feature}><summary>坐标</summary><label>坐标 JSON（经度在前）<textarea rows={5} value={coordinates} onChange={e=>setCoordinates(e.target.value)}/></label><p className="resource-help">经度在前。面使用单个闭合环，不支持带洞面。</p></details>
-      <details><summary>业务属性</summary><label>业务属性 JSON<textarea rows={3} value={attributes} onChange={e=>setAttributes(e.target.value)}/></label></details>
+      <details open={!feature}><summary>坐标</summary>
+        {(kind==='point'||kind==='text') && <PointCoordinateInputs coordinates={coordinates} onChange={setCoordinates} />}
+        <label>坐标 JSON（经度在前）<textarea rows={4} value={coordinates} onChange={e=>setCoordinates(e.target.value)}/></label>
+        <p className="resource-help">经度在前。面使用单个闭合环，不支持带洞面。</p>
+      </details>
+      <details><summary>业务属性</summary>
+        <AttributeRowsEditor attributes={attributes} onChange={setAttributes} />
+        <label>业务属性 JSON<textarea rows={3} value={attributes} onChange={e=>setAttributes(e.target.value)}/></label>
+      </details>
       {feature?.sourceRefs?.length ? <details><summary>来源关联 · 快照，不自动跟随</summary>{feature.sourceRefs.map(ref=><p key={JSON.stringify([ref.systemId,ref.objectType,ref.objectId])}>{ref.systemId} / {ref.objectType} / {ref.objectId}{ref.revision!==undefined?` · r${ref.revision}`:''}</p>)}</details>:null}
       <ResourceFields taskId={taskId} value={resource} original={initial.resource} change={updateResource} association={feature?.resourceAssociation} evidenceChoices={[...resourceEvidence(feature?.resource),...(feature?.sourceRefs||[]).filter(ref=>ref.revision!==undefined).map(({revision,queriedAt,...ref})=>{void queriedAt;return {kind:'source' as const,ref,revision:revision!};}),...evidenceChoices]}/>
       <p className="resource-help">保存至会话草稿；发布或采用不代表已到场。</p>

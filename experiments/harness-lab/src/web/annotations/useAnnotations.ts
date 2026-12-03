@@ -97,7 +97,8 @@ export function useAnnotations(taskId: string, sessionId?: string, refreshKey?: 
     }
     catch(error){if(alive.current)setError(annotationError(error));}finally{lock.current=false;if(alive.current)setBusy(false);}
   }
-  return {api,binding,version,listing,current,ready,busy,notice,error:error||refreshError,setError,pending,offset,setOffset,refresh,apply,send,queryReceipt,
+  const clearNotice=useCallback(()=>setNotice(''),[]);
+  return {api,binding,version,listing,current,ready,busy,notice,clearNotice,error:error||refreshError,setError,pending,offset,setOffset,refresh,apply,send,queryReceipt,
     discardPending:()=>{setPending(undefined);setError('');},
     setBase:(ref:AnnotationRef|null)=>sessionId && binding?send(`/api/sessions/${encodeURIComponent(sessionId)}/annotation/base`,{clientActionId:randomUUID(),expectedBindingRevision:binding.bindingRevision,baseRef:ref},'PUT'):Promise.resolve(false),
   };

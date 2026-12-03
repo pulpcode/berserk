@@ -6,6 +6,7 @@ import type { AnnotationFeature, AnnotationVersion } from '../../contracts/annot
 import type { SituationGeometry } from '../../contracts/context';
 import { createRotationHandle, type AnnotationRotation } from './rotation-handle';
 import { BUSINESS_ANCHOR } from '../situation/basemap-style';
+import { randomUUID } from '../random-uuid';
 import { annotationPickKey, coincidentAnnotationPoints, visibleAnnotationLayers } from './point-groups';
 import './overlap.css';
 
@@ -14,10 +15,18 @@ export interface AnnotationMapPick { group: string; layerId: string; objectId: s
 export interface AnnotationMapEdit { mode: 'point' | 'line' | 'polygon' | 'text' | 'select'; feature?: AnnotationFeature; paused?: boolean }
 export interface AnnotationMapState {
   groups: AnnotationMapGroup[]; selected?: {group:string;objectId:string;layerId?:string}; fit?: { key: string; geometry: SituationGeometry[] };
-  rotation?: AnnotationRotation; edit?: AnnotationMapEdit; previewDirty?: boolean; pick: (keys: AnnotationMapPick[]) => void;
-  finish: (geometry: SituationGeometry, objectId?: string) => void; error: (message: string) => void;
+  rotation?: AnnotationRotation; edit?: AnnotationMapEdit; previewDirty?: boolean;
+  pick: (keys: AnnotationMapPick[], sourceKeys?: string[]) => void;
+  finish: (geometry: SituationGeometry, objectId?: string) => void;
+  changeGeometry?: (geometry: SituationGeometry, objectId?: string) => void;
+  reportCenter?: (center: [number, number]) => void;
+  error: (message: string) => void;
 }
-export function createAnnotationRuntime(map: LibreMap, read: () => AnnotationMapState | undefined) {
+export function createAnnotationRuntime(
+  map: LibreMap,
+  read: () => AnnotationMapState | undefined,
+  querySourceHits?: (point: { x: number; y: number }) => string[],
+) {
   let layers: string[] = []; let sources: string[] = []; let markers: Marker[] = []; let fitKey = ''; let editorKey = ''; let editor: TerraDraw | undefined; let adapter: PausableAnnotationAdapter | undefined; let rendered = ''; let disposed = false; let symbolsStarted = false;
   let pointGroups: ReturnType<typeof coincidentAnnotationPoints> = new Map();
   let countButtons: HTMLButtonElement[] = [];
@@ -48,6 +57,13 @@ export function createAnnotationRuntime(map: LibreMap, read: () => AnnotationMap
   const rotation = createRotationHandle(map, () => read()?.rotation);
   const cleanupLayers = () => { markers.forEach(marker => marker.remove()); markers = []; countButtons = []; for (const id of [...layers].reverse()) if (map.getLayer(id)) map.removeLayer(id); for (const id of sources) if (map.getSource(id)) map.removeSource(id); layers = []; sources = []; };
   const clearEditor = () => { if (editor?.enabled) editor.stop(); editor = undefined; adapter = undefined; editorKey = '';  };
+  const syncCenter = () => {
+    const center = map.getCenter();
+    // Skip MapCanvas's synthetic unframed initial camera ([0, 0], zoom <= 2) so coordinate-add falls back to [116.4, 39.9].
+    if (Math.abs(center.lng) < 1e-6 && Math.abs(center.lat) < 1e-6 && map.getZoom() <= 2) return;
+    read()?.reportCenter?.([Math.round(center.lng * 1e6) / 1e6, Math.round(center.lat * 1e6) / 1e6]);
+  };
+  map.on('moveend', syncCenter);
   const click = (event: {point: {x: number; y: number}; originalEvent: MouseEvent}) => {
     const state = read();
     if (!state || ownsDrawingClick(event.originalEvent)) return;
@@ -66,7 +82,11 @@ export function createAnnotationRuntime(map: LibreMap, read: () => AnnotationMap
     // A preview has its own editor. It must not intercept the saved objects under it.
     const saved = hits.filter(hit => hit.group !== 'preview'
       && !state.groups.some(group => group.key === hit.group && group.unsavedObjectId === hit.objectId));
-    if (hits.length) state.pick(saved.length ? saved : hits);
+    if (hits.length) {
+      const sourceHits = saved.length && querySourceHits ? querySourceHits(event.point) : undefined;
+      if (sourceHits?.length) state.pick(saved, sourceHits);
+      else state.pick(saved.length ? saved : hits);
+    }
   };
   map.on('click', click);
   function update() {
@@ -136,6 +156,15 @@ export function createAnnotationRuntime(map: LibreMap, read: () => AnnotationMap
           });
           countButtons.push(count);
           element.append(count);
+          const groupLabel = feature.style?.label || feature.name;
+          if (groupLabel) {
+            const text = document.createElement('span');
+            text.className = 'annotation-label annotation-group-label';
+            text.textContent = `${groupLabel} 等 ${overlap.members.length} 项`;
+            text.style.top = `${radius + 4}px`;
+            text.style.color = feature.style?.color || '#416858';
+            element.append(text);
+          }
         } else if (label) {
           const text = document.createElement('span');
           text.className = 'annotation-label';
@@ -159,6 +188,7 @@ export function createAnnotationRuntime(map: LibreMap, read: () => AnnotationMap
       const points = state.fit.geometry.flatMap(geometry => geometry.type==='Point'?[geometry.coordinates]:geometry.type==='LineString'?geometry.coordinates:geometry.coordinates.flat());
       if (points.length) { const bounds=new LngLatBounds(points[0],points[0]);points.forEach(point=>bounds.extend(point));map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});fitKey=state.fit.key; }
     }
+    syncCenter();
     rotation.update();
     const nextKey = JSON.stringify(state?.edit ? {...state.edit,paused:undefined} : null);
     if (editorKey === nextKey) { adapter?.setPaused(!!state?.edit?.paused); return; }
@@ -166,16 +196,53 @@ export function createAnnotationRuntime(map: LibreMap, read: () => AnnotationMap
     if (!state?.edit) return;
     try {
       adapter=new PausableAnnotationAdapter(map);
-      const draw = new TerraDraw({adapter, modes:[new TerraDrawPointMode(),new TerraDrawLineStringMode(),new TerraDrawPolygonMode(),new TerraDrawSelectMode({keyEvents:{delete:null,deselect:'Escape',rotate:null,scale:null},flags:{point:{feature:{draggable:true}},linestring:{feature:{draggable:true,coordinates:{draggable:true,midpoints:true,deletable:true}}},polygon:{feature:{draggable:true,coordinates:{draggable:true,midpoints:true,deletable:true}}}}})]});
+      const draw = new TerraDraw({
+        adapter,
+        idStrategy: {
+          isValidId: (id): id is string => typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(id),
+          getId: () => randomUUID(),
+        },
+        modes: [
+          new TerraDrawPointMode(),
+          new TerraDrawLineStringMode(),
+          new TerraDrawPolygonMode(),
+          new TerraDrawSelectMode({
+            keyEvents: { delete: null, deselect: 'Escape', rotate: null, scale: null },
+            flags: {
+              point: { feature: { draggable: true } },
+              linestring: { feature: { draggable: true, coordinates: { draggable: true, midpoints: true, deletable: true } } },
+              polygon: { feature: { draggable: true, coordinates: { draggable: true, midpoints: true, deletable: true } } },
+            },
+          }),
+        ],
+      });
       editor=draw;draw.start();
       if (state.edit.feature) { const feature=state.edit.feature; const mode=feature.geometry.type==='Point'?'point':feature.geometry.type==='LineString'?'linestring':'polygon'; const results=draw.addFeatures([{type:'Feature',id:feature.objectId,geometry:feature.geometry,properties:{mode}}]); if (results.some(result=>!result.valid)) throw new Error('绘制器不支持此几何，请通过坐标表单编辑。');draw.setMode('select');draw.selectFeature(feature.objectId); }
       else draw.setMode(state.edit.mode==='text'?'point':state.edit.mode==='line'?'linestring':state.edit.mode);
       adapter.setPaused(!!state.edit.paused);
-      draw.on('finish', id => { const feature=draw.getSnapshotFeature(id); if (feature) read()?.finish(feature.geometry as SituationGeometry, read()?.edit?.feature?.objectId); });
+      draw.on('change', (ids, type) => {
+        if (type === 'styling') return;
+        const activeEdit = read()?.edit;
+        if (activeEdit?.mode !== 'select' || !activeEdit.feature) return;
+        if (activeEdit.feature.kind !== 'line' && activeEdit.feature.kind !== 'polygon') return;
+        if (!ids.includes(activeEdit.feature.objectId)) return;
+        const snapshot = draw.getSnapshotFeature(activeEdit.feature.objectId);
+        if (snapshot) read()?.changeGeometry?.(snapshot.geometry as SituationGeometry, activeEdit.feature.objectId);
+      });
+      draw.on('finish', id => {
+        const activeEdit = read()?.edit;
+        const feature = draw.getSnapshotFeature(id);
+        if (!feature) return;
+        if (activeEdit?.mode === 'select' && activeEdit.feature && (activeEdit.feature.kind === 'line' || activeEdit.feature.kind === 'polygon')) {
+          read()?.changeGeometry?.(feature.geometry as SituationGeometry, activeEdit.feature.objectId);
+          return;
+        }
+        read()?.finish(feature.geometry as SituationGeometry, activeEdit?.feature?.objectId);
+      });
     } catch(error) { clearEditor();read()?.error(error instanceof Error?error.message:'绘制器加载失败，请使用坐标表单。'); }
   }
   return {update,ownsDrawingClick,destroy:()=>{
-    disposed=true;map.off('click',click);
+    disposed=true;map.off('click',click);map.off('moveend',syncCenter);
     canvasContainer.removeEventListener('pointerdown', startGesture, true);
     canvasContainer.removeEventListener('pointercancel', cancelGesture, true);
     canvasContainer.removeEventListener('click', captureClick, true);

@@ -30,6 +30,12 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.annotation-overlap .annotation-overlap-group-title {
+  margin: 8px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
 .annotation-overlap > button.annotation-overlap-row {
   display: flex;
   align-items: center;
