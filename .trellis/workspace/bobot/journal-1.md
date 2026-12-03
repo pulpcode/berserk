@@ -1875,3 +1875,28 @@
 ### Next Steps
 
 - 用户测试首批；B轮后续范围继续开放，不归档整体任务。
+
+
+## Session 64: 多 Agent 并行委派与专家团协同（Phase A~E 全链路交付）
+
+**Date**: 2026-12-03
+**Task**: 多 Agent 并行委派与专家团协同（Phase A~E 全链路交付）
+**Branch**: `feat/multi-agent-parallel-experts`
+
+### Summary
+
+在 feat/multi-agent-parallel-experts 分支按 5 个阶段完成单会话 Multi-Agent 升级：Phase A 收编内置子专家并落地能力中心 delegated 模式与专家团固定修订；Phase B 完成单次取消解耦、SubagentSandboxScope、Landlock ABI 1~6 + seccomp 分级降级隔离（含 Ubuntu 5.15 实机 7/7 冒烟与架构复盘文档）、四档工具策略与候选产物晋升；Phase C 落地 SubagentRuntime 并行调度、Pi 原生 toolExecution parallel、技能包并发锁与 v2/v9 历史审计；Phase D 完成桌面端 @专家名多选补全、并行子任务组卡片、候选产物预览下载与能力中心管理 UI；Phase E 扩展真实模型并行/产物探针（Ubuntu 5.15 + ark/deepseek-v4.1-flash 实机终验通过，执行重叠 3551ms）并回写 5 份 .trellis/spec 契约文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fc39c4b` | (see git log) |
+| `ea1d233` | (see git log) |
+| `f1205ed` | (see git log) |
+| `8b3511f` | (see git log) |
+| `f3477fd` | (see git log) |
+
+### Status
+
+[OK] **Completed**
