@@ -23,6 +23,8 @@ export interface PublicToolDetails { mcp?: McpCallEvidence; authoringReceipt?: A
 export interface PublicMessage {
   /** Stable presentation identity shared by live and persisted assistant blocks. */
   presentationId?: string;
+  /** Delegations issued together in this assistant message, in their native order. */
+  subagentToolCallIds?: string[];
   content?: PublicAssistantContent[];
   toolInput?: PublicToolInput;
   toolDetails?: PublicToolDetails;

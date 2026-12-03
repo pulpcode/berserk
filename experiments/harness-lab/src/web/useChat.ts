@@ -6,7 +6,7 @@ import { randomUUID } from './random-uuid';
 import { sessionAction } from './session-action';
 import { useInputQueue } from './useInputQueue';
 import { useAttachments } from './useAttachments';
-import { useComposerSelections, selectionInput } from './useComposerSelections';
+import { useComposerSelections, selectionInput, hasSelections } from './useComposerSelections';
 import { isUsableModel, resolveBaseDefaultModel, resolveNewSessionModel } from './model-default';
 import { useModelPreference } from './useModelPreference';
 
@@ -595,9 +595,10 @@ export function useChat(enabled = true, authenticated = false) {
         if (child.parentRequestId !== event.requestId) return;
         const previous = subagents?.find(item => item.subagentId === child.subagentId);
         if (previous && (previous.parentRequestId !== child.parentRequestId || previous.toolCallId !== child.toolCallId || !['running', 'stopping'].includes(previous.status))) return;
-        subagents = [...(subagents || []).filter(item => item.subagentId !== child.subagentId), child];
+        subagents = previous ? subagents!.map(item => item.subagentId === child.subagentId ? child : item) : [...(subagents ?? []), child];
       }
-      const phase = event.type === 'subagent.updated' ? ['running', 'stopping'].includes(event.subagent.status) ? 'subagent' : 'preparing' : event.type === 'context.compaction_started'  ? 'compacting' : event.type === 'context.compaction_completed' ? 'generating' : ['response.started', 'resources.loaded', 'tool.completed'].includes(event.type) ? 'preparing' : event.type === 'tool.started' ? 'tool'
+      const hasActiveChild = subagents?.some(child => child.parentRequestId === event.requestId && (child.status === 'running' || child.status === 'stopping'));
+      const phase = hasActiveChild ? 'subagent' : event.type === 'subagent.updated' ? 'preparing' : event.type === 'context.compaction_started'  ? 'compacting' : event.type === 'context.compaction_completed' ? 'generating' : ['response.started', 'resources.loaded', 'tool.completed'].includes(event.type) ? 'preparing' : event.type === 'tool.started' ? 'tool'
         : event.type === 'text.delta' || event.type === 'assistant.updated' ? 'generating' : current.active?.phase;
       put({ ...current, messages, ...(fileOutputs ? { fileOutputs } : {}), ...(subagents ? { subagents } : {}), ...(event.type === 'context.compaction_completed' ? { latestCompaction: event.compaction } : {}), active: { requestId: event.requestId, status: current.active?.status === 'stopping' ? 'stopping' : 'responding', phase,
         ...(phase === 'tool' ? { toolName: event.type === 'tool.started' ? event.toolName : current.active?.toolName } : {}) } });
@@ -639,14 +640,13 @@ export function useChat(enabled = true, authenticated = false) {
 
   function hasDraft(id: string) {
     const selection = composerSelections.current(id);
-    return Object.hasOwn(draftsRef.current, id) || attachments.current(id).length > 0 || Boolean(selection.authoring || selection.skill || selection.agent || selection.contextRefs?.length || selection.annotationRefs?.length || selection.connectorRefs?.length);
+    return Object.hasOwn(draftsRef.current, id) || attachments.current(id).length > 0 || hasSelections(selection);
   }
 
   return { info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
     activities, activityError, activityConnectionError, refreshActivity, markRead, noteNavigation, adopt: put, hasDraft,
     drafts, resolveDraftModel, submitSession, defaultModelResolution, baseDefaultModel, modelPreference, setScopedDraft: draft,
     prepareDraft: (id: string, text: string) => { if (hasDraft(id)) return false; draft(id, text); return true; },
-    prepareSelection: (id: string, kind: 'skill' | 'agent', value: Parameters<typeof composerSelections.set>[2]) => composerSelections.set(id, kind, value),
     unread: Object.fromEntries(activities.map(item => [item.id, Boolean(!item.active && !item.backgroundJob && item.lastResult?.status === 'succeeded' && readResults[item.id] !== item.lastResult.requestId)])),
     select: (id: string) => {
       const owner = activitiesRef.current.find(item => item.id === id)?.workspaceId;
@@ -656,7 +656,6 @@ export function useChat(enabled = true, authenticated = false) {
     beginNew, selectedForWorkspace: (id: string) => selectionsRef.current[id] || '', createWorkspace,
     loading, creating, create, send, cancel, draftKey, attachments, composerSelections, inputQueue, completedForeground,
     resolveDraftOwner: () => movedDrafts.current.get(draftKey) || draftKey,
-    setComposerSelection: (kind: 'skill' | 'agent', value?: Parameters<typeof composerSelections.set>[2]) => composerSelections.set(movedDrafts.current.get(draftKey) || draftKey, kind, value),
     interactionSubmissions, respondInteraction, queryInteraction,
     draft: drafts[draftKey] || '',
     // An input event from the previous render can arrive after first-session creation moved its draft.

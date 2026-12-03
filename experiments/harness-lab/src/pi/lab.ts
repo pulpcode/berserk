@@ -1259,7 +1259,7 @@ export class PiLab {
         const pendingIndex = messages.findIndex(item => item.role === 'tool' && item.toolStatus === 'running' && item.requestId === requestId && item.toolCallId === message.toolCallId);
         if (pendingIndex >= 0) messages.splice(pendingIndex, 1);
       }
-      if (text || projected?.content?.length || message.role === 'toolResult') messages.push({
+      if (text || projected?.content?.length || projected?.subagentToolCallIds || message.role === 'toolResult') messages.push({
         id: entry.id, ...(requestId ? { requestId } : {}), role: message.role === 'toolResult' ? 'tool' : message.role, text, ...(projected ?? {}),
         ...(message.role === 'toolResult' ? { toolName: publicToolName(message.toolName), toolCallId: message.toolCallId, toolStatus: 'completed', toolInput: toolInputs.get(message.toolCallId)?.input, toolDetails: publicToolDetails(message.toolName, message.details, message.isError), isError: message.isError, annotationResult: extractAnnotationResult(message.details, message.toolName, message.isError, text), spatialResult, resourceResult, taskDiscovery, resultDataset } : {}),
         ...(message.role === 'user' && requestId && !inputRequests.has(requestId) && selections.has(requestId) ? { selections: selections.get(requestId) } : {}),
@@ -1284,7 +1284,7 @@ export class PiLab {
     const partial = record.session?.agent.state.streamingMessage;
     if (partial?.role === 'assistant' && record.active) {
       const projected = assistantProjection(partial.content, `${record.active.id}:assistant:${assistantOrdinal}`);
-      if (projected.content?.length) messages.push({ id: projected.presentationId!, requestId: record.active.id, role: 'assistant', ...projected });
+      if (projected.content?.length || projected.subagentToolCallIds) messages.push({ id: projected.presentationId!, requestId: record.active.id, role: 'assistant', ...projected });
     }
     const subagents = new Map(subagentHistory(entries, record.workspaceId, id).summaries.map(child => [child.subagentId, child]));
     for (const childId of record.invalidChildren ?? []) {

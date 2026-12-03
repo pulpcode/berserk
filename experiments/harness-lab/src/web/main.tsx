@@ -14,7 +14,7 @@ import type { ConnectorSummary } from '../contracts/connectors';
 import type { SkillInfo, WorkspaceResources } from '../contracts/index';
 import { InputQueue } from './InputQueue';
 import { useChat } from './useChat';
-import { useApi } from './api';
+import { delegatableAgentsPath, useApi } from './api';
 import { InformationCenter } from './InformationCenter';
 import { Workbench } from './Workbench';
 import { TaskInformation } from './TaskInformation';
@@ -24,7 +24,7 @@ import { TaskHome } from './TaskHome';
 import { TaskRecentAnalysis } from './TaskProgress';
 import { useInformationQuery } from './information-ui';
 import type { BackgroundAction, InformationCapabilities } from '../contracts/background';
-import type { AgentInfo, SessionSnapshot } from '../contracts/index';
+import type { DelegatableAgent, SessionSnapshot } from '../contracts/index';
 import { useInstructions } from './useInstructions';
 import { Panel, Resources, CompactionPanel } from './Resources';
 import { WorkspaceNavigation } from './WorkspaceNavigation';
@@ -44,6 +44,7 @@ import { isBusinessIdentity, type AdministratorIdentity, type Identity, type Tas
 import type { Workspace } from '../contracts/index';
 import { Seats, type SeatView } from './Seats';
 import { ApplicationSidebar, BrandMark } from './ApplicationSidebar';
+import { useDelegatableAgents } from './useDelegatableAgents';
 import { ComposerReferences, type ComposerReferenceHandle } from './ComposerReferences';
 import { ChatPresentation, type ProcessChoices } from './ChatPresentation';
 import { ComposerInteractionCard, currentInteraction } from './InteractionCard';
@@ -226,6 +227,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const referenceControl = useRef<ComposerReferenceHandle>(null);
   const [referenceOpen, setReferenceOpen] = useState(false);
   const snapshot = chat.snapshots[chat.selected];
+  const delegatable = useDelegatableAgents(seatActive && view === 'chat' ? chat.selected : undefined);
   const selectedActivity = chat.activities.find(session => session.id === chat.selected);
   const active = selectedActivity?.active || snapshot?.active;
   const backgroundJob = selectedActivity?.backgroundJob || snapshot?.backgroundJob;
@@ -242,10 +244,10 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     if (!administratorAccount || !picks?.authoring || picks.skill || !managementSkills.length) return;
     const intent = picks.authoring, method = managementSkills.find(item => item.id === (intent.kind === 'expert' ? 'expert-manager' : 'skill-creator'));
     if (!method) return;
-    chat.composerSelections.set(chat.draftKey, 'skill', method);
+    chat.composerSelections.setSkill(chat.draftKey, method);
     if (intent.targetId) chat.composerSelections.setAuthoring(chat.draftKey, intent);
   }, [administratorAccount, picks, managementSkills, chat.composerSelections, chat.draftKey]);
-  const richDraft = Boolean(attachmentItems.length || picks?.authoring || picks?.skill || picks?.agent || picks?.contextRefs?.length || picks?.annotationRefs?.length || picks?.connectorRefs?.length);
+  const richDraft = Boolean(attachmentItems.length || picks?.authoring || picks?.skill || picks?.agents?.length || picks?.contextRefs?.length || picks?.annotationRefs?.length || picks?.connectorRefs?.length);
   const queue = snapshot?.inputQueue;
   const intakeWorking = chat.inputQueue.working[chat.selected];
   const intakeUncertain = chat.inputQueue.operations[chat.selected];
@@ -475,17 +477,17 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     let freshDraft = false;
     if (!action.jobId && !session.messages.length && !session.active && !session.lastResult && !chat.hasDraft(session.id)) {
       const resources = action.selection?.skill ? await api<WorkspaceResources>(`/api/workspaces/${encodeURIComponent(action.workspaceId)}/resources`) : undefined;
-      const roles = action.selection?.agent ? await api<AgentInfo[]>(`/api/workspaces/${encodeURIComponent(action.workspaceId)}/agents`) : undefined;
+      const roles = action.selection?.agent ? await api<DelegatableAgent[]>(delegatableAgentsPath(session.id)) : undefined;
       if (!current()) return false;
       const skill = resources?.skills.find(item => item.id === action.selection?.skill?.id);
-      const role = roles?.find(item => item.name === action.selection?.agent?.name);
+      const role = roles?.find(item => item.agent.name === action.selection?.agent?.name && item.agent.hash === action.selection.agent.hash);
       if (!chat.hasDraft(session.id)) {
         if (action.selection?.skill && !skill) throw new Error('所选 Skill 已不可用，未发送消息。请核对后重新选择。');
         if (action.selection?.agent && !role) throw new Error('所选 Agent 已不可用，未发送消息。请核对后重新选择。');
         freshDraft = chat.prepareDraft(session.id, action.draft || '');
         if (freshDraft) {
-          if (skill && action.selection?.skill) chat.prepareSelection(session.id, 'skill', { ...skill, hash: action.selection.skill.hash });
-          if (role && action.selection?.agent) chat.prepareSelection(session.id, 'agent', { ...role, hash: action.selection.agent.hash });
+          if (skill && action.selection?.skill) chat.composerSelections.setSkill(session.id, { ...skill, hash: action.selection.skill.hash });
+          if (role) chat.composerSelections.setAgents(session.id, [{ ...role.agent, displayName: role.name }]);
           for (const file of action.fileRefs || []) chat.attachments.reference(session.id, action.workspaceId, { ...file, name: file.name || file.path.split('/').at(-1) || file.path }, fileLimits?.maxAttachments || 20);
         }
       }
@@ -502,7 +504,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     const target = preferredWorkspaceId || (eligible.some(item => item.id === chat.workspaceId) ? chat.workspaceId : eligible[0]?.id || '');
     const owner = `workspace:${target.startsWith('task:') ? '' : target}`;
     const existing = chat.composerSelections.current(owner);
-    if (intent && (chat.drafts[owner]?.trim() || chat.attachments.current(owner).length || existing.skill || existing.agent || existing.authoring || existing.connectorRefs?.length)
+    if (intent && (chat.drafts[owner]?.trim() || chat.attachments.current(owner).length || existing.skill || existing.agents?.length || existing.authoring || existing.connectorRefs?.length)
       && !confirm('这个空间有未发送的草稿。保留正文和附件，并将本条消息改用创建 Skill？')) return;
     rememberPosition(); let navigation = ++navigationRequest.current;
     chat.beginNew(target.startsWith('task:') ? '' : target); setView('chat'); setSidebarOpen(false); setCreationError('');
@@ -519,7 +521,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
         const method = available.find(item => item.id === (intent.kind === 'expert' ? 'expert-manager' : 'skill-creator'));
         if (!method) throw new Error('创建 Skill 暂不可用，请重新读取能力中心后重试。');
         setManagementSkills(available); const destination = `workspace:${selectedWorkspace}`;
-        chat.composerSelections.set(destination, 'skill', method);
+        chat.composerSelections.setSkill(destination, method);
         if (intent.targetId) chat.composerSelections.setAuthoring(destination, intent);
       } catch (error) { setCreationError(error instanceof Error ? error.message : '创建 Skill 读取失败，请重试。'); }
       finally { setChoosingNewSpace(false); }
@@ -530,7 +532,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     if (choosingNewSpace) return;
     if (target === chat.workspaceId) return target;
     const source = chat.composerSelections.current(chat.draftKey);
-    if (protect && (chat.draft.trim() || attachmentItems.length || source.skill || source.agent || source.connectorRefs?.length) && !confirm('当前草稿和附件会保留在原空间。切换到另一个空间？')) return;
+    if (protect && (chat.draft.trim() || attachmentItems.length || source.skill || source.agents?.length || source.connectorRefs?.length) && !confirm('当前草稿和附件会保留在原空间。切换到另一个空间？')) return;
     const navigation = ++navigationRequest.current; setChoosingNewSpace(true); setCreationError('');
     try {
       let id = target;
@@ -538,9 +540,9 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
       if (navigation !== navigationRequest.current) return;
       const destination = `workspace:${id}`;
       const current = chat.composerSelections.current(destination);
-      const emptyDestination = !chat.drafts[destination]?.trim() && !chat.attachments.current(destination).length && !current.skill && !current.agent && !current.authoring && !current.contextRefs?.length && !current.annotationRefs?.length && !current.connectorRefs?.length;
+      const emptyDestination = !chat.drafts[destination]?.trim() && !chat.attachments.current(destination).length && !current.skill && !current.agents?.length && !current.authoring && !current.contextRefs?.length && !current.annotationRefs?.length && !current.connectorRefs?.length;
       if (emptyDestination && source.skill && managementSkills.some(item => item.id === source.skill!.id)) {
-        chat.composerSelections.set(destination, 'skill', source.skill);
+        chat.composerSelections.setSkill(destination, source.skill);
         if (source.authoring?.targetId) chat.composerSelections.setAuthoring(destination, source.authoring);
       }
       chat.beginNew(id); const url = `/?new&workspace=${encodeURIComponent(id)}`; consumedNewRoute.current = `${routeRevisionRef.current}:${url}`; history.replaceState(null, '', url); requestAnimationFrame(() => textarea.current?.focus()); return id;
@@ -617,7 +619,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     if (selected) { const value = await api<SessionSnapshot>(`/api/sessions/${encodeURIComponent(selected)}`); if (value.active) throw new Error('该对话正在执行，请等待完成后选择技能。'); }
     if (navigation !== navigationRequest.current) throw new Error('页面位置已变化，请在当前空间重新选择技能。');
     navigationRequest.current++; rememberPosition(); chat.selectWorkspace(workspaceId);
-    chat.composerSelections.set(selected || `workspace:${workspaceId}`, 'skill', skill);
+    chat.composerSelections.setSkill(selected || `workspace:${workspaceId}`, skill);
     setView('chat'); setSidebarOpen(false);
     history.pushState(null, '', selected ? `/?session=${encodeURIComponent(selected)}` : '/');
   }
@@ -740,7 +742,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
             <button disabled={choosingNewSpace} onClick={() => suggest('我想梳理一个问题，请先帮我明确目标和需要补充的信息。')}><MessageSquare size={19} aria-hidden="true" /><strong>一起梳理思路</strong><span>从一个问题开始讨论</span><ArrowUpRight size={15} aria-hidden="true" /></button>
             {currentResources?.sources[0] && <button disabled={choosingNewSpace} onClick={() => suggest(`请读取《${currentResources?.sources[0]?.title}》，提炼要点，并说明信息依据。`)}><BookOpen size={19} aria-hidden="true" /><strong>从资料中找线索</strong><span>读取资料，提炼关键信息</span><ArrowUpRight size={15} aria-hidden="true" /></button>}
           </div>
-        </div> : <div className="message-list">{snapshot && <ChatPresentation snapshot={snapshot} active={active} busy={busy} choices={processChoices} canAutoCollapse={() => seatActive && view === 'chat' && Boolean(scroll.current?.getClientRects().length) && (renderedScrollKey.current === scrollKey ? follow.current : (positions.current[scrollKey]?.follow ?? true)) && !document.querySelector('dialog[open]')} submissions={chat.interactionSubmissions} respond={chat.respondInteraction} query={chat.queryInteraction} openAuthoring={administratorAccount ? receipt => { if (receipt.sessionId === chat.selected) setAuthoringManagement(receipt); } : undefined} />}{busy && !waiting && backgroundJob?.status !== 'queued' && (lastMessage?.role !== 'assistant' || (!lastMessage.text.trim() && !lastMessage.content?.some(block => block.text.trim())) || active?.phase === 'compacting') && <div className="thinking"><span>{active?.status === 'stopping' ? '正在停止本次回复…' : active?.phase === 'compacting' ? '正在压缩上下文…' : '正在思考…'}</span><span className="loading-dot" /></div>}</div>}
+        </div> : <div className="message-list">{snapshot && <ChatPresentation snapshot={snapshot} artifactSessionId={snapshot.id} experts={delegatable.agents} onReadSubagent={() => { follow.current = false; rememberPosition(); }} active={active} busy={busy} choices={processChoices} canAutoCollapse={() => seatActive && view === 'chat' && Boolean(scroll.current?.getClientRects().length) && (renderedScrollKey.current === scrollKey ? follow.current : (positions.current[scrollKey]?.follow ?? true)) && !document.querySelector('dialog[open]')} submissions={chat.interactionSubmissions} respond={chat.respondInteraction} query={chat.queryInteraction} openAuthoring={administratorAccount ? receipt => { if (receipt.sessionId === chat.selected) setAuthoringManagement(receipt); } : undefined} />}{busy && !waiting && backgroundJob?.status !== 'queued' && (lastMessage?.role !== 'assistant' || (!lastMessage.text.trim() && !lastMessage.content?.some(block => block.text.trim())) || active?.phase === 'compacting') && <div className="thinking"><span>{active?.status === 'stopping' ? '正在停止本次回复…' : active?.phase === 'compacting' ? '正在压缩上下文…' : '正在思考…'}</span><span className="loading-dot" /></div>}</div>}
       </div>
 
       <div className="composer-dock" onFocusCapture={() => { dockFocus.current = true; }} onBlurCapture={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) dockFocus.current = false; }}>
@@ -768,7 +770,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
             <ComposerInteractionCard key={currentCard.interactionId} interaction={currentCard} submission={chat.interactionSubmissions[currentCard.interactionId]} respond={chat.respondInteraction} query={chat.queryInteraction} composerInput={textarea} dockFocus={dockFocus} focusScope={interactionFocusScope} />
           </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); if (canQueue) void chat.inputQueue.submit(chat.selected, 'followUp'); else if (canSend) void chat.send(); }}>
             {!personalOnly && <MapReferenceChips key={chat.draftKey} sources={picks?.contextRefs || []} annotations={picks?.annotationRefs || []} removeSource={ref=>{if(!choosingNewSpace)chat.composerSelections.setContextRefs(chat.resolveDraftOwner(),(chat.composerSelections.current(chat.resolveDraftOwner()).contextRefs || []).filter(item=>refKey(item)!==refKey(ref)));}} removeAnnotation={index=>{if(!choosingNewSpace)chat.composerSelections.setAnnotationRefs(chat.resolveDraftOwner(),(chat.composerSelections.current(chat.resolveDraftOwner()).annotationRefs || []).filter((_,i)=>i!==index));}}/>}
-            <ComposerReferences key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} select={chat.setComposerSelection} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
+            <ComposerReferences key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
             {attachmentList}
             {draggingFiles && <p className="attachment-notice">松开文件，上传到当前项目</p>}
             <textarea id={domId('message-input')} aria-label="发送消息" ref={textarea} disabled={!composerReady} rows={1} value={chat.draft} placeholder={prediction.text || "描述你的问题，或继续补充想法…"} title={prediction.text} className={prediction.text ? "has-prompt-suggestion" : undefined} onChange={event => { prediction.edit(); chat.setDraft(event.target.value); const input = event.nativeEvent as InputEvent; if (composing.current || input.isComposing) return; referenceControl.current?.input(event.target.value, event.target.selectionStart, !composing.current && !input.isComposing && input.inputType !== 'insertFromPaste'); }} onPaste={() => referenceControl.current?.close()} onCompositionStart={() => { composing.current = true; prediction.startComposition(); }} onCompositionEnd={event => { composing.current = false; prediction.endComposition(); referenceControl.current?.input(event.currentTarget.value, event.currentTarget.selectionStart, true); }} onClick={event => referenceControl.current?.caret(event.currentTarget.selectionStart, event.currentTarget.selectionEnd)} onKeyDown={event => {

@@ -289,6 +289,13 @@ test('an administrator card opens the selected expert configuration without crea
       } });
     }
     await login(page);
+    const directory = page.getByRole('navigation', { name: '专业专家列表' });
+    for (const name of ['analyst', 'reviewer']) {
+      const card = directory.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+      await expect(card).toContainText('子专家');
+      await expect(card).toContainText('系统内置');
+      await expect(card.getByRole('button', { name: `配置${name}`, exact: true })).toBeVisible();
+    }
     await page.getByRole('button', { name: '配置ZZZ 配置专家', exact: true }).click();
     const management = page.getByRole('dialog', { name: '专家管理', exact: true });
     await expect(management.getByLabel('专家名称', { exact: true })).toHaveValue('ZZZ 配置专家');

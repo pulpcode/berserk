@@ -12,6 +12,7 @@ import { Panel } from './Resources';
 import './capabilities.css';
 import { SkillLibrary } from './SkillLibrary';
 import type { SkillInfo } from '../contracts/index';
+import { ExpertModeBadge } from './ExpertDelegation';
 import { CapabilityManagement } from './CapabilityManagement';
 import type { ManagedExpertDetail, ManagedExpertSummary } from '../contracts/capability-management';
 import { sessionAction } from './session-action';
@@ -61,7 +62,7 @@ export function CapabilityCenter({ workspaces, fixedWorkspaceId, initialExpertId
   const detailError = loadedDetail?.id === selected && loadedDetail.reload === reload ? loadedDetail.error : undefined;
   useEffect(() => {
     let current = true;
-    const request = administration ? api<ManagedExpertSummary[]>('/api/admin/capabilities/experts').then(value => { if (current) setManaged(value.filter(expert => expert.expertId !== 'axon-general' && !expert.expertId.startsWith('role-'))); })
+    const request = administration ? api<ManagedExpertSummary[]>('/api/admin/capabilities/experts').then(value => { if (current) setManaged(value.filter(expert => expert.expertId !== 'axon-general')); })
       : api<ExpertSummary[]>('/api/capabilities/experts').then(value => { if (current) setExperts(value); });
     request.then(() => { if (current) setError(''); }).catch(error => { if (current) setError(errorMessage(error)); });
     return () => { current = false; };
@@ -112,8 +113,8 @@ export function CapabilityCenter({ workspaces, fixedWorkspaceId, initialExpertId
         {!(administration ? managed : experts) && !error && <LoadingIndicator label="正在读取专家目录…" />}
         {count === 0 && <LibraryEmpty icon={Layers} title={search ? '没有找到相关专家' : '暂无可选的专业专家'} text={search ? '试试其他关键词。' : undefined} />}
         <nav className="capability-grid expert-list" aria-label="专业专家列表">
-          {administration ? visibleManaged?.map(expert => <article className="expert-card" key={expert.expertId}><div className="expert-card-heading"><span className="expert-card-icon"><BookOpen size={23} aria-hidden="true" /></span><h3>{expert.name || '未命名专家'}</h3><span className="expert-card-status">{managedState(expert)}</span></div>{expert.description && <p>{expert.description}</p>}<div className="expert-card-footer"><span>{expert.source === 'builtin' ? '系统内置' : '组织专家'}</span><button type="button" aria-label={`配置${expert.name || '未命名专家'}`} onClick={() => setAdminOpen({ id: expert.expertId })}>配置专家<ArrowRight size={15} aria-hidden="true" /></button></div></article>)
-            : visibleExperts?.map(expert => <article className="expert-card" key={expert.expertId}><button type="button" className="expert-card-open" aria-label={`查看${expert.name}`} onClick={() => setSelected(expert.expertId)}><span className="expert-card-heading"><span className="expert-card-icon"><BookOpen size={23} aria-hidden="true" /></span><h3>{expert.name}</h3></span><span className="expert-card-description">{expert.description}</span></button><div className="expert-card-footer"><span>{expert.availability.available ? '可协作' : '暂不可用'}</span><button type="button" onClick={() => setSelected(expert.expertId)}>查看详情<ArrowRight size={15} aria-hidden="true" /></button></div></article>)}
+          {administration ? visibleManaged?.map(expert => <article className="expert-card" key={expert.expertId}><div className="expert-card-heading"><span className="expert-card-icon"><BookOpen size={23} aria-hidden="true" /></span><h3>{expert.name || '未命名专家'}</h3><span className="expert-card-status">{managedState(expert)}</span></div>{expert.description && <p>{expert.description}</p>}<div className="expert-card-footer"><span className="expert-card-meta"><ExpertModeBadge modes={expert.modes} />{expert.source === 'builtin' ? '系统内置' : '组织专家'}</span><button type="button" aria-label={`配置${expert.name || '未命名专家'}`} onClick={() => setAdminOpen({ id: expert.expertId })}>配置专家<ArrowRight size={15} aria-hidden="true" /></button></div></article>)
+            : visibleExperts?.map(expert => <article className="expert-card" key={expert.expertId}><button type="button" className="expert-card-open" aria-label={`查看${expert.name}`} onClick={() => setSelected(expert.expertId)}><span className="expert-card-heading"><span className="expert-card-icon"><BookOpen size={23} aria-hidden="true" /></span><h3>{expert.name}</h3></span><span className="expert-card-description">{expert.description}</span></button><div className="expert-card-footer"><span className="expert-card-meta"><ExpertModeBadge modes={expert.modes} />{expert.availability.available ? '可协作' : '暂不可用'}</span><button type="button" onClick={() => setSelected(expert.expertId)}>查看详情<ArrowRight size={15} aria-hidden="true" /></button></div></article>)}
         </nav>
       </>}
       {tab === 'skills' && <SkillLibrary authoring={authoring} administrator={administrator} query={query} refresh={reload} workspaces={workspaces.filter(workspace => !workspace.id.startsWith('task:'))} applySkill={applySkill} />}

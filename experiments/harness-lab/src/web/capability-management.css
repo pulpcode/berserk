@@ -70,3 +70,15 @@
 .capability-management-panel > .panel-header { flex-shrink: 0; }
 .capability-management-panel > .panel-body { overflow: auto; min-height: 0; }
 .management-sidebar { position: sticky; top: 0; align-self: start; max-height: calc(88vh - 180px); overflow: auto; }
+
+.expert-mode-options, .expert-team-member { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.expert-mode-options .management-check { margin: 4px 0; }
+.management-detail .expert-turn-limit { max-width: 20em; }
+.expert-turn-limit small { color: var(--muted); }
+.expert-team-member { border-top: 1px solid var(--line); }
+.expert-team-member .management-check { min-width: 0; overflow-wrap: anywhere; }
+.expert-team-member button { font-size: 12px; }
+.management-check .expert-tool-restricted { color: var(--danger); }
+.expert-delegation-summary { margin-top: 8px; overflow-wrap: anywhere; }
+.expert-delegation-summary p { margin: 4px 0; }
+.expert-delegation-summary ul { margin: 4px 0; padding-inline-start: 1.4em; }

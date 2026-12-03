@@ -1,13 +1,13 @@
 import type { AuthoringReceipt } from '../contracts/authoring';
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Brain, ChevronDown, ListChecks } from 'lucide-react';
-import type { RequestState, SessionSnapshot } from '../contracts/index';
+import type { DelegatableAgent, RequestState, SessionSnapshot, SubagentSummary } from '../contracts/index';
 import type { ChatFocusTransfer } from './useChatItemFocus';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useChatItemFocus } from './useChatItemFocus';
 import { Message } from './ChatMessage';
-import { SubagentCard, subagentStatus } from './SubagentCard';
+import { SubagentCard, SubagentProgress, subagentStatus } from './SubagentCard';
 import { FileOutputCard, FileOutputGroup } from './Files';
 import { InteractionCard } from './InteractionCard';
 import { chatBlocks, processLabel, toolActionLabel, turnFoldable, turnDuration, type DisplayItem, type ProcessGroup } from './processGroups';
@@ -59,11 +59,13 @@ function Thinking({ text, running, focusKey, focusTransfers }: { text: string; r
   return <details ref={ref} className="tool-result thinking-result"><summary><Brain size={15} aria-hidden="true" /><span>思考</span><span className="thinking-preview">{preview}</span><ChevronDown size={14} aria-hidden="true" /></summary><div className="message-content thinking-body"><Markdown remarkPlugins={[remarkGfm]} skipHtml>{text}</Markdown></div></details>;
 }
 type InteractionProps = ComponentProps<typeof InteractionCard>;
-export function ChatPresentation({ snapshot, active, busy, choices, canAutoCollapse, submissions, respond, query, openAuthoring }: {
+export function ChatPresentation({ snapshot, active, busy, choices, canAutoCollapse, submissions, respond, query, openAuthoring, experts, artifactSessionId, onReadSubagent }: {
+  experts?: DelegatableAgent[]; artifactSessionId?: string; onReadSubagent?: () => void;
   openAuthoring?: (receipt: AuthoringReceipt) => void; snapshot: SessionSnapshot; active?: RequestState | null; busy: boolean; choices: ProcessChoices; canAutoCollapse: () => boolean;
   submissions: Record<string, InteractionProps['submission']>; respond: InteractionProps['respond']; query: InteractionProps['query'];
 }) {
   const [focusTransfers] = useState<ChatFocusTransfer>(() => new Map());
+  const [expandedChildren] = useState(() => new Set<string>());
   const blocks = useMemo(() => chatBlocks(snapshot), [snapshot]);
   const root = useRef<HTMLDivElement>(null);
   const [, redraw] = useState(0);
@@ -89,17 +91,26 @@ export function ChatPresentation({ snapshot, active, busy, choices, canAutoColla
       }
     }
   }, [snapshot, blocks, choices, canAutoCollapse]);
+  const renderChild = (child: SubagentSummary) => {
+    const known = experts?.find(expert => expert.expertId === child.expertId && expert.revisionId === child.revisionId);
+    return <SubagentCard key={child.subagentId} focusKey={`${snapshot.id}:child:${child.subagentId}`} focusTransfers={focusTransfers}
+      child={child} displayName={known?.name ?? child.role} expanded={expandedChildren} onRead={onReadSubagent}
+      duration={turnDuration(child.startedAt, child.completedAt)} artifactSessionId={artifactSessionId}
+      parentStopping={active?.requestId === child.parentRequestId && active.status === 'stopping'} />;
+  };
   const render = (item: DisplayItem) => {
     if (item.kind === 'thinking') return <Thinking key={item.key} text={item.text} running={item.running} focusKey={`${snapshot.id}:${item.key}`} focusTransfers={focusTransfers} />;
     if (item.kind === 'file') return <FileOutputCard key={item.key} file={item.file} />;
     if (item.kind === 'interaction') return <div key={item.key} data-work-message-id={item.result?.id}><InteractionCard openAuthoring={openAuthoring} key={item.key} interaction={item.interaction} result={item.result} canRespond={item.interaction.status === 'pending' && active?.requestId === item.interaction.requestId && active.status !== 'stopping'} executing={snapshot.interactions?.filter(entry => entry.kind === 'confirmation' && entry.status === 'approved' && entry.execution === undefined && entry.requestId === item.interaction.requestId && entry.toolName === item.interaction.toolName).length === 1 && item.interaction.kind === 'confirmation' && active?.requestId === item.interaction.requestId && active.status !== 'stopping' && active.phase === 'tool' && active.toolName === item.interaction.toolName} submission={submissions[item.interaction.interactionId]} respond={respond} query={query} /></div>;
-    if (item.kind === 'subagent') return <SubagentCard key={item.key} focusKey={`${snapshot.id}:${item.key}`} focusTransfers={focusTransfers} child={item.child} parentStopping={active?.requestId === item.child.parentRequestId && active.status === 'stopping'} />;
+    if (item.kind === 'subagent') return renderChild(item.child);
+    if (item.kind === 'subagent-group') return <section key={item.key} className={item.children.length > 1 ? 'subagent-group' : undefined} aria-label={item.children.length > 1 ? '并行子任务组' : undefined}>
+      {item.children.length > 1 && <SubagentProgress>{item.children}</SubagentProgress>}{item.children.map(renderChild)}</section>;
     const messageIndex = snapshot.messages.findIndex(message => message.id === item.message.id);
-    return <Message openAuthoring={openAuthoring} key={item.key} focusKey={`${snapshot.id}:${item.key}`} focusTransfers={focusTransfers} message={item.message} finalAnswer={snapshot.turns?.some(turn=>turn.requestId===item.message.requestId && turn.finalMessageId===item.message.id) && (!item.message.content || item.key === `text:${item.message.content.filter(block => block.type === 'text' && block.text.trim()).at(-1)?.id}`)} evidence={snapshot.messages.slice(0, Math.max(0, messageIndex))} sessionId={snapshot.id} workspaceId={snapshot.workspaceId} active={busy && item.message.requestId === active?.requestId} />;
+    return <Message experts={experts} openAuthoring={openAuthoring} key={item.key} focusKey={`${snapshot.id}:${item.key}`} focusTransfers={focusTransfers} message={item.message} finalAnswer={snapshot.turns?.some(turn=>turn.requestId===item.message.requestId && turn.finalMessageId===item.message.id) && (!item.message.content || item.key === `text:${item.message.content.filter(block => block.type === 'text' && block.text.trim()).at(-1)?.id}`)} evidence={snapshot.messages.slice(0, Math.max(0, messageIndex))} sessionId={snapshot.id} workspaceId={snapshot.workspaceId} active={busy && item.message.requestId === active?.requestId} />;
   };
   const seen = new Set<string>();
   return <div className="chat-presentation" ref={root}>{blocks.map(block => {
-    const requestId = block.kind === 'process' || block.kind === 'files' || block.kind === 'thinking' ? block.requestId : block.kind === 'message' ? block.message.requestId : block.kind === 'interaction' ? block.interaction.requestId : block.kind === 'subagent' ? block.child.parentRequestId : block.file.requestId;
+    const requestId = block.kind === 'process' || block.kind === 'files' || block.kind === 'thinking' || block.kind === 'subagent-group' ? block.requestId : block.kind === 'message' ? block.message.requestId : block.kind === 'interaction' ? block.interaction.requestId : block.kind === 'subagent' ? block.child.parentRequestId : block.file.requestId;
     const turn = snapshot.turns?.find(entry => entry.requestId === requestId);
     const groups = blocks.filter((entry): entry is ProcessGroup => entry.kind === 'process' && entry.requestId === requestId);
     const foldable = requestId ? turnFoldable(snapshot, requestId, groups) : false;

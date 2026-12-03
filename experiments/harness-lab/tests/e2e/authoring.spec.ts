@@ -18,7 +18,11 @@ async function setup(page: Page, reply: Parameters<typeof fakeRuntime>[1] = () =
   await access.saveAccount({ username: 'business', displayName: '业务', seatId: 'business', seatName: '业务席', password: 'test-password-123', createPublicTask: false, manageModelSettings: false });
   migrateAdministratorAccounts(db); const adminId = await access.saveAdministratorAccount({ username: 'admin', displayName: '系统管理员', password: 'test-password-123' }); db.close();
   const config = testConfig(dir, { publicOrigin: `http://127.0.0.1:${process.env.AXON_E2E_PORT || 5187}`, auth: { secret: 'test-only-signing-key-at-least-32-characters', sessionMs: 28800000 } });
-  const fake = await fakeRuntime(config, reply), lab = await PiLab.create(config, fake.runtime), app = await createApp(lab, false, undefined, undefined, { runtimeFactory: async () => fake.runtime });
+  // Input suggestions use the same provider without authoring tools.
+  let authoringCall = 0;
+  const fake = await fakeRuntime(config, context => context.tools?.length ? reply(context, authoringCall++) : { text: '' });
+  const lab = await PiLab.create(config, fake.runtime);
+  const app = await createApp(lab, false, undefined, undefined, { runtimeFactory: async () => fake.runtime });
   await app.listen({ host: '127.0.0.1', port: 4310 });
   const writes: Array<{ path: string; payload?: Record<string, unknown> }> = [];
   await page.route('**/api/**', async route => {
@@ -89,9 +93,9 @@ test('one create action chooses a method, opens the shared draft page and preser
     await spaceTrigger.click(); const currentSpaceItem = spaceMenu.getByRole('menuitemradio', { name: '创作个人空间', exact: true }); await expect(currentSpaceItem).toBeFocused();
     await page.keyboard.press('ArrowDown'); await expect(spaceMenu.getByRole('menuitem', { name: '新建个人空间', exact: true })).toBeFocused(); await page.keyboard.press('ArrowUp'); await expect(currentSpaceItem).toBeFocused();
     await page.keyboard.press('End'); await expect(spaceMenu.getByRole('menuitem', { name: '新建个人空间', exact: true })).toBeFocused(); await page.keyboard.press('Home'); await expect(currentSpaceItem).toBeFocused(); await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: '添加文件或能力', exact: true }).click(); await page.getByRole('button', { name: 'Agents', exact: true }).click();
-    await expect(page.getByRole('listbox', { name: '可选引用', exact: true })).toBeVisible();
-    await expect(page.getByRole('option').filter({ hasText: /skill-creator|expert-manager/ })).toHaveCount(0); await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: '添加文件或能力', exact: true }).click();
+    await expect(page.getByRole('button', { name: '选择子专家', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     expect(env.writes.filter(w => w.path === '/api/sessions')).toHaveLength(0); expect(env.fake.calls).toHaveLength(0);
     const url = page.url(); await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('保留尚未发送的创作需求');
     await page.getByRole('button', { name: '能力中心', exact: true }).click(); await page.getByRole('button', { name: '创建专家', exact: true }).click();

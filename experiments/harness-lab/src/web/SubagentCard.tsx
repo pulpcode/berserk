@@ -1,4 +1,7 @@
-import { ChevronDown, Bot } from 'lucide-react';
+import { useLayoutEffect } from 'react';
+import { ChevronDown, Bot, Users } from 'lucide-react';
+import { useApi } from './api';
+import { fileSize } from './Files';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useChatItemFocus, type ChatFocusTransfer } from './useChatItemFocus';
@@ -14,11 +17,13 @@ export function subagentStatus(child: SubagentSummary, parentStopping = false): 
   if (child.status === 'cancelled') return '已取消';
   if (child.status === 'interrupted') return '执行中断';
   if (parentStopping || child.status === 'stopping') return '正在停止';
+  if (child.phase === 'queued') return '排队中';
   if (child.phase === 'compacting') return '正在压缩上下文';
   if (child.phase === 'retrying') return '正在重试';
   if (child.phase === 'preparing') return '正在准备';
   if (child.phase === 'tool') {
     const tool = child.toolName?.replaceAll('_', '.');
+    if (tool === 'bash') return '正在执行脚本';
     if (tool === 'source.list' || tool === 'source.read') return '正在读取资料';
     if (tool === 'instructions.read') return '正在读取指令';
     if (tool === 'skill.read') return '正在读取 Skill';
@@ -27,19 +32,57 @@ export function subagentStatus(child: SubagentSummary, parentStopping = false): 
   return '正在处理';
 }
 
-export function SubagentCard({ child, parentStopping, focusKey, focusTransfers }: { child: SubagentSummary; parentStopping: boolean; focusKey: string; focusTransfers: ChatFocusTransfer }) {
+export function SubagentProgress({ children }: { children: SubagentSummary[] }) {
+  const counts = { done: 0, running: 0, queued: 0, failed: 0, cancelled: 0, interrupted: 0 };
+  for (const child of children) {
+    if (child.status === 'succeeded') counts.done++;
+    else if (child.status === 'running' && child.phase === 'queued') counts.queued++;
+    else if (child.status === 'running' || child.status === 'stopping') counts.running++;
+    else counts[child.status]++;
+  }
+  const statuses = [`已完成 ${counts.done}/${children.length}`, counts.running && `进行中 ${counts.running}`,
+    counts.queued && `排队中 ${counts.queued}`, counts.failed && `失败 ${counts.failed}`,
+    counts.cancelled && `已取消 ${counts.cancelled}`, counts.interrupted && `已中断 ${counts.interrupted}`].filter(Boolean);
+  return <header className="subagent-group-heading" role="status" aria-atomic="true"><Users size={16} aria-hidden="true" />
+    <span><strong>专家协同</strong> · {statuses.join(' · ')}</span></header>;
+}
+
+interface CardProps {
+  child: SubagentSummary; parentStopping: boolean; focusKey: string; focusTransfers: ChatFocusTransfer;
+  displayName?: string; duration?: string; artifactSessionId?: string; expanded?: Set<string>; onRead?: () => void;
+}
+export function SubagentCard({ child, parentStopping, focusKey, focusTransfers, displayName = child.role, duration,
+  artifactSessionId, expanded, onRead }: CardProps) {
   const focusRef = useChatItemFocus<HTMLDetailsElement>(focusKey, focusTransfers);
+  const { url } = useApi();
+  useLayoutEffect(() => {
+    if (expanded?.has(focusKey) && focusRef.current) focusRef.current.open = true;
+  }, [expanded, focusKey, focusRef]);
   const status = subagentStatus(child, parentStopping);
   const failed = child.status === 'failed' || child.status === 'interrupted';
   const running = child.status === 'running' || child.status === 'stopping';
   return <details ref={focusRef} className={`subagent-card${failed ? ' failed' : ''}`} data-subagent-id={child.subagentId}>
-    <summary aria-label={`${child.role} Agent：${status}`}><Bot size={16} aria-hidden="true" /><strong>{child.role}</strong><span className={`subagent-status${running ? ' running' : ''}`}>{running && <span className="status-dot" />}{status}</span><ChevronDown className="subagent-chevron" size={15} aria-hidden="true" /></summary>
+    <summary aria-label={`${displayName} Agent：${status}`} onClick={() => {
+      if (focusRef.current?.open) expanded?.delete(focusKey);
+      else { expanded?.add(focusKey); onRead?.(); }
+    }}><Bot size={16} aria-hidden="true" /><strong>{displayName}</strong><span className={`subagent-status${running ? ' running' : ''}${status === '排队中' ? ' queued' : ''}`}>{running && <span className="status-dot" />}{status}</span><ChevronDown className="subagent-chevron" size={15} aria-hidden="true" /></summary>
     <div className="subagent-body">
       <p className="subagent-description">{child.description}</p>
       <h4>本次任务</h4><p className="subagent-task">{child.task}</p>
+      {duration && <p className="subagent-duration">用时 {duration}</p>}
       {running && <p className="subagent-progress">{status}。</p>}
-      {child.status === 'succeeded' && <><h4>执行结果</h4><div className="message-content subagent-result"><Markdown remarkPlugins={[remarkGfm]} components={markdownComponents} skipHtml>{child.result || '未记录可展示的结果。'}</Markdown></div></>}
+      {child.status === 'succeeded' && <><h4>执行结果</h4><div className="message-content subagent-result"><Markdown remarkPlugins={[remarkGfm]} components={markdownComponents} skipHtml>{child.result || '未记录可展示的结果。'}</Markdown></div>
+        {child.resultTruncated && <p className="subagent-output-note">完整正文已保存为候选产物。</p>}</>}
       {(failed || child.status === 'cancelled') && <p className="subagent-error">{child.error || (child.status === 'interrupted' ? '执行中断。' : child.status === 'cancelled' ? '本次任务已取消。' : '任务未能完成，请查看回复中的说明。')}</p>}
+      {!!child.artifacts?.length && <section className="subagent-artifacts" aria-label="候选产物"><h4>候选产物</h4><ul>{child.artifacts.map(artifact => {
+        const href = artifactSessionId && url(`/api/sessions/${encodeURIComponent(artifactSessionId)}/subagents/${encodeURIComponent(child.subagentId)}/artifacts/${encodeURIComponent(artifact.artifactId)}`);
+        return <li key={artifact.artifactId}><div className="subagent-artifact-info">
+          <strong>{artifact.name}</strong><small><span className="subagent-artifact-kind">{artifact.kind === 'full_output' ? '完整正文' : '候选文件'}</span>{fileSize(artifact.size)}</small>
+          {artifact.description && <p>{artifact.description}</p>}</div>
+          {href && <div className="subagent-artifact-actions"><a href={href + '?preview=1'} target="_blank" rel="noopener noreferrer" aria-label={`预览 ${artifact.name}`}>预览</a>
+            <a href={href} download={artifact.name} aria-label={`下载 ${artifact.name}`}>下载</a></div>}
+        </li>;
+      })}</ul></section>}
     </div>
   </details>;
 }

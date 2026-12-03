@@ -1,5 +1,6 @@
 import { createServer, type ServerResponse } from 'node:http';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import type { SessionSnapshot, StreamEvent, InstructionFile, Workspace, ActivityOverview, ModelSettings, ModelSettingsUpdate, CompactionDetail, SubagentSummary, LoadedComposerSelection } from '../../src/contracts/index';
 
@@ -10,7 +11,8 @@ const tableReply = `| 工作项 | 负责角色 | 交付内容 | 验收条件 |
 
 // This is an intentionally deterministic HTTP test double. It never calls an LLM
 // and does not constitute the real Pi / provider evidence required by C01–C05.
-async function mockApi(page: Page) {
+async function mockApi(page: Page, frontendOrigin?: string) {
+  const artifactFiles = new Map<string, { name: string; body: string }>();
   const sessions = new Map<string, SessionSnapshot>(['A', 'B', 'C', 'D'].map(id => [id, {
     id, workspaceId: ['A', 'B'].includes(id) ? 'w1' : 'w2', title: `会话 ${id}`, updatedAt: '2026-09-16T08:00:00Z', messages: [], active: null, lastResult: null,
   }]));
@@ -59,11 +61,24 @@ async function mockApi(page: Page) {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://localhost');
     const path = url.pathname;
+    if (frontendOrigin && !path.startsWith('/api/')) {
+      // Serve the desktop on the fixture origin so browser-managed link downloads
+      // use the same session URL, including requests outside Playwright routing.
+      const asset = await fetch(new URL(path + url.search, frontendOrigin));
+      response.writeHead(asset.status, { 'Content-Type': asset.headers.get('content-type') || 'application/octet-stream' });
+      response.end(Buffer.from(await asset.arrayBuffer())); return;
+    }
+    const artifact = artifactFiles.get(path);
+    if (request.method === 'GET' && artifact) {
+      response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': url.searchParams.get('preview') === '1' ? 'inline' : `attachment; filename="${artifact.name}"` });
+      response.end(artifact.body); return;
+    }
     if (request.method === 'OPTIONS') { response.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }); response.end(); return; }
     const json = (value: unknown, status = 200) => {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
       response.end(JSON.stringify(value));
     };
+    if (path.endsWith('/delegatable-agents')) return json([]);
     if (path === '/api/auth/session') return json({mode:'test'});
     if (path === '/api/context/catalog') return json({systems:[]});
     if (path === '/api/context/map-config') return json({error:{code:'NOT_FOUND',message:'此测试未配置地图'}},404);
@@ -191,7 +206,7 @@ async function mockApi(page: Page) {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing test server address');
   await page.route('**/api/**', route => route.continue({ url: `http://127.0.0.1:${address.port}${new URL(route.request().url()).pathname}${new URL(route.request().url()).search}` }));
-  return { sessions, workspaces, instructions, faults, counts, finish, event, updateChild, disconnect: (id: string) => { responses.get(id)?.end(); responses.delete(id); }, compactions, modelFaults, modelWrites, setModel: (settings: Partial<ModelSettings>) => { modelSettings = { ...modelSettings, ...settings }; }, close: async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); } };
+  return { origin: `http://127.0.0.1:${address.port}`, artifactFiles, sessions, workspaces, instructions, faults, counts, finish, event, updateChild, disconnect: (id: string) => { responses.get(id)?.end(); responses.delete(id); }, compactions, modelFaults, modelWrites, setModel: (settings: Partial<ModelSettings>) => { modelSettings = { ...modelSettings, ...settings }; }, close: async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); } };
 }
 
 test('resolved references stay visible during streaming, polling and navigation before completion', async ({ page }) => {
@@ -2134,5 +2149,76 @@ test('B首批：结构化流替换旧delta，工具累积输出不重复且终�
     await expect(command).toHaveAttribute('open', '');
     await expect(page.getByText('处理完成', { exact: true })).toBeVisible();
     expect(mock.counts.sends).toBe(1);
+  } finally { await mock.close(); }
+});
+
+test('并行子任务组在桌面会话与地图窄面板保留展开状态，候选产物可只读预览和下载', async ({ page, baseURL }) => {
+  const mock = await mockApi(page, baseURL);
+  try {
+    const session = mock.sessions.get('A')!;
+    session.messages = Array.from({ length: 10 }, (_, index) => ({ id: `history-${index}`, role: 'assistant', text: '以往记录。'.repeat(40) }));
+    await page.route('**/api/sessions/A/delegatable-agents', route => route.fulfill({ json: [{
+      expertId: 'role-analyst', revisionId: 'r1', name: '资料分析师', description: '分析资料', digest: 'hash', releaseVersion: '1.0',
+      modes: ['delegated'], dependencies: [], availability: { state: 'enabled', available: true }, agent: { name: 'analyst', hash: 'hash', description: '分析资料' },
+    }] }));
+    const path = '/api/sessions/A/subagents/analysis/artifacts/full-output';
+    const artifactBody = '完整分析记录';
+    mock.artifactFiles.set(path, { name: 'report.txt', body: artifactBody });
+    await page.goto(mock.origin);
+    const input = page.getByRole('textbox', { name: '发送消息' });
+    await input.fill('慢速回复'); await input.press('Enter');
+    await expect(page.getByText('A 的回复', { exact: true })).toBeVisible();
+    const requestId = session.active!.requestId;
+    const analyst = { ...childTask(requestId, 'analysis'), expertId: 'role-analyst', revisionId: 'r1' };
+    const reviewer = childTask(requestId, 'review', '审阅专家');
+    const writer = childTask(requestId, 'write', '撰稿专家');
+    const batch = { id: 'parallel-calls', role: 'assistant' as const, requestId, text: '', content: [], subagentToolCallIds: [analyst.toolCallId, reviewer.toolCallId, writer.toolCallId] };
+    session.messages.push(batch);
+    mock.event('A', { type: 'assistant.updated', sessionId: 'A', requestId, message: batch });
+    mock.updateChild('A', analyst);
+    const summary = page.getByLabel('资料分析师 Agent：正在准备');
+    await summary.focus(); await summary.press('Enter');
+    const card = page.locator('[data-subagent-id="analysis"]');
+    await expect(card).toHaveAttribute('open', '');
+    mock.updateChild('A', reviewer);
+    mock.updateChild('A', { ...writer, phase: 'queued' });
+    const group = page.getByRole('region', { name: '并行子任务组' });
+    await expect(group.getByRole('status')).toHaveText(/已完成 0\/3 · 进行中 2 · 排队中 1/);
+    await expect(summary).toBeFocused();
+    await expect(card).toHaveAttribute('open', '');
+    await expect(group.getByLabel('撰稿专家 Agent：排队中')).toBeVisible();
+    const list = page.getByLabel('对话内容', { exact: true });
+    const top = await list.evaluate(element => {
+      element.scrollTop = 120; element.dispatchEvent(new Event('scroll')); return element.scrollTop;
+    });
+    expect(top).toBeGreaterThan(30);
+    await input.focus();
+    mock.updateChild('A', { ...analyst, status: 'succeeded', result: '简要结果', resultTruncated: true,
+      artifacts: [{ artifactId: 'full-output', name: 'report.txt', description: '可核对的分析记录', kind: 'full_output', size: 2048, hash: '0123', path: 'report.txt' }] });
+    mock.updateChild('A', { ...writer, status: 'failed', error: '读取资料失败' });
+    await expect(group.getByRole('status')).toHaveText(/已完成 1\/3 · 进行中 1 · 失败 1/);
+    await expect(input).toBeFocused();
+    await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeCloseTo(top, 0);
+    await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
+    await page.getByRole('separator', { name: '调整对话与地图宽度' }).press('Home');
+    await group.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await group.boundingBox())!.width).toBeLessThan(360);
+    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(card.getByText('完整正文已保存为候选产物。')).toBeVisible();
+    const files = card.getByRole('region', { name: '候选产物' });
+    await expect(files).toContainText('可核对的分析记录');
+    await expect(files).toContainText('2.0 KiB');
+    const [popup] = await Promise.all([page.waitForEvent('popup'), files.getByRole('link', { name: '预览 report.txt' }).click()]);
+    await expect(popup).toHaveURL(new RegExp('preview=1$'));
+    await expect(popup.locator('body')).toContainText(artifactBody);
+    await popup.close();
+    const [download] = await Promise.all([page.waitForEvent('download'), files.getByRole('link', { name: '下载 report.txt' }).click()]);
+    expect(download.suggestedFilename()).toBe('report.txt');
+    expect(await readFile((await download.path())!, 'utf8')).toBe(artifactBody);
+    mock.updateChild('A', { ...reviewer, status: 'succeeded', result: '已核实' });
+    mock.finish('A');
+    await expect(group.getByRole('status')).toHaveText(/已完成 2\/3 · 失败 1/);
+    await page.reload();
+    await expect(group.getByRole('status')).toHaveText(/已完成 2\/3 · 失败 1/);
   } finally { await mock.close(); }
 });

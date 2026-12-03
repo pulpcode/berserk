@@ -1,16 +1,18 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from 'react';
-import { ArrowLeft, BookOpen, Bot, ChevronRight, FileText, Folder, Link, Upload, X } from 'lucide-react';
-import type { AgentInfo, LoadedComposerSelection, SkillFile, SkillInfo, WorkspaceResources } from '../contracts/index';
+import { ArrowLeft, BookOpen, Bot, Check, ChevronRight, FileText, Folder, Link, Upload, X } from 'lucide-react';
+import type { DelegatableAgent, LoadedComposerSelection, SkillFile, SkillInfo, WorkspaceResources } from '../contracts/index';
 import type { FileEntry, FileList } from '../contracts/files';
-import type { DraftSelection } from './useComposerSelections';
+import { maxComposerAgents, type DraftAgent, type DraftSelection } from './useComposerSelections';
+import type { useDelegatableAgents } from './useDelegatableAgents';
+import './composer-experts.css';
 import { useApi } from './api';
 import { Panel } from './Resources';
 import type { ConnectorReference, ConnectorSummary } from '../contracts/connectors';
 import { connectorReady } from './ConnectorLibrary';
 
-type Mode = 'categories' | 'files' | 'skills' | 'agents' | 'menu' | 'connectors';
+type Mode = 'files' | 'skills' | 'agents' | 'menu' | 'connectors';
 type Picker = { scope: string; mode: Mode; query: string; directory: string; offset: number; index: number; fragment?: { start: number; end: number; text: string } };
-type Option = { kind: 'category'; mode: 'files' | 'agents'; name: string; description: string } | { kind: 'file'; file: FileEntry } | { kind: 'skill'; skill: SkillInfo } | { kind: 'agent'; agent: AgentInfo };
+type Option = { kind: 'file'; file: FileEntry } | { kind: 'skill'; skill: SkillInfo } | { kind: 'agent'; expert: DelegatableAgent };
 export interface ComposerReferenceHandle {
   open: (mode?: Mode) => void;
   input: (text: string, caret: number, allowTrigger: boolean) => void;
@@ -18,11 +20,15 @@ export interface ComposerReferenceHandle {
   close: () => void;
   caret: (start: number, end: number) => void;
 }
-function trigger(text: string, caret: number) {
+export function composerTrigger(text: string, caret: number, hasAgents: boolean) {
   const match = /(?:^|\s)([@/])([^\s@]*)$/.exec(text.slice(0, caret));
-  if (!match) return;
+  if (!match || (match[1] === '@' && !hasAgents)) return;
   const start = caret - match[2]!.length - 1;
-  return { mode: match[1] === '@' ? 'categories' as const : 'skills' as const, query: match[2]!, fragment: { start, end: caret, text: text.slice(start, caret) } };
+  return { mode: match[1] === '@' ? 'agents' as const : 'skills' as const, query: match[2]!, fragment: { start, end: caret, text: text.slice(start, caret) } };
+}
+export function filterDelegatableAgents(agents: DelegatableAgent[], query: string) {
+  const needle = query.trim().toLocaleLowerCase();
+  return agents.filter(item => [item.name, item.description, item.expertId, item.agent.name].some(field => field.toLocaleLowerCase().includes(needle)));
 }
 function splitPath(query: string, directory: string) {
   const slash = query.lastIndexOf('/');
@@ -30,28 +36,34 @@ function splitPath(query: string, directory: string) {
 }
 const failure = (error: unknown) => error instanceof Error ? error.message : '列表读取失败，请重试。';
 
-export function SelectionHistory({ selections, connectorRefs }: { selections?: LoadedComposerSelection; connectorRefs?: ConnectorReference[] }) {
+export function SelectionHistory({ selections, connectorRefs, experts = [] }: { selections?: LoadedComposerSelection; connectorRefs?: ConnectorReference[]; experts?: DelegatableAgent[] }) {
   const [open, setOpen] = useState(false);
-  if (!selections?.skill && !selections?.agent && !connectorRefs?.length) return null;
+  const agents = selections?.agents ?? (selections?.agent ? [selections.agent] : []);
+  if (!selections?.skill && !agents.length && !connectorRefs?.length) return null;
   return <><div className="selection-chips" aria-label="本条消息使用的能力">
     {selections?.skill && <button type="button" className="selection-chip" aria-label={`Skill · ${selections.skill.name}`} onClick={() => setOpen(true)}><BookOpen size={15} aria-hidden="true" />{selections.skill.name}</button>}
-    {selections?.agent && <span className="selection-chip" aria-label={`Agents：${selections.agent.name}`}><Bot size={15} aria-hidden="true" />{selections.agent.name}</span>}
+    {agents.map(agent => {
+      const label = experts.find(item => item.agent.name === agent.name && item.agent.hash === agent.hash)?.name ?? agent.name;
+      return <span key={agent.name} className="selection-chip" title={agent.description} aria-label={`子专家：${label}`}><Bot size={15} aria-hidden="true" />{label}</span>;
+    })}
     {!!connectorRefs?.length && <div className="connector-reference-history" role="group" aria-label="本条消息引用的连接器">
       {connectorRefs.map(ref => <span key={ref.connectorId} className="selection-chip connector-selection-chip"><Link size={15} aria-hidden="true" /><span>{ref.name}</span></span>)}
     </div>}
   </div>{open && selections?.skill && <Panel title={`本次使用的 Skill · ${selections.skill.name}`} close={() => setOpen(false)}><p>{selections.skill.description}</p><pre className="skill-content">{selections.skill.content}</pre></Panel>}</>;
 }
 
-export function ComposerReferences({ control, scope, workspaceId, enabled, fileEnabled, text, textarea, selection, setText, select, reference, upload, selectConnectors, managementSkills = [], onOpenChange }: {
+export function ComposerReferences({ control, scope, workspaceId, enabled, fileEnabled, text, textarea, selection, setText, delegatable, selectSkill, selectAgents, reference, upload, selectConnectors, managementSkills = [], onOpenChange }: {
   onOpenChange?: (open: boolean) => void; managementSkills?: SkillInfo[]; control: Ref<ComposerReferenceHandle>; scope: string; workspaceId: string; enabled: boolean; fileEnabled: boolean;
   text: string; textarea: RefObject<HTMLTextAreaElement | null>; selection: DraftSelection;
-  setText: (value: string) => void; select: (kind: 'skill' | 'agent', value?: SkillInfo | AgentInfo) => void;
+  setText: (value: string) => void; delegatable: ReturnType<typeof useDelegatableAgents>;
+  selectSkill: (skill?: SkillInfo) => void; selectAgents: (agents: DraftAgent[]) => void;
   selectConnectors: (refs: ConnectorReference[]) => void;
   reference: (file: FileEntry) => boolean; upload: () => void;
 }) {
   const { api, domId } = useApi();
   const [state, setState] = useState<Picker>();
-  const picker = enabled && state?.scope === scope ? state : undefined;
+  const agents = selection.agents ?? [];
+  const picker = enabled && state?.scope === scope && (state.mode !== 'agents' || delegatable.agents.length > 0 || delegatable.loading) ? state : undefined;
   const pickerOpen = Boolean(picker);
   useLayoutEffect(() => { onOpenChange?.(pickerOpen); return () => onOpenChange?.(false); }, [onOpenChange, pickerOpen]);
   const root = useRef<HTMLDivElement>(null);
@@ -61,7 +73,7 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
     const pending = pendingCaret.current; pendingCaret.current = undefined;
     const input = textarea.current;
     if (pending && enabled && pending.scope === scope && input?.isConnected && input.value === pending.text) {
-      input.focus(); input.setSelectionRange(pending.position, pending.position);
+      input.focus({ preventScroll: true }); input.setSelectionRange(pending.position, pending.position);
     }
   });
   const [result, setResult] = useState<{ key: string; options: Option[]; files?: FileList; error?: string }>();
@@ -71,12 +83,11 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
   const detailRequest = useRef({ value: 0 });
   useEffect(() => { const request = detailRequest.current; request.value++; return () => { request.value++; }; }, [scope, enabled]);
   const pathQuery = splitPath(picker?.query || '', picker?.directory || '');
-  const queryKey = picker && picker.mode !== 'connectors' && picker.mode !== 'menu' && picker.mode !== 'categories' ? JSON.stringify([scope, workspaceId, picker.mode, pathQuery.path, pathQuery.search, picker.query, picker.offset, retry]) : '';
-  const options: Option[] = picker?.mode === 'categories' ? [
-    ...(fileEnabled ? [{ kind: 'category' as const, mode: 'files' as const, name: '项目文件或文件夹', description: '浏览当前项目，选择要引用的文件' }] : []),
-    { kind: 'category', mode: 'agents', name: 'Agents', description: '选择参与本轮任务的只读角色' },
-  ] : result?.key === queryKey ? result.options : [];
-  const loading = Boolean(queryKey && result?.key !== queryKey);
+  const queryKey = picker && (picker.mode === 'files' || picker.mode === 'skills') ? JSON.stringify([scope, workspaceId, picker.mode, pathQuery.path, pathQuery.search, picker.query, picker.offset, retry]) : '';
+  const options: Option[] = picker?.mode === 'agents'
+    ? filterDelegatableAgents(delegatable.agents, picker.query).map(expert => ({ kind: 'agent', expert }))
+    : result?.key === queryKey ? result.options : [];
+  const loading = picker?.mode === 'agents' ? delegatable.loading : Boolean(queryKey && result?.key !== queryKey);
   const index = Math.min(picker?.index || 0, Math.max(0, options.length - 1));
   const listId = domId('composer-references');
   useEffect(() => {
@@ -88,13 +99,11 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
     const files = fileEnabled && mode === 'files';
     void Promise.all([
       files ? api<FileList>(`${base}/files?${new URLSearchParams({ path, search, offset: String(offset), limit: '20' })}`) : undefined,
-      mode === 'agents' && workspaceId ? api<AgentInfo[]>(`${base}/agents`) : undefined,
       mode === 'skills' && workspaceId ? api<WorkspaceResources>(`${base}/resources`) : undefined,
-    ]).then(([fileList, agents, resources]) => {
+    ]).then(([fileList, resources]) => {
       if (!live) return;
       const items: Option[] = [
         ...(fileList?.entries || []).map(file => ({ kind: 'file' as const, file })),
-        ...(agents || []).filter(agent => `${agent.name} ${agent.description}`.toLocaleLowerCase().includes(query)).map(agent => ({ kind: 'agent' as const, agent })),
         ...(mode === 'skills' ? [...new Map([...(resources?.skills || []), ...managementSkills].map(skill => [skill.id, skill])).values()] : []).filter(skill => `${skill.id} ${skill.name} ${skill.description}`.toLocaleLowerCase().includes(query)).map(skill => ({ kind: 'skill' as const, skill })),
       ];
       setResult({ key: queryKey, options: items, files: fileList });
@@ -108,7 +117,14 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
     document.addEventListener('pointerdown', outside); document.addEventListener('focusin', outside);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); };
   }, [picker, textarea]);
-  useEffect(() => { if (picker) root.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [index, options.length, picker]);
+  useLayoutEffect(() => {
+    const list = root.current?.querySelector<HTMLElement>('.reference-options');
+    const row = list?.querySelector<HTMLElement>(`[id="${listId}-${index}"]`);
+    if (!list || !row) return;
+    const bounds = list.getBoundingClientRect(), active = row.getBoundingClientRect();
+    if (active.top < bounds.top) list.scrollTop -= bounds.top - active.top;
+    else if (active.bottom > bounds.bottom) list.scrollTop += active.bottom - bounds.bottom;
+  }, [index, listId, options.length, picker]);
   useEffect(() => {
     const input = textarea.current;
     if (!input) return;
@@ -139,36 +155,36 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
       setState({ ...picker, directory: '', query: fragmentText.slice(1), offset: 0, index: 0, fragment: { start, end, text: fragmentText } });
     } else setState({ ...picker, directory, query: '', offset: 0, index: 0 });
   }
-  function backToCategories() {
-    if (!picker) return;
-    const fragment = picker.fragment;
-    if (fragment) {
-      const nextText = text.slice(0, fragment.start) + '@' + text.slice(fragment.end);
-      const end = fragment.start + 1;
-      pendingCaret.current = { scope, text: nextText, position: end };
-      setText(nextText);
-      setState({ ...picker, mode: 'categories', query: '', directory: '', offset: 0, index: 0, fragment: { start: fragment.start, end, text: '@' } });
-    } else setState({ ...picker, mode: 'categories', query: '', directory: '', offset: 0, index: 0 });
-  }
   function choose(option: Option) {
-    if (!picker) return;
-    if (option.kind === 'category') { setState({ ...picker, mode: option.mode, offset: 0, index: 0 }); textarea.current?.focus(); return; }
+    if (!picker || loading) return;
+    if (option.kind === 'agent') {
+      const { agent, name } = option.expert;
+      const existing = agents.find(item => item.name === agent.name);
+      const checked = existing?.hash === agent.hash;
+      if (checked && !picker.fragment) selectAgents(agents.filter(item => item.name !== agent.name));
+      else if (!checked) {
+        if (!existing && agents.length >= maxComposerAgents) return;
+        const next = { ...agent, displayName: name };
+        selectAgents(existing ? agents.map(item => item === existing ? next : item) : [...agents, next]);
+      }
+      if (picker.fragment) finish();
+      return;
+    }
     if (option.kind === 'file') {
       if (option.file.kind === 'directory') { navigate(option.file.path); return; }
       if (!reference(option.file)) return;
-    } else if (option.kind === 'skill') select('skill', option.skill);
-    else select('agent', option.agent);
+    } else selectSkill(option.skill);
     finish();
   }
-  function open(mode: Mode = 'menu') { setState({ scope, mode, query: '', directory: '', offset: 0, index: 0 }); }
+  function open(mode: Mode = 'menu') { if (mode === 'menu') delegatable.retry(); setState({ scope, mode, query: '', directory: '', offset: 0, index: 0 }); }
   useImperativeHandle(control, () => ({
     open,
     close: () => setState(undefined),
     caret: (start, end) => { if (picker?.fragment && (start !== end || start !== picker.fragment.end)) setState(undefined); },
     input: (value, caret, allowed) => {
-      const candidate = allowed ? trigger(value, caret) : undefined;
+      const candidate = allowed ? composerTrigger(value, caret, delegatable.agents.length > 0) : undefined;
       const found = candidate && (candidate.fragment.text.length === 1 || picker?.fragment?.start === candidate.fragment.start) ? candidate : undefined;
-      setState(found ? { scope, ...found, mode: found.mode === 'categories' && picker?.fragment?.start === found.fragment.start && (picker.mode === 'files' || picker.mode === 'agents') ? picker.mode : found.mode, directory: picker?.fragment?.start === found.fragment.start ? picker.directory : '', offset: 0, index: 0 } : undefined);
+      setState(found ? { scope, ...found, mode: found.mode === 'agents' && picker?.fragment?.start === found.fragment.start && picker.mode === 'files' ? picker.mode : found.mode, directory: picker?.fragment?.start === found.fragment.start ? picker.directory : '', offset: 0, index: 0 } : undefined);
     },
     keyDown: event => {
       if (!picker) return false;
@@ -193,32 +209,55 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
     } catch (error) { if (token === detailRequest.current.value) setDetailError({ scope, message: failure(error) }); }
   }
   return <div ref={root} className="composer-references">
-    {(selection.skill || selection.agent) && <div className="selection-chips" aria-label="本轮选择">
-      {selection.skill && <span className="selection-chip"><button type="button" title="查看 Skill 内容" aria-label={`查看 Skill：${selection.skill.name}`} onClick={() => void viewSkill(selection.skill!)}><BookOpen size={15} aria-hidden="true" />{selection.skill.name}</button><button type="button" aria-label="移除 Skill" disabled={!enabled} onClick={() => select('skill')}><X size={14} /></button></span>}
-      {selection.agent && <span className="selection-chip" aria-label={`Agents：${selection.agent.name}`} title={selection.agent.description}><Bot size={15} aria-hidden="true" />{selection.agent.name}<button type="button" aria-label="移除 Agents" disabled={!enabled} onClick={() => select('agent')}><X size={14} /></button></span>}
+    {Boolean(selection.skill || agents.length) && <div className={agents.length ? 'selection-chips expert-selections' : 'selection-chips'} aria-label="本轮选择">
+      {selection.skill && <span className="selection-chip"><button type="button" title="查看 Skill 内容" aria-label={`查看 Skill：${selection.skill.name}`} onClick={() => void viewSkill(selection.skill!)}><BookOpen size={15} aria-hidden="true" />{selection.skill.name}</button><button type="button" aria-label="移除 Skill" disabled={!enabled} onClick={() => selectSkill()}><X size={14} /></button></span>}
+      {agents.map(agent => {
+        const label = delegatable.agents.find(item => item.agent.name === agent.name && item.agent.hash === agent.hash)?.name ?? agent.displayName ?? agent.name;
+        return <span key={agent.name} className="selection-chip expert-chip" title={agent.description}><Bot size={15} aria-hidden="true" /><span>{label}</span><button type="button" aria-label={`移除子专家：${label}`} disabled={!enabled}
+          onPointerDown={event => event.preventDefault()} onClick={event => {
+            selectAgents(agents.filter(item => item.name !== agent.name));
+            if (event.currentTarget === document.activeElement) textarea.current?.focus({ preventScroll: true });
+          }}><X size={14} /></button></span>;
+      })}
     </div>}
     {!!selection.connectorRefs?.length && <ConnectorChips refs={selection.connectorRefs} enabled={enabled} change={selectConnectors} />}
     {detailError?.scope === scope && <p className="attachment-notice" role="alert">{detailError.message}</p>}
-    {picker && <div className={`reference-popover${picker.mode === 'categories' ? ' reference-categories' : ''}`} aria-label="选择引用" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setState(undefined); textarea.current?.focus(); } }}>
+    {picker && <div className="reference-popover" aria-label="选择引用" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setState(undefined); textarea.current?.focus({ preventScroll: true }); } }}>
       {picker.mode === 'menu' ? <div className="reference-menu">
         {fileEnabled && <><button type="button" onClick={() => { setState(undefined); upload(); }}><Upload size={16} aria-hidden="true" />上传文件</button><button type="button" onClick={() => open('files')}><Folder size={16} aria-hidden="true" />引用文件</button></>}
         <button type="button" disabled={!workspaceId} onClick={() => open('connectors')}><Link size={16} aria-hidden="true" />使用连接器</button>
-        <button type="button" onClick={() => open('skills')}><BookOpen size={16} aria-hidden="true" />使用 Skill</button><button type="button" disabled={!workspaceId} onClick={() => open('agents')}><Bot size={16} aria-hidden="true" />Agents</button>
-      </div> : picker.mode === 'connectors' ? <ConnectorPicker workspaceId={workspaceId} refs={selection.connectorRefs || []} change={selectConnectors} close={() => { setState(undefined); textarea.current?.focus(); }} /> : <>
-        {picker.mode !== 'categories' && <div className="reference-heading">
-          <div className="reference-title">{picker.fragment?.text.startsWith('@') && <button type="button" className="icon-button" aria-label="返回类别" title="返回类别" onClick={backToCategories}><ArrowLeft size={16} /></button>}<strong>{picker.mode === 'skills' ? 'Skill' : picker.mode === 'agents' ? 'Agents' : '项目文件'}</strong>{picker.mode === 'agents' && <span className="reference-readonly">只读</span>}</div>
-          <button type="button" className="icon-button" aria-label="关闭选择" onClick={() => { setState(undefined); textarea.current?.focus(); }}><X size={16} /></button>
-        </div>}
+        <button type="button" onClick={() => open('skills')}><BookOpen size={16} aria-hidden="true" />使用 Skill</button>{delegatable.agents.length > 0 && <button type="button" onClick={() => open('agents')}><Bot size={16} aria-hidden="true" />选择子专家</button>}
+        {delegatable.error && <p role="alert">{delegatable.error} <button type="button" onClick={delegatable.retry}>重读子专家目录</button></p>}
+      </div> : picker.mode === 'connectors' ? <ConnectorPicker workspaceId={workspaceId} refs={selection.connectorRefs || []} change={selectConnectors} close={() => { setState(undefined); textarea.current?.focus({ preventScroll: true }); }} /> : <>
+        <div className="reference-heading"><strong>{picker.mode === 'skills' ? 'Skill' : picker.mode === 'agents' ? '选择子专家' : '项目文件'}</strong>
+          <button type="button" className="icon-button" aria-label="关闭选择" onClick={() => { setState(undefined); textarea.current?.focus({ preventScroll: true }); }}><X size={16} /></button>
+        </div>
         {!picker.fragment && <input autoFocus aria-label="筛选引用" value={picker.query} placeholder={picker.mode === 'files' ? '文件名或目录/文件名' : '按名称或说明筛选'} onChange={event => setState({ ...picker, query: event.target.value, offset: 0, index: 0 })} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Enter') { event.preventDefault(); if (options[index]) choose(options[index]); } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setState({ ...picker, index: options.length ? (index + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length : 0 }); } }} />}
         {picker.mode === 'files' && <div className="reference-directory"><button type="button" disabled={!pathQuery.path} onClick={() => navigate(pathQuery.path.split('/').slice(0, -1).join('/'))}><ArrowLeft size={14} />上一级</button><span title={pathQuery.path || '项目根目录'}>{pathQuery.path ? `/ ${pathQuery.path}` : '根目录'}</span></div>}
-        {loading ? <p role="status">正在读取…</p> : result?.key === queryKey && result.error ? <p role="alert">{result.error}<button type="button" onClick={() => setRetry(value => value + 1)}>重试</button></p> : <div role="listbox" id={listId} aria-label="可选引用" className="reference-options">
-          {options.map((option, position) => <div key={option.kind === 'category' ? `category:${option.mode}` : option.kind === 'file' ? `file:${option.file.path}` : option.kind === 'skill' ? `skill:${option.skill.id}` : `agent:${option.agent.name}`}>
-            <button type="button" role="option" title={option.kind === 'file' ? option.file.path : option.kind === 'category' ? undefined : option.kind === 'skill' ? option.skill.description : option.agent.description} id={`${listId}-${position}`} aria-selected={position === index} onPointerDown={event => event.preventDefault()} onClick={() => choose(option)}>
-              {option.kind === 'category' ? option.mode === 'files' ? <Folder size={17} /> : <Bot size={17} /> : option.kind === 'file' ? option.file.kind === 'directory' ? <Folder size={17} /> : <FileText size={17} /> : option.kind === 'skill' ? <BookOpen size={17} /> : <Bot size={17} />}
-              <span><strong>{option.kind === 'category' ? option.name : option.kind === 'file' ? option.file.name : option.kind === 'skill' ? option.skill.name : option.agent.name}</strong>{option.kind !== 'category' && <small>{option.kind === 'file' ? option.file.path : option.kind === 'skill' ? option.skill.description : option.agent.description}</small>}</span>{(option.kind === 'category' || (option.kind === 'file' && option.file.kind === 'directory')) && <ChevronRight className="reference-next" size={15} aria-hidden="true" />}
-            </button>
-          </div>)}
+        {loading ? <p role="status">正在读取…</p> : result?.key === queryKey && result.error ? <p role="alert">{result.error}<button type="button" onClick={() => setRetry(value => value + 1)}>重试</button></p> : <div role="listbox" id={listId} aria-label={picker.mode === 'agents' ? '可选子专家' : '可选引用'} aria-multiselectable={picker.mode === 'agents' || undefined} className="reference-options">
+          {options.map((option, position) => {
+            const name = option.kind === 'file' ? option.file.name : option.kind === 'skill' ? option.skill.name : option.expert.name;
+            const description = option.kind === 'file' ? option.file.path : option.kind === 'skill' ? option.skill.description : option.expert.description;
+            const key = option.kind === 'file' ? option.file.path : option.kind === 'skill' ? option.skill.id : option.expert.expertId;
+            const selected = option.kind === 'agent' && agents.find(item => item.name === option.expert.agent.name);
+            const checked = Boolean(selected && option.kind === 'agent' && selected.hash === option.expert.agent.hash);
+            return <div key={key}><button type="button" role="option" title={description} id={`${listId}-${position}`}
+              aria-selected={option.kind === 'agent' ? checked : position === index} data-highlighted={position === index}
+              disabled={option.kind === 'agent' && !selected && agents.length >= maxComposerAgents}
+              onPointerDown={event => event.preventDefault()} onClick={() => choose(option)}>
+              {option.kind === 'file' ? option.file.kind === 'directory' ? <Folder size={17} /> : <FileText size={17} /> : option.kind === 'skill' ? <BookOpen size={17} /> : <Bot size={17} />}
+              <span><strong>{name}</strong><small>{description}</small></span>
+              {selected && !checked && <small>版本已更新</small>}
+              {checked && <Check size={16} className="reference-next" aria-hidden="true" />}
+              {option.kind === 'file' && option.file.kind === 'directory' && <ChevronRight className="reference-next" size={15} aria-hidden="true" />}
+            </button></div>;
+          })}
           {!options.length && <p>没有匹配项</p>}
+        </div>}
+        {picker.mode === 'agents' && <div className="expert-picker-footer">
+          {agents.length >= maxComposerAgents && <span role="status">最多选择 {maxComposerAgents} 位子专家</span>}
+          {picker.fragment && fileEnabled && <button type="button" onPointerDown={event => event.preventDefault()} onClick={() => setState({ ...picker, mode: 'files', index: 0 })}><Folder size={15} />项目文件或文件夹</button>}
+          {!picker.fragment && <button type="button" onClick={() => { setState(undefined); textarea.current?.focus({ preventScroll: true }); }}>完成选择</button>}
         </div>}
         {result?.key === queryKey && result.files && result.files.total > result.files.limit && <div className="reference-pagination"><button type="button" disabled={!picker.offset} onClick={() => setState({ ...picker, offset: Math.max(0, picker.offset - 20), index: 0 })}>上一页</button><span>{picker.offset + 1}–{Math.min(picker.offset + 20, result.files.total)} / {result.files.total}</span><button type="button" disabled={picker.offset + 20 >= result.files.total} onClick={() => setState({ ...picker, offset: picker.offset + 20, index: 0 })}>下一页</button></div>}
       </>}

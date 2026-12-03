@@ -115,6 +115,17 @@ test('optional plaintext trial can still be confirmed and personal defaults rema
     expect(publicationDetail.publications[0]).not.toHaveProperty('trialId');
     expect(publicationDetail.trials[0].confirmedAt).toBeTruthy();
     await page.screenshot({ path: test.info().outputPath('r2-published-expert-desktop.png') });
+    await dialog.getByRole('button', { name: '编辑配置', exact: true }).click();
+    await dialog.getByLabel('可委派子专家', { exact: true }).check();
+    await dialog.getByLabel('交互主专家', { exact: true }).uncheck();
+    await dialog.getByRole('button', { name: '保存草稿', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: '保存草稿', exact: true })).toBeDisabled();
+    await dialog.getByRole('button', { name: '检查与试用', exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: '历史试用', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '开始试用', exact: true })).toHaveCount(0);
+    await dialog.getByLabel('试用记录', { exact: true }).selectOption(publicationDetail.trials[0].trialId);
+    await expect(dialog.getByRole('heading', { name: '执行报告', exact: true })).toBeVisible();
+    await expect(dialog.getByText('此记录属于旧草稿，仅供查看，不能关联当前配置的发布记录。')).toBeVisible();
     await dialog.getByRole('button', { name: '关闭面板', exact: true }).click();
     await expect(page.getByRole('navigation', { name: '专业专家列表' })).toContainText('资料核对发布专家');
     await page.getByRole('button', { name: '设置', exact: true }).click();
@@ -150,6 +161,11 @@ test('optional plaintext trial can still be confirmed and personal defaults rema
     await lifecycle.getByLabel('席位', { exact: true }).selectOption('user');
     const seatDefault = lifecycle.getByRole('region', { name: '席位默认专家', exact: true });
     await seatDefault.getByLabel('默认专家', { exact: true }).selectOption({ label: '资料核对发布专家' });
+    // A refreshed published catalog must preserve the local default choice until it is saved.
+    const refreshed = page.waitForResponse(response => response.url().endsWith('/admin/capabilities/summary'));
+    await lifecycle.getByRole('button', { name: '刷新', exact: true }).click();
+    await refreshed;
+    await expect(seatDefault.getByLabel('默认专家', { exact: true })).toHaveValue(published.expertId);
     await seatDefault.getByRole('button', { name: '保存默认专家', exact: true }).click();
     await expect(seatDefault.getByRole('status')).toContainText('下次新建对话时生效');
   } finally { await env.close(); }
@@ -207,3 +223,129 @@ for (const width of [1060, 1440]) {
     } finally { await env.close(); }
   });
 }
+
+test('builtin child is read-only, has a seat scope, and copies into a tier-aware draft', async ({ page }) => {
+  const env = await setup(); await env.attach(page);
+  try {
+    await page.setViewportSize({ width: 1060, height: 800 });
+    await login(page);
+    await page.getByRole('button', { name: '专家管理', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '专家管理', exact: true });
+    const list = dialog.getByRole('navigation', { name: '管理专家列表' });
+    for (const name of ['analyst', 'reviewer']) {
+      const entry = list.getByRole('button', { name: new RegExp(name) });
+      await expect(entry).toContainText('系统内置');
+      await expect(entry).toContainText('子专家');
+    }
+    await list.getByRole('button', { name: /analyst/ }).click();
+    await expect(dialog.getByRole('heading', { name: 'analyst', exact: true })).toBeVisible();
+    await expect(dialog.getByLabel('专业指令', { exact: true })).toHaveCount(0);
+    await dialog.getByLabel('开放方式').selectOption('seats');
+    await dialog.getByLabel('席位 user', { exact: true }).check();
+    const policy = page.waitForResponse(response => response.url().endsWith('/role-analyst/policy') && response.request().method() === 'PUT');
+    await dialog.getByRole('button', { name: '保存使用范围' }).click();
+    expect((await policy).ok()).toBe(true);
+    await dialog.getByRole('button', { name: '复制为新专家' }).click();
+    await expect(dialog.getByLabel('专家名称')).toHaveValue('analyst（副本）');
+    await expect(dialog.getByLabel('可委派子专家', { exact: true })).toBeChecked();
+    await expect(dialog.getByLabel('交互主专家', { exact: true })).not.toBeChecked();
+    const tools = dialog.getByRole('group', { name: '工具范围', exact: true });
+    await expect(tools.getByRole('checkbox', { name: /读取资料.*Tier 1/ })).toBeEnabled();
+    await expect(tools.getByRole('checkbox', { name: /读取标注.*Tier 2/ })).toBeEnabled();
+    await expect(tools.getByRole('checkbox', { name: /写入文件.*Tier 3/ })).toBeEnabled();
+    await expect(tools.getByRole('checkbox', { name: /询问用户.*Tier 4/ })).toBeDisabled();
+    await dialog.getByLabel('交互主专家', { exact: true }).check();
+    const askUser = tools.getByRole('checkbox', { name: /询问用户.*委派时自动裁剪/ });
+    await askUser.check();
+    await dialog.getByLabel('交互主专家', { exact: true }).uncheck();
+    await tools.getByRole('checkbox', { name: /询问用户.*子专家不可用/ }).uncheck();
+    const turns = dialog.getByRole('spinbutton', { name: /子专家最大轮数/ });
+    await turns.fill('51');
+    expect(await turns.evaluate(input => (input as HTMLInputElement).validity.rangeOverflow)).toBe(true);
+    await turns.fill('8');
+    await dialog.getByRole('button', { name: '保存草稿' }).click();
+    await expect(dialog.getByRole('button', { name: '保存草稿' })).toBeDisabled();
+    const copy = (await env.lab.management!.list()).find(expert => expert.name === 'analyst（副本）')!;
+    expect((await env.lab.management!.get(copy.expertId)).draft?.content).toMatchObject({ modes: ['delegated'], maxTurns: 8 });
+    expect((await env.lab.management!.get('role-analyst')).expert.policy).toMatchObject({ mode: 'seats', seatIds: ['user'] });
+    expect(await dialog.locator('.management-detail').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  } finally { await env.close(); }
+});
+
+test('team editor distinguishes defaults and empty teams, pins the published child, and previews real lifecycle impact', async ({ page }) => {
+  const env = await setup(); await env.attach(page);
+  try {
+    const service = env.lab.management!;
+    const actor = { userId: env.lab.access!.identityForSeat('admin')!.userId, seatId: 'admin' };
+    const child = await service.create(actor, { copyFrom: { expertId: 'role-reviewer' }, clientActionId: crypto.randomUUID() });
+    const id = child.expert.expertId;
+    service.setPolicy(actor, id, { expectedRevision: 0, mode: 'seats', seatIds: ['user'], clientActionId: crypto.randomUUID() });
+    const draft = await service.save(actor, id, { content: { ...child.draft!.content, name: '档案核对员' }, expectedDraftRevision: child.draft!.draftRevision });
+    const validation = await service.validate(actor, id, { expectedDraftRevision: draft.draftRevision });
+    const revision = await service.publish(actor, id, { expectedDraftRevision: draft.draftRevision, expectedCurrentRevisionId: null, validationId: validation.validationId, releaseNotes: '首个核对版本', acceptedRiskCodes: [], clientActionId: crypto.randomUUID() });
+    // An unpublished change cannot turn the immutable child into an interactive-only expert.
+    const unpublished = await service.save(actor, id, { expectedDraftRevision: draft.draftRevision, content: { ...draft.content, modes: ['interactive'] } });
+    const analyst = await service.get('role-analyst');
+    service.setPolicy(actor, analyst.expert.expertId, { expectedRevision: analyst.expert.policy.revision, mode: 'none', seatIds: [], clientActionId: crypto.randomUUID() });
+    await login(page);
+    const dialog = await newExpert(page, '档案核对专家团');
+    await dialog.getByRole('checkbox', { name: '专家委派', exact: true }).check();
+    const team = dialog.getByRole('group', { name: '可委派子专家（专家团成员）', exact: true });
+    const binding = team.getByLabel('专家团绑定方式');
+    await expect(binding).toHaveValue('default');
+    await binding.selectOption('fixed');
+    await expect(team).toContainText('已显式绑定空专家团');
+    await expect(team.getByRole('checkbox', { name: /analyst/ })).toHaveCount(0);
+    const save = dialog.getByRole('button', { name: '保存草稿', exact: true });
+    await save.click(); await expect(save).toBeDisabled();
+    const expert = (await service.list()).find(item => item.name === '档案核对专家团')!;
+    expect((await service.get(expert.expertId)).draft?.content.delegateExperts).toEqual([]);
+    await binding.selectOption('default');
+    await save.click(); await expect(save).toBeDisabled();
+    expect((await service.get(expert.expertId)).draft?.content).not.toHaveProperty('delegateExperts');
+    await binding.selectOption('fixed');
+    await team.getByRole('checkbox', { name: /档案核对员/ }).check();
+    await expect(team.locator('small').filter({ hasText: revision.revisionId.slice(4, 16) })).toHaveAttribute('title', revision.revisionId);
+    await save.click(); await expect(save).toBeDisabled();
+    await dialog.getByRole('button', { name: '使用范围', exact: true }).click();
+    await dialog.getByLabel('开放方式').selectOption('all');
+    const policy = page.waitForResponse(response => response.url().endsWith('/policy') && response.request().method() === 'PUT');
+    await dialog.getByRole('button', { name: '保存使用范围' }).click();
+    expect((await policy).ok()).toBe(true);
+    await dialog.getByRole('button', { name: '检查与试用', exact: true }).click();
+    await dialog.getByRole('button', { name: '检查配置', exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: '检查通过', exact: true })).toBeVisible();
+    await dialog.getByLabel('发布说明').fill('使用固定核对专家版本。');
+    await dialog.getByLabel('我已核对配置和使用范围，确认发布。').check();
+    await dialog.getByRole('button', { name: '发布新版本' }).click();
+    await expect(dialog.locator('.management-expert-heading')).toContainText('版本 1.0.0');
+    expect((await service.get(expert.expertId)).current?.delegateExperts).toEqual([{ expertId: id, revisionId: revision.revisionId }]);
+
+    const next = await service.save(actor, id, { expectedDraftRevision: unpublished.draftRevision, content: { ...draft.content, maxTurns: 9 } });
+    const nextCheck = await service.validate(actor, id, { expectedDraftRevision: next.draftRevision });
+    const update = await service.publish(actor, id, { expectedDraftRevision: next.draftRevision, expectedCurrentRevisionId: revision.revisionId, validationId: nextCheck.validationId, releaseNotes: '调整轮数', acceptedRiskCodes: [], clientActionId: crypto.randomUUID() });
+    await dialog.getByRole('button', { name: '刷新', exact: true }).click();
+    await dialog.getByRole('button', { name: '编辑配置', exact: true }).click();
+    await expect(team.getByRole('checkbox', { name: /档案核对员.*已锁定历史版本/ })).toBeChecked();
+    await expect(team.getByRole('button', { name: `改用版本 ${update.releaseVersion}` })).toBeVisible();
+    await expect(team.locator('small').filter({ hasText: '已锁定历史版本' })).toHaveAttribute('title', revision.revisionId);
+    await expect(save).toBeDisabled();
+
+    await dialog.getByRole('navigation', { name: '管理专家列表' }).getByRole('button', { name: /档案核对员/ }).click();
+    await expect(dialog.getByRole('heading', { name: '档案核对员', exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: '使用范围', exact: true }).click();
+    for (const action of ['disable', 'archive', 'ban-impact']) {
+      await dialog.getByLabel('操作', { exact: true }).selectOption(action);
+      if (action !== 'ban-impact') await dialog.getByLabel('操作原因').fill('评估依赖当前核对员的专家团');
+      await dialog.getByRole('button', { name: '预览影响' }).click();
+      const preview = page.getByRole('dialog', { name: action === 'ban-impact' ? '紧急封禁影响（只读）' : '确认专家状态变更', exact: true });
+      await expect(preview).toContainText('依赖专家：1');
+      await expect(preview).toContainText(action === 'ban-impact' ? '封禁操作由运维命令执行' : '无法委派该成员');
+      if (action === 'ban-impact') await page.keyboard.press('Escape');
+      else await preview.getByRole('button', { name: '关闭面板' }).click();
+      await expect(preview).toBeHidden();
+      await expect(dialog.getByRole('button', { name: '预览影响' })).toBeFocused();
+    }
+    expect((await service.get(id)).expert.state).toBe('enabled');
+  } finally { await env.close(); }
+});

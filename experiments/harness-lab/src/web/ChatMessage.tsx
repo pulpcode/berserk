@@ -4,7 +4,7 @@ import { createContext, lazy, Suspense, useContext, type ComponentProps, type Re
 import { ChevronDown, Terminal, PencilLine, Wrench } from 'lucide-react';
 import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import type { PublicMessage } from '../contracts/index';
+import type { DelegatableAgent, PublicMessage } from '../contracts/index';
 import { HistoricalFile } from './Files';
 import { useChatItemFocus, type ChatFocusTransfer } from './useChatItemFocus';
 import { AnnotationHistoryLinks, MapLink, EvidenceMapLinks } from './situation/MapContext';
@@ -49,7 +49,7 @@ export function patchLineCounts(patch?: string): { added: number; removed: numbe
   if (!lines || firstHunk === undefined || firstHunk < 0) return undefined;
   return lines.slice(firstHunk + 1).reduce((count, line) => ({ added: count.added + Number(line.startsWith('+')), removed: count.removed + Number(line.startsWith('-')) }), { added: 0, removed: 0 });
 }
-export function Message({ message, active, workspaceId, sessionId, focusKey, focusTransfers, evidence = [], finalAnswer = false, openAuthoring }: { openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: PublicMessage[]; message: PublicMessage; active: boolean; workspaceId: string; sessionId?: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
+export function Message({ message, active, workspaceId, sessionId, focusKey, focusTransfers, evidence = [], finalAnswer = false, openAuthoring, experts }: { experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: PublicMessage[]; message: PublicMessage; active: boolean; workspaceId: string; sessionId?: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
   const focusRef = useChatItemFocus<HTMLElement>(focusKey, focusTransfers);
   if (message.role === 'tool' && message.toolName === 'subagent') return <p className="subagent-placeholder">{message.isError ? 'Agent 任务未完成，请查看回复中的说明。' : message.text || !active ? '未记录可展示的 Agent 任务详情。' : '正在准备 Agent 任务…'}</p>;
   const action = toolActionLabel(message.toolName);
@@ -81,7 +81,7 @@ export function Message({ message, active, workspaceId, sessionId, focusKey, foc
       <div className="message-references">
         <EvidenceMapLinks messages={[message]} />
         <AnnotationHistoryLinks message={message} />
-        <SelectionHistory selections={message.selections} connectorRefs={message.connectorRefs} />
+        <SelectionHistory experts={experts} selections={message.selections} connectorRefs={message.connectorRefs} />
         {!!message.attachments?.length && <ul className="message-attachments" aria-label="本条消息引用的文件">
           {message.attachments.map((file, index) => <HistoricalFile key={`${workspaceId}:${file.path}:${file.hash}:${index}`} file={file} workspaceId={workspaceId} />)}
         </ul>}

@@ -1,0 +1,100 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DelegatableAgent } from '../../src/contracts/index';
+import { composerTrigger, filterDelegatableAgents } from '../../src/web/ComposerReferences';
+import { selectionInput, useComposerSelections } from '../../src/web/useComposerSelections';
+
+function mountDraft() {
+  let result!: ReturnType<typeof useComposerSelections>;
+  function Probe() {
+    result = useComposerSelections();
+    return null;
+  }
+  renderToStaticMarkup(createElement(Probe));
+  return result;
+}
+
+function stubStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  });
+}
+
+const analyst = { name: 'analyst', hash: 'old-digest', description: '分析资料' };
+const reviewer = { name: 'reviewer', hash: 'review-digest', description: '核实来源', displayName: '资料校核专家' };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('useComposerSelections', () => {
+  it('restores a legacy single selection, persists multiple experts by session, and only submits pinned identities', () => {
+    stubStorage({ 'axon.composer-selections': JSON.stringify({ one: { agent: analyst } }) });
+    const draft = mountDraft();
+    expect(draft.current('one')).toEqual({ agents: [analyst] });
+    draft.setAgents('one', [analyst, reviewer]);
+    draft.setAgents('two', [reviewer]);
+    const restored = mountDraft();
+    expect(restored.current('one').agents).toEqual([analyst, reviewer]);
+    expect(selectionInput(restored.current('one'))).toEqual({
+      agents: [{ name: analyst.name, hash: analyst.hash }, { name: reviewer.name, hash: reviewer.hash }],
+    });
+    restored.setAgents('one', []);
+    expect(selectionInput(mountDraft().current('one'))).toEqual({});
+    expect(mountDraft().current('two').agents).toEqual([reviewer]);
+  });
+
+  it('recovers every submitted choice after failure while preserving a newer draft', () => {
+    stubStorage();
+    const draft = mountDraft();
+    draft.setAgents('one', [analyst, reviewer]);
+    const snapshot = draft.current('one');
+    draft.consume('one', snapshot);
+    expect(draft.current('one').agents).toBeUndefined();
+    const reloaded = mountDraft();
+    reloaded.setAgents('one', [reviewer]);
+    reloaded.recover('one', true);
+    expect(reloaded.current('one').agents).toEqual([reviewer]);
+    reloaded.restore('one');
+    expect(mountDraft().current('one').agents).toEqual([analyst, reviewer]);
+  });
+
+  it('prefers explicit arrays over the legacy field and bounds unique valid identities to 32', () => {
+    const extra = Array.from({ length: 40 }, (_, index) => ({ ...analyst, name: 'expert-' + index }));
+    stubStorage({ 'axon.composer-selections': JSON.stringify({
+      empty: { agent: analyst, agents: [] },
+      many: { agents: [null, { name: 'invalid' }, reviewer, { ...reviewer, hash: 'other' }, ...extra] },
+    }) });
+    const draft = mountDraft();
+    expect(selectionInput(draft.current('empty'))).toEqual({});
+    expect(draft.current('many').agents).toEqual([reviewer, ...extra.slice(0, 31)]);
+  });
+});
+
+describe('desktop expert mentions', () => {
+  it('matches an at-sign only at a line start or after whitespace and keeps the exact editor fragment', () => {
+    expect(composerTrigger('@', 1, true)).toMatchObject({ mode: 'agents', query: '' });
+    const start = '前段\n  '.length;
+    expect(composerTrigger('前段\n  @校核 后段', start + 3, true)).toEqual({
+      mode: 'agents', query: '校核', fragment: { start, end: start + 3, text: '@校核' },
+    });
+    for (const value of ['a@b.com', '请找reader@', 'alpha@Beta', '@a@b', '中文@专家']) {
+      expect(composerTrigger(value, value.length, true)).toBeUndefined();
+    }
+    expect(composerTrigger('@', 1, false)).toBeUndefined();
+    expect(composerTrigger('/syn', 4, false)?.mode).toBe('skills');
+  });
+
+  it('filters by Chinese name, description, expert id or role identifier', () => {
+    const expert: DelegatableAgent = {
+      expertId: 'role-reviewer', revisionId: 'rev-1', releaseVersion: '1.0.0', digest: 'sha',
+      name: '资料校核专家', description: '核实页码', modes: ['delegated'], dependencies: [],
+      availability: { available: true, state: 'enabled' }, agent: { ...reviewer, name: 'verifier' },
+    };
+    for (const query of ['资料', ' 页码 ', 'ROLE-REVIEWER', 'VERIFIER']) {
+      expect(filterDelegatableAgents([expert], query)).toEqual([expert]);
+    }
+    expect(filterDelegatableAgents([expert], '未知')).toEqual([]);
+  });
+});
