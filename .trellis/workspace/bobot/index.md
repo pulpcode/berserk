@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 63
-- **Last Active**: 2026-11-13
+- **Total Sessions**: 64
+- **Last Active**: 2026-12-03
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1877 | Active |
+| `journal-1.md` | ~1899 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 64 | 2026-12-03 | 态势标绘框架与组件二轮 UI 与交互优化 | `ddf0b32`, `516baad` | `codex/annotation-ui-review` |
 | 63 | 2026-11-13 | 实施B轮首批聊天展示优化 | `4f8f83f` | `feat/chat-rendering-c` |
 | 62 | 2026-11-13 | 采用DSH侧栏会话状态与悬停交互 | `8eb5a72` | `feat/chat-rendering-c` |
 | 61 | 2026-11-13 | 修复流式回答期间引用与能力标签缺失 | `d6ffb43` | `feat/chat-rendering-c` |

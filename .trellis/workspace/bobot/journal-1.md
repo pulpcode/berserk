@@ -1875,3 +1875,25 @@
 ### Next Steps
 
 - 用户测试首批；B轮后续范围继续开放，不归档整体任务。
+
+
+## Session 64: 态势标绘框架与组件二轮 UI 与交互优化
+
+**Date**: 2026-12-03
+**Task**: 态势标绘框架与组件二轮 UI 与交互优化
+**Branch**: `codex/annotation-ui-review`
+
+### Summary
+
+完成桌面端态势标绘工具栏悬浮 HUD、线面多顶点连续编辑与短 ID 适配、结构化坐标/键值属性/时间输入、图层树行内重命名与跨树筛选、独显一键恢复、版本状态概览与可读差异对比、同位置跨源共拾取及页内确认弹窗等 16 项优化，并通过全套单测与 58 项 E2E 验收。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ddf0b32` | (see git log) |
+| `516baad` | (see git log) |
+
+### Status
+
+[OK] **Completed**
