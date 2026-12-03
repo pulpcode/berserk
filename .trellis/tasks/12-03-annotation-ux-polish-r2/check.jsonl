@@ -1,0 +1,4 @@
+{"file":".trellis/spec/frontend/index.md","reason":"核对桌面浏览器与窄分屏适配目标平台约定及前端质量检查项"}
+{"file":".trellis/spec/frontend/map-symbols.md","reason":"核对工具栏高度、HUD 绘制反馈、多顶点编辑、相机保留与无障碍焦点流转"}
+{"file":".trellis/spec/backend/map-annotations.md","reason":"核对版本差异解析、参考卸载、CAS 冲突核对与回执恢复不改变服务端读写语义"}
+{"file":".trellis/spec/backend/situation-map.md","reason":"核对底图署名去重、来源态势与标注同位选择的数据隔离与只读边界"}
