@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { InputQueueState, Interaction, InteractionResponse, AppInfo, ModelChoices, PublicMessage, SessionSnapshot, SessionSummary, SessionActivity, ActivityOverview, StreamEvent, Workspace, InstructionUpdate } from '../contracts/index';
+import type { InputQueueState, Interaction, InteractionResponse, AppInfo, ModelChoices, PublicMessage, RequestState, SessionSnapshot, SessionSummary, SessionActivity, ActivityOverview, StreamEvent, Workspace, InstructionUpdate } from '../contracts/index';
 import { ApiFailure, isConnectionFailure, useApi } from './api';
 import { clearInteractionDraft, type InteractionSubmission } from './InteractionCard';
 import { randomUUID } from './random-uuid';
@@ -9,6 +9,7 @@ import { useAttachments } from './useAttachments';
 import { useComposerSelections, selectionInput, hasSelections } from './useComposerSelections';
 import { isUsableModel, resolveBaseDefaultModel, resolveNewSessionModel } from './model-default';
 import { useModelPreference } from './useModelPreference';
+import { createTranscriptSources } from './chat-transcript';
 
 function stored(key: string): Record<string, string> {
   try {
@@ -43,12 +44,14 @@ function activityOf(snapshot: SessionSnapshot, previous?: SessionActivity): Sess
     lastResult: lastResult ? { requestId: lastResult.requestId, status: lastResult.status } : null,
     statusUpdatedAt: sameState && previous ? previous.statusUpdatedAt : active ? new Date().toISOString() : updatedAt };
 }
+function sameRequest(a?: RequestState | null, b?: RequestState | null) {
+  return a?.requestId === b?.requestId && a?.status === b?.status && a?.phase === b?.phase && a?.toolName === b?.toolName;
+}
 function sameActivity(a: SessionActivity, b?: SessionActivity) {
   return b && a.id === b.id && a.workspaceId === b.workspaceId && a.workItemId === b.workItemId && a.title === b.title && a.updatedAt === b.updatedAt
     && a.backgroundJob?.id === b.backgroundJob?.id && a.backgroundJob?.revision === b.backgroundJob?.revision && a.backgroundJob?.status === b.backgroundJob?.status
     && a.statusUpdatedAt === b.statusUpdatedAt && a.recoveryWarning === b.recoveryWarning
-    && a.active?.requestId === b.active?.requestId && a.active?.status === b.active?.status
-    && a.active?.phase === b.active?.phase && a.active?.toolName === b.active?.toolName
+    && sameRequest(a.active, b.active)
     && a.lastResult?.requestId === b.lastResult?.requestId && a.lastResult?.status === b.lastResult?.status;
 }
 
@@ -105,6 +108,7 @@ export function useChat(enabled = true, authenticated = false) {
   }, [READ_KEY]);
   const [snapshots, setSnapshots] = useState<Record<string, SessionSnapshot>>({});
   const snapshotsRef = useRef(snapshots);
+  const [transcripts] = useState(createTranscriptSources);
   const revisions = useRef<Record<string, number>>({});
   const streams = useRef(new Map<string, { token: symbol; requestId?: string; terminal: boolean }>());
   const interactionLocks = useRef(new Set<string>());
@@ -176,7 +180,8 @@ export function useChat(enabled = true, authenticated = false) {
   }, [draft, recoverAttachments, recoverSelections]);
   const put = useCallback((snapshot: SessionSnapshot) => {
     const id = snapshot.id;
-    const old = snapshotsRef.current[id]?.interactions || [];
+    const previousSnapshot = snapshotsRef.current[id];
+    const old = previousSnapshot?.interactions || [];
     const interactions = (snapshot.interactions || []).filter(item => item.sessionId === id && item.workspaceId === snapshot.workspaceId).map(item => {
       const previous = old.find(entry => entry.interactionId === item.interactionId);
       // A late pending projection cannot reopen an already settled interaction.
@@ -190,9 +195,13 @@ export function useChat(enabled = true, authenticated = false) {
     revisions.current[id] = (revisions.current[id] || 0) + 1;
     snapshotsRef.current = { ...snapshotsRef.current, [id]: snapshot };
     setSnapshots(snapshotsRef.current);
-    setSessions(previous => mergeById(previous, [snapshot]));
-    activitiesRef.current = mergeById(activitiesRef.current, [activityOf(snapshot, activitiesRef.current.find(item => item.id === id))]);
-    setActivities(activitiesRef.current);
+    const oldActivity = activitiesRef.current.find(item => item.id === id);
+    const activity = activityOf(snapshot, oldActivity);
+    if (!sameActivity(activity, oldActivity)) {
+      setSessions(previous => mergeById(previous, [activity]));
+      activitiesRef.current = mergeById(activitiesRef.current, [activity]);
+      setActivities(activitiesRef.current);
+    }
     const marker = connectorSends.current[id];
     const result = snapshot.lastResult;
     if (!snapshot.active && result && marker?.replace(/^pending:/, '') !== result.requestId && (marker === undefined || !snapshot.recoveryWarning)) {
@@ -600,8 +609,20 @@ export function useChat(enabled = true, authenticated = false) {
       const hasActiveChild = subagents?.some(child => child.parentRequestId === event.requestId && (child.status === 'running' || child.status === 'stopping'));
       const phase = hasActiveChild ? 'subagent' : event.type === 'subagent.updated' ? 'preparing' : event.type === 'context.compaction_started'  ? 'compacting' : event.type === 'context.compaction_completed' ? 'generating' : ['response.started', 'resources.loaded', 'tool.completed'].includes(event.type) ? 'preparing' : event.type === 'tool.started' ? 'tool'
         : event.type === 'text.delta' || event.type === 'assistant.updated' ? 'generating' : current.active?.phase;
-      put({ ...current, messages, ...(fileOutputs ? { fileOutputs } : {}), ...(subagents ? { subagents } : {}), ...(event.type === 'context.compaction_completed' ? { latestCompaction: event.compaction } : {}), active: { requestId: event.requestId, status: current.active?.status === 'stopping' ? 'stopping' : 'responding', phase,
-        ...(phase === 'tool' ? { toolName: event.type === 'tool.started' ? event.toolName : current.active?.toolName } : {}) } });
+      const active: RequestState = { requestId: event.requestId, status: current.active?.status === 'stopping' ? 'stopping' : 'responding', phase,
+        ...(phase === 'tool' ? { toolName: event.type === 'tool.started' ? event.toolName : current.active?.toolName } : {}) };
+      const contentUpdate = event.type === 'text.delta' || event.type === 'assistant.updated' || event.type === 'tool.updated';
+      if (contentUpdate && sameRequest(active, current.active) && sameRequest(active, activitiesRef.current.find(item => item.id === id)?.active)) {
+        // Reject reads started before this event, even if a legacy delta has no new content.
+        revisions.current[id] = (revisions.current[id] || 0) + 1;
+        if (messages !== current.messages) {
+          const next = { ...current, messages };
+          snapshotsRef.current = { ...snapshotsRef.current, [id]: next };
+          transcripts.publishContent(current, next);
+        }
+        return;
+      }
+      put({ ...current, messages, ...(fileOutputs ? { fileOutputs } : {}), ...(subagents ? { subagents } : {}), ...(event.type === 'context.compaction_completed' ? { latestCompaction: event.compaction } : {}), active });
     };
     try {
       await sendMessage(id, text, receive, { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) });
@@ -620,7 +641,7 @@ export function useChat(enabled = true, authenticated = false) {
       if (streams.current.get(id)?.token === token) streams.current.delete(id);
       await refresh(id);
     }
-  }, [draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, applyInputQueue, applyInteraction, sendMessage, recover, refresh, markConnectorSend]);
+  }, [draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, applyInputQueue, applyInteraction, sendMessage, recover, refresh, markConnectorSend, transcripts]);
 
   const cancel = useCallback(async () => {
     const current = snapshotsRef.current[selected];
@@ -644,7 +665,7 @@ export function useChat(enabled = true, authenticated = false) {
   }
 
   return { info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
-    activities, activityError, activityConnectionError, refreshActivity, markRead, noteNavigation, adopt: put, hasDraft,
+    activities, activityError, activityConnectionError, refreshActivity, markRead, noteNavigation, adopt: put, hasDraft, transcriptFor: transcripts.forSnapshot,
     drafts, resolveDraftModel, submitSession, defaultModelResolution, baseDefaultModel, modelPreference, setScopedDraft: draft,
     prepareDraft: (id: string, text: string) => { if (hasDraft(id)) return false; draft(id, text); return true; },
     unread: Object.fromEntries(activities.map(item => [item.id, Boolean(!item.active && !item.backgroundJob && item.lastResult?.status === 'succeeded' && readResults[item.id] !== item.lastResult.requestId)])),

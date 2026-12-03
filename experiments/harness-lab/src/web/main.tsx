@@ -46,7 +46,8 @@ import { Seats, type SeatView } from './Seats';
 import { ApplicationSidebar, BrandMark } from './ApplicationSidebar';
 import { useDelegatableAgents } from './useDelegatableAgents';
 import { ComposerReferences, type ComposerReferenceHandle } from './ComposerReferences';
-import { ChatPresentation, type ProcessChoices } from './ChatPresentation';
+import type { ProcessChoices } from './ChatPresentation';
+import { LiveMessageList } from './LiveMessageList';
 import { ComposerInteractionCard, currentInteraction } from './InteractionCard';
 import { OpenSituationMap, SituationProvider, SituationWorkspace } from './situation/MapContext';
 import { parseMapHref, refKey } from './situation/evidence';
@@ -296,14 +297,15 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const markRead = chat.markRead;
   const selectedId = chat.selected;
   const loading = chat.loading;
+  const result = snapshot?.lastResult;
+  const readableResultId = !snapshot?.active && !selectedActivity?.active && !backgroundJob && result?.status === 'succeeded'
+    && selectedActivity?.lastResult?.requestId === result.requestId && selectedActivity.lastResult.status === 'succeeded' ? result.requestId : undefined;
   const markVisibleRead = useCallback(() => {
     const element = scroll.current;
-    const result = snapshot?.lastResult;
-    if (!seatActive || view !== 'chat' || sidebarOpen || resourceOpen || filesOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail || loading || loadingSession || !element || !element.getClientRects().length || document.visibilityState !== 'visible' || !document.hasFocus()) return;
-    if (snapshot?.active || selectedActivity?.active || snapshot?.backgroundJob || selectedActivity?.backgroundJob || result?.status !== 'succeeded' || selectedActivity?.lastResult?.requestId !== result.requestId || selectedActivity.lastResult.status !== 'succeeded') return;
-    if (element.scrollHeight - element.scrollTop - element.clientHeight <= 32) markRead(selectedId, result.requestId);
-  }, [seatActive, view, sidebarOpen, resourceOpen, filesOpen, workspaceForm, settingsOpen, taskPanel, compactionDetail, loading, selectedId, markRead, loadingSession, snapshot, selectedActivity]);
-  useLayoutEffect(() => {
+    if (!readableResultId || !seatActive || view !== 'chat' || sidebarOpen || resourceOpen || filesOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail || loading || loadingSession || !element || !element.getClientRects().length || document.visibilityState !== 'visible' || !document.hasFocus()) return;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight <= 32) markRead(selectedId, readableResultId);
+  }, [readableResultId, seatActive, view, sidebarOpen, resourceOpen, filesOpen, workspaceForm, settingsOpen, taskPanel, compactionDetail, loading, selectedId, markRead, loadingSession]);
+  const alignScroll = useCallback(() => {
     if (!seatActive) return;
     if (view !== 'chat') { renderedScrollKey.current = ''; return; }
     const element = scroll.current;
@@ -322,7 +324,8 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
       markVisibleRead();
     });
     return () => cancelAnimationFrame(frame);
-  }, [seatActive, scrollKey, view, loadingSession, chat.loading, messages.length, lastMessage?.text, lastMessage?.content, busy, markVisibleRead]);
+  }, [seatActive, scrollKey, view, loadingSession, chat.loading, busy, markVisibleRead]);
+  useLayoutEffect(alignScroll, [alignScroll, messages.length, lastMessage?.text, lastMessage?.content, snapshot?.interactions, snapshot?.fileOutputs, snapshot?.subagents]);
   useEffect(() => {
     const element=scroll.current;if(!element || view!=='chat')return;
     const observer=new ResizeObserver(()=>{
@@ -362,9 +365,16 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
 
   function closeSidebar() { setSidebarOpen(false); requestAnimationFrame(() => menuButton.current?.focus()); }
   function suggest(text: string) { if (!choosingNewSpace) { chat.setDraft(text); textarea.current?.focus(); } }
-  function rememberPosition() {
+  const rememberPosition = useCallback(() => {
     if (view === 'chat' && scroll.current?.getClientRects().length && !loadingSession) positions.current[scrollKey] = { top: scroll.current.scrollTop, follow: follow.current };
-  }
+  }, [view, loadingSession, scrollKey]);
+  const onReadSubagent = useCallback(() => { follow.current = false; rememberPosition(); }, [rememberPosition]);
+  const canAutoCollapse = useCallback(() => seatActive && view === 'chat' && Boolean(scroll.current?.getClientRects().length)
+    && (renderedScrollKey.current === scrollKey ? follow.current : (positions.current[scrollKey]?.follow ?? true))
+    && !document.querySelector('dialog[open]'), [seatActive, view, scrollKey]);
+  const openAuthoringReceipt = useCallback((receipt: AuthoringReceipt) => {
+    if (receipt.sessionId === selectedId) setAuthoringManagement(receipt);
+  }, [selectedId]);
   function enterWorkspace(id: string) {
     if (personalOnly) { void enterPersonalWorkspace(id); return; }
     if (identity) { const task = taskFor(id); if (task) showTaskInformation(task.id, 'description'); return; }
@@ -742,7 +752,11 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
             <button disabled={choosingNewSpace} onClick={() => suggest('我想梳理一个问题，请先帮我明确目标和需要补充的信息。')}><MessageSquare size={19} aria-hidden="true" /><strong>一起梳理思路</strong><span>从一个问题开始讨论</span><ArrowUpRight size={15} aria-hidden="true" /></button>
             {currentResources?.sources[0] && <button disabled={choosingNewSpace} onClick={() => suggest(`请读取《${currentResources?.sources[0]?.title}》，提炼要点，并说明信息依据。`)}><BookOpen size={19} aria-hidden="true" /><strong>从资料中找线索</strong><span>读取资料，提炼关键信息</span><ArrowUpRight size={15} aria-hidden="true" /></button>}
           </div>
-        </div> : <div className="message-list">{snapshot && <ChatPresentation snapshot={snapshot} artifactSessionId={snapshot.id} experts={delegatable.agents} onReadSubagent={() => { follow.current = false; rememberPosition(); }} active={active} busy={busy} choices={processChoices} canAutoCollapse={() => seatActive && view === 'chat' && Boolean(scroll.current?.getClientRects().length) && (renderedScrollKey.current === scrollKey ? follow.current : (positions.current[scrollKey]?.follow ?? true)) && !document.querySelector('dialog[open]')} submissions={chat.interactionSubmissions} respond={chat.respondInteraction} query={chat.queryInteraction} openAuthoring={administratorAccount ? receipt => { if (receipt.sessionId === chat.selected) setAuthoringManagement(receipt); } : undefined} />}{busy && !waiting && backgroundJob?.status !== 'queued' && (lastMessage?.role !== 'assistant' || (!lastMessage.text.trim() && !lastMessage.content?.some(block => block.text.trim())) || active?.phase === 'compacting') && <div className="thinking"><span>{active?.status === 'stopping' ? '正在停止本次回复…' : active?.phase === 'compacting' ? '正在压缩上下文…' : '正在思考…'}</span><span className="loading-dot" /></div>}</div>}
+        </div> : snapshot && <LiveMessageList snapshot={snapshot} transcript={chat.transcriptFor(snapshot)} visible={seatActive} onLiveContent={alignScroll}
+          artifactSessionId={snapshot.id} experts={delegatable.agents} onReadSubagent={onReadSubagent} active={active} busy={busy}
+          showActivity={busy && !waiting && backgroundJob?.status !== 'queued'} choices={processChoices} canAutoCollapse={canAutoCollapse}
+          submissions={chat.interactionSubmissions} respond={chat.respondInteraction} query={chat.queryInteraction}
+          openAuthoring={administratorAccount ? openAuthoringReceipt : undefined} />}
       </div>
 
       <div className="composer-dock" onFocusCapture={() => { dockFocus.current = true; }} onBlurCapture={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) dockFocus.current = false; }}>
