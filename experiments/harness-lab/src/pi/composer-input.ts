@@ -61,9 +61,11 @@ export function resolveComposerSelection(input: ComposerSelection, snapshot: Res
     return agentInfo(role);
   };
   if (input.agents?.length) {
-    if (input.agents.length > 32) throw new RequestError('INVALID_INPUT', '单次最多选择 32 个子专家。');
-    const agents = new Map<string, AgentInfo>();
     const references = input.agent ? [input.agent, ...input.agents] : input.agents;
+    if (input.agents.length > 32 || new Set(references.map(ref => ref.name)).size > 32) {
+      throw new RequestError('INVALID_INPUT', '单次最多选择 32 个子专家。');
+    }
+    const agents = new Map<string, AgentInfo>();
     for (const reference of references) {
       const agent = resolveAgent(reference);
       agents.set(agent.name, agent);

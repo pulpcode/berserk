@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentSession, SessionManager } from '@earendil-works/pi-coding-agent';
 import { PiLab } from '../../src/pi/lab.js';
 import { createApp } from '../../src/server/app.js';
-import { COMPOSER_INPUT, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V9, composerInputText, composerInputType, recordedComposerText, selectedChildInput, decodeComposerInput, composerHistory, type ComposerInputRecord } from '../../src/pi/composer-input.js';
+import { COMPOSER_INPUT, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V9, composerInputText, composerInputType, recordedComposerText, selectedChildInput, decodeComposerInput, composerHistory, resolveComposerSelection, type ComposerInputRecord } from '../../src/pi/composer-input.js';
 import legacyInputs from './fixtures/composer-input-legacy.json';
 import v3Inputs from './fixtures/composer-input-v3.json';
 import v4Inputs from './fixtures/composer-input-v4.json';
@@ -54,6 +54,19 @@ describe('controlled composer inputs through native Pi sessions', () => {
     expect(loaded.selections).toEqual(user.selections);
     expect(loaded.attachments).toEqual(user.attachments);
     expect(events.indexOf(loaded)).toBeLessThan(events.findIndex(event => event.type === 'text.delta'));
+  });
+
+  it('applies the v9 limit to the combined legacy and multi-agent selection before recording', () => {
+    const roles = Array.from({ length: 33 }, (_, index) => ({
+      name: 'expert-' + index, description: '核对资料', tools: [], systemPrompt: '仅核对资料', hash: 'a'.repeat(64),
+    }));
+    const refs = roles.map(({ name, hash }) => ({ name, hash }));
+    const agents = refs.slice(0, 32);
+    const snapshot = { workspaceId: 'test', instructions: [], sources: [], skills: [] };
+    const resolve = (agent: typeof refs[number]) => resolveComposerSelection({ agent, agents }, snapshot, roles);
+
+    expect(resolve(refs[0]!)?.agents).toHaveLength(32);
+    expect(() => resolve(refs[32]!)).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT', statusCode: 400 }));
   });
 
   it('binds multiple selected experts in v9, deduplicates legacy overlap and replays exact evidence', async () => {

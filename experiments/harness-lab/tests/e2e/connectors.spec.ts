@@ -230,8 +230,27 @@ test('expert form preserves explicit connection action contracts through save, r
     const group = manager.getByRole('group', { name: '连接器依赖', exact: true }); const connection = group.locator('.management-tool-group').filter({ has: page.getByRole('heading', { name: '资料连接甲', exact: true }) }); await connection.getByRole('checkbox', { name: /lookup/ }).check();
     const savedResponse = page.waitForResponse(response => response.request().method() === 'PUT' && /experts\/[^/]+\/draft$/.test(new URL(response.url()).pathname)); await manager.getByRole('button', { name: '保存草稿', exact: true }).click(); expect((await savedResponse).status()).toBe(200); await expect(connection.getByRole('checkbox', { name: /lookup/ })).toBeChecked();
     const save = env.writes.find(item => /experts\/[^/]+\/draft$/.test(item.path))!; expect(save.body.content).toMatchObject({ connectorRequirements: [{ connectorId: env.first.connection.connectorId, actions: [{ name: 'lookup', contractDigest: env.first.revision.exposedTools[0].contractDigest }] }] });
-    await manager.getByRole('button', { name: '关闭面板', exact: true }).click(); await page.reload(); await page.getByRole('button', { name: '配置连接依赖专家', exact: true }).click(); await expect(connection.getByRole('checkbox', { name: /lookup/ })).toBeChecked();
-    await manager.getByRole('button', { name: '复制为新专家', exact: true }).click(); await expect(connection.getByRole('checkbox', { name: /lookup/ })).toBeChecked(); expect(env.fake.calls).toHaveLength(0);
+    const copy = manager.getByRole('button', { name: '复制为新专家', exact: true });
+    await expect(copy).toBeDisabled();
+    const service = env.lab.management!;
+    const source = (await service.list()).find(expert => expert.name === '连接依赖专家')!;
+    service.setPolicy(env.actor, source.expertId, { expectedRevision: source.policy.revision, mode: 'seats', seatIds: ['one'], clientActionId: randomUUID() });
+    const validation = await service.validate(env.actor, source.expertId, { expectedDraftRevision: source.draftRevision! });
+    expect(validation.valid).toBe(true);
+    const published = await service.publish(env.actor, source.expertId, { expectedDraftRevision: source.draftRevision!, expectedCurrentRevisionId: null,
+      validationId: validation.validationId, acceptedRiskCodes: ['CONNECTOR_NOT_TRIALED'], releaseNotes: '发布固定连接动作契约', clientActionId: randomUUID() });
+
+    await manager.getByRole('button', { name: '关闭面板', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: '配置连接依赖专家', exact: true }).click();
+    await expect(connection.getByRole('checkbox', { name: /lookup/ })).toBeChecked();
+    await copy.click();
+    await expect(manager.getByLabel('专家名称', { exact: true })).toHaveValue('连接依赖专家（副本）');
+    await expect(connection.getByRole('checkbox', { name: /lookup/ })).toBeChecked();
+    const copied = (await service.list()).find(expert => expert.name === '连接依赖专家（副本）')!;
+    expect(copied.expertId).not.toBe(source.expertId);
+    expect((await service.get(copied.expertId)).draft?.content.connectorRequirements).toEqual((await env.lab.capabilities.resolve(published)).connectorRequirements);
+    expect(env.fake.calls).toHaveLength(0);
   } finally { await env.close(); }
 });
 
