@@ -133,7 +133,7 @@ describe('B first batch process content', () => {
     const blocks = chatBlocks(snapshot);
     expect(blocks.map(block => block.kind)).toEqual(['message', 'process', 'message', 'process', 'message']);
     expect(blocks[1].kind === 'process' && blocks[1].items[0].key).toBe('thinking:b0');
-    expect(blocks[2].kind === 'message' && blocks[2].message.text).toBe('进度说明');
+    expect(blocks[2].kind === 'message' && blocks[2].blockText).toBe('进度说明');
     expect(blocks[3].kind === 'process' && blocks[3].items[0].key).toBe('thinking:b2');
   });
 });
@@ -141,11 +141,11 @@ describe('B first batch process content', () => {
 it('B first batch never hides across consumed user inputs or unresolved results', () => {
   const snapshot = base([msg('u', 'user'), msg('read', 'tool'), msg('u2', 'user'), msg('edit', 'tool'), msg('final', 'assistant')]);
   const groups = chatBlocks(snapshot).filter((block): block is ProcessGroup => block.kind === 'process');
-  expect(turnFoldable(snapshot, 'r1', groups)).toBe(false);
+  expect(turnFoldable(snapshot.messages.filter(message => message.requestId === 'r1'), groups)).toBe(false);
   snapshot.messages = snapshot.messages.filter(message => message.id !== 'u2');
-  expect(turnFoldable(snapshot, 'r1', groups)).toBe(true);
+  expect(turnFoldable(snapshot.messages.filter(message => message.requestId === 'r1'), groups)).toBe(true);
   snapshot.messages[1].resultMissing = true;
-  expect(turnFoldable(snapshot, 'r1', groups)).toBe(false);
+  expect(turnFoldable(snapshot.messages.filter(message => message.requestId === 'r1'), groups)).toBe(false);
 });
 it('B first batch uses only reliable matching times', () => {
   expect(turnDuration('2026-11-13T00:00:00Z', '2026-11-13T00:00:23Z')).toBe('23 秒');

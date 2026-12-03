@@ -471,6 +471,14 @@ Use DSH Web Detailed-style live rows with manual individual disclosures. On succ
 
 Render completed duration only from the matching native request boundary timestamps; missing/invalid/reversed times omit it. No elapsed timer based on browser mount or navigation timestamps. Keep keyboard-accessible controls, aria-expanded and contained output scrolling. Verify native replacement, duplicate prevention, input boundaries, reading/focus preservation and existing C interactions in browser tests; no display action sends a model request or repeats a business tool.
 
+### Typing during a foreground run
+
+Draft edits and content updates must reuse the parsed Markdown of unchanged historical replies. Link and result components still consume current preceding evidence when a snapshot changes. Keep a live message update scoped to its session and request. Advance the session read revision on accepted content so an older GET cannot replace it. Publish phase changes, interactions and terminal snapshots together with their authoritative messages.
+
+Pi sends cumulative Bash previews. Apply each preview to its tool call as soon as it arrives. Build folded Bash output, diff lines and thinking Markdown when the disclosure opens. Keep the latest received data available across collapse and preserve the keyboard focus during regrouping.
+
+`tests/e2e/chat-streaming-render.spec.ts` counts Markdown parses with 20 and 200 completed replies and checks Bash progress and completion with the animation clock paused. `tests/e2e/chat-stream-subscription.spec.ts` covers navigation during a stream, a late session read and updates received while the tab is hidden.
+
 ### Initial activity ordering
 
 A restored selected-session GET can finish before the first overview. Seed activity ID order once from the first successful overview, taking values from the guarded latest DTO merge; preserve local creations absent from that response. Later polls retain stable order. Test this by holding overview until the restored session header loads, then release and assert order after overview-only state appears.
