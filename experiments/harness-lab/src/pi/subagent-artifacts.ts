@@ -34,7 +34,7 @@ function virtualPath(child: string, ref: Pick<SubagentArtifactRef, 'artifactId' 
   return '/subagent-artifacts/' + child + '/' + blobName(ref);
 }
 
-async function storageDirectory(files: FileService, owner: SubagentArtifactOwner, create: boolean) {
+async function storageDirectory(files: FileService, owner: SubagentArtifactOwner, create: boolean, hasReceipt = false) {
   const { workspaceId, sessionId, seatId, requestId, subagentId } = owner;
   if (!seatId || ![workspaceId, sessionId, requestId, subagentId].every(id => UUID.test(id))
     || files.workspaces.binding(sessionId, seatId) !== workspaceId) throw notFound();
@@ -47,13 +47,32 @@ async function storageDirectory(files: FileService, owner: SubagentArtifactOwner
       catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
     }
     try { await checkDirectory(directory); }
-    catch (error) { if (missing(error)) throw notFound(); throw error; }
+    catch (error) { if (missing(error)) throw hasReceipt ? stateError() : notFound(); throw error; }
   }
   return directory;
 }
 
-async function loadIndex(directory: string, owner: SubagentArtifactOwner): Promise<SubagentArtifactRef[]> {
-  const raw = await readControlled(join(directory, 'index.json'), 256 * 1024, true);
+/** Same reference decoder for the private index and the immutable parent receipt. */
+export function validSubagentArtifacts(value: unknown, subagentId: string): value is SubagentArtifactRef[] {
+  if (!Array.isArray(value) || value.length > maxArtifacts) return false;
+  const refs: SubagentArtifactRef[] = value;
+  try {
+    const ids = new Set<string>();
+    for (const ref of refs) {
+      if (!ref || typeof ref !== 'object' || typeof ref.artifactId !== 'string' || !UUID.test(ref.artifactId) || ids.has(ref.artifactId)
+        || !Object.keys(ref).every(key => ['artifactId', 'name', 'path', 'size', 'hash', 'mimeType', 'description', 'kind'].includes(key))
+        || (ref.mimeType !== undefined && typeof ref.mimeType !== 'string')
+        || typeof ref.name !== 'string' || artifactName(ref.name) !== ref.name || ref.path !== virtualPath(subagentId, ref)
+        || !Number.isSafeInteger(ref.size) || ref.size < 0 || ref.size > maxBytes || typeof ref.hash !== 'string' || !/^[0-9a-f]{64}$/.test(ref.hash)
+        || (ref.kind !== 'file' && ref.kind !== 'full_output') || (ref.description !== undefined && (typeof ref.description !== 'string' || ref.description.length > 2000))) return false;
+      ids.add(ref.artifactId);
+    }
+    return true;
+  } catch { return false; }
+}
+
+async function loadIndex(directory: string, owner: SubagentArtifactOwner, verifiedOwner = false): Promise<SubagentArtifactRef[]> {
+  const raw = await readControlled(join(directory, 'index.json'), 256 * 1024, true).catch(() => { throw stateError(); });
   if (raw === null) {
     // Once bytes exist a missing index is corruption. Preserve the files for recovery.
     if ((await readdir(directory)).some(entry => UUID.test(entry.slice(0, 36)) && entry[36] === '-')) throw stateError();
@@ -63,15 +82,8 @@ async function loadIndex(directory: string, owner: SubagentArtifactOwner): Promi
     const index = parseJsonStrict(raw) as SubagentArtifactOwner & { schemaVersion: number; artifacts: SubagentArtifactRef[] };
     if (index.schemaVersion !== 1 || !Array.isArray(index.artifacts) || index.artifacts.length > maxArtifacts) throw stateError();
     if (index.workspaceId !== owner.workspaceId || index.seatId !== owner.seatId || index.sessionId !== owner.sessionId
-      || index.requestId !== owner.requestId || index.subagentId !== owner.subagentId) throw notFound();
-    const ids = new Set<string>();
-    for (const ref of index.artifacts) {
-      if (typeof ref.artifactId !== 'string' || !UUID.test(ref.artifactId) || ids.has(ref.artifactId)
-        || typeof ref.name !== 'string' || artifactName(ref.name) !== ref.name || ref.path !== virtualPath(owner.subagentId, ref)
-        || !Number.isSafeInteger(ref.size) || ref.size < 0 || ref.size > maxBytes || typeof ref.hash !== 'string' || !/^[0-9a-f]{64}$/.test(ref.hash)
-        || (ref.kind !== 'file' && ref.kind !== 'full_output') || (ref.description !== undefined && (typeof ref.description !== 'string' || ref.description.length > 2000))) throw stateError();
-      ids.add(ref.artifactId);
-    }
+      || index.requestId !== owner.requestId || index.subagentId !== owner.subagentId) throw verifiedOwner ? stateError() : notFound();
+    if (!validSubagentArtifacts(index.artifacts, owner.subagentId)) throw stateError();
     return index.artifacts;
   } catch (error) {
     if (error instanceof RequestError && error.code === 'SUBAGENT_ARTIFACT_NOT_FOUND') throw error;
@@ -87,6 +99,7 @@ export async function saveSubagentArtifact(files: FileService, owner: SubagentAr
   if (input.description !== undefined && input.description.length > 2000) throw new RequestError('INVALID_INPUT', '候选产物说明过长。');
   signal?.throwIfAborted();
   const release = files.workspaces.acquireWrite(owner.workspaceId, owner.seatId);
+  let extractionFailure: unknown;
   try {
     const directory = await storageDirectory(files, owner, true);
     const writer = writers.get(directory) ?? { lock: new Mutex(), pending: 0 };
@@ -94,7 +107,8 @@ export async function saveSubagentArtifact(files: FileService, owner: SubagentAr
     try {
       return await writer.lock.run(async () => {
         signal?.throwIfAborted();
-        const artifacts = await loadIndex(directory, owner);
+        // The writer already verified the session binding and owns this child directory.
+        const artifacts = await loadIndex(directory, owner, true);
         if (artifacts.length >= maxArtifacts) throw new RequestError('SUBAGENT_ARTIFACT_LIMIT', '每个子任务最多保存 10 个候选产物。', 409);
         // A host crash between blob fsync and index rename can leave an unpublished blob.
         const published = new Set(artifacts.map(ref => ref.artifactId));
@@ -103,7 +117,8 @@ export async function saveSubagentArtifact(files: FileService, owner: SubagentAr
           if (UUID.test(id) && entry[36] === '-' && !published.has(id)) await unlink(join(directory, entry));
         }
         if (input.kind === 'full_output' && Buffer.byteLength(input.text) > maxBytes) throw tooLarge();
-        const bytes = input.kind === 'full_output' ? Buffer.from(input.text) : await input.scope.extractArtifact(input.path, maxBytes, signal);
+        const bytes = input.kind === 'full_output' ? Buffer.from(input.text) : await input.scope.extractArtifact(input.path, maxBytes, signal)
+          .catch(error => { extractionFailure = error; throw error; });
         if (bytes.length > maxBytes) throw tooLarge();
         signal?.throwIfAborted();
         const identity = { artifactId: randomUUID(), name };
@@ -122,16 +137,21 @@ export async function saveSubagentArtifact(files: FileService, owner: SubagentAr
         return ref;
       });
     } finally { if (--writer.pending === 0) writers.delete(directory); }
+  } catch (error) {
+    // A container/launcher error belongs to the current child. Only failures
+    // while accessing the host archive participate in evidence recovery.
+    if (error !== extractionFailure && isHostFileError(error)) throw stateError();
+    throw error;
   } finally { release(); }
 }
 
 async function readArtifact(files: FileService, owner: SubagentArtifactOwner, artifactId: string, expected?: SubagentArtifactRef) {
   if (!UUID.test(artifactId)) throw notFound();
-  const directory = await storageDirectory(files, owner, false);
-  const ref = (await loadIndex(directory, owner)).find(item => item.artifactId === artifactId);
-  if (!ref) throw notFound();
+  const directory = await storageDirectory(files, owner, false, Boolean(expected));
+  const ref = (await loadIndex(directory, owner, Boolean(expected))).find(item => item.artifactId === artifactId);
+  if (!ref) throw expected ? stateError() : notFound();
   if (expected && (ref.hash !== expected.hash || ref.size !== expected.size || ref.name !== expected.name || ref.path !== expected.path
-    || ref.kind !== expected.kind || ref.artifactId !== expected.artifactId)) throw stateError();
+    || ref.kind !== expected.kind || ref.artifactId !== expected.artifactId || ref.description !== expected.description || ref.mimeType !== expected.mimeType)) throw stateError();
   const handle = await open(join(directory, blobName(ref)), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     .catch(() => { throw stateError(); });
   try {
@@ -156,13 +176,26 @@ export async function openSubagentArtifact(files: FileService, owner: SubagentAr
   return { name: ref.name, size: ref.size, contentType: 'application/octet-stream', stream: Readable.from([bytes]) };
 }
 
+// Pi normally turns a thrown tool error into a recoverable toolResult. A failed
+// host evidence check must stop this request before the model can rely on it.
+function isHostFileError(error: unknown) {
+  const fsError = error as NodeJS.ErrnoException | undefined;
+  return fsError && typeof fsError.errno === 'number' && typeof fsError.syscall === 'string';
+}
+
+function handleArtifactFailure(error: unknown, onCorruption?: () => void): never {
+  if (error instanceof RequestError && error.code === 'RESOURCE_STATE_INVALID') onCorruption?.();
+  throw error;
+}
+
 export function subagentArtifactSaveTool(files: FileService, owner: SubagentArtifactOwner, scope: Pick<SubagentSandboxScope, 'extractArtifact'>,
-  record: (artifact: SubagentArtifactRef) => void) {
+  record: (artifact: SubagentArtifactRef) => void, onCorruption?: () => void) {
   return defineTool({ name: 'subagent_artifact_save', label: '保存候选产物', description: '将本子任务工作目录中的文件登记为候选产物，供主专家复核。',
     parameters: Type.Object({ path: Type.String({ minLength: 1, maxLength: 4096 }), name: Type.Optional(Type.String({ minLength: 1, maxLength: 218 })),
       description: Type.Optional(Type.String({ maxLength: 2000 })) }, { additionalProperties: false }), executionMode: 'sequential',
     execute: async (_toolCallId, params, signal) => {
-      const artifact = await saveSubagentArtifact(files, owner, { kind: 'file', scope, ...params }, signal);
+      const artifact = await saveSubagentArtifact(files, owner, { kind: 'file', scope, ...params }, signal)
+        .catch(error => handleArtifactFailure(error, onCorruption));
       record(artifact);
       return { content: [{ type: 'text', text: JSON.stringify(artifact) }], details: { artifact } };
     },
@@ -172,6 +205,7 @@ export function subagentArtifactSaveTool(files: FileService, owner: SubagentArti
 export function subagentArtifactPromoteTool(files: FileService, parent: Parent, options: {
   children: () => readonly Pick<SubagentSummary, 'subagentId' | 'parentRequestId' | 'artifacts'>[];
   authorize: (deliverToUser: boolean) => void;
+  onCorruption?: () => void;
   output: (file: FileOutput) => void;
 }) {
   return defineTool({ name: 'subagent_artifact_promote', label: '晋升候选产物', description: '将已复核的候选产物复制到本工作区。已有同名文件时失败。可同时生成固定下载副本。',
@@ -183,7 +217,8 @@ export function subagentArtifactPromoteTool(files: FileService, parent: Parent, 
       const child = options.children().find(item => item.parentRequestId === parent.requestId && item.artifacts?.some(ref => ref.artifactId === params.artifactId));
       const expected = child?.artifacts?.find(ref => ref.artifactId === params.artifactId);
       if (!child || !expected) throw notFound();
-      const { bytes, ref } = await readArtifact(files, { ...parent, subagentId: child.subagentId }, params.artifactId, expected);
+      const { bytes, ref } = await readArtifact(files, { ...parent, subagentId: child.subagentId }, params.artifactId, expected)
+        .catch(error => handleArtifactFailure(isHostFileError(error) ? stateError() : error, options.onCorruption));
       const path = filePath(params.targetPath ?? ref.name);
       options.authorize(deliver);
       await files.installArtifact(parent.workspaceId, path, bytes, parent.seatId, signal);

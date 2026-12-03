@@ -19,7 +19,7 @@ export function mapBashLogText(text: string, virtualLog: string) {
   return text.replace(new RegExp(`${escapedPrefix}[a-f0-9]+\\.log`, 'g'), virtualLog)
     .replace(/(?:\/[\w.-]+)+\/pi-bash-[^\s\])"']+\.log/g, virtualLog);
 }
-export function workspaceFileTools(sandbox: RequestSandbox) {
+export function workspaceFileTools(sandbox: Pick<RequestSandbox, 'access' | 'stat' | 'exists' | 'readFile' | 'readdir' | 'glob' | 'grep'>) {
   return [
     defineTool({ ...createReadToolDefinition('/workspace', { operations: {
       access: path => sandbox.access(path), detectImageMimeType: async () => undefined,

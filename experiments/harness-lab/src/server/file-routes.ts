@@ -23,7 +23,8 @@ export async function fileRoutes(app: FastifyInstance, lab: Pick<PiLab, 'files' 
       const session = lab.get(sessionId, seatId);
       const child = session.subagents?.find(item => item.subagentId === subagentId);
       const ref = child?.artifacts?.find(item => item.artifactId === artifactId);
-      if (!child || (child.artifacts && !ref)) throw new RequestError('SUBAGENT_ARTIFACT_NOT_FOUND', '候选产物不存在。', 404);
+      const terminalV2 = child?.expertId !== undefined && !['running', 'stopping'].includes(child.status);
+      if (!child || child.status === 'interrupted' || ((terminalV2 || child.artifacts !== undefined) && !ref)) throw new RequestError('SUBAGENT_ARTIFACT_NOT_FOUND', '候选产物不存在。', 404);
       const owner = { workspaceId: session.workspaceId, seatId, sessionId, requestId: child.parentRequestId, subagentId };
       const content = await openSubagentArtifact(files, owner, artifactId, ref);
       if ((request.authValid && !request.authValid()) || (request.workspaceIdentity && lab.access?.workspaceIdentity(request.workspaceIdentity.userId)?.seatId !== seatId)) {

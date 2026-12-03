@@ -7,6 +7,21 @@ export interface ResolvedModelParameters extends ModelParameters {
   outputSource: ParameterSource;
   contextReady: boolean;
 }
+export interface SubagentLimits {
+  maxDepth: number;
+  maxConcurrentSubagents: number;
+  maxSubagentsPerRequest: number;
+  maxTurnsPerSubagent: number;
+  maxSubagentTimeoutMs?: number;
+  maxInlineResultBytes: number;
+}
+const defaultSubagentLimits: SubagentLimits = {
+  maxDepth: 1, maxConcurrentSubagents: 4, maxSubagentsPerRequest: 12,
+  maxTurnsPerSubagent: 20, maxInlineResultBytes: 16 * 1024,
+};
+export function getSubagentLimits(config: Pick<LabConfig, 'subagentLimits'>): SubagentLimits {
+  return { ...defaultSubagentLimits, ...config.subagentLimits };
+}
 export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   platformId?: string;
   displayName?: string;
@@ -26,6 +41,7 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   listenHost?: '127.0.0.1' | '0.0.0.0';
   publicOrigin?: string;
   agentRunTimeoutMs: number;
+  subagentLimits?: Partial<SubagentLimits>;
   httpIdleTimeoutMs: number;
   llmRequestTimeoutMs?: number;
   auth?: { secret: string; sessionMs: number };
@@ -180,6 +196,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
       uid: integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647),
       gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647) },
     port: integer(env, 'PORT', 4310, 1024, 65535),
+    subagentLimits: {
+      maxDepth: integer(env, 'SUBAGENT_MAX_DEPTH', defaultSubagentLimits.maxDepth, 0, 16),
+      maxConcurrentSubagents: integer(env, 'SUBAGENT_MAX_CONCURRENT', defaultSubagentLimits.maxConcurrentSubagents, 1, 128),
+      maxSubagentsPerRequest: integer(env, 'SUBAGENT_MAX_PER_REQUEST', defaultSubagentLimits.maxSubagentsPerRequest, 1, 1024),
+      maxTurnsPerSubagent: integer(env, 'SUBAGENT_MAX_TURNS', defaultSubagentLimits.maxTurnsPerSubagent, 1, 50),
+      maxInlineResultBytes: integer(env, 'SUBAGENT_MAX_INLINE_RESULT_BYTES', defaultSubagentLimits.maxInlineResultBytes, 1, 20 * 1024 * 1024),
+      ...(env.SUBAGENT_TIMEOUT_MS ? { maxSubagentTimeoutMs: integer(env, 'SUBAGENT_TIMEOUT_MS', 0, 1, 2147483647) } : {}),
+    },
     agentRunTimeoutMs: integer(env, 'AGENT_RUN_TIMEOUT_MS', 0, 0, 2147483647),
     httpIdleTimeoutMs: integer(env, 'LLM_HTTP_IDLE_TIMEOUT_MS', 300000, 0, 2147483647),
     ...(env.LLM_REQUEST_TIMEOUT_MS === undefined ? {} : { llmRequestTimeoutMs: integer(env, 'LLM_REQUEST_TIMEOUT_MS', 0, 1, 2147483647) }),

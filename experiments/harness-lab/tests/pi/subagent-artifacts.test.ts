@@ -1,9 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { afterEach, expect, it, vi } from 'vitest';
+import { DockerExecutionService } from '../../src/execution/docker.js';
+import { SharedRequestSandboxScope } from '../../src/execution/subagent-scope.js';
+import { PiLab } from '../../src/pi/lab.js';
+import { fakeRuntime, testConfig } from './fake-runtime.js';
 import { FileService } from '../../src/files/service.js';
 import { openSubagentArtifact, saveSubagentArtifact, subagentArtifactPromoteTool, subagentArtifactSaveTool } from '../../src/pi/subagent-artifacts.js';
 import { WorkspaceStore } from '../../src/workspaces/store.js';
@@ -135,4 +140,55 @@ it('keeps the installed file when delivery loses authority or sees changed bytes
   expect(await readFile(target, 'utf8')).toBe('verified');
   expect(await buffer((await files.openDownload(owner.workspaceId, prior.downloadId, owner.seatId)).stream)).toEqual(Buffer.from('verified'));
   expect(options.output).not.toHaveBeenCalled();
+});
+
+
+it.each(['save', 'promote'] as const)('stops inference and preserves the session when %s finds damaged host evidence', async stage => {
+  const dir = await mkdtemp(join(tmpdir(), 'subagent-evidence-failure-'));
+  directories.push(dir);
+  const config = testConfig(dir);
+  const execution = new DockerExecutionService({ instanceId: dir }, async ([cmd]) => ({
+    code: 0, stdout: Buffer.from(cmd === 'info' ? 'linux' : ''), stderr: Buffer.alloc(0),
+  }));
+  const extract = vi.spyOn(SharedRequestSandboxScope.prototype, 'extractArtifact').mockResolvedValue(Buffer.from('verified'));
+  let lab: PiLab | undefined;
+  let sessionId = '';
+  let corrupted = false;
+  try {
+    const call = (name: string, args: Record<string, unknown>) => ({ tools: [{ name, arguments: args }] });
+    const provider = await fakeRuntime(config, (context, index) => {
+      if (index === 0) return call('subagent', { agent: 'draft-worker', task: '整理文本' });
+      if (index === 1) return call('subagent_artifact_save', { path: 'notes.txt' });
+      if (index === 2 && stage === 'promote') return { text: '候选已登记。' };
+      const session = lab!.get(sessionId);
+      const child = session.subagents![0];
+      const storage = join(lab!.files.storageDirectory(session.workspaceId), 'subagent-artifacts', child.parentRequestId, child.subagentId);
+      if (corrupted) return { text: 'unexpected followup' };
+      corrupted = true;
+      if (stage === 'save') {
+        writeFileSync(join(storage, 'index.json'), 'invalid json');
+        return call('subagent_artifact_save', { path: 'revised.txt' });
+      }
+      const artifact = child.artifacts![0];
+      writeFileSync(join(storage, artifact.artifactId + '-' + artifact.name), 'modified');
+      expect(context.messages.at(-1)?.role).toBe('toolResult');
+      return call('subagent_artifact_promote', { artifactId: artifact.artifactId });
+    });
+    lab = await PiLab.create(config, provider.runtime, execution);
+    await lab.capabilities.registerExpert({expertId:'draft-worker', releaseVersion:'1.0.0', name:'草稿校对',
+      description:'整理文档候选', instructions:'检查本轮草稿。', modes:['delegated'], selectable:false, system:false,
+      allowedTools:['subagent_artifact_save'], skills:[]});
+    sessionId = (await lab.createSession()).id;
+    await lab.start(sessionId, '请整理草稿。').run(() => {});
+    expect(extract).toHaveBeenCalledTimes(1);
+    expect(corrupted).toBe(true);
+    const result = lab.get(sessionId);
+    expect(result.lastResult?.status).toBe('failed');
+    expect(result.recoveryWarning).toBeTruthy();
+    expect(() => lab!.start(sessionId, '继续')).toThrow();
+    expect(provider.calls.length).toBe(stage === 'save' ? 3 : 4);
+  } finally {
+    extract.mockRestore();
+    await lab?.close();
+  }
 });

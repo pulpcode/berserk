@@ -40,7 +40,21 @@ export async function capabilityManagementRoutes(app: FastifyInstance, lab: PiLa
   };
   const admin = (request: FastifyRequest) => {const value=actor(request);requireCapabilityAdministrator(lab,value);return value;};
   const trials = await CapabilityTrials.open({
-    ...options, executionGuard:(_actor,_trial,expert)=>{for(const skill of expert.skills)if(skill.schemaVersion===2)lab.skills.assertTrialAllowed(skill.id);}, resolveSkillPackage: (who, skill) => lab.skills.resolveForManagement({skillId:skill.id,revisionId:skill.revisionId,packageDigest:skill.packageDigest!},{userId:who.userId,assertAdministrator:()=>requireCapabilityAdministrator(lab,who)}), dataDir: lab.config.dataDir, modelConfig: () => ({...lab.config}),
+    ...options,
+    resolveDelegate: async (owner, ref) => {
+      requireCapabilityAdministrator(lab, owner);
+      lab.capabilities.assertAdmission(ref, owner.userId, owner.seatId);
+      return lab.capabilities.resolve(ref);
+    },
+    delegateAvailability: (owner, revision) => {
+      try { for (const skill of revision.skills) if (skill.schemaVersion === 2) lab.skills.assertTrialAllowed(skill.id); }
+      catch (error) {
+        if (error instanceof RequestError && error.code === 'SKILL_BANNED') return {available: false, state: 'banned', reason: error.message};
+        throw error;
+      }
+      return lab.capabilities.sessionExpert(revision, owner.userId, owner.seatId).availability;
+    },
+    executionGuard:(_actor,_trial,expert)=>{for(const skill of expert.skills)if(skill.schemaVersion===2)lab.skills.assertTrialAllowed(skill.id);}, resolveSkillPackage: (who, skill) => lab.skills.resolveForManagement({skillId:skill.id,revisionId:skill.revisionId,packageDigest:skill.packageDigest!},{userId:who.userId,assertAdministrator:()=>requireCapabilityAdministrator(lab,who)}), dataDir: lab.config.dataDir, modelConfig: () => ({...lab.config}),
     authorize: (owner, trial) => {
       requireCapabilityAdministrator(lab, owner);
       if (trial.ownerId !== owner.userId) throw new RequestError('EXPERT_TRIAL_NOT_FOUND','试用不存在或无权访问。',404);

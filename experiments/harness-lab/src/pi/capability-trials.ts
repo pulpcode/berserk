@@ -4,12 +4,12 @@ import { mkdir, readdir } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent';
-import type { ExpertRevision } from '../contracts/capabilities.js';
+import type { CapabilityAvailability, ExpertRef, ExpertRevision } from '../contracts/capabilities.js';
 import type { ExpertTrialRecord, ManagementActor } from '../contracts/capability-management.js';
 import type { ExpertTrialFile, ExpertTrialRunView } from '../contracts/capability-trials.js';
 import type { SessionSnapshot, StreamEvent } from '../contracts/index.js';
 import { RequestError } from '../contracts/errors.js';
-import type { LabConfig } from '../server/config.js';
+import { getSubagentLimits, type LabConfig } from '../server/config.js';
 import { atomicWrite, checkDirectory, parseJsonStrict, readControlled, stateError } from '../resources/files.js';
 import { UUID, WorkspaceStore } from '../workspaces/store.js';
 import { FileService } from '../files/service.js';
@@ -21,7 +21,7 @@ import { publicToolName } from './resource-tools.js';
 import { decodeExecutionManifest, EXECUTION_MANIFEST } from './capability-history.js';
 
 const runtimeName = 'axon/pi-0.85.1';
-const fileTools = new Set(['read', 'ls', 'find', 'grep', 'bash', 'write', 'edit', 'file_output']);
+const fileTools = new Set(['read', 'ls', 'find', 'grep', 'bash', 'write', 'edit', 'file_output', 'subagent_artifact_save', 'subagent_artifact_promote']);
 const trialTools = new Set([...excludedTrialWriteTools, ...syntheticTrialToolNames, ...fileTools, 'source_list', 'source_read', 'instructions_read', 'instructions_update', 'skill_read', 'subagent', 'ask_user']);
 const unavailable = (message: string) => new RequestError('EXPERT_TRIAL_UNAVAILABLE', message, 409);
 const notFound = () => new RequestError('EXPERT_TRIAL_NOT_FOUND', '试用不存在或无权访问。', 404);
@@ -46,6 +46,8 @@ export interface CapabilityTrialsOptions {
   authorizationPollMs?: number;
   requireDeclaredToolCoverage?: boolean;
   optionalFileEnvironment?: boolean;
+  resolveDelegate?: (actor: ManagementActor, ref: ExpertRef) => Promise<ExpertRevision>;
+  delegateAvailability?: (actor: ManagementActor, revision: ExpertRevision) => CapabilityAvailability;
   resolveSkillPackage?: (actor: ManagementActor, skill: import('../contracts/capabilities.js').SkillRevision) => Promise<SkillPackageRevision>;
 }
 /** Per-trial PiLab data/index. The existing Pi execution loop remains the only model/tool loop. */
@@ -140,7 +142,7 @@ export class CapabilityTrials {
       contextWindow: m.contextWindow, maxOutputTokens: m.maxOutputTokens, compactionReserveTokens: m.compactionReserveTokens,
       compactionKeepRecentTokens: m.compactionKeepRecentTokens, contextSource: m.contextSource, outputSource: m.outputSource, contextReady: m.contextReady,
       dataDir: join(this.path(id), 'data'), seatId: 'trial-seat', port: 4310, listenHost: '127.0.0.1',
-      agentRunTimeoutMs: m.agentRunTimeoutMs, httpIdleTimeoutMs: m.httpIdleTimeoutMs, llmRequestTimeoutMs: m.llmRequestTimeoutMs,
+      subagentLimits: m.subagentLimits, agentRunTimeoutMs: m.agentRunTimeoutMs, httpIdleTimeoutMs: m.httpIdleTimeoutMs, llmRequestTimeoutMs: m.llmRequestTimeoutMs,
       hitlDemoEnabled: false, fileLimits: { maxFileBytes: 1024 * 1024, maxAttachments: 8 }, ...(needsFiles ? { execution: m.execution } : {}) };
   }
   private event(r: StoredTrial, event: StreamEvent) {
@@ -151,10 +153,19 @@ export class CapabilityTrials {
     }
   }
   private async execute(actor: ManagementActor, r: StoredTrial, running: LiveTrial, selected: LabConfig, files: ExpertTrialFile[], packages?: SkillPackageRevision[]) {
+    const installedMembers: ExpertRevision[] = [];
     const guard = () => {
       if (running.stop || this.closed) throw new RequestError('FORBIDDEN', '试用已停止或权限已失效。', 403);
       this.options.authorize(actor, r.trial);
       this.options.executionGuard?.(actor,r.trial,r.expert);
+      if (running.lab && this.options.delegateAvailability) {
+        for (const member of installedMembers) {
+          const source = this.options.delegateAvailability(actor, member);
+          if (running.lab.capabilities.availability(member).state !== source.state) {
+            running.lab.capabilities.setState(member, source.state, source.reason);
+          }
+        }
+      }
     };
     const timer = setInterval(() => {
       try { guard(); } catch { if (!running.stop) running.stop = 'revoked'; this.stopLive(running); }
@@ -167,17 +178,47 @@ export class CapabilityTrials {
       const needsFiles = r.expert.allowedTools!.some(tool => fileTools.has(tool)); const config = this.config(selected, r.trial.trialId, needsFiles);
       const runtime = await this.options.runtimeFactory?.(config); guard();
       const execution = needsFiles ? this.options.executionFactory?.(config) : undefined;
-      if (!packages && r.expert.skills.some(skill=>skill.schemaVersion===2)) {
-        if(!this.options.resolveSkillPackage)throw unavailable('技能包试用解析器不可用。');
-        packages=await Promise.all(r.expert.skills.filter(skill=>skill.schemaVersion===2).map(skill=>this.options.resolveSkillPackage!(actor,skill)));guard();
+      const members = new Map<string, ExpertRevision>();
+      const maxDepth = getSubagentLimits(config).maxDepth;
+      const pending = [{ revision: r.expert, depth: 0 }];
+      let usesLegacyRoles = false;
+      for (const { revision, depth } of pending) {
+        if (depth >= maxDepth || !revision.allowedTools?.includes('subagent')) continue;
+        if (!revision.delegateExperts) usesLegacyRoles = true;
+        for (const ref of revision.delegateExperts ?? []) {
+          if (members.has(ref.revisionId)) continue;
+          if (!this.options.resolveDelegate) throw unavailable('试用缺少固定子专家修订解析器。');
+          const member = await this.options.resolveDelegate(actor, ref);
+          if (member.expertId !== ref.expertId || member.revisionId !== ref.revisionId || !member.modes.includes('delegated')) {
+            throw unavailable('试用子专家固定修订不匹配。');
+          }
+          members.set(ref.revisionId, member);
+          pending.push({ revision: member, depth: depth + 1 });
+          guard();
+        }
+      }
+      for (const skill of [...r.expert.skills, ...[...members.values()].flatMap(member => member.skills)]) {
+        if (skill.schemaVersion !== 2 || packages?.some(pkg => pkg.skillId === skill.id && pkg.revisionId === skill.revisionId && pkg.packageDigest === skill.packageDigest)) continue;
+        if (!this.options.resolveSkillPackage) throw unavailable('技能包试用解析器不可用。');
+        const pkg = await this.options.resolveSkillPackage(actor, skill);
+        packages = [...(packages ?? []), pkg];
+        guard();
       }
       const lab = await PiLab.create(config, runtime, execution, { requestGuard: guard, executionMode: 'trial', skipManagement: true, fixedPackages:packages, extraTrialTools: syntheticTrialTools(r.expert.allowedTools!) }); running.lab = lab; guard();
       r.environment.fileEnvironmentAvailable = !!lab.info().files?.executionAvailable;
       if (needsFiles && !r.environment.fileEnvironmentAvailable && !this.options.optionalFileEnvironment) throw unavailable('试用需要文件执行环境，但受控Docker沙箱不可用。');
-      const expert = await lab.capabilities.registerExpert({ expertId: r.expert.expertId, releaseVersion: r.expert.releaseVersion,
-        name: r.expert.name, description: r.expert.description, instructions: r.expert.instructions, modes: r.expert.modes,
-        selectable: r.expert.selectable, system: r.expert.system, ...(r.expert.connectorRequirements === undefined ? {} : {connectorRequirements:r.expert.connectorRequirements}), allowedTools: r.expert.allowedTools, skills: r.expert.skills });
+      if (usesLegacyRoles && this.options.delegateAvailability) {
+        for (const id of ['role-analyst', 'role-reviewer']) installedMembers.push(await lab.capabilities.current(id));
+      }
+      for (const member of members.values()) {
+        const fixed = await lab.capabilities.registerExpert(member);
+        if (fixed.digest !== member.digest) throw unavailable('试用子专家快照摘要不一致。');
+        installedMembers.push(fixed);
+        guard();
+      }
+      const expert = await lab.capabilities.registerExpert(r.expert);
       if (expert.digest !== r.expert.digest) throw unavailable('试用快照摘要不一致。');
+      guard();
       const session = await lab.createSession(undefined, 'trial-seat', undefined, undefined, undefined,
         { expertRef: { expertId: expert.expertId, revisionId: expert.revisionId }, expectedDigest: expert.digest, clientActionId: randomUUID() });
       running.sessionId = session.id; r.snapshot = session; guard(); const uploadIds: string[] = [];
@@ -206,7 +247,8 @@ export class CapabilityTrials {
         if (entry?.type === 'custom') tools = decodeExecutionManifest(entry.data, session.workspaceId, session.id).tools;
       }
       const excluded = r.expert.allowedTools!.filter(tool => excludedTrialWriteTools.includes(tool));
-      const missing = r.expert.allowedTools!.filter(tool => !tools.includes(tool) && !excludedTrialWriteTools.includes(tool));
+      // Child-only tool grants authorize delegation but cannot appear on the parent manifest.
+      const missing = r.expert.allowedTools!.filter(tool => tool !== 'subagent_artifact_save' && !tools.includes(tool) && !excludedTrialWriteTools.includes(tool));
       const excludedAttempted = r.calls.some(call => excluded.some(tool => publicToolName(tool) === call.name));
       const success = r.snapshot.lastResult?.status === 'succeeded' && !running.stop && (this.options.requireDeclaredToolCoverage === false || missing.length === 0) && !excludedAttempted;
       r.trial.status = running.stop === 'interrupted' ? 'interrupted' : running.stop === 'revoked' ? 'failed' : running.stop === 'cancelled' ? 'cancelled' : success ? 'succeeded' : 'failed';

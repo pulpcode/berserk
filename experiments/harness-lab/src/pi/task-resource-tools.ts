@@ -9,7 +9,7 @@ import { resolveSpatialResult } from './spatial-results.js';
 import { resolveResourceMessage, resolveResourceResult, resourceToolResult, resourceUserMessages } from './task-resource-results.js';
 
 export function taskResourceTools(annotations: AnnotationService, context: ContextService | undefined, manager: SessionManager,
-  scope: { actor: AnnotationActor; workspaceId: string; sessionId: string; taskId: string; requestId: string; signal: AbortSignal; check: () => void }) {
+  scope: { resultEntries?: () => ReturnType<SessionManager['getBranch']>; actor: AnnotationActor; workspaceId: string; sessionId: string; taskId: string; requestId: string; signal: AbortSignal; check: () => void }) {
   const service = new TaskResourceService(annotations, context);
   return [defineTool({
     name: 'task_resource_query', label: '查询任务资源',
@@ -20,8 +20,8 @@ export function taskResourceTools(annotations: AnnotationService, context: Conte
         check: () => { scope.check(); annotations.actorForSeat(scope.actor.seatId, scope.actor.userId); annotations.binding(scope.actor, scope.sessionId); },
         listMessages: () => resourceUserMessages(manager.getBranch(), scope.workspaceId, scope.sessionId),
         resolveMessage: (entryId: string) => resolveResourceMessage(manager.getBranch(), scope.workspaceId, scope.sessionId, entryId),
-        resolveResult: (ref: string) => resolveSpatialResult(manager.getBranch(), ref),
-        resolveResourceResult: (ref: string) => resolveResourceResult(manager.getBranch(), ref),
+        resolveResult: (ref: string) => resolveSpatialResult(scope.resultEntries?.() ?? manager.getBranch(), ref),
+        resolveResourceResult: (ref: string) => resolveResourceResult(scope.resultEntries?.() ?? manager.getBranch(), ref),
       };
       try {
         active.signal.throwIfAborted(); active.check();

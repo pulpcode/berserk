@@ -25,7 +25,8 @@ it('downloads and safely previews a verified candidate only through its real par
       password, createPublicTask: false, manageModelSettings: false });
   } finally { db.close(); }
   const config = testConfig(dir, { auth: { secret: 'artifact-test-only-signing-secret-at-least-32-characters', sessionMs: 28800000 } });
-  const fake = await fakeRuntime(config, (_context, index) => index === 0 ? { tools: [{ name: 'subagent', arguments: { agent: 'analyst', task: '分析' } }] } : { text: '完成' });
+  const full = '# 分析'.repeat(3000);
+  const fake = await fakeRuntime(config, (_context, index) => index === 0 ? { tools: [{ name: 'subagent', arguments: { agent: 'analyst', task: '分析' } }] } : { text: index === 1 ? full : '完成' });
   const lab = await PiLab.create(config, fake.runtime); const app = await createApp(lab); cleanup.push(() => app.close());
   async function login(seatId: string) {
     const first = await app.inject('/api/auth/session');
@@ -43,11 +44,13 @@ it('downloads and safely previews a verified candidate only through its real par
   await lab.start(session.id, '请委派分析', {}, 'alpha', undefined, actor.userId).run(() => {});
   const child = lab.get(session.id, 'alpha').subagents![0];
   const owner = { workspaceId: session.workspaceId, seatId: 'alpha', sessionId: session.id, requestId: child.parentRequestId, subagentId: child.subagentId };
-  const ref = await saveSubagentArtifact(lab.files, owner, { kind: 'full_output', name: '完整结论.md', text: '# 分析' });
+  const ref = child.artifacts![0];
+  const unlisted = await saveSubagentArtifact(lab.files, owner, { kind: 'full_output', name: '完整结论.md', text: '# 分析' });
   const url = '/api/sessions/' + session.id + '/subagents/' + child.subagentId + '/artifacts/' + ref.artifactId;
   const get = (path: string) => app.inject({ url: path, headers: alpha });
   const download = await get(url);
-  expect(download.statusCode).toBe(200); expect(download.payload).toBe('# 分析');
+  expect(download.statusCode).toBe(200); expect(download.payload).toBe(full);
+  expect((await get(url.replace(ref.artifactId, unlisted.artifactId))).statusCode).toBe(404);
   expect(download.headers['content-disposition']).toContain('attachment');
   const preview = await get(url + '?preview=1');
   expect(preview.statusCode).toBe(200); expect(preview.headers['content-type']).toContain('text/plain');

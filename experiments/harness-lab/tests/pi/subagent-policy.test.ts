@@ -115,7 +115,7 @@ describe('explicit Pi tool execution modes', () => {
         names.add(name);
         expect(modes.length, location).toBeGreaterThan(0);
         for (const mode of modes) expect(isToolExecutionModeValid(name, mode), location).toBe(true);
-        if (name === 'subagent') expect(modes).toEqual(['sequential']);
+        if (name === 'subagent') expect(modes).toEqual(['parallel']);
       }
     }
     expect(names).toContain('subagent');

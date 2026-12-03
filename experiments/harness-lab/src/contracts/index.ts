@@ -2,7 +2,7 @@ import type { McpCallEvidence } from './mcp.js';
 import type { ConnectorReference } from './connectors.js';
 export type * from './prompt-suggestions.js';
 import type { AuthoringIntent, AuthoringReceipt } from './authoring.js';
-import type { SessionExpert } from './capabilities.js';
+import type { ExpertSummary, SessionExpert } from './capabilities.js';
 export type * from './capabilities.js';
 import type { TaskDiscovery } from './continuous.js';
 import type { ResourceResult } from './resource-results.js';
@@ -330,6 +330,7 @@ export interface InstructionUpdate {
 export interface SkillInfo { id: string; name: string; description: string; version: string; hash: string; schemaVersion?: 2; revisionId?: string; packageDigest?: string; resourceRoot?: string; autoInvocationEligible?: boolean }
 export interface SkillFile extends SkillInfo { content: string }
 export interface AgentInfo { name: string; description: string; hash: string }
+export interface DelegatableAgent extends ExpertSummary { agent: AgentInfo }
 export interface ComposerSelection { connectorIds?: string[]; authoring?: AuthoringIntent; annotationRefs?: AnnotationSelection[]; contextRefs?: ContextRef[]; skill?: { id: string; hash: string; revisionId?: string; packageDigest?: string }; agent?: Pick<AgentInfo, 'name' | 'hash'>; agents?: Array<Pick<AgentInfo, 'name' | 'hash'>> }
 export interface LoadedComposerSelection { annotationContext?: AnnotationContext; annotationRefs?: LoadedAnnotationSelection[]; context?: LoadedContextSelection; skill?: SkillFile; agent?: AgentInfo; agents?: AgentInfo[] }
 export interface WorkspaceResources { workspaceId: string; instructions: InstructionInfo[]; sources: SourceInfo[]; skills: SkillInfo[] }

@@ -5,7 +5,7 @@ import { Type } from 'typebox';
 export const syntheticTrialToolNames: readonly string[] = [
   'information_search', 'information_read', 'situation_query', 'task_search', 'task_read',
   'task_information_list', 'task_information_read', 'work_item_list', 'work_item_read', 'simulation_command_read',
-  'annotation_list', 'annotation_read', 'spatial_analyze',
+  'annotation_list', 'annotation_read', 'spatial_analyze', 'task_resource_query',
 ];
 export const excludedTrialWriteTools: readonly string[] = ['work_item_action', 'handoff_import_file', 'simulation_command_send', 'annotation_from_source', 'annotation_action', 'annotation_from_analysis'];
 export function syntheticTrialTools(names: readonly string[]): ToolDefinition[] {
