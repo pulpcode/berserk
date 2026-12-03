@@ -8,7 +8,7 @@ import type { ExpertTrialRecord, ManagementActor } from '../../src/contracts/cap
 import type { LabConfig } from '../../src/server/config.js';
 import { DockerExecutionService, type DockerRunner } from '../../src/execution/docker.js';
 import { CapabilityTrials, type CapabilityTrialsOptions } from '../../src/pi/capability-trials.js';
-import { capabilityDigest, skillRevision } from '../../src/capabilities/service.js';
+import { capabilityDigest, expertRevision, skillRevision } from '../../src/capabilities/service.js';
 import { loadControlledSkills } from '../../src/resources/service.js';
 import { RequestError } from '../../src/contracts/errors.js';
 import { openStrictSession } from '../../src/pi/compaction-history.js';
@@ -75,6 +75,28 @@ describe('R2 isolated draft trials using the native Pi loop', () => {
     const path = (await readdir(sessionDir)).find(name => name.endsWith('.jsonl'))!;
     const manager = await openStrictSession(join(sessionDir, path), sessionDir);
     expect(manager.getEntries().find(e => e.type === 'custom' && e.customType === EXECUTION_MANIFEST)).toMatchObject({ data: { mode: 'trial', digest: expert.digest } });
+  });
+
+  it('executes a v3 fixed delegated revision with synthetic context and per-call files', async () => {
+    const member = expertRevision({ expertId: 'trial-member', name: '草稿核查', description: '读取样例',
+      releaseVersion: 'pinned', instructions: 'PINNED-TRIAL-CHILD', modes: ['delegated'], selectable: false, system: false,
+      allowedTools: ['source_read'], skills: [], maxTurns: 2 });
+    const env = await setup((_context, index) => index === 0 ? { tools: [{ name: 'subagent',
+      arguments: { agent: member.expertId, task: '核对样例', context: 'TRIAL-CONTEXT', files: ['sample.txt'] } }] } : { text: '核查完成' });
+    const ref = { expertId: member.expertId, revisionId: member.revisionId };
+    env.options.resolveDelegate = vi.fn(async () => member);
+    const expert = expertRevision({ ...await fixed(['subagent', 'source_read']), delegateExperts: [ref], maxTurns: 4 });
+    const trial = prepared(expert);
+    await env.service.start(actor, { trial, expert }, [{ name: 'sample.txt', content: 'isolated sample' }]);
+    const done = await env.service.wait(actor, trial.trialId);
+    expect(env.options.resolveDelegate).toHaveBeenCalledWith(actor, ref);
+    expect(done.trial.status).toBe('succeeded');
+    expect(done.snapshot?.subagents).toEqual([expect.objectContaining({ status: 'succeeded', ...ref })]);
+    const child = env.captured[0].calls.find(call => call.context.systemPrompt?.includes('PINNED-TRIAL-CHILD'));
+    expect(child).toBeDefined();
+    expect(JSON.stringify(child!.context.messages)).toContain('TRIAL-CONTEXT');
+    expect(JSON.stringify(child!.context.messages)).toContain('sample.txt');
+    expect(child!.context.tools?.map(tool => tool.name)).toEqual(['source_read']);
   });
 
   it('deduplicates concurrent/restarted same trial starts and rejects changed samples without replay', async () => {

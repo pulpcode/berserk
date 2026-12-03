@@ -1,198 +1,7 @@
-import { createServer, type ServerResponse } from 'node:http';
-import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
-import type { SessionSnapshot, StreamEvent, InstructionFile, Workspace, ActivityOverview, ModelSettings, ModelSettingsUpdate, CompactionDetail, SubagentSummary, LoadedComposerSelection } from '../../src/contracts/index';
-
-const tableReply = `| 工作项 | 负责角色 | 交付内容 | 验收条件 |
-| --- | --- | --- | --- |
-| 信息梳理 | 信息席 | 汇总资料与来源 | 依据可回查 |
-| 方案修订 | 分析席 | 按补充条件修订 | 保留最新约束 |`;
-
-// This is an intentionally deterministic HTTP test double. It never calls an LLM
-// and does not constitute the real Pi / provider evidence required by C01–C05.
-async function mockApi(page: Page) {
-  const sessions = new Map<string, SessionSnapshot>(['A', 'B', 'C', 'D'].map(id => [id, {
-    id, workspaceId: ['A', 'B'].includes(id) ? 'w1' : 'w2', title: `会话 ${id}`, updatedAt: '2026-09-16T08:00:00Z', messages: [], active: null, lastResult: null,
-  }]));
-  const workspaces: Workspace[] = [{ id: 'w1', name: '默认工作区', createdAt: '2026-09-16' }, { id: 'w2', name: '另一工作区', createdAt: '2026-09-16' }];
-  const instructions = new Map<string, InstructionFile>(workspaces.map(item => [item.id, { fileId: 'workspace', name: 'AGENTS.md', content: `${item.name}：使用中文回答`, hash: `hash-${item.id}-1`, editable: true }]));
-  const common: InstructionFile = { fileId: 'common', name: '通用 AGENTS.md', content: '尊重事实，说明来源。', hash: 'common-hash', editable: false };
-  const skills = [{ id: 'synthesis', name: '资料综合写作', description: '综合资料并注明来源', version: '1.0', hash: 'skill-hash' }];
-  let modelSettings: ModelSettings = { platformId: 'default', provider: 'deepseek', model: 'deepseek-flash', baseUrl: 'https://api.deepseek.com', configured: true, source: 'environment', version: 'model-v1', contextWindow: 1000000, maxOutputTokens: 393216, compactionReserveTokens: 16384, compactionKeepRecentTokens: 20000, contextSource: 'preset', outputSource: 'preset', contextReady: true };
-  const compactions = new Map<string, CompactionDetail>();
-  const modelFaults = { read: false, write: false, conflict: false, busy: false };
-  const modelWrites: ModelSettingsUpdate[] = [];
-  const faults = { create: false, holdSessionRead: false, releaseSessionRead: undefined as (() => void) | undefined, holdWorkspaceCreate: false, releaseWorkspaceCreate: undefined as (() => void) | undefined, activity: false, holdActivity: false, releaseActivity: undefined as (() => void) | undefined, reads: false, puts: false, sessionReads: false, holdRead: false, releaseRead: undefined as (() => void) | undefined, holdCreate: false, releaseCreate: undefined as (() => void) | undefined };
-  const responses = new Map<string, ServerResponse>();
-  const counts = { compactionReads: [] as string[], activityReads: 0, sessionReads: [] as string[], sends: 0, creates: 0, cancels: [] as string[], puts: [] as { workspaceId: string; content: string; expectedHash: string | null }[], instructionReads: 0, workspaces: 0 };
-  const event = (id: string, data: StreamEvent) => responses.get(id)?.write(`data: ${JSON.stringify(data)}\n\n`);
-  const finish = (id: string, status: 'succeeded' | 'cancelled' | 'failed' = 'succeeded') => {
-    const session = sessions.get(id)!;
-    const requestId = session.active!.requestId;
-    session.active = null;
-    session.lastResult = { requestId, status, compactions: [...compactions.values()].filter(item => item.sessionId === id && item.requestId === requestId) };
-    session.updatedAt = new Date().toISOString();
-    event(id, { type: status === 'succeeded' ? 'response.completed' : status === 'failed' ? 'response.failed' : 'response.cancelled', sessionId: id, requestId, snapshot: session });
-    if (session.subagents?.[0]) event(id, { type: 'subagent.updated', sessionId: id, requestId, subagent: { ...session.subagents[0], parentRequestId: requestId, role: '迟到角色', status: 'running' } });
-    event(id, { type: 'context.compaction_started', sessionId: id, requestId, reason: 'threshold' });
-    event(id, { type: 'text.delta', sessionId: id, requestId, delta: '终态之后的迟到内容不得展示' });
-    responses.get(id)?.end();
-    responses.delete(id);
-  };
-  const updateChild = (id: string, child: SubagentSummary) => {
-    const session = sessions.get(id)!;
-    const fresh = !session.subagents?.some(item => item.subagentId === child.subagentId);
-    session.subagents = [...(session.subagents || []).filter(item => item.subagentId !== child.subagentId), child];
-    if (session.active && session.active.status !== 'stopping') session.active.phase = ['running', 'stopping'].includes(child.status) ? 'subagent' : 'preparing';
-    if (fresh) {
-      session.messages.push({ id: `native-${child.toolCallId}`, toolCallId: child.toolCallId, requestId: child.parentRequestId, role: 'tool', toolName: 'subagent', text: '' });
-      event(id, { type: 'tool.started', sessionId: id, requestId: child.parentRequestId, toolCallId: child.toolCallId, toolName: 'subagent' });
-    }
-    event(id, { type: 'subagent.updated', sessionId: id, requestId: child.parentRequestId, subagent: child });
-    if (!['running', 'stopping'].includes(child.status)) {
-      const text = JSON.stringify({ diagnostic: '不可展示的内部子任务 JSON', result: child.result });
-      const message = session.messages.find(item => item.toolCallId === child.toolCallId)!;
-      message.text = text; message.isError = child.status !== 'succeeded';
-      event(id, { type: 'tool.completed', sessionId: id, requestId: child.parentRequestId, toolCallId: child.toolCallId, toolName: 'subagent', text, isError: child.status !== 'succeeded' });
-    }
-  };
-  const server = createServer(async (request, response) => {
-    const url = new URL(request.url!, 'http://localhost');
-    const path = url.pathname;
-    if (request.method === 'OPTIONS') { response.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }); response.end(); return; }
-    const json = (value: unknown, status = 200) => {
-      response.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-      response.end(JSON.stringify(value));
-    };
-    if (path === '/api/auth/session') return json({mode:'test'});
-    if (path === '/api/context/catalog') return json({systems:[]});
-    if (path === '/api/context/map-config') return json({error:{code:'NOT_FOUND',message:'此测试未配置地图'}},404);
-    if (path === '/api/info') return json({ model: modelSettings.model, configured: modelSettings.configured, contextReady: modelSettings.contextReady, sources: [
-      { id: 'brief', title: '项目讨论纪要', description: '目标、约束与待明确事项' },
-      { id: 'plan', title: '协作方案参考', description: '方案结构与编制要点' },
-    ], limits: { agentRunTimeoutMs: null, httpIdleTimeoutMs: 300000, llmRequestTimeoutMs: null, maxOutputTokens: modelSettings.maxOutputTokens } });
-    if (path === '/api/models') return json({ defaultModelId: 'default', models: [{ id: 'default', provider: modelSettings.provider, model: modelSettings.model, configured: modelSettings.configured, contextReady: modelSettings.contextReady, contextWindow: modelSettings.contextWindow, maxOutputTokens: modelSettings.maxOutputTokens }] });
-    if (path === '/api/settings/models' && request.method === 'GET') return json({ version: modelSettings.version, defaultModelId: 'default', models: [{ ...modelSettings, id: 'default' }], platforms: [{ id: 'default', name: 'DeepSeek', provider: modelSettings.provider, baseUrl: modelSettings.baseUrl, api: 'openai-completions', configured: modelSettings.configured, enabled: true, version: modelSettings.version }] });
-    let body = '';
-    if (request.method !== 'GET') for await (const chunk of request) body += chunk;
-    if (path === '/api/settings/model' || path === '/api/settings/models/default') {
-      if (request.method === 'GET') return modelFaults.read ? json({ error: { code: 'SERVER_ERROR', message: '暂时无法读取模型配置' } }, 503) : json(modelSettings);
-      const update = JSON.parse(body) as ModelSettingsUpdate;
-      modelWrites.push(update);
-      if (modelFaults.write) return json({ error: { code: 'MODEL_SETTINGS_SAVE_FAILED', message: '模型配置保存失败' } }, 503);
-      if (modelFaults.busy) return json({ error: { code: 'MODEL_SETTINGS_BUSY', message: '仍有会话正在回复，请结束后再保存。' } }, 409);
-      if (modelFaults.conflict || update.expectedVersion !== modelSettings.version) return json({ error: { code: 'MODEL_SETTINGS_CONFLICT', message: '模型配置已被更新，请读取最新配置后再保存。' } }, 409);
-      if (update.platformId !== 'default') return json({ error: { code: 'MODEL_PLATFORM_NOT_FOUND', message: '平台不存在。' } }, 404);
-      const changed = update.model !== modelSettings.model;
-      const contextWindow = update.contextWindow ?? (changed ? null : modelSettings.contextWindow);
-      const maxOutputTokens = update.maxOutputTokens ?? (changed ? null : modelSettings.maxOutputTokens);
-      const compactionReserveTokens = update.compactionReserveTokens ?? (changed ? null : modelSettings.compactionReserveTokens) ?? (contextWindow ? Math.min(16384, Math.floor(contextWindow / 4)) : null);
-      const compactionKeepRecentTokens = update.compactionKeepRecentTokens ?? (changed ? null : modelSettings.compactionKeepRecentTokens) ?? (contextWindow && compactionReserveTokens ? Math.min(20000, Math.floor((contextWindow - compactionReserveTokens) / 2)) : null);
-      if (contextWindow && maxOutputTokens && (maxOutputTokens > contextWindow || (compactionReserveTokens! + compactionKeepRecentTokens!) >= contextWindow)) return json({ error: { code: 'INVALID_MODEL_PARAMETERS', message: '输出能力不能超过上下文容量，压缩预留量与保留量之和须小于上下文容量。' } }, 400);
-      modelSettings = { ...modelSettings, contextWindow, maxOutputTokens, compactionReserveTokens, compactionKeepRecentTokens, contextReady: Boolean(contextWindow && maxOutputTokens && compactionReserveTokens && compactionKeepRecentTokens), contextSource: update.contextWindow ? 'explicit' : changed ? 'unknown' : modelSettings.contextSource, outputSource: update.maxOutputTokens ? 'explicit' : changed ? 'unknown' : modelSettings.outputSource, model: update.model, version: `model-v${modelWrites.length + 1}`, source: 'local' };
-      return json(modelSettings);
-    }
-    const input = JSON.parse(body || '{}') as { text?: string; requestId?: string; workspaceId?: string; modelId?: string; name?: string; content?: string; expectedHash?: string | null };
-    if (path === '/api/activity') {
-      counts.activityReads++;
-      if (faults.activity) return json({ error: { code: 'SERVER_ERROR', message: '动态暂时不可用' } }, 503);
-      const overview: ActivityOverview = { defaultWorkspaceId: 'w1', workspaces, sessions: [...sessions.values()].map(({ id, workspaceId, title, updatedAt, active, lastResult, recoveryWarning }) => ({
-        id, workspaceId, title, updatedAt, active, lastResult: lastResult ? { requestId: lastResult.requestId, status: lastResult.status } : null, recoveryWarning, statusUpdatedAt: updatedAt,
-      })) };
-      if (faults.holdActivity) { faults.holdActivity = false; const captured = JSON.parse(JSON.stringify(overview)) as ActivityOverview; faults.releaseActivity = () => json(captured); return; }
-      return json(overview);
-    }
-    if (path === '/api/workspaces' && request.method === 'GET') return json({ defaultWorkspaceId: 'w1', workspaces });
-    if (path === '/api/workspaces' && request.method === 'POST') {
-      const workspace = { id: `w${workspaces.length + 1}`, name: input.name!, createdAt: new Date().toISOString() };
-      workspaces.push(workspace); counts.workspaces++;
-      instructions.set(workspace.id, { ...common, fileId: 'workspace', content: '', hash: `empty-${workspace.id}`, editable: true });
-      if (faults.holdWorkspaceCreate) { faults.holdWorkspaceCreate = false; faults.releaseWorkspaceCreate = () => json(workspace, 201); return; }
-      return json(workspace, 201);
-    }
-    if (path.startsWith('/api/workspaces/')) {
-      const workspaceId = path.split('/')[3];
-      if (path.endsWith('/resources')) return json({ workspaceId, instructions: [common, instructions.get(workspaceId)], sources: [{ id: 'brief', title: '项目讨论纪要', description: `${workspaceId} 的资料`, hash: 'source-hash' }], skills });
-      if (path.includes('/skills/')) return json({ ...skills[0], content: '综合多个来源，区分事实和建议。' });
-      if (request.method === 'GET') {
-        if (path.endsWith('/common')) return json(common);
-        counts.instructionReads++;
-        if (faults.reads) return json({ error: { code: 'RESOURCE_LOAD_FAILED', message: '指令暂时无法读取' } }, 503);
-        const captured = { ...instructions.get(workspaceId)! };
-        if (faults.holdRead) { faults.holdRead = false; faults.releaseRead = () => json(captured); return; }
-        return json(captured);
-      }
-      counts.puts.push({ workspaceId, content: input.content!, expectedHash: input.expectedHash! });
-      if (faults.puts) return json({ error: { code: 'RESOURCE_LOAD_FAILED', message: '保存失败' } }, 503);
-      const current = instructions.get(workspaceId)!;
-      if (current.content !== input.content && current.hash !== input.expectedHash) return json({ error: { code: 'INSTRUCTION_CONFLICT', message: '版本冲突' } }, 409);
-      const hash = `hash-${workspaceId}-${counts.puts.length + 1}`;
-      instructions.set(workspaceId, { ...current, content: input.content!, hash });
-      return json({ fileId: 'workspace', status: current.content === input.content ? 'unchanged' : 'updated', previousHash: current.hash, hash, effectiveFrom: 'next_request' });
-    }
-    if (path === '/api/sessions' && request.method === 'GET') return json([...sessions.values()].filter(item => item.workspaceId === (url.searchParams.get('workspaceId') || 'w1')));
-    if (path === '/api/sessions' && request.method === 'POST') {
-      if (faults.create) return json({ error: { code: 'SERVER_ERROR', message: '会话创建失败' } }, 503);
-      const id = `new-${++counts.creates}`;
-      const session: SessionSnapshot = { id, workspaceId: input.workspaceId || 'w1', title: '新对话', updatedAt: new Date().toISOString(), messages: [], active: null, lastResult: null };
-      sessions.set(id, session);
-      if (faults.holdCreate) { faults.holdCreate = false; faults.releaseCreate = () => json(session); return; }
-      return json(session);
-    }
-    const id = path.split('/')[3];
-    const session = sessions.get(id)!;
-    if (path.includes('/compactions/')) { const entryId = path.split('/')[5]; counts.compactionReads.push(`${id}:${entryId}`); const detail = compactions.get(entryId); return detail?.sessionId === id ? json(detail) : json({ error: { code: 'NOT_FOUND', message: '未找到当前会话的摘要。' } }, 404); }
-    if (path.endsWith('/resources')) return json({ compactions: [...compactions.values()].filter(item => item.sessionId === id && item.requestId === path.split('/')[5]), status: 'available', workspaceId: session.workspaceId, requestId: path.split('/')[5], instructions: [common, { ...instructions.get(session.workspaceId)!, content: '本轮发送时的指令' }], skills, readSkills: [{ ...skills[0], content: '本轮读取的方法正文' }], editableFileIds: ['workspace'] });
-    if (request.method === 'GET') { counts.sessionReads.push(id); if (faults.holdSessionRead) { const captured = JSON.parse(JSON.stringify(session)) as SessionSnapshot; faults.releaseSessionRead = () => json(captured); return; } return faults.sessionReads ? json({ error: { code: 'SERVER_ERROR', message: '会话查询暂时失败' } }, 503) : json(session); }
-    if (path.endsWith('/cancel')) {
-      counts.cancels.push(input.requestId!);
-      session.active!.status = 'stopping';
-      return json(session);
-    }
-    const requestId = `request-${++counts.sends}`;
-    if (input.text === '模拟错误') return json({ error: { code: 'PROVIDER_ERROR', message: '模型服务暂时不可用' } }, 503);
-    if (input.text === '准备阶段失败' || input.text === '准备阶段取消' || input.text === '首个模型调用失败') {
-      if (input.text === '首个模型调用失败') session.messages.push({ id: `user-${requestId}`, role: 'user', requestId, text: input.text });
-      session.active = null;
-      const status = input.text === '准备阶段取消' ? 'cancelled' : 'failed';
-      session.lastResult = { requestId, status, message: '本次回复未完成，请核对资源。' };
-      response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Access-Control-Allow-Origin': '*' });
-      responses.set(id, response);
-      event(id, { type: 'response.started', sessionId: id, requestId });
-      event(id, { type: status === 'cancelled' ? 'response.cancelled' : 'response.failed', sessionId: id, requestId, snapshot: session });
-      response.end(); responses.delete(id); return;
-    }
-    const reply = input.text === '生成表格' ? tableReply : `${id} 的回复`;
-    session.messages.push({ id: `user-${requestId}`, role: 'user', requestId, text: input.text! });
-    session.messages.push({ id: `assistant-${requestId}`, role: 'assistant', requestId, text: reply });
-    session.active = { requestId, status: 'responding' };
-    session.lastResult = null;
-    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
-    responses.set(id, response);
-    event(id, { type: 'response.started', sessionId: id, requestId });
-    event(id, { type: 'text.delta', sessionId: id, requestId: 'old-request', delta: '其他请求的迟到消息' });
-    event(id, { type: 'text.delta', sessionId: 'other-session', requestId, delta: '其他会话的迟到消息' });
-    event(id, { type: 'text.delta', sessionId: id, requestId, delta: reply });
-    if (input.text === '读取资料') {
-      event(id, { type: 'tool.started', sessionId: id, requestId, toolCallId: 'tool-1', toolName: 'source.read' });
-      event(id, { type: 'tool.completed', sessionId: id, requestId, toolCallId: 'tool-1', toolName: 'source.read', text: '来源：项目讨论纪要\n固定资料正文。', isError: false });
-      session.messages.push({ id: 'tool-1', role: 'tool', toolName: 'source.read', text: '来源：项目讨论纪要\n固定资料正文。' });
-    }
-    if (input.text === '记住引用来源') {
-      const previous = instructions.get(session.workspaceId)!;
-      const change = { fileId: 'workspace' as const, status: 'updated' as const, previousHash: previous.hash, hash: 'agent-hash', effectiveFrom: 'next_request' as const };
-      instructions.set(session.workspaceId, { ...previous, content: `${previous.content}\n引用资料时注明来源`, hash: change.hash });
-      event(id, { type: 'instructions.updated', sessionId: id, requestId, change });
-    }
-    if (input.text !== '慢速回复') finish(id);
-  });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing test server address');
-  await page.route('**/api/**', route => route.continue({ url: `http://127.0.0.1:${address.port}${new URL(route.request().url()).pathname}${new URL(route.request().url()).search}` }));
-  return { sessions, workspaces, instructions, faults, counts, finish, event, updateChild, disconnect: (id: string) => { responses.get(id)?.end(); responses.delete(id); }, compactions, modelFaults, modelWrites, setModel: (settings: Partial<ModelSettings>) => { modelSettings = { ...modelSettings, ...settings }; }, close: async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); } };
-}
+import type { SessionSnapshot, CompactionDetail, SubagentSummary, LoadedComposerSelection } from '../../src/contracts/index';
+import { mockApi } from './chat-fixture';
 
 test('resolved references stay visible during streaming, polling and navigation before completion', async ({ page }) => {
   const mock = await mockApi(page);
@@ -258,6 +67,29 @@ test('resolved references stay visible during streaming, polling and navigation 
     await expect(user).toHaveCount(2);
     await expect(user.nth(1).getByLabel('本条消息使用的能力')).toHaveCount(0);
     expect(mock.counts.sends).toBe(2);
+  } finally { await mock.close(); }
+});
+
+test('历史正文相同时地图链接随前序证据修正', async ({ page }) => {
+  const mock = await mockApi(page);
+  try {
+    const session = mock.sessions.get('A')!;
+    const ref = { systemId: 'situation', objectType: 'resource', objectId: 'H05' };
+    const receipt = (revision: number) => JSON.stringify({ data: { items: [
+      { ref, revision, geometry: { type: 'Point', coordinates: [121, 37] } },
+    ] } });
+    const href = '/situation?' + new URLSearchParams({ ...ref, revision: '1' });
+    session.messages = [
+      { id: 'query', role: 'tool', toolName: 'situation_query', text: receipt(1) },
+      { id: 'reply', role: 'assistant', text: `[查看 H05](${href})` },
+    ];
+    await page.goto('/');
+    const reply = page.getByLabel('Axon 的回复');
+    const action = reply.getByRole('button', { name: '查看 H05' });
+    await expect(action).toBeVisible();
+    session.messages[0].text = receipt(2);
+    await expect(action).toHaveCount(0);
+    await expect(reply.getByText('查看 H05', { exact: true })).toBeVisible();
   } finally { await mock.close(); }
 });
 
@@ -2050,6 +1882,7 @@ test('B首批：思考和工具原序展示，真实累积输出更新且手动�
     await page.goto('/');
     const thinking = page.locator('.thinking-result');
     await expect(thinking).not.toHaveAttribute('open');
+    await expect(thinking.locator('.thinking-body')).toHaveCount(0);
     await expect(page.locator('.process-group.running > summary').first()).toBeHidden();
     await thinking.locator('summary').click();
     await expect(page.getByText('核对资料范围。', { exact: false })).toBeVisible();
@@ -2080,6 +1913,7 @@ test('B首批：完成耗时入口收起过程但保留回复，展开查看原�
     await expect(page.getByText('先核对资料中的依据。', { exact: true })).toBeVisible();
     await expect(page.getByText('核对完毕，最终建议如下。', { exact: true })).toBeVisible();
     await expect(page.locator('.process-group')).toBeHidden();
+    await expect(page.locator('.tool-diff')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('b-completed-collapsed.png') });
     await control.click(); await page.locator('.process-group > summary').click();
     await page.locator('.tool-result > summary').click();
@@ -2088,6 +1922,12 @@ test('B首批：完成耗时入口收起过程但保留回复，展开查看原�
     await control.click(); await control.click();
     await expect(page.locator('.process-group')).not.toHaveAttribute('open');
     await page.reload(); await expect(control).toHaveAttribute('aria-expanded', 'false');
+    session.turns = [{ requestId: 'presentation', status: 'failed' }];
+    session.lastResult = { requestId: 'presentation', status: 'failed' };
+    const failed = page.getByRole('button', { name: '执行失败', exact: true });
+    await expect(failed).toBeDisabled();
+    await expect(failed).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.process-group')).toBeVisible();
     expect(mock.counts.sends).toBe(0);
   } finally { await mock.close(); }
 });
@@ -2134,5 +1974,76 @@ test('B首批：结构化流替换旧delta，工具累积输出不重复且终�
     await expect(command).toHaveAttribute('open', '');
     await expect(page.getByText('处理完成', { exact: true })).toBeVisible();
     expect(mock.counts.sends).toBe(1);
+  } finally { await mock.close(); }
+});
+
+test('并行子任务组在桌面会话与地图窄面板保留展开状态，候选产物可只读预览和下载', async ({ page, baseURL }) => {
+  const mock = await mockApi(page, baseURL);
+  try {
+    const session = mock.sessions.get('A')!;
+    session.messages = Array.from({ length: 10 }, (_, index) => ({ id: `history-${index}`, role: 'assistant', text: '以往记录。'.repeat(40) }));
+    await page.route('**/api/sessions/A/delegatable-agents', route => route.fulfill({ json: [{
+      expertId: 'role-analyst', revisionId: 'r1', name: '资料分析师', description: '分析资料', digest: 'hash', releaseVersion: '1.0',
+      modes: ['delegated'], dependencies: [], availability: { state: 'enabled', available: true }, agent: { name: 'analyst', hash: 'hash', description: '分析资料' },
+    }] }));
+    const path = '/api/sessions/A/subagents/analysis/artifacts/full-output';
+    const artifactBody = '完整分析记录';
+    mock.artifactFiles.set(path, { name: 'report.txt', body: artifactBody });
+    await page.goto(mock.origin);
+    const input = page.getByRole('textbox', { name: '发送消息' });
+    await input.fill('慢速回复'); await input.press('Enter');
+    await expect(page.getByText('A 的回复', { exact: true })).toBeVisible();
+    const requestId = session.active!.requestId;
+    const analyst = { ...childTask(requestId, 'analysis'), expertId: 'role-analyst', revisionId: 'r1' };
+    const reviewer = childTask(requestId, 'review', '审阅专家');
+    const writer = childTask(requestId, 'write', '撰稿专家');
+    const batch = { id: 'parallel-calls', role: 'assistant' as const, requestId, text: '', content: [], subagentToolCallIds: [analyst.toolCallId, reviewer.toolCallId, writer.toolCallId] };
+    session.messages.push(batch);
+    mock.event('A', { type: 'assistant.updated', sessionId: 'A', requestId, message: batch });
+    mock.updateChild('A', analyst);
+    const summary = page.getByLabel('资料分析师 Agent：正在准备');
+    await summary.focus(); await summary.press('Enter');
+    const card = page.locator('[data-subagent-id="analysis"]');
+    await expect(card).toHaveAttribute('open', '');
+    mock.updateChild('A', reviewer);
+    mock.updateChild('A', { ...writer, phase: 'queued' });
+    const group = page.getByRole('region', { name: '并行子任务组' });
+    await expect(group.getByRole('status')).toHaveText(/已完成 0\/3 · 进行中 2 · 排队中 1/);
+    await expect(summary).toBeFocused();
+    await expect(card).toHaveAttribute('open', '');
+    await expect(group.getByLabel('撰稿专家 Agent：排队中')).toBeVisible();
+    const list = page.getByLabel('对话内容', { exact: true });
+    const top = await list.evaluate(element => {
+      element.scrollTop = 120; element.dispatchEvent(new Event('scroll')); return element.scrollTop;
+    });
+    expect(top).toBeGreaterThan(30);
+    await input.focus();
+    mock.updateChild('A', { ...analyst, status: 'succeeded', result: '简要结果', resultTruncated: true,
+      artifacts: [{ artifactId: 'full-output', name: 'report.txt', description: '可核对的分析记录', kind: 'full_output', size: 2048, hash: '0123', path: 'report.txt' }] });
+    mock.updateChild('A', { ...writer, status: 'failed', error: '读取资料失败' });
+    await expect(group.getByRole('status')).toHaveText(/已完成 1\/3 · 进行中 1 · 失败 1/);
+    await expect(input).toBeFocused();
+    await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeCloseTo(top, 0);
+    await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
+    await page.getByRole('separator', { name: '调整对话与地图宽度' }).press('Home');
+    await group.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await group.boundingBox())!.width).toBeLessThan(360);
+    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(card.getByText('完整正文已保存为候选产物。')).toBeVisible();
+    const files = card.getByRole('region', { name: '候选产物' });
+    await expect(files).toContainText('可核对的分析记录');
+    await expect(files).toContainText('2.0 KiB');
+    const [popup] = await Promise.all([page.waitForEvent('popup'), files.getByRole('link', { name: '预览 report.txt' }).click()]);
+    await expect(popup).toHaveURL(new RegExp('preview=1$'));
+    await expect(popup.locator('body')).toContainText(artifactBody);
+    await popup.close();
+    const [download] = await Promise.all([page.waitForEvent('download'), files.getByRole('link', { name: '下载 report.txt' }).click()]);
+    expect(download.suggestedFilename()).toBe('report.txt');
+    expect(await readFile((await download.path())!, 'utf8')).toBe(artifactBody);
+    mock.updateChild('A', { ...reviewer, status: 'succeeded', result: '已核实' });
+    mock.finish('A');
+    await expect(group.getByRole('status')).toHaveText(/已完成 2\/3 · 失败 1/);
+    await page.reload();
+    await expect(group.getByRole('status')).toHaveText(/已完成 2\/3 · 失败 1/);
   } finally { await mock.close(); }
 });

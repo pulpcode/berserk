@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, constants } from 'node:fs';
-import { mkdir, open, readdir, unlink } from 'node:fs/promises';
+import { mkdir, open, readdir, rm, unlink } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -17,10 +17,15 @@ interface StoredUpload extends Upload { schemaVersion: 1; taskSpaceId: string; s
 interface StoredOutput extends FileOutput { schemaVersion: 1; taskSpaceId: string; seatId: string }
 export interface FileServiceOptions { maxFileBytes?: number; maxAttachments?: number; python?: string }
 export interface OpenFile { stream: Readable; size: number; name: string; contentType: string }
-export function filePath(path: string, allowRoot = false): string {
+function validatedPath(path: string, allowRoot = false): string {
   if (typeof path !== 'string' || path.length > 4096 || badCharacters(path)) throw new RequestError('INVALID_INPUT', '文件路径无效。');
   const value = path.startsWith('/workspace/') ? path.slice(11) : path;
   if ((!value && !allowRoot) || value.startsWith('/') || value.split('/').some(part => part === '.' || part === '..' || (!part && value))) throw new RequestError('INVALID_INPUT', '请选择当前工作区中的文件。');
+  return value;
+}
+export function filePath(path: string, allowRoot = false): string {
+  const value = validatedPath(path, allowRoot);
+  if (value.split('/')[0].toLowerCase() === '.axon-subagents') throw new RequestError('INVALID_INPUT', '子任务临时目录不对工作区文件操作开放。');
   return value;
 }
 function safeName(name: string) {
@@ -28,6 +33,37 @@ function safeName(name: string) {
   return name;
 }
 function id(value: string) { if (!UUID.test(value)) throw new RequestError('INVALID_INPUT', '文件标识无效。'); return value; }
+function runSafeFs<T>(python: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const child = spawn(python, ['-I', helperPath], { env: { PATH: '/usr/local/bin:/usr/bin:/bin', LANG: 'C.UTF-8' }, stdio: ['pipe', 'pipe', 'pipe'] });
+    let output = ''; let settled = false;
+    const abort = () => { child.kill('SIGKILL'); };
+    signal?.addEventListener('abort', abort, { once: true });
+    child.stdout.on('data', chunk => { output += String(chunk); if (Buffer.byteLength(output) > 2 * 1024 * 1024) child.kill('SIGKILL'); });
+    child.stderr.resume(); child.stdin.on('error', () => {});
+    const fail = () => new RequestError('FILE_OPERATION_FAILED', '无法安全访问文件，请检查 Python 3 与文件权限后重试。', 503);
+    child.on('error', () => { settled = true; signal?.removeEventListener('abort', abort); reject(fail()); });
+    child.on('close', () => {
+      signal?.removeEventListener('abort', abort); if (settled) return;
+      if (signal?.aborted) { reject(signal.reason); return; }
+      try {
+        const result = JSON.parse(output) as T & { error?: string };
+        if (result.error) {
+          const message = result.error === 'EXISTS' ? '文件名已存在。' : result.error === 'TOO_LARGE' ? '文件超过当前传输大小限制。' : result.error === 'NOT_FOUND' ? '文件已不存在，请重新选择。' : '文件路径、类型或权限不允许访问。';
+          reject(new RequestError(`FILE_${result.error}`, message, result.error === 'NOT_FOUND' ? 404 : result.error === 'TOO_LARGE' ? 413 : 409));
+        } else resolve(result);
+      } catch { reject(fail()); }
+    });
+    child.stdin.end(JSON.stringify(args));
+  });
+}
+
+/** Host cleanup works even after the parent container has already stopped. */
+export async function disposeSubagentScratch(workspaceDir: string, requestId: string, subagentId: string): Promise<void> {
+  await runSafeFs('python3', { verb: 'scratch-dispose', root: workspaceDir, requestId, subagentId });
+}
+
 /** Only the fixed Python helper receives host paths. No user code or shell runs here. */
 export class FileService {
   readonly maxFileBytes: number;
@@ -55,29 +91,7 @@ export class FileService {
   }
   private async helper<T>(workspaceId: string, args: Record<string, unknown>, signal?: AbortSignal, seatId?: string): Promise<T> {
     await checkDirectory(this.filesDirectory(workspaceId, seatId));
-    signal?.throwIfAborted();
-    return new Promise((resolve, reject) => {
-      const child = spawn(this.python, [helperPath], { env: { PATH: '/usr/local/bin:/usr/bin:/bin', LANG: 'C.UTF-8' }, stdio: ['pipe', 'pipe', 'pipe'] });
-      let output = ''; let settled = false;
-      const abort = () => { child.kill('SIGKILL'); };
-      signal?.addEventListener('abort', abort, { once: true });
-      child.stdout.on('data', chunk => { output += String(chunk); if (Buffer.byteLength(output) > 2 * 1024 * 1024) child.kill('SIGKILL'); });
-      child.stderr.resume(); child.stdin.on('error', () => {});
-      const fail = () => new RequestError('FILE_OPERATION_FAILED', '无法安全访问文件，请检查 Python 3 与文件权限后重试。', 503);
-      child.on('error', () => { settled = true; signal?.removeEventListener('abort', abort); reject(fail()); });
-      child.on('close', () => {
-        signal?.removeEventListener('abort', abort); if (settled) return;
-        if (signal?.aborted) { reject(signal.reason); return; }
-        try {
-          const result = JSON.parse(output) as T & { error?: string };
-          if (result.error) {
-            const message = result.error === 'EXISTS' ? '文件名已存在。' : result.error === 'TOO_LARGE' ? '文件超过当前传输大小限制。' : result.error === 'NOT_FOUND' ? '文件已不存在，请重新选择。' : '文件路径、类型或权限不允许访问。';
-            reject(new RequestError(`FILE_${result.error}`, message, result.error === 'NOT_FOUND' ? 404 : result.error === 'TOO_LARGE' ? 413 : 409));
-          } else resolve(result);
-        } catch { reject(fail()); }
-      });
-      child.stdin.end(JSON.stringify({ ...args, root: this.filesDirectory(workspaceId, seatId), maxBytes: this.maxFileBytes }));
-    });
+    return runSafeFs<T>(this.python, { ...args, root: this.filesDirectory(workspaceId, seatId), maxBytes: this.maxFileBytes }, signal);
   }
   private uploadPath(workspaceId: string, uploadId: string, seatId?: string) { return join(this.storageDirectory(workspaceId, seatId), 'uploads', `${id(uploadId)}.json`); }
   private async saveUpload(upload: StoredUpload) { await atomicWrite(this.uploadPath(upload.workspaceId, upload.uploadId, upload.seatId), JSON.stringify(upload)); }
@@ -93,7 +107,7 @@ export class FileService {
     const record = parseJsonStrict(raw) as StoredUpload;
     if (record.schemaVersion !== 1 || record.uploadId !== uploadId || record.workspaceId !== workspaceId || record.seatId !== workspace.seatId || record.taskSpaceId !== workspace.taskSpaceId || !['pending', 'uploading', 'completed', 'failed', 'cancelled'].includes(record.status) || !Number.isSafeInteger(record.size) || record.size < 0) throw stateError();
     safeName(record.originalName);
-    if (record.path) filePath(record.path);
+    if (record.path) validatedPath(record.path);
     if (record.status === 'completed' && (!record.path || !record.name || !record.hash || !HASH.test(record.hash))) throw stateError();
     return record;
   }
@@ -125,7 +139,7 @@ export class FileService {
     try {return await this.createUploadInternal(workspaceId,input,seatId);} finally {release();}
   }
   private async createUploadInternal(workspaceId: string, input: {name: string; size: number}, seatId?: string): Promise<Upload> {
-    const workspace = this.workspaces.get(workspaceId, seatId); safeName(input.name);
+    const workspace = this.workspaces.get(workspaceId, seatId); filePath(safeName(input.name));
     if (!Number.isSafeInteger(input.size) || input.size < 0 || input.size > this.maxFileBytes) throw new RequestError('FILE_TOO_LARGE', '文件超过当前传输大小限制。', 413);
     await this.directories(workspaceId, seatId);
     const record: StoredUpload = { schemaVersion: 1, uploadId: randomUUID(), workspaceId, taskSpaceId: workspace.taskSpaceId, seatId: workspace.seatId, originalName: input.name, size: input.size, status: 'pending' };
@@ -203,7 +217,7 @@ export class FileService {
     for (const uploadId of new Set(input.uploadIds ?? [])) {
       const upload = await this.loadUpload(workspaceId, uploadId, seatId);
       if (upload.status !== 'completed' || !upload.path) throw new RequestError('UPLOAD_INCOMPLETE', '请等待上传完成或移除失败附件。', 409);
-      paths.push(upload.path);
+      paths.push(filePath(upload.path));
     }
     for (const reference of input.fileRefs ?? []) paths.push(filePath(reference.path));
     const uniquePaths = new Set(paths);
@@ -230,29 +244,55 @@ export class FileService {
     if (!raw) throw new RequestError('DOWNLOAD_NOT_FOUND', '下载文件不存在。', 404);
     const record = parseJsonStrict(raw) as StoredOutput;
     if (record.schemaVersion !== 1 || record.downloadId !== downloadId || record.workspaceId !== workspaceId || record.taskSpaceId !== workspace.taskSpaceId || record.seatId !== workspace.seatId || !UUID.test(record.sessionId) || !UUID.test(record.requestId) || !record.toolCallId || !HASH.test(record.hash) || !Number.isSafeInteger(record.size) || record.size < 0) throw stateError();
-    filePath(record.path);
+    validatedPath(record.path);
     // Upload names reserve room for collision suffixes; generated files need no such restriction.
     if (record.name !== basename(record.path)) throw stateError();
     return record;
   }
   private publicOutput(record: StoredOutput): FileOutput { return {downloadId: record.downloadId, workspaceId: record.workspaceId, sessionId: record.sessionId, requestId: record.requestId, toolCallId: record.toolCallId, createdAt: record.createdAt, path: record.path, name: record.name, size: record.size, hash: record.hash}; }
-  async publish(workspaceId: string, input: {sessionId: string; requestId: string; toolCallId: string; path: string}, signal?: AbortSignal, seatId?: string): Promise<FileOutput> {
+  async installArtifact(workspaceId: string, targetPath: string, content: Buffer, seatId: string, signal?: AbortSignal): Promise<void> {
+    const path = filePath(targetPath);
+    if (content.length > this.maxFileBytes) throw new RequestError('FILE_TOO_LARGE', '文件超过当前传输大小限制。', 413);
+    const release = this.workspaces.acquireWrite(workspaceId, seatId);
+    try {
+      await this.directories(workspaceId, seatId);
+      signal?.throwIfAborted();
+      const staged = join(this.storageDirectory(workspaceId, seatId), 'staging', randomUUID());
+      const file = await open(staged, 'wx', 0o600);
+      try {
+        try { await file.writeFile(content, { signal }); await file.sync(); } finally { await file.close(); }
+        signal?.throwIfAborted();
+        // Commit without interruption. link(2) atomically refuses an existing target.
+        await this.helper(workspaceId, { verb: 'install-artifact', path, source: staged }, undefined, seatId);
+      } finally { await unlink(staged); }
+    } finally { release(); }
+  }
+  async publish(workspaceId: string, input: {sessionId: string; requestId: string; toolCallId: string; path: string; expectedHash?: string}, signal?: AbortSignal, seatId?: string): Promise<FileOutput> {
     const workspace = this.workspaces.get(workspaceId, seatId); id(input.sessionId); id(input.requestId);
     if (this.workspaces.binding(input.sessionId, seatId) !== workspaceId || !input.toolCallId || input.toolCallId.length > 256) throw new RequestError('INVALID_INPUT', '文件交付归属无效。');
     const path = filePath(input.path); await this.directories(workspaceId, seatId);
-    const call = `${workspaceId}:${input.sessionId}:${input.requestId}:${input.toolCallId}`;
-    return this.lock(call).run(async () => {
+    const { expectedHash, ...metadata } = input;
+    const hashConflict = () => new RequestError('FILE_HASH_MISMATCH', '晋升文件与候选产物不一致。', 409);
+    // Serialize publication with the scan of this workspace's immutable receipts.
+    return this.lock('publish:' + workspaceId).run(async () => {
       const downloads = join(this.storageDirectory(workspaceId, seatId), 'downloads');
       for (const downloadId of await readdir(downloads)) {
         id(downloadId);
         const raw = await readControlled(join(downloads, downloadId, 'record.json'), 16384, true); if (!raw) continue;
         const prior = await this.outputRecord(workspaceId, downloadId, seatId);
-        if (prior.sessionId === input.sessionId && prior.requestId === input.requestId && prior.toolCallId === input.toolCallId) return this.publicOutput(prior);
+        if (prior.sessionId === input.sessionId && prior.requestId === input.requestId && prior.toolCallId === input.toolCallId) {
+          if (expectedHash !== undefined && (prior.hash !== expectedHash || prior.path !== path)) throw hashConflict();
+          return this.publicOutput(prior);
+        }
       }
       signal?.throwIfAborted();
       const downloadId = randomUUID(); const directory = join(downloads, downloadId); await mkdir(directory, { mode: 0o700 });
-      const info = await this.helper<{size: number; hash: string}>(workspaceId, { verb: 'copy', path, destination: join(directory, 'content') }, signal, seatId);
-      const record: StoredOutput = { schemaVersion: 1, ...input, path, name: basename(path), ...info, workspaceId, taskSpaceId: workspace.taskSpaceId, seatId: workspace.seatId, downloadId, createdAt: new Date().toISOString() };
+      let info: {size: number; hash: string};
+      try {
+        info = await this.helper<typeof info>(workspaceId, { verb: 'copy', path, destination: join(directory, 'content') }, signal, seatId);
+        if (expectedHash !== undefined && info.hash !== expectedHash) throw hashConflict();
+      } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
+      const record: StoredOutput = { schemaVersion: 1, ...metadata, path, name: basename(path), ...info, workspaceId, taskSpaceId: workspace.taskSpaceId, seatId: workspace.seatId, downloadId, createdAt: new Date().toISOString() };
       await atomicWrite(join(directory, 'record.json'), JSON.stringify(record)); return this.publicOutput(record);
     });
   }

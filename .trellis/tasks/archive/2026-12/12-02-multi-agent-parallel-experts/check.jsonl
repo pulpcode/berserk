@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/harness-lab.md", "reason": "Verify PiLab history validation, concurrency, and v1/v2 subagent compatibility"}
+{"file": ".trellis/spec/backend/files-execution.md", "reason": "Verify sandbox single-exec cancellation isolation, Tier 3 path guards, and artifact persistence"}
+{"file": ".trellis/spec/backend/hitl.md", "reason": "Verify sequential lock on all confirmation/write tools and zero HITL prompts from subagents"}
+{"file": ".trellis/spec/backend/capabilities-r2.md", "reason": "Verify delegated expert governance, delegateExperts bindings, and dependentExperts impact checks"}
+{"file": ".trellis/spec/frontend/harness-lab.md", "reason": "Verify desktop-only U1 + @mention composer UX, parallel subagent groups, and artifact download"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Verify end-to-end contract alignment and backward compatibility across server, Pi, and web"}

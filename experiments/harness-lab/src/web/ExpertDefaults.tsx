@@ -14,7 +14,9 @@ export type ExpertDefaultOption = Pick<ExpertSummary, 'expertId' | 'name' | 'ava
 export function ExpertDefaultSettings({ path, title, help, choices }: { path: string; title: string; help: string; choices?: ExpertDefaultOption[] }) {
   const { api, storageKey } = useApi();
   const [setting, setSetting] = useState<ExpertDefaultSetting>();
-  const [experts, setExperts] = useState<ExpertDefaultOption[]>([]);
+  const [catalog, setCatalog] = useState<ExpertDefaultOption[]>([]);
+  const loadCatalog = choices === undefined;
+  const experts = choices ?? catalog;
   const [value, setValue] = useState('inherit');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -23,12 +25,12 @@ export function ExpertDefaultSettings({ path, title, help, choices }: { path: st
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let current = true;
-    Promise.all([api<ExpertDefaultSetting>(path), choices ? Promise.resolve(choices) : api<ExpertSummary[]>('/api/capabilities/experts')]).then(([next, choices]) => {
+    Promise.all([api<ExpertDefaultSetting>(path), loadCatalog ? api<ExpertSummary[]>('/api/capabilities/experts') : Promise.resolve([])]).then(([next, options]) => {
       if (!current) return;
-      setSetting(next); setValue(choiceValue(next.choice)); setExperts(choices); setError(''); setLatest(undefined);
+      setSetting(next); setValue(choiceValue(next.choice)); setCatalog(options); setError(''); setLatest(undefined);
     }).catch(error => { if (current) setError(error instanceof Error ? error.message : '默认专家暂时无法读取。'); });
     return () => { current = false; };
-  }, [api, path, reload, choices]);
+  }, [api, path, reload, loadCatalog]);
   async function save() {
     if (!setting || working) return;
     setWorking(true); setError(''); setNotice('');

@@ -1,13 +1,15 @@
-import type { FileOutput, PublicMessage, SessionSnapshot } from '../contracts/index';
+import type { FileOutput, PublicMessage, SessionSnapshot, SubagentSummary } from '../contracts/index';
 import { conversationItems, type ConversationItem } from './SubagentCard';
 
 export type ThinkingItem = { kind: 'thinking'; key: string; requestId?: string; text: string; running: boolean };
-export type DisplayItem = ConversationItem | ThinkingItem | { kind: 'file'; key: string; file: FileOutput };
+export type SubagentGroup = { kind: 'subagent-group'; key: string; requestId: string; children: SubagentSummary[] };
+type MessageItem = Extract<ConversationItem, { kind: 'message' }> & { blockText?: string; lastTextBlock?: boolean };
+export type DisplayItem = Exclude<ConversationItem, { kind: 'message' }> | MessageItem | SubagentGroup | ThinkingItem | { kind: 'file'; key: string; file: FileOutput };
 export type ProcessGroup = { kind: 'process'; key: string; requestId: string; items: DisplayItem[]; collapsible: boolean; tools: number; agents: number; categories: string[] };
 /** Presentation-only group of adjacent same-request downloads; order and ownership stay untouched. */
 export type FileGroup = { kind: 'files'; key: string; requestId: string; files: FileOutput[] };
 export type ChatBlock = DisplayItem | ProcessGroup | FileGroup;
-const requestOf = (item: DisplayItem) => item.kind === 'thinking' ? item.requestId : item.kind === 'message' ? item.message.requestId : item.kind === 'subagent' ? item.child.parentRequestId : item.kind === 'interaction' ? item.interaction.requestId : item.file.requestId;
+export const requestOf = (item: ChatBlock) => item.kind === 'process' || item.kind === 'files' ? item.requestId : item.kind === 'thinking' || item.kind === 'subagent-group' ? item.requestId : item.kind === 'message' ? item.message.requestId : item.kind === 'subagent' ? item.child.parentRequestId : item.kind === 'interaction' ? item.interaction.requestId : item.file.requestId;
 const matchesOutput = (message: PublicMessage, file: FileOutput) => message.role === 'tool' && message.toolName === 'file_output' && message.requestId === file.requestId && message.toolCallId === file.toolCallId;
 
 const toolActions: Record<string, string> = {
@@ -28,18 +30,63 @@ function toolCategory(toolName?: string): string | undefined {
   return Object.hasOwn(toolActions, toolName) ? toolActions[toolName] : '其他工具';
 }
 
+function overlap(a: SubagentSummary, b: SubagentSummary): boolean {
+  const end = (child: SubagentSummary) => child.completedAt ? Date.parse(child.completedAt)
+    : child.status === 'running' || child.status === 'stopping' ? Infinity : NaN;
+  return a.parentRequestId === b.parentRequestId && Number.isFinite(Date.parse(a.startedAt)) && Number.isFinite(Date.parse(b.startedAt))
+    && Date.parse(a.startedAt) < end(b) && Date.parse(b.startedAt) < end(a);
+}
+
+function groupDelegations(items: ConversationItem[], snapshot: SessionSnapshot): Array<ConversationItem | SubagentGroup> {
+  const groups = new Map<string, SubagentGroup>();
+  const children = snapshot.subagents ?? [];
+  for (const message of snapshot.messages) {
+    if (message.role !== 'assistant' || !message.requestId || !message.subagentToolCallIds?.length) continue;
+    const members = message.subagentToolCallIds.map(id => children.find(child =>
+      child.parentRequestId === message.requestId && child.toolCallId === id)).filter(child => child !== undefined);
+    if (!members.length) continue;
+    const group: SubagentGroup = { kind: 'subagent-group', requestId: message.requestId,
+      key: `delegation:${message.requestId}:${message.subagentToolCallIds[0]}`, children: members };
+    for (const child of members) groups.set(child.subagentId, group);
+  }
+
+  const output: Array<ConversationItem | SubagentGroup> = [];
+  const emitted = new Set<SubagentGroup>();
+  for (const item of items) {
+    if (item.kind !== 'subagent') { output.push(item); continue; }
+    const group = groups.get(item.child.subagentId);
+    if (group) {
+      if (!emitted.has(group)) { output.push(group); emitted.add(group); }
+      continue;
+    }
+    // Older projections omit the assistant's call IDs. Merge adjacent records
+    // only when their recorded execution intervals prove that they coexisted.
+    const previous = output.at(-1);
+    if (previous?.kind === 'subagent' && overlap(previous.child, item.child)) {
+      output[output.length - 1] = { kind: 'subagent-group', key: `delegation:${previous.key}`,
+        requestId: item.child.parentRequestId, children: [previous.child, item.child] };
+    } else if (previous?.kind === 'subagent-group' && !emitted.has(previous) && previous.children.some(child => overlap(child, item.child))) {
+      previous.children.push(item.child);
+    } else output.push(item);
+  }
+  return output;
+}
+
 /** Presentation only: native evidence controls completion; boundaries never reorder items. */
 export function chatBlocks(snapshot: SessionSnapshot): ChatBlock[] {
   const files = [...new Map((snapshot.fileOutputs || []).map(file => [file.downloadId, file])).values()];
   const items: DisplayItem[] = [];
   const usedFiles = new Set<string>();
-  for (const item of conversationItems(snapshot.messages, snapshot.subagents || [], snapshot.active?.requestId, snapshot.interactions || [])) {
+  const timeline = conversationItems(snapshot.messages, snapshot.subagents || [], snapshot.active?.requestId, snapshot.interactions || []);
+  for (const item of groupDelegations(timeline, snapshot)) {
     const outputs = item.kind === 'message' ? files.filter(file => matchesOutput(item.message, file)) : [];
     if (!outputs.length || (item.kind === 'message' && item.message.isError)) {
       if (item.kind === 'message' && item.message.role === 'assistant' && item.message.content) {
-        for (const block of item.message.content) if (block.text.trim()) {
+        const visible = item.message.content.filter(block => block.text.trim());
+        const lastText = visible.findLast(block => block.type === 'text');
+        for (const block of visible) {
           if (block.type === 'thinking') items.push({ kind: 'thinking', key: `thinking:${block.id}`, requestId: item.message.requestId, text: block.text, running: item.message.requestId === snapshot.active?.requestId && snapshot.messages.at(-1)?.id === item.message.id && item.message.content.at(-1)?.id === block.id });
-          else items.push({ ...item, key: `text:${block.id}`, message: { ...item.message, text: block.text } });
+          else items.push({ ...item, key: `text:${block.id}`, blockText: block.text, lastTextBlock: block === lastText });
         }
       } else items.push(item);
     }
@@ -48,7 +95,13 @@ export function chatBlocks(snapshot: SessionSnapshot): ChatBlock[] {
     }
   }
   for (const file of files) if (!usedFiles.has(file.downloadId)) items.push({ kind: 'file', key: `file:${file.downloadId}`, file });
-  const finals = new Map((snapshot.turns || []).filter(turn => turn.status === 'succeeded' && turn.requestId !== snapshot.active?.requestId && snapshot.messages.some(message => message.id === turn.finalMessageId && message.requestId === turn.requestId && message.role === 'assistant' && message.text.trim())).map(turn => [turn.requestId, turn.finalMessageId]));
+  const finalIds = new Map((snapshot.turns ?? [])
+    .filter(turn => turn.status === 'succeeded' && turn.requestId !== snapshot.active?.requestId)
+    .map(turn => [turn.requestId, turn.finalMessageId]));
+  const finals = new Set<string>();
+  for (const message of snapshot.messages) {
+    if (message.role === 'assistant' && message.requestId && finalIds.get(message.requestId) === message.id && message.text.trim()) finals.add(message.requestId);
+  }
   const blocks: ChatBlock[] = [];
   for (const item of items) {
     const requestId = requestOf(item);
@@ -86,9 +139,8 @@ export function processLabel(group: ProcessGroup): string {
 }
 
 /** Whole-turn hiding must never span a consumed user input or conceal unresolved work. */
-export function turnFoldable(snapshot: SessionSnapshot, requestId: string, groups: ProcessGroup[]): boolean {
+export function turnFoldable(messages: PublicMessage[], groups: ProcessGroup[]): boolean {
   if (!groups.length || groups.some(group => !group.collapsible)) return false;
-  const messages = snapshot.messages.filter(message => message.requestId === requestId);
   let processStarted = false;
   for (const message of messages) {
     if (message.role === 'user' && processStarted) return false;

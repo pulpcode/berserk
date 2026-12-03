@@ -57,10 +57,10 @@ export function collaborationTools(service: CollaborationService, options: Optio
   }
   return [
     defineTool({ name: 'work_item_list', label: '查看工作待办', description: '查询当前席位在当前项目的工作，包含工作ID、目标和当前状态；不会签收或启动执行。',
-      parameters: Type.Object({}, { additionalProperties: false }), executionMode: 'sequential',
+      parameters: Type.Object({}, { additionalProperties: false }), executionMode: 'parallel',
       execute: (_id, _params, signal) => execute(() => service.list(actor).filter(item => item.taskSpaceId === workspace.taskSpaceId), signal) }),
     defineTool({ name: 'work_item_read', label: '查看工作详情', description: '提供workItemId查最新工作状态、revision、输入及提交记录；或只提供operationId查原操作的状态和回执。两个参数必须且只能选一个。结果不确定时先查询，不重复上报。',
-      parameters: workReadSchema, executionMode: 'sequential',
+      parameters: workReadSchema, executionMode: 'parallel',
       execute: (_id, params, signal) => execute(() => {
         if (Boolean(params.workItemId) === Boolean(params.operationId)) throw new RequestError('INVALID_INPUT', '请选择一个工作编号或操作编号查询。');
         const result=params.operationId ? service.getAction(actor, params.operationId) : service.read(actor, params.workItemId!);

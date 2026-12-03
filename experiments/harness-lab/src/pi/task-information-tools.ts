@@ -75,14 +75,14 @@ export function taskInformationTools(reader: TaskInformationReader, seatId: stri
       description: '分页查询获准任务已关联的信息及分析版本，含关联理由。taskId 省略时使用当前任务；默认 20 条、最多 100 条。不会导入附件或启动分析。',
       parameters: Type.Object({taskId: Type.Optional(taskId), query: Type.Optional(Type.String({maxLength: 200})),
         offset: Type.Optional(Type.Integer({minimum: 0})), limit: Type.Optional(Type.Integer({minimum: 1, maximum: 100}))}, {additionalProperties: false}),
-      executionMode: 'sequential', execute: (_id, {taskId, ...params}, signal) =>
+      executionMode: 'parallel', execute: (_id, {taskId, ...params}, signal) =>
         execute(controller, authorize, signal, scoped => reader.list(seatId, taskId ?? currentTaskId, params, scoped), 256 * 1024),
     }),
     defineTool({name: 'task_information_read', label: '读取任务相关信息',
       description: '按列表中的 eventId、jobId 读取该任务关联的原始信息（original）或指定版本分析（analysis），含来源、时间和附件元数据。taskId 省略时使用当前任务；不会导入文件，也不代表外部系统当前状态。',
       parameters: Type.Object({taskId: Type.Optional(taskId), eventId: Type.String({format: 'uuid'}), jobId: Type.String({format: 'uuid'}),
         section: Type.Union([Type.Literal('original'), Type.Literal('analysis')])}, {additionalProperties: false}),
-      executionMode: 'sequential', execute: (_id, {taskId, ...params}, signal) =>
+      executionMode: 'parallel', execute: (_id, {taskId, ...params}, signal) =>
         execute(controller, authorize, signal, scoped => reader.read(seatId, taskId ?? currentTaskId, params, scoped), 256 * 1024),
     }),
   ];

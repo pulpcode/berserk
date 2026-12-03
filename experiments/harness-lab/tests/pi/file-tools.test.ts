@@ -72,6 +72,8 @@ describe('Pi public file factories', () => {
     const env = await setup();
     expect(env.readonly.map(tool => tool.name)).toEqual(['read', 'ls', 'grep', 'find']);
     expect(env.writable.map(tool => tool.name)).toEqual(['write', 'edit', 'bash', 'file_output']);
+    for (const tool of env.readonly) expect(tool.executionMode, tool.name).toBe('parallel');
+    for (const tool of env.writable) expect(tool.executionMode, tool.name).toBe('sequential');
     await env.call('write', { path: 'report.md', content: '原始内容\n' });
     expect(env.files.get('/workspace/report.md')?.toString()).toBe('原始内容\n');
     await env.call('edit', { path: 'report.md', edits: [{ oldText: '原始', newText: '修订' }] });

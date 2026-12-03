@@ -34,7 +34,7 @@ export function continuousFileTools(directory: string, files: FileRef[], authori
       },
   }});
   return [
-    defineTool({...read, description: '读取本批已授权的固定文本附件（单文件最多1 MiB），使用 /workspace/ 下的登记路径。支持原生 offset/limit 分页；二进制和超限文件明确报错，不运行解析脚本。',
+    defineTool({...read, executionMode: 'parallel', description: '读取本批已授权的固定文本附件（单文件最多1 MiB），使用 /workspace/ 下的登记路径。支持原生 offset/limit 分页；二进制和超限文件明确报错，不运行解析脚本。',
       execute: async (...args: Parameters<typeof read.execute>) => {
         const file = requireFile(posix.resolve('/workspace', args[1].path));
         const result = await read.execute(...args);
@@ -42,12 +42,12 @@ export function continuousFileTools(directory: string, files: FileRef[], authori
         return {...result, content: [{type: 'text' as const, text: `固定附件引用：${JSON.stringify({...file, offset: args[1].offset ?? 1, limit: args[1].limit})}`}, ...result.content]};
       },
     }),
-    defineTool(createLsToolDefinition('/workspace', {operations: {exists,
+    defineTool({...createLsToolDefinition('/workspace', {operations: {exists,
       stat: path => {if (!exists(path)) throw new Error('附件不存在。'); return {isDirectory: () => path === '/workspace'};},
       readdir: path => {requireRoot(path); return [...allowed.values()].map(file => file.path);},
-    }})),
-    defineTool(createFindToolDefinition('/workspace', {operations: {exists,
+    }}), executionMode: 'parallel'}),
+    defineTool({...createFindToolDefinition('/workspace', {operations: {exists,
       glob: (pattern, cwd, options) => {requireRoot(cwd); return [...allowed.values()].filter(file => matchesGlob(file.path, pattern)).slice(0, options.limit).map(file => `/workspace/${file.path}`);},
-    }})),
+    }}), executionMode: 'parallel'}),
   ];
 }

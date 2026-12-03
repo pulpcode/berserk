@@ -3,7 +3,7 @@
 .capability-heading h1 { margin: 0; font-size: 26px; letter-spacing: -.5px; }
 .capability-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--line); margin-bottom: 25px; }
 .capability-tabs { display: flex; flex-shrink: 0; align-items: center; gap: 5px; }
-.capability-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 13px; background: transparent; border-color: transparent; color: var(--muted); font-size: 14px; font-weight: 600; border-radius: 9px; }
+.capability-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 13px; background: transparent; border-color: transparent; color: var(--muted); font-size: 14px; font-weight: 600; border-radius: 9px; transition-property: border-color; }
 .capability-tabs button[aria-selected="true"], .capability-tabs button[aria-selected="true"]:hover:not(:disabled), .capability-tabs button[aria-selected="true"]:active:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .capability-tabs button:not([aria-selected="true"]):hover { background: var(--faint); color: var(--text); }
 .capability-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
@@ -89,3 +89,6 @@
 .creation-method-options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-top: 24px; }
 .creation-method-options > button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; min-height: 112px; padding: 22px; border: 1px solid #dce3df; border-radius: 12px; background: #fff; color: #263e33; }
 .creation-method-options > button:hover:not(:disabled) { background: #f3f7f4; border-color: #719181; }
+
+.expert-card-meta { display: inline-flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.expert-mode-badge { display: inline-block; width: max-content; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: var(--surface); font-size: 11px; font-weight: 500; line-height: 1.6; }

@@ -1,0 +1,4 @@
+{"file":".trellis/spec/frontend/index.md","reason":"前端约定入口。实施计划链接到草稿、队列、流和分组的具体章节。"}
+{"file":".trellis/spec/frontend/chat-result-ui.md","reason":"流式结果围栏、授权回执与历史展示的契约。"}
+{"file":".trellis/spec/backend/conversation-references.md","reason":"流式输入引用、历史回执与会话归属的契约。"}
+{"file":".trellis/tasks/11-09-chat-rendering-refresh/stream-input-repair.md","reason":"保留流式用户消息中的引用和晚到快照保护。"}

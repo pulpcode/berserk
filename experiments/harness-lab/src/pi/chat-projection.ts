@@ -7,14 +7,17 @@ const text = (value: unknown): value is string => typeof value === 'string';
 const positive = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
 
 /** Only visible native content is public; opaque signatures and redacted blocks never cross this boundary. */
-export function assistantProjection(content: unknown, presentationId: string): Pick<PublicMessage, 'text' | 'content' | 'presentationId'> {
+export function assistantProjection(content: unknown, presentationId: string): Pick<PublicMessage, 'text' | 'content' | 'presentationId' | 'subagentToolCallIds'> {
   const blocks: PublicAssistantContent[] = [];
+  const subagentToolCallIds: string[] = [];
   if (Array.isArray(content)) content.forEach((block: unknown, index) => {
     if (!object(block)) return;
+    if (block.type === 'toolCall' && block.name === 'subagent' && text(block.id) && block.id) subagentToolCallIds.push(block.id);
     if (block.type === 'text' && text(block.text) && block.text) blocks.push({ id: `${presentationId}:content:${index}`, type: 'text', text: block.text });
     if (block.type === 'thinking' && block.redacted !== true && text(block.thinking) && block.thinking.trim()) blocks.push({ id: `${presentationId}:content:${index}`, type: 'thinking', text: block.thinking });
   });
-  return { presentationId, text: blocks.filter(block => block.type === 'text').map(block => block.text).join('\n'), content: blocks };
+  return { presentationId, text: blocks.filter(block => block.type === 'text').map(block => block.text).join('\n'), content: blocks,
+    ...(subagentToolCallIds.length > 1 ? { subagentToolCallIds } : {}) };
 }
 
 /** Deliberate allowlist: arbitrary tool arguments and business metadata remain private. */

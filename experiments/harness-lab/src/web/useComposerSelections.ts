@@ -8,7 +8,9 @@ import type { ContextRef } from '../contracts/context';
 import type { ConnectorReference } from '../contracts/connectors';
 import { isRef, refKey } from './situation/evidence';
 
-export interface DraftSelection { connectorRefs?: ConnectorReference[]; authoring?: AuthoringIntent; skill?: SkillInfo; agent?: AgentInfo; contextRefs?: ContextRef[]; annotationRefs?: AnnotationSelection[] }
+export type DraftAgent = AgentInfo & { displayName?: string };
+export const maxComposerAgents = 32;
+export interface DraftSelection { connectorRefs?: ConnectorReference[]; authoring?: AuthoringIntent; skill?: SkillInfo; agents?: DraftAgent[]; contextRefs?: ContextRef[]; annotationRefs?: AnnotationSelection[] }
 type SelectionMap = Record<string, DraftSelection>;
 function cleanConnectorRefs(refs: unknown[]): ConnectorReference[] {
   const validId = (id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(id);
@@ -23,15 +25,27 @@ function cleanConnectorRefs(refs: unknown[]): ConnectorReference[] {
   return [...selected.values()];
 }
 
-function hasSelections(value?: DraftSelection): boolean {
-  return Boolean(value?.connectorRefs?.length || value?.authoring || value?.skill || value?.agent || value?.contextRefs?.length || value?.annotationRefs?.length);
+function cleanAgents(refs: unknown[]): DraftAgent[] {
+  const selected = new Map<string, DraftAgent>();
+  for (const entry of refs) {
+    if (!entry || typeof entry !== 'object') continue;
+    const { name, description, hash, displayName } = entry as Partial<DraftAgent>;
+    if (typeof name !== 'string' || !name || typeof description !== 'string' || typeof hash !== 'string' || !hash) continue;
+    if (!selected.has(name)) selected.set(name, { name, description, hash, ...(typeof displayName === 'string' && displayName ? { displayName } : {}) });
+    if (selected.size === maxComposerAgents) break;
+  }
+  return [...selected.values()];
 }
-function load(key: string): SelectionMap {
+export function hasSelections(value?: DraftSelection): boolean {
+  return Boolean(value?.connectorRefs?.length || value?.authoring || value?.skill || value?.agents?.length || value?.contextRefs?.length || value?.annotationRefs?.length);
+}
+function loadComposerSelections(key: string): SelectionMap {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) || '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     return Object.fromEntries(Object.entries(value).filter(([, item]) => item && typeof item === 'object').map(([id, item]) => {
-      const { skill, agent, contextRefs, annotationRefs, authoring, connectorRefs } = item as DraftSelection;
+      const { skill, agent, agents, contextRefs, annotationRefs, authoring, connectorRefs } = item as DraftSelection & { agent?: AgentInfo };
+      const restoredAgents = cleanAgents(Array.isArray(agents) ? agents : [agent]);
       return [id, {
         // Legacy connectorIds were session preferences and do not opt in the next draft.
         ...(Array.isArray(connectorRefs) ? { connectorRefs: cleanConnectorRefs(connectorRefs) } : {}),
@@ -39,30 +53,33 @@ function load(key: string): SelectionMap {
         ...(Array.isArray(annotationRefs) ? {annotationRefs:annotationRefs.filter(isAnnotationSelection).slice(0,20)} : {}),
         ...(Array.isArray(contextRefs) ? {contextRefs: contextRefs.filter(isRef).slice(0,20)} : {}),
         ...(skill && ['id', 'name', 'description', 'version', 'hash'].every(key => typeof skill[key as keyof SkillInfo] === 'string') ? { skill } : {}),
-        ...(agent && ['name', 'description', 'hash'].every(key => typeof agent[key as keyof AgentInfo] === 'string') ? { agent } : {}),
+        ...(restoredAgents.length ? { agents: restoredAgents } : {}),
       }];
     }));
   } catch { return {}; }
 }
 function save(key: string, value: SelectionMap) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Keep in-memory editing usable. */ } }
 export function selectionInput(value: DraftSelection): ComposerSelection {
-  return { ...(value.connectorRefs?.length ? { connectorIds: value.connectorRefs.map(ref => ref.connectorId) } : {}), ...(value.authoring?.targetId && value.skill?.id === (value.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator') ? { authoring: value.authoring } : {}), ...(value.annotationRefs?.length ? {annotationRefs:value.annotationRefs} : {}), ...(value.contextRefs?.length ? {contextRefs:value.contextRefs} : {}), ...(value.skill ? { skill: { id: value.skill.id, hash: value.skill.hash, ...(value.skill.revisionId ? { revisionId: value.skill.revisionId, packageDigest: value.skill.packageDigest } : {}) } } : {}), ...(value.agent ? { agent: { name: value.agent.name, hash: value.agent.hash } } : {}) };
+  return { ...(value.connectorRefs?.length ? { connectorIds: value.connectorRefs.map(ref => ref.connectorId) } : {}), ...(value.authoring?.targetId && value.skill?.id === (value.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator') ? { authoring: value.authoring } : {}), ...(value.annotationRefs?.length ? {annotationRefs:value.annotationRefs} : {}), ...(value.contextRefs?.length ? {contextRefs:value.contextRefs} : {}), ...(value.skill ? { skill: { id: value.skill.id, hash: value.skill.hash, ...(value.skill.revisionId ? { revisionId: value.skill.revisionId, packageDigest: value.skill.packageDigest } : {}) } } : {}), ...(value.agents?.length ? { agents: value.agents.map(({ name, hash }) => ({ name, hash })) } : {}) };
 }
 export function useComposerSelections() {
   const { storageKey } = useApi();
   const key = storageKey('axon.composer-selections');
   const sentKey = storageKey('axon.submitted-selections');
   const recoveryKey = storageKey('axon.recoverable-selections');
-  const [all, setAll] = useState(() => load(key));
+  const [all, setAll] = useState(() => loadComposerSelections(key));
   const current = useRef(all);
-  const submitted = useRef(load(sentKey));
-  const [recovery, setRecovery] = useState(() => load(recoveryKey));
+  const submitted = useRef(loadComposerSelections(sentKey));
+  const [recovery, setRecovery] = useState(() => loadComposerSelections(recoveryKey));
   const recoverable = useRef(recovery);
   const update = useCallback((fn: (value: SelectionMap) => SelectionMap) => {
     current.current = fn(current.current); setAll(current.current); save(key, current.current);
   }, [key, setAll]);
-  const set = useCallback((owner: string, kind: 'skill' | 'agent', value?: SkillInfo | AgentInfo) => {
-    update(old => ({ ...old, [owner]: { ...old[owner], [kind]: value, ...(kind === 'skill' ? { authoring: undefined } : {}) } }));
+  const setSkill = useCallback((owner: string, skill?: SkillInfo) => {
+    update(old => ({ ...old, [owner]: { ...old[owner], skill, authoring: undefined } }));
+  }, [update]);
+  const setAgents = useCallback((owner: string, agents: DraftAgent[]) => {
+    update(old => ({ ...old, [owner]: { ...old[owner], agents: cleanAgents(agents) } }));
   }, [update]);
   const setAuthoring = useCallback((owner: string, authoring?: AuthoringIntent) => update(old => ({ ...old, [owner]: { ...old[owner], authoring } })), [update]);
   const setContextRefs = useCallback((owner: string, refs: ContextRef[]) => update(old => ({...old,[owner]:{...old[owner],contextRefs:[...new Map(refs.map(ref=>[refKey(ref),ref])).values()].slice(0,20)}})),[update]);
@@ -82,7 +99,7 @@ export function useComposerSelections() {
       ...(old[owner]?.annotationRefs !== value.annotationRefs ? {annotationRefs:old[owner]?.annotationRefs} : {}),
       ...(old[owner]?.contextRefs !== value.contextRefs ? {contextRefs:old[owner]?.contextRefs} : {}),
       ...(old[owner]?.skill !== value.skill ? { skill: old[owner]?.skill } : {}),
-      ...(old[owner]?.agent !== value.agent ? { agent: old[owner]?.agent } : {}),
+      ...(old[owner]?.agents !== value.agents ? { agents: old[owner]?.agents } : {}),
     } }));
   }, [sentKey, recoveryKey, update, setRecovery]);
   const recover = useCallback((owner: string, allowAutomatic: boolean) => {
@@ -98,5 +115,5 @@ export function useComposerSelections() {
     const recovered = recoverable.current[owner];
     update(old => ({ ...old, [owner]: { ...(hasSelections(recovered) ? recovered : submitted.current[owner]) } }));
   }, [update]);
-  return { all, recovery, set, setAuthoring, setContextRefs, setAnnotationRefs, setConnectorRefs, move, consume, recover, restore, clearSubmitted, current: (owner: string) => current.current[owner] || {} };
+  return { all, recovery, setSkill, setAgents, setAuthoring, setContextRefs, setAnnotationRefs, setConnectorRefs, move, consume, recover, restore, clearSubmitted, current: (owner: string) => current.current[owner] || {} };
 }

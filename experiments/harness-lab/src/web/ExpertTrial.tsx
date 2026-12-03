@@ -11,7 +11,7 @@ import { sessionAction } from './session-action';
 const statusLabel: Record<ExpertTrialRecord['status'], string> = { prepared: '准备中', running: '试用中', succeeded: '执行成功，待管理员核对', failed: '执行失败', cancelled: '已取消', interrupted: '已中断' };
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : '试用操作未完成，请查询当前状态。';
 
-export function ExpertTrial({ expertId, draft, validation, disabled, trials, changed }: { expertId: string; draft: ExpertDraft; validation?: ExpertValidation; disabled: boolean; trials: ExpertTrialRecord[]; changed: () => void }) {
+export function ExpertTrial({ expertId, draft, validation, interactive, disabled, trials, changed }: { expertId: string; interactive: boolean; draft: ExpertDraft; validation?: ExpertValidation; disabled: boolean; trials: ExpertTrialRecord[]; changed: () => void }) {
   const { api, storageKey } = useApi();
   const [input, setInput] = useState('');
   const [fileName, setFileName] = useState('sample.csv');
@@ -50,7 +50,7 @@ export function ExpertTrial({ expertId, draft, validation, disabled, trials, cha
     return () => { live = false; clearInterval(timer); };
   }, [api, active, url]);
   async function start() {
-    if (!validation || working || !input.trim()) return;
+    if (!interactive || !validation || working || !input.trim()) return;
     const body = { expectedDraftRevision: draft.draftRevision, validationId: validation.validationId, input, ...(fileContent ? { files: [{ name: fileName, content: fileContent }] } : {}) };
     const action = sessionAction(storageKey(`expert-trial:${expertId}`), body);
     setWorking(true); setError('');
@@ -79,10 +79,11 @@ export function ExpertTrial({ expertId, draft, validation, disabled, trials, cha
     catch (error) { setSubmissions(previous => ({ ...previous, [id]: { error: errorMessage(error), needsQuery: true } })); }
   }
   const snapshot = current?.snapshot;
-  return <section className="expert-trial"><h4>隔离试用（可选）</h4><p>仅使用明确提供的合成或脱敏资料，不连接正式任务。点击“开始试用”后会产生模型调用。</p>
+  return <section className="expert-trial"><h4>{interactive ? '隔离试用（可选）' : '历史试用'}</h4>
+    {interactive && <><p>仅使用明确提供的合成或脱敏资料，不连接正式任务。点击“开始试用”后会产生模型调用。</p>
     <label>代表性试用任务<textarea aria-label="代表性试用任务" rows={4} value={input} disabled={working || active} onChange={event => setInput(event.target.value)} placeholder="描述试用目标、预期产物及应核对的条件" /></label>
     <details className="trial-synthetic-file"><summary>添加合成文本文件（可选）</summary><label>文件名<input aria-label="文件名" value={fileName} disabled={working || active} onChange={event => setFileName(event.target.value)} maxLength={120} /></label><label>合成文本内容<textarea aria-label="合成文本内容" rows={4} value={fileContent} maxLength={65536} disabled={working || active} onChange={event => setFileContent(event.target.value)} /></label></details>
-    <button type="button" disabled={disabled || working || active || !input.trim() || Boolean(fileContent && !fileName.trim())} onClick={() => void start()}>{working && !selected ? '准备试用…' : '开始试用'}</button>
+    <button type="button" disabled={disabled || working || active || !input.trim() || Boolean(fileContent && !fileName.trim())} onClick={() => void start()}>{working && !selected ? '准备试用…' : '开始试用'}</button></>}
     {trials.length > 0 && <label>试用记录<select aria-label="试用记录" value={selected} onChange={event => { setSelected(event.target.value); setView(undefined); setConfirmed(false); }}><option value="">选择一条试用记录</option>{trials.map(trial => <option key={trial.trialId} value={trial.trialId}>{new Date(trial.createdAt).toLocaleString()} · {trial.confirmedAt ? '试用已确认' : statusLabel[trial.status]}</option>)}</select></label>}
     {error && <div className="resource-error" role="alert"><p>{error}</p>{selected && <button type="button" onClick={() => void read()}>查询试用状态</button>}</div>}
     {current && <div className="trial-report"><h4>{current.trial.confirmedAt ? '试用已确认' : statusLabel[current.trial.status]}</h4><p className="resource-help">来源：合成测试资料；正式业务写入关闭。</p>{current.trial.draftDigest !== draft.draftDigest && <p className="resource-error" role="status">此记录属于旧草稿，仅供查看，不能关联当前配置的发布记录。</p>}{active && <button type="button" disabled={working} onClick={() => void cancel()}>停止试用</button>}

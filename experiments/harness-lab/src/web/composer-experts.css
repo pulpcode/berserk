@@ -1,0 +1,8 @@
+.expert-chip > span { min-width: 0; overflow-wrap: anywhere; }
+.expert-chip > svg, .expert-chip > button { flex: none; }
+.reference-options [role="option"][data-highlighted="true"] { background: var(--surface-hover, #eff2f0); }
+.expert-picker-footer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--line); margin-top: 4px; padding: 5px 3px 0; }
+.expert-picker-footer button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; min-height: 26px; border: 0; border-radius: 5px; color: var(--text); background: transparent; font-size: 12px; }
+.expert-picker-footer button:hover { background: var(--surface-hover, #eff2f0); }
+.expert-picker-footer span { margin-right: auto; color: var(--muted); font-size: 12px; }
+.composer .selection-chips.expert-selections { display: flex; margin: 0; min-width: 0; max-width: 100%; max-height: 112px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }

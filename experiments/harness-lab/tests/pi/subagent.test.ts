@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionManager } from '@earendil-works/pi-coding-agent';
 import { PiLab } from '../../src/pi/lab.js';
-import { SUBAGENT_START, SUBAGENT_RESULT, CHILD_ORIGIN } from '../../src/pi/subagent-history.js';
+import { subagentHistory, SUBAGENT_START as START_V1, SUBAGENT_RESULT as RESULT_V1, SUBAGENT_START_V2 as SUBAGENT_START,
+  SUBAGENT_RESULT_V2 as SUBAGENT_RESULT, CHILD_ORIGIN } from '../../src/pi/subagent-history.js';
 import type { StreamEvent } from '../../src/contracts/index.js';
 import type { LabConfig } from '../../src/server/config.js';
 import { fakeRuntime, testConfig, type Reply } from './fake-runtime.js';
@@ -71,16 +72,17 @@ describe('independent read-only subagents through Pi', () => {
 
   it('cancels nested model work and blocks a queued second delegation without self-deadlock', async () => {
     const { lab, calls } = await setup((_context, index) => index === 0
-      ? { tools: [...delegate().tools!, ...delegate('reviewer').tools!] } : { waitForAbort: true });
+      ? { tools: [...delegate().tools!, ...delegate('reviewer').tools!] } : { waitForAbort: true }, { subagentLimits: { maxConcurrentSubagents: 1 } });
     const session = await lab.createSession(); const request = lab.start(session.id, '停止整个处理');
     const work = request.run(() => {});
     await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(lab.get(session.id).subagents?.map(child => child.phase)).toContain('queued');
     expect(lab.get(session.id).active?.phase).toBe('subagent');
     const stopped = lab.cancel(session.id, request.requestId);
     expect(stopped.active?.status).toBe('stopping'); expect(stopped.subagents?.[0].status).toBe('stopping');
     await work;
     expect(calls[1].aborted).toBe(true); expect(calls).toHaveLength(2);
-    expect(lab.get(session.id).subagents?.[0].status).toBe('cancelled');
+    expect(lab.get(session.id).subagents?.map(child => child.status)).toEqual(['cancelled', 'cancelled']);
     expect(lab.get(session.id).lastResult?.status).toBe('cancelled');
   });
 
@@ -152,6 +154,83 @@ describe('independent read-only subagents through Pi', () => {
     const reopened = await PiLab.create(config, fake.runtime); cleanup.push(() => reopened.close());
     expect(reopened.get(session.id).recoveryWarning).toBeUndefined();
     expect(reopened.get(session.id).subagents?.[0].status).toBe('succeeded');
+  });
+
+  it('reopens historical v1 role manifests and parent links byte-for-byte without rerunning a child', async () => {
+    const { lab, config } = await setup((_context, index) => index === 0 ? delegate() : { text: 'V1_FINAL' });
+    const session = await lab.createSession(); await ask(lab, session.id);
+    const child = lab.get(session.id).subagents![0];
+    await lab.close();
+    const directory = join(config.dataDir, 'subagents', session.id, child.subagentId);
+    const childFile = join(directory, (await readdir(directory))[0]);
+    const parent = await parentFile(config);
+    // Reconstruct the exact v1 receipts using this session's real Pi IDs and immutable role revision.
+    const legacy = async (file: string) => {
+      const lines = (await readFile(file, 'utf8')).trimEnd().split('\n').map(line => {
+        const entry = JSON.parse(line);
+        if (entry.customType === SUBAGENT_START || entry.customType === CHILD_ORIGIN) {
+          if (entry.customType === SUBAGENT_START) entry.customType = START_V1;
+          for (const key of ['depth', 'expertRef', 'expertDigest', 'maxInlineResultBytes']) delete entry.data[key];
+          entry.data.effectiveTools = entry.data.role.tools;
+        }
+        if (entry.customType === SUBAGENT_RESULT) entry.customType = RESULT_V1;
+        const summary = entry.data?.summary ?? entry.message?.details?.subagent;
+        if (summary) for (const key of ['expertId', 'revisionId', 'artifacts']) delete summary[key];
+        return JSON.stringify(entry);
+      });
+      const bytes = lines.join('\n') + '\n'; await writeFile(file, bytes); return bytes;
+    };
+    const parentBytes = await legacy(parent), childBytes = await legacy(childFile);
+    const fake = await fakeRuntime(config, () => ({ text: '继续' }));
+    const restored = await PiLab.create(config, fake.runtime); cleanup.push(() => restored.close());
+    expect(restored.get(session.id).recoveryWarning).toBeUndefined();
+    expect(restored.get(session.id).subagents?.[0]).toMatchObject({ status: 'succeeded', role: 'analyst', result: 'V1_FINAL' });
+    expect(restored.get(session.id).subagents?.[0]).not.toHaveProperty('expertId');
+    expect(await readFile(parent, 'utf8')).toBe(parentBytes);
+    expect(await readFile(childFile, 'utf8')).toBe(childBytes);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('rejects a same-length artifact change after a successful replay of the truncated child', async () => {
+    const body = '长正文🌲'.repeat(2000);
+    const { lab, config, runtime } = await setup((_context, index) => index === 0 ? delegate() : { text: index === 1 ? body : '收到结论' });
+    const session = await lab.createSession(); await ask(lab, session.id);
+    const child = lab.get(session.id).subagents![0], ref = child.artifacts![0];
+    expect(child.resultTruncated).toBe(true);
+    const directory = lab.files.storageDirectory(session.workspaceId);
+    const path = join(directory, 'subagent-artifacts', child.parentRequestId, child.subagentId, ref.artifactId + '-' + ref.name);
+    await lab.close();
+    const clean = await PiLab.create(config, runtime); cleanup.push(() => clean.close());
+    expect(clean.get(session.id).recoveryWarning).toBeUndefined();
+    expect(clean.get(session.id).subagents).toEqual([child]);
+    await clean.close();
+    const bytes = await readFile(path); bytes[0] ^= 1; await writeFile(path, bytes);
+    const reopened = await PiLab.create(config, runtime); cleanup.push(() => reopened.close());
+    expect(reopened.get(session.id).recoveryWarning).toBeTruthy();
+    expect(reopened.get(session.id).subagents?.[0].status).toBe('interrupted');
+    expect(() => reopened.start(session.id, '继续')).toThrow(/禁止/);
+  });
+
+  it('validates interleaved v2 starts by call ID and requires each unique native return before a parent terminal', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const { lab, config, calls } = await setup((context, index) => !index
+      ? { tools: [...delegate().tools!, ...delegate('reviewer').tools!] } : childContext(context.systemPrompt)
+      ? { textChunks: (async function* () { await gate; yield '子结果'; })() } : { text: '收到两份结果' });
+    const session = await lab.createSession();
+    const run = ask(lab, session.id);
+    try { await vi.waitFor(() => expect(calls).toHaveLength(3)); } finally { release(); await run; }
+    const path = await parentFile(config);
+    const entries = SessionManager.open(path).getBranch();
+    const receipts = entries.filter(entry => entry.type === 'custom' && [SUBAGENT_START, SUBAGENT_RESULT].includes(entry.customType));
+    expect(receipts.map(entry => entry.type === 'custom' && entry.customType)).toEqual([SUBAGENT_START, SUBAGENT_START, SUBAGENT_RESULT, SUBAGENT_RESULT]);
+    const check = (records: typeof entries) => subagentHistory(records, session.workspaceId, session.id);
+    expect(check(entries).results).toHaveLength(2);
+    const native = entries.find(entry => entry.type === 'message' && entry.message.role === 'toolResult' && entry.message.toolName === 'subagent')!;
+    expect(() => check(entries.filter(entry => entry !== native))).toThrow();
+    expect(() => check(entries.flatMap(entry => entry === native ? [entry, entry] : [entry]))).toThrow();
+    expect(() => check(entries.filter(entry => entry !== receipts[2]))).toThrow();
+    expect(() => check(entries.flatMap(entry => entry === receipts[1] ? [receipts[0]] : [entry]))).toThrow();
   });
 
   it('stops the whole parent on a failed end-link commit without claiming child success', async () => {
@@ -345,7 +424,8 @@ describe('independent read-only subagents through Pi', () => {
       if (childContext(context.systemPrompt)) return { text: longResult };
       if (!summarized && !overflowed) { overflowed = true; return { error: 'context_length_exceeded' }; }
       return { text: '压缩后综合完成。' };
-    }, { contextWindow: 8192, maxOutputTokens: 6000, compactionReserveTokens: 1024, compactionKeepRecentTokens: 128 });
+    }, { contextWindow: 8192, maxOutputTokens: 6000, compactionReserveTokens: 1024, compactionKeepRecentTokens: 128,
+      subagentLimits: { maxInlineResultBytes: Buffer.byteLength(longResult) } });
     const session = await lab.createSession(); await ask(lab, session.id);
     const snapshot = lab.get(session.id);
     expect(snapshot.subagents?.[0].result).toBe(longResult);

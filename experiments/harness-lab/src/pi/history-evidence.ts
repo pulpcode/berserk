@@ -3,12 +3,12 @@ import { MCP_ADMISSION, MCP_ADMISSION_V2, MCP_POLICY, MCP_REQUESTED, MCP_RESOLVE
 import { managementSkillKind } from '../authoring/management-skills.js';
 import { EXPERT_BINDING, EXECUTION_MANIFEST, decodeExpertBinding, decodeExecutionManifest } from './capability-history.js';
 import { MODEL_SELECTION, decodeModelSelection } from './model-selection.js';
-import { COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, recordedComposerText, decodeComposerInput, validSkill as skill } from './composer-input.js';
+import { COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9, recordedComposerText, decodeComposerInput, validSkill as skill } from './composer-input.js';
 import { INTERACTION_REQUESTED, INTERACTION_RESOLVED, COMMAND_POLICY, AUTHORING_REQUESTED, AUTHORING_RESOLVED, interactionHistory } from './interactions.js';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
-import type { ConversationTurn, PublicMessage, InstructionUpdate, RequestResourcesRecord, RequestResult } from '../contracts/index.js';
+import type { ConversationTurn, PublicMessage, InstructionUpdate, RequestResourcesRecord, RequestResult, SubagentArtifactRef } from '../contracts/index.js';
 import { validCompactionSummary } from './compaction-history.js';
-import { SUBAGENT_START, SUBAGENT_RESULT, subagentHistory, validUsage, addUsage } from './subagent-history.js';
+import { SUBAGENT_START, SUBAGENT_RESULT, SUBAGENT_START_V2, SUBAGENT_RESULT_V2, type SubagentStart, subagentHistory, validUsage, addUsage } from './subagent-history.js';
 import { emptyUsage } from './controlled-stream.js';
 import { hashContent, stateError } from '../resources/files.js';
 import { controlledSkillIds } from '../resources/service.js';
@@ -98,7 +98,7 @@ export function conversationTurns(entries: SessionEntry[], messages: PublicMessa
   return [...turns.values()].filter(turn => turn.requestId !== activeRequestId);
 }
 /** Reject incompatible/cross-workspace host entries before exposing or resuming native history. */
-export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: string, parentSessionId?: string, readonly = false): RequestResult | null {
+export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: string, parentSessionId?: string, readonly = false, child?: SubagentStart): RequestResult | null {
   interactionHistory(entries, workspaceId, parentSessionId);
   const children = subagentHistory(entries, workspaceId, parentSessionId);
   const requests = new Map<string, Extract<RequestResourcesRecord, { status: 'available' }>>();
@@ -110,7 +110,11 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
   const composerInputs = new Set<string>();
   const fileOutputs = new Map<string, ReturnType<typeof decodeFileOutput>>();
   const outputDownloads = new Set<string>();
-  const fileCalls = new Map<string, {requestId: string | undefined; path: unknown}>();
+  const fileCalls = new Map<string, { requestId: string | undefined; path: unknown; artifactId?: unknown; promote?: boolean; deliver?: boolean }>();
+  const candidates = new Map<string, SubagentArtifactRef>();
+  const childCalls = new Map<string, string>();
+  const childReturns = new Set<string>();
+  let childManifestTools: Set<string> | undefined;
   const fileReturned = new Set<string>();
   let currentRequestHasUser = false;
   let binding: ReturnType<typeof decodeExpertBinding> | undefined;
@@ -125,11 +129,38 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
     if (entry.type === 'message' && requests.size && currentRequest === undefined) throw stateError();
     if (entry.type === 'message' && entry.message.role === 'user') currentRequestHasUser = true;
     if (entry.type === 'message' && entry.message.role === 'assistant') for (const block of entry.message.content) {
-      if (block.type === 'toolCall' && block.name === 'file_output') {
+      if (child?.expertRef && block.type === 'toolCall') {
+        if (childCalls.has(block.id)) throw stateError();
+        childCalls.set(block.id, block.name);
+      }
+      if (block.type === 'toolCall' && (block.name === 'file_output' || block.name === 'subagent_artifact_promote')) {
         const key = `${currentRequest}:${block.id}`;
         if (fileCalls.has(key)) throw stateError();
-        fileCalls.set(key, {requestId: currentRequest, path: block.arguments.path});
+        if (block.name === 'file_output') fileCalls.set(key, {requestId: currentRequest, path: block.arguments.path});
+        else fileCalls.set(key, {requestId: currentRequest, promote: true, path: block.arguments.targetPath,
+          artifactId: block.arguments.artifactId, deliver: block.arguments.deliverToUser === true});
       }
+    }
+    if (child?.expertRef && entry.type === 'message' && entry.message.role === 'toolResult') {
+      const message = entry.message;
+      if (childCalls.get(message.toolCallId) !== message.toolName || childReturns.has(message.toolCallId)
+        || (!message.isError && !childManifestTools?.has(message.toolName))) throw stateError();
+      childReturns.add(message.toolCallId);
+    }
+    if (entry.type === 'message' && entry.message.role === 'toolResult' && entry.message.toolName === 'subagent_artifact_promote') {
+      const message = entry.message;
+      const key = currentRequest + ':' + message.toolCallId;
+      const saved = fileOutputs.get(key);
+      if (!message.isError) {
+        const call = fileCalls.get(key);
+        const ref = candidates.get(currentRequest + ':' + call?.artifactId);
+        const path = typeof call?.path === 'string' ? call.path.replace(/^\/workspace\//, '') : ref?.name;
+        if (!call?.promote || !ref || Boolean(saved) !== call.deliver || !object(message.details)
+          || !keys(message.details, ['path', 'artifactId', 'file']) || !isDeepStrictEqual(message.details.file, saved)
+          || message.details.path !== path || message.details.artifactId !== ref.artifactId) throw stateError();
+      }
+      if (fileReturned.has(key)) throw stateError();
+      fileReturned.add(key);
     }
     if (entry.type === 'message' && entry.message.role === 'toolResult' && entry.message.toolName === 'file_output') {
       const message = entry.message; const key = `${currentRequest}:${message.toolCallId}`; const saved = fileOutputs.get(key);
@@ -140,11 +171,11 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       } else if (currentRequest && !message.isError) throw stateError();
     }
     if (entry.type === 'custom_message' && entry.customType.startsWith('berserk.')) {
-      if ([COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8].includes(entry.customType)) {
+      if ([COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9].includes(entry.customType)) {
         const input = decodeComposerInput(entry.details, workspaceId, parentSessionId, entry.customType);
         const resources = requests.get(input.requestId);
         if (currentRequestHasUser || currentRequest !== input.requestId || composerInputs.has(input.requestId) || entry.display !== false
-          || entry.content !== recordedComposerText(input, entry.customType) || (readonly && (input.agent || input.annotationContext || input.annotationRefs || input.skill && managementSkillKind(input.skill.id)))
+          || entry.content !== recordedComposerText(input, entry.customType) || (readonly && (input.agent || input.agents || input.annotationContext || input.annotationRefs || input.skill && managementSkillKind(input.skill.id)))
           || (input.skill && !resources?.skills.some(skill => skill.id === input.skill!.id && skill.hash === input.skill!.hash && skill.version === input.skill!.version
             && skill.name === input.skill!.name && skill.description === input.skill!.description && skill.packageDigest === input.skill!.packageDigest && skill.revisionId === input.skill!.revisionId))) throw stateError();
         composerInputs.add(input.requestId);
@@ -169,6 +200,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
         || binding && (!['interactive', 'background'].includes(manifest.mode) || manifest.identity.seatId !== binding.seatId
           || manifest.expertRef.expertId !== binding.expertRef.expertId || manifest.expertRef.revisionId !== binding.expertRef.revisionId || manifest.digest !== binding.digest)) throw stateError();
       manifests.add(manifest.requestId);
+      if (child?.expertRef) childManifestTools = new Set(manifest.tools);
       continue;
     }
     if (entry.customType === MCP_ADMISSION || entry.customType === MCP_ADMISSION_V2) {
@@ -215,7 +247,9 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       const output = decodeFileOutput(data, workspaceId, parentSessionId);
       const key = `${output.requestId}:${output.toolCallId}`;
       const call = fileCalls.get(key);
-      const normalizedPath = typeof call?.path === 'string' && call.path.startsWith('/workspace/') ? call.path.slice('/workspace/'.length) : call?.path;
+      const candidate = call?.promote ? candidates.get(currentRequest + ':' + call.artifactId) : undefined;
+      if (call?.promote && (!call.deliver || !candidate || output.hash !== candidate.hash || output.size !== candidate.size)) throw stateError();
+      const normalizedPath = typeof call?.path === 'string' && call.path.startsWith('/workspace/') ? call.path.slice('/workspace/'.length) : call?.path ?? candidate?.name;
       if (readonly || currentRequest !== output.requestId || fileOutputs.has(key) || outputDownloads.has(output.downloadId)
         || !call || call.requestId !== currentRequest || normalizedPath !== output.path) throw stateError();
       fileOutputs.set(key, output); outputDownloads.add(output.downloadId);
@@ -226,8 +260,16 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       if (readonly || !keys(data, ['requestId', 'change']) || currentRequest !== data.requestId || !requests.has(data.requestId) || !change(data.change)) throw stateError();
     } else if (entry.customType === INTERACTION_REQUESTED || entry.customType === INTERACTION_RESOLVED || entry.customType === COMMAND_POLICY || entry.customType === MCP_POLICY || entry.customType === MCP_REQUESTED || entry.customType === MCP_RESOLVED || entry.customType === AUTHORING_REQUESTED || entry.customType === AUTHORING_RESOLVED) {
       if (readonly || currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
-    } else if (entry.customType === SUBAGENT_START || entry.customType === SUBAGENT_RESULT) {
-      if (readonly || currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
+    } else if ([SUBAGENT_START, SUBAGENT_RESULT, SUBAGENT_START_V2, SUBAGENT_RESULT_V2].includes(entry.customType)) {
+      if ((readonly && !child?.effectiveTools.includes('subagent')) || currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
+      if (entry.customType === SUBAGENT_RESULT_V2) {
+        const result = children.results.find(item => item.subagentId === data.subagentId);
+        for (const ref of result?.summary.artifacts ?? []) {
+          const key = currentRequest + ':' + ref.artifactId;
+          if (candidates.has(key)) throw stateError();
+          candidates.set(key, ref);
+        }
+      }
     } else { throw stateError(); }
   }
   if (result?.status === 'interrupted' && unfinishedRequests(entries).find(request => request.requestId === result.requestId)?.pendingTools.size) {

@@ -6,10 +6,10 @@ R1.1 adds resource metrics and a category bar chart to the existing desktop conv
 
 ## Entry points
 
-- `src/presentation/resource-ui.ts` defines the fence, catalog and model instructions.
+- `src/presentation/resource-ui.ts`, `src/presentation/dataset-ui.ts`, and `src/presentation/result-ui-instructions.ts` define the fence, catalogs, and deduplicated model instructions.
 - `ChatPresentation` supplies the session and preceding public tool messages to `ChatMessage`.
 - `readResultUiSnapshot(previous, lines, closed)` accepts complete fence-body lines from the current cumulative text snapshot.
-- `LAB_RESULT_UI_ENABLED` accepts `true` or `false` and defaults to `false`. Eligible foreground requests receive either generation instructions or an instruction to use ordinary Markdown. History rendering is independent of the setting.
+- Result UI generation is always enabled for eligible foreground requests according to each request's registered tool capabilities (`task_resource_query` for `resource-v1`, `bash` for `dataset-v1`). Subagents, background runs, service preprocessing, authoring, and isolated trials do not receive result UI instructions or capture datasets. Legacy `LAB_RESULT_UI_ENABLED` environment values are ignored with a startup warning. History rendering always remains available.
 
 ## Format and data
 
@@ -39,7 +39,7 @@ The category chart uses `resourceStatisticsItems` and counts items by category. 
 
 ## Verification
 
-Run `tests/result-ui-stream.test.ts` for fragmented lines, repeated snapshots, replacement, invalid patches and terminal validation. Run `tests/web/result-ui-markdown.test.ts` for CommonMark handling and exact line boundaries. Run `tests/e2e/result-ui.spec.ts` against real local Pi and tool execution with a deterministic provider. It holds the response open while looking for metrics and then SVG bars, checks counts and unknowns, drags the desktop splitter, restarts with generation disabled, and opens the original session again.
+Run `tests/result-ui-stream.test.ts` for fragmented lines, repeated snapshots, replacement, invalid patches, terminal validation, and composed instruction deduplication. Run `tests/web/result-ui-markdown.test.ts` for CommonMark handling and exact line boundaries. Run `tests/e2e/result-ui.spec.ts` against real local Pi and tool execution with a deterministic provider. It holds the response open while looking for metrics and then SVG bars, checks counts and unknowns, drags the desktop splitter, restarts the server, and opens the original session again.
 
 ## Implementation guidance
 
@@ -49,7 +49,7 @@ Feed the compiler only from the merged assistant message. Subscribing directly t
 
 ### Scope and signatures
 
-- An eligible foreground `bash` call can supply fixed values for chat charts and tables. `LAB_RESULT_UI_ENABLED` gates result capture and generation guidance. Stored results remain available through authorized history.
+- An eligible foreground `bash` call supplies fixed values for chat charts and tables whenever `bash` is available in that foreground session. Non-foreground runs (subagent, background, service, authoring, trial) never capture datasets. Stored results remain available through authorized history.
 - Use the same `berserk-ui-v1` fence with catalog `dataset-v1`, a `Stack` root, empty props for `ResultTable`, and `ChartView` props `{kind, x, y, horizontal?, donut?}`. The model selects existing column IDs. `horizontal` applies to bars and `donut` applies to pies.
 
 ### Data contract
@@ -93,3 +93,10 @@ Pass fixed numeric values from the validated receipt to the chart component. Kee
 - After `response.started`, an SSE connection error or EOF without a terminal frame uses the existing session snapshot lookup. Keep the original request ID, preserve the view of that request, and leave the send count at one.
 - Clear the recovery notice when the admitted request has a matching terminal result. An older or unrelated terminal result is insufficient.
 - `tests/e2e/result-ui.spec.ts` drops the connection after the first chart, rereads the active request, then stops it. The test compares the request ID and checks the chart, ordinary prose, incomplete fence state and persisted history.
+
+## Architecture boundary and evolution triggers
+
+- `result-dataset.v1` currently reuses the existing foreground `bash` tool stdout and native Pi tool-result `details` instead of introducing a dedicated dataset-submission tool or secondary result store. This keeps R1 lightweight while reusing container execution, command approval, logs, and native session replay.
+- Re-evaluate introducing a `bash`-decoupled dataset submission channel only when either trigger occurs:
+  1. A confirmed product requirement needs general charts/tables from non-file or cross-tool sources (e.g., MCP connectors, multi-source context, task information) or in environments without Docker sandbox execution.
+  2. Live-model validation repeatedly fails due to `bash` stdout contamination (library warnings, extra logs) or formatting fragility.

@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react';
 import type { AuthSession } from '../contracts/access';
 import type { ApiError, StreamEvent, ComposerSelection } from '../contracts/index';
 
+export const delegatableAgentsPath = (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/delegatable-agents`;
+
 export class ApiFailure extends Error {
   constructor(message: string, readonly code: string, readonly status: number) { super(message); }
 }

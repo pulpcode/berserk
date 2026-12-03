@@ -68,7 +68,7 @@ test('renders five chart types from a real CSV calculation during streaming and 
   db.close();
 
   const config = testConfig(dir, {
-    seatId: 'alpha', resultUiEnabled: true,
+    seatId: 'alpha',
     auth: { secret: 'dataset-ui-browser-secret-at-least-thirty-two-characters', sessionMs: 28_800_000 },
   });
   let workspaceDir: string;
@@ -178,7 +178,7 @@ test('renders five chart types from a real CSV calculation during streaming and 
 
     await writeFile(join(workspaceDir, 'orders.csv'), 'team\n乙班\n');
     await app.close();
-    lab = await PiLab.create({ ...config, resultUiEnabled: false }, fake.runtime, makeExecution());
+    lab = await PiLab.create(config, fake.runtime, makeExecution());
     app = await createApp(lab);
     api = new URL(await app.listen({ host: '127.0.0.1', port: 0 }));
     await page.reload();

@@ -2,7 +2,7 @@ import type { McpCallEvidence } from './mcp.js';
 import type { ConnectorReference } from './connectors.js';
 export type * from './prompt-suggestions.js';
 import type { AuthoringIntent, AuthoringReceipt } from './authoring.js';
-import type { SessionExpert } from './capabilities.js';
+import type { ExpertSummary, SessionExpert } from './capabilities.js';
 export type * from './capabilities.js';
 import type { TaskDiscovery } from './continuous.js';
 import type { ResourceResult } from './resource-results.js';
@@ -23,6 +23,8 @@ export interface PublicToolDetails { mcp?: McpCallEvidence; authoringReceipt?: A
 export interface PublicMessage {
   /** Stable presentation identity shared by live and persisted assistant blocks. */
   presentationId?: string;
+  /** Delegations issued together in this assistant message, in their native order. */
+  subagentToolCallIds?: string[];
   content?: PublicAssistantContent[];
   toolInput?: PublicToolInput;
   toolDetails?: PublicToolDetails;
@@ -44,6 +46,16 @@ export interface PublicMessage {
   selections?: LoadedComposerSelection;
   connectorRefs?: ConnectorReference[];
 }
+export interface SubagentArtifactRef {
+  artifactId: string;
+  name: string;
+  path: string;
+  size: number;
+  hash: string;
+  mimeType?: string;
+  description?: string;
+  kind: 'file' | 'full_output';
+}
 export interface SubagentSummary {
   subagentId: string;
   parentRequestId: string;
@@ -52,9 +64,13 @@ export interface SubagentSummary {
   description: string;
   task: string;
   status: 'running' | 'stopping' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
-  phase?: 'preparing' | 'generating' | 'tool' | 'compacting' | 'retrying';
+  phase?: 'queued' | 'preparing' | 'generating' | 'tool' | 'compacting' | 'retrying';
   toolName?: string;
   result?: string;
+  artifacts?: SubagentArtifactRef[];
+  resultTruncated?: boolean;
+  expertId?: string;
+  revisionId?: string;
   error?: string;
   startedAt: string;
   completedAt?: string;
@@ -316,8 +332,9 @@ export interface InstructionUpdate {
 export interface SkillInfo { id: string; name: string; description: string; version: string; hash: string; schemaVersion?: 2; revisionId?: string; packageDigest?: string; resourceRoot?: string; autoInvocationEligible?: boolean }
 export interface SkillFile extends SkillInfo { content: string }
 export interface AgentInfo { name: string; description: string; hash: string }
-export interface ComposerSelection { connectorIds?: string[]; authoring?: AuthoringIntent; annotationRefs?: AnnotationSelection[]; contextRefs?: ContextRef[]; skill?: { id: string; hash: string; revisionId?: string; packageDigest?: string }; agent?: { name: string; hash: string } }
-export interface LoadedComposerSelection { annotationContext?: AnnotationContext; annotationRefs?: LoadedAnnotationSelection[]; context?: LoadedContextSelection; skill?: SkillFile; agent?: AgentInfo }
+export interface DelegatableAgent extends ExpertSummary { agent: AgentInfo }
+export interface ComposerSelection { connectorIds?: string[]; authoring?: AuthoringIntent; annotationRefs?: AnnotationSelection[]; contextRefs?: ContextRef[]; skill?: { id: string; hash: string; revisionId?: string; packageDigest?: string }; agent?: Pick<AgentInfo, 'name' | 'hash'>; agents?: Array<Pick<AgentInfo, 'name' | 'hash'>> }
+export interface LoadedComposerSelection { annotationContext?: AnnotationContext; annotationRefs?: LoadedAnnotationSelection[]; context?: LoadedContextSelection; skill?: SkillFile; agent?: AgentInfo; agents?: AgentInfo[] }
 export interface WorkspaceResources { workspaceId: string; instructions: InstructionInfo[]; sources: SourceInfo[]; skills: SkillInfo[] }
 export type RequestResourcesRecord = { task?: {id:string;title:string;goal:string;visibility:'public'|'private'}; compactions?: CompactionSummary[]; usageSummary?: UsageSummary } & ({
   status: 'available'; requestId: string; workspaceId: string; instructions: InstructionFile[];

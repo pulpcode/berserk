@@ -10,10 +10,10 @@ import { migrateAdministratorAccounts } from '../src/access/administrator-schema
 import { PiLab } from '../src/pi/lab.js';
 import { createApp } from '../src/server/app.js';
 import type { AuthSession } from '../src/contracts/access.js';
-import type { ManagedExpertDetail, ExpertDraft, ExpertValidation, ExpertPublication, ExpertDefaultSetting } from '../src/contracts/capability-management.js';
+import type { CapabilityManagementCatalog, ManagedExpertDetail, ManagedExpertSummary, ExpertDraft, ExpertDraftContent, ExpertValidation, ExpertPublication, ExpertDefaultSetting } from '../src/contracts/capability-management.js';
 import type { ExpertTrialRunView } from '../src/contracts/capability-trials.js';
 import type { SessionSnapshot } from '../src/contracts/index.js';
-import type { CapabilityLibrary } from '../src/contracts/capabilities.js';
+import type { CapabilityLibrary, ExpertSummary } from '../src/contracts/capabilities.js';
 import { testConfig, fakeRuntime } from './pi/fake-runtime.js';
 
 test('authenticated management trial/publication and five-level defaults preserve business grants and creation idempotency', async () => {
@@ -28,6 +28,16 @@ test('authenticated management trial/publication and five-level defaults preserv
     const call=(who:typeof admin,url:string,payload?:object,method?:'GET'|'POST'|'PUT')=>app.inject({url,method:method??(payload?'POST':'GET'),headers:who.headers,...(payload?{payload}:{})});
     const ok=async<T>(who:typeof admin,url:string,payload?:object,method?:'GET'|'POST'|'PUT')=>{const r=await call(who,url,payload,method);expect(r.statusCode,r.body).toBe(200);return r.json<T>();};
     const root='/api/admin/capabilities/experts';
+    const roles = (await ok<ManagedExpertSummary[]>(admin, root)).filter(item => item.expertId.startsWith('role-'));
+    expect(roles.map(item => item.expertId).sort()).toEqual(['role-analyst','role-reviewer']);
+    const reviewer = await ok<ManagedExpertDetail>(admin, `${root}/role-reviewer`);
+    expect(reviewer).toMatchObject({expert:{source:'builtin',policy:{mode:'all'}},current:{modes:['delegated'],selectable:false,system:true}});
+    const copy = await ok<ManagedExpertDetail>(admin, root, {copyFrom:{expertId:'role-reviewer'}, clientActionId:randomUUID()});
+    expect(copy).toMatchObject({expert:{source:'organization'},draft:{content:{modes:['delegated']}}});
+    const catalog = await ok<CapabilityManagementCatalog>(admin, '/api/admin/capabilities/catalog');
+    expect(catalog.tools.find(tool => tool.id === 'subagent')?.name).toBe('专家委派');
+    expect(catalog.tools.find(tool => tool.id === 'file_output')?.subagentTier).toBe(4);
+    expect(catalog.tools.find(tool => tool.id === 'task_resource_query')).toMatchObject({group:'read',subagentTier:2});
     expect(admin.identity).toMatchObject({role:'administrator',canCollaborate:false,createPublicTask:false,manageModelSettings:false});
     expect(admin.identity).not.toHaveProperty('seatId');
     expect(lab.access!.allSeatIds().sort()).toEqual(['owner','user']);
@@ -58,7 +68,12 @@ test('authenticated management trial/publication and five-level defaults preserv
     const validation=await ok<ExpertValidation>(admin,`${url}/validate`,{expectedDraftRevision:draft.draftRevision});expect(validation.valid).toBe(true);expect(fake.calls).toHaveLength(0);
     const untried = await ok<ManagedExpertDetail>(admin, root, { clientActionId: randomUUID() });
     const untriedUrl = `${root}/${untried.expert.expertId}`;
-    const untriedDraft = await ok<ExpertDraft>(admin, `${untriedUrl}/draft`, { expectedDraftRevision: 1, content: { name: '无需试用发布', description: '只检查配置即可发布', instructions: '仅根据输入事实回答。', skillIds: [], allowedTools: [] } }, 'PUT');
+    const teamContent = { name:'资料复核组', description:'由复核专家核对资料', instructions:'仅根据输入事实回答。', skillIds:[], allowedTools:['subagent'], modes:['interactive'], delegateExperts:[{expertId:'role-reviewer'}], maxTurns:8 };
+    for (const invalid of [{maxTurns:0}, {maxTurns:51}, {modes:[]}, {modes:['trial']}, {delegateExperts:[{expertId:'role-reviewer',revisionId:'latest'}]}]) {
+      expect((await call(admin, `${untriedUrl}/draft`, {expectedDraftRevision:1,content:{...teamContent,...invalid}}, 'PUT')).statusCode).toBe(400);
+    }
+    const untriedDraft = await ok<ExpertDraft>(admin, `${untriedUrl}/draft`, {expectedDraftRevision:1,content:teamContent}, 'PUT');
+    expect(untriedDraft.content).toMatchObject({maxTurns:8,delegateExperts:teamContent.delegateExperts});
     const untriedValidation = await ok<ExpertValidation>(admin, `${untriedUrl}/validate`, { expectedDraftRevision: untriedDraft.draftRevision });
     const untriedInput = { expectedDraftRevision: untriedDraft.draftRevision, expectedCurrentRevisionId: null, validationId: untriedValidation.validationId, releaseNotes: '不调用模型的发布', acceptedRiskCodes: [], clientActionId: randomUUID() };
     expect((await call(admin, `${untriedUrl}/publish`, untriedInput)).statusCode).toBe(409);
@@ -74,6 +89,10 @@ test('authenticated management trial/publication and five-level defaults preserv
     expect(await ok<ExpertPublication>(admin, `${untriedUrl}/publish`, untriedInput)).toEqual(untriedPublication);
     const untriedDetail = await ok<ManagedExpertDetail>(admin, untriedUrl);
     expect(untriedDetail.trials).toEqual([]); expect(untriedDetail.publications).toEqual([untriedPublication]);
+    const pinned = {expertId:'role-reviewer',revisionId:reviewer.current!.revisionId};
+    expect(untriedDetail.current).toMatchObject({schemaVersion:3,modes:['interactive'],delegateExperts:[pinned],maxTurns:8});
+    const historical = await ok<{content:ExpertDraftContent}>(admin, `${untriedUrl}/revisions/${untriedPublication.revisionId}`);
+    expect(historical.content).toMatchObject({delegateExperts:[pinned],maxTurns:8});
     expect(fake.calls).toHaveLength(0);
     const trial=await ok<ExpertTrialRunView>(admin,`${url}/trials`,{expectedDraftRevision:draft.draftRevision,validationId:validation.validationId,input:'计划10件完成8件，请归纳。',clientActionId:randomUUID()});
     await vi.waitFor(async()=>{const view=await ok<ExpertTrialRunView>(admin,`${url}/trials/${trial.trial.trialId}`);expect(view.trial.status,view.trial.evidence?.summary).toBe('succeeded');},{timeout:10000});
@@ -96,6 +115,21 @@ test('authenticated management trial/publication and five-level defaults preserv
     const retry=await ok<SessionSnapshot>(user,'/api/sessions',{workspaceId:workspace.id,clientActionId:action});expect(retry.id).toBe(fixed.id);expect(retry.expert?.revisionId).toBe(pub.revisionId);
     const general=await ok<SessionSnapshot>(user,'/api/sessions',{workspaceId:workspace.id,clientActionId:randomUUID()});expect(general.expert?.expertId).toBe('axon-general');
     const explicit=await ok<SessionSnapshot>(user,'/api/sessions',{workspaceId:workspace.id,expertRef:{expertId:id,revisionId:pub.revisionId},expectedDigest:pub.digest,clientActionId:randomUUID()});expect(explicit.expert?.revisionId).toBe(pub.revisionId);expect(explicit.expertDefaultSource).toBe('explicit');
+    const directory = (session:SessionSnapshot) => `/api/sessions/${session.id}/delegatable-agents`;
+    const team = await ok<SessionSnapshot>(user, '/api/sessions', {workspaceId:workspace.id, expertRef:{expertId:untriedPublication.expertId,revisionId:untriedPublication.revisionId}, expectedDigest:untriedPublication.digest, clientActionId:randomUUID()});
+    expect(await ok<ExpertSummary[]>(user, directory(team))).toMatchObject([pinned]);
+    expect(await ok(user, directory(explicit))).toEqual([]);
+    expect((await ok<ExpertSummary[]>(user, directory(general))).map(item=>item.expertId).sort()).toEqual(['role-analyst','role-reviewer']);
+    expect((await app.inject(directory(team))).statusCode).toBe(401);
+    expect((await call(owner, directory(team))).statusCode).toBe(404);
+    expect((await call(user, `${directory(team)}?seatId=owner`)).statusCode).toBe(400);
+    lab.capabilities.setAccess(user.identity.userId, 'role-reviewer', false);
+    expect(await ok(user, directory(team))).toEqual([]);
+    expect((await ok<ExpertSummary[]>(user, directory(general))).map(item=>item.expertId)).toEqual(['role-analyst']);
+    lab.capabilities.setAccess(user.identity.userId, 'role-reviewer', true);
+    await ok(admin, `${root}/role-reviewer/policy`, {expectedRevision:0,mode:'seats',seatIds:['owner'],clientActionId:randomUUID()}, 'PUT');
+    expect(await ok(user, directory(team))).toEqual([]);
+    expect((await ok<ManagedExpertDetail>(admin, `${root}/role-reviewer`)).expert).toMatchObject({source:'builtin',policy:{mode:'seats',seatIds:['owner']}});
     // A public-task manager retains business authority; capability admin alone gains none.
     const task=await ok<{id:string}>(owner,'/api/tasks',{title:'公共任务',goal:'明确任务',visibility:'public',clientActionId:randomUUID()});
     expect((await call(admin,`/api/tasks/${task.id}/expert-default`,{expectedRevision:0,choice:{mode:'general'},clientActionId:randomUUID()},'PUT')).statusCode).toBe(403);

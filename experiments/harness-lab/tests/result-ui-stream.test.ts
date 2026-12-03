@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resourceUiInstructions } from '../src/presentation/resource-ui';
 import { datasetUiCatalog } from '../src/presentation/dataset-ui';
+import { buildResultUiInstructions, resultUiCommonInstructions } from '../src/presentation/result-ui-instructions';
 import { readResultUiSnapshot, type ResultUiSnapshot } from '../src/web/result-ui/spec-stream';
 
 const example = resourceUiInstructions.split('\n').filter(line => line.startsWith('{')).map(line => line.replace('resource:从工具结果复制', 'resource:request:call'));
@@ -123,5 +124,22 @@ describe('dataset UI SpecStream', () => {
     const invalid = readResultUiSnapshot(undefined, source([...base.slice(0, -1), patch('/elements/chart', element)]), true);
     expect(invalid.status).toBe('invalid');
     expect(invalid.spec).toBeUndefined();
+  });
+});
+
+describe('composed result UI instructions', () => {
+  it('omits instructions when neither capability is available and deduplicates the shared fence preamble when both are enabled', () => {
+    expect(buildResultUiInstructions({ resource: false, dataset: false })).toBe('');
+    const resourceOnly = buildResultUiInstructions({ resource: true, dataset: false });
+    expect(resourceOnly).toContain('resource-v1');
+    expect(resourceOnly).not.toContain('dataset-v1');
+    const datasetOnly = buildResultUiInstructions({ resource: false, dataset: true });
+    expect(datasetOnly).toContain('dataset-v1');
+    expect(datasetOnly).not.toContain('resource-v1');
+    const both = buildResultUiInstructions({ resource: true, dataset: true });
+    expect(both.split(resultUiCommonInstructions)).toHaveLength(2);
+    expect(both).toContain('常规问答、纯文字汇报或普通文件脚本处理保持普通 Markdown 与普通命令输出');
+    expect(both).toContain('resource-v1');
+    expect(both).toContain('dataset-v1');
   });
 });

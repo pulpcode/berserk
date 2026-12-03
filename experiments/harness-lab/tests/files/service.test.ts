@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile, readFile, symlink, mkdir, unlink, rename, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WorkspaceStore } from '../../src/workspaces/store.js';
-import { FileService } from '../../src/files/service.js';
+import { disposeSubagentScratch, FileService } from '../../src/files/service.js';
 const dirs: string[] = [];
 afterEach(async () => { for (const dir of dirs.splice(0)) await rm(dir, {recursive: true, force: true}); });
 async function setup(maxFileBytes = 1024 * 1024) {
@@ -38,6 +38,61 @@ describe('ordinary workspace file storage', () => {
     // Concurrent directory replacement never permits reading the external secret.
     await rename(join(root,'nested'),join(root,'old')); await symlink(dir,join(root,'nested'));
     await expect(files.openContent(workspaceId,'nested/secret')).rejects.toThrow();
+  });
+  it('hides scratch before pagination and denies reserved paths through public file operations', async () => {
+    const { files, root, workspaceId, workspaces } = await setup();
+    const path = '.axon-subagents/request/child';
+    await mkdir(join(root, path), { recursive: true });
+    await writeFile(join(root, path, 'report'), 'private');
+    await writeFile(join(root, 'report'), 'visible');
+    expect(await files.list(workspaceId, { limit: 1 })).toMatchObject({ entries: [{ name: 'report' }], total: 1 });
+    expect(await files.list(workspaceId, { search: '.axon' })).toMatchObject({ entries: [], total: 0 });
+    const sessionId = randomUUID();
+    await workspaces.bind(sessionId, workspaceId);
+    for (const reserved of [path, '/workspace/' + path, '.AXON-SUBAGENTS/request/child']) {
+      await expect(files.list(workspaceId, { path: reserved })).rejects.toThrow();
+      await expect(files.openContent(workspaceId, reserved + '/report')).rejects.toThrow();
+      await expect(files.resolveInputs(workspaceId, { fileRefs: [{ path: reserved + '/report' }] })).rejects.toThrow();
+      await expect(files.publish(workspaceId, { sessionId, requestId: randomUUID(), toolCallId: 'file', path: reserved + '/report' })).rejects.toThrow();
+    }
+    await expect(files.createUpload(workspaceId, { name: '.axon-subagents', size: 0 })).rejects.toThrow();
+  });
+
+  it('cleans only the selected child and empty ancestors without following links', async () => {
+    const { root } = await setup();
+    const base = join(root, '.axon-subagents', 'request');
+    for (const child of ['first', 'second']) await mkdir(join(base, child), { recursive: true });
+    await writeFile(join(root, 'keep'), 'keep');
+    await symlink(root, join(base, 'first', 'link'));
+    await expect(disposeSubagentScratch(root, 'request', '..')).rejects.toThrow();
+    await disposeSubagentScratch(root, 'request', 'first');
+    expect(await readdir(base)).toEqual(['second']);
+    await disposeSubagentScratch(root, 'request', 'second');
+    await disposeSubagentScratch(root, 'request', 'second');
+    expect(await readdir(root)).toEqual(['keep']);
+  });
+
+  it('installs a private copy once and publishes only the expected immutable bytes', async () => {
+    const { root, files, workspaceId, workspaces } = await setup();
+    const seat = workspaces.get(workspaceId).seatId;
+    const bytes = Buffer.from('candidate');
+    const path = 'reports/first.txt';
+    const installs = await Promise.allSettled([1, 2].map(() => files.installArtifact(workspaceId, path, bytes, seat)));
+    expect(installs.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(installs.find(r => r.status === 'rejected')).toMatchObject({ reason: { code: 'FILE_EXISTS' } });
+    await symlink(root, join(root, 'linked'));
+    await expect(files.installArtifact(workspaceId, 'linked/other', bytes, seat)).rejects.toThrow();
+    await expect(files.installArtifact(workspaceId, '.axon-subagents/report', bytes, seat)).rejects.toThrow();
+    const sessionId = randomUUID();
+    await workspaces.bind(sessionId, workspaceId);
+    const input = { sessionId, requestId: randomUUID(), toolCallId: 'promote', path };
+    await expect(files.publish(workspaceId, { ...input, expectedHash: '0'.repeat(64) })).rejects.toMatchObject({ code: 'FILE_HASH_MISMATCH' });
+    expect(await readdir(join(files.storageDirectory(workspaceId), 'downloads'))).toEqual([]);
+    const expectedHash = createHash('sha256').update(bytes).digest('hex');
+    const output = await files.publish(workspaceId, { ...input, expectedHash });
+    await writeFile(join(root, path), 'changed');
+    expect(await files.publish(workspaceId, { ...input, expectedHash })).toEqual(output);
+    await expect(files.publish(workspaceId, { ...input, expectedHash, path: 'other' })).rejects.toMatchObject({ code: 'FILE_HASH_MISMATCH' });
   });
   it('does not leave oversized/partial upload files or repeat completed writes', async () => {
     const {files, workspaceId, root}= await setup(8);

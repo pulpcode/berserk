@@ -213,6 +213,8 @@ describe('expert capability integration through real Pi sessions', () => {
     await migrateSkillsR3({dataDir,backupDir:join(root,'backup-r3'),apply:true,serviceStopped:true});
     const lab = await PiLab.create(config, fake.runtime); cleanup.push(() => lab.close());
     const snapshot = lab.get(manager.getSessionId()); expect(snapshot.expert?.legacy).toBe(true);
+    const agents = await lab.delegatableAgents(snapshot.id, 'test-seat', 'seat:test-seat');
+    expect(agents.map(agent => agent.expertId).sort()).toEqual(['role-analyst', 'role-reviewer']);
     expect(await readFile(file, 'utf8')).toBe(before); expect(fake.calls).toEqual([]);
     await lab.start(snapshot.id, '明确继续处理').run(() => {});
     expect(lab.get(snapshot.id).lastResult?.status).toBe('succeeded');

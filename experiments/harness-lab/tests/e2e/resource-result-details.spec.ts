@@ -43,7 +43,7 @@ test('streams concise resource views with one fixed result, rechecks details and
   db.close();
 
   const config = testConfig(dir, {
-    seatId: 'alpha', resultUiEnabled: true,
+    seatId: 'alpha',
     auth: { secret: 'resource-detail-browser-secret-at-least-thirty-two-characters', sessionMs: 28_800_000 },
   });
   let annotation: AnnotationRef;
@@ -175,9 +175,8 @@ test('streams concise resource views with one fixed result, rechecks details and
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await app.close();
-    const disabled = { ...config, resultUiEnabled: false };
-    const disabledRuntime = await fakeRuntime(disabled, () => ({ text: '普通文字。' }));
-    lab = await PiLab.create(disabled, disabledRuntime.runtime);
+    const restartedRuntime = await fakeRuntime(config, () => ({ text: '普通文字。' }));
+    lab = await PiLab.create(config, restartedRuntime.runtime);
     app = await createApp(lab);
     api = new URL(await app.listen({ host: '127.0.0.1', port: 0 }));
     await page.reload();

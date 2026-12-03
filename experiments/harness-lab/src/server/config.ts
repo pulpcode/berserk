@@ -7,6 +7,21 @@ export interface ResolvedModelParameters extends ModelParameters {
   outputSource: ParameterSource;
   contextReady: boolean;
 }
+export interface SubagentLimits {
+  maxDepth: number;
+  maxConcurrentSubagents: number;
+  maxSubagentsPerRequest: number;
+  maxTurnsPerSubagent: number;
+  maxSubagentTimeoutMs?: number;
+  maxInlineResultBytes: number;
+}
+const defaultSubagentLimits: SubagentLimits = {
+  maxDepth: 1, maxConcurrentSubagents: 4, maxSubagentsPerRequest: 12,
+  maxTurnsPerSubagent: 20, maxInlineResultBytes: 16 * 1024,
+};
+export function getSubagentLimits(config: Pick<LabConfig, 'subagentLimits'>): SubagentLimits {
+  return { ...defaultSubagentLimits, ...config.subagentLimits };
+}
 export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   platformId?: string;
   displayName?: string;
@@ -26,15 +41,15 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   listenHost?: '127.0.0.1' | '0.0.0.0';
   publicOrigin?: string;
   agentRunTimeoutMs: number;
+  subagentLimits?: Partial<SubagentLimits>;
   httpIdleTimeoutMs: number;
   llmRequestTimeoutMs?: number;
   auth?: { secret: string; sessionMs: number };
   seatId?: string;
   testSeats?: Array<{ id: string; name: string }>;
   hitlDemoEnabled?: boolean;
-  resultUiEnabled?: boolean;
   fileLimits?: { maxFileBytes: number; maxAttachments: number };
-  execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; pidsLimit: number; uid: number; gid: number };
+  execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; tmpfsMiB?: number; pidsLimit: number; uid: number; gid: number };
 }
 export const modelParameterKeys = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
 export type ModelParameterOverrides = Partial<Record<typeof modelParameterKeys[number], number>>;
@@ -162,26 +177,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(seatId)) throw new Error('LAB_SEAT_ID 仅允许 1～64 个字母、数字、下划线和短横线。');
   if (env.LAB_EXECUTION_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_EXECUTION_ENABLED)) throw new Error('LAB_EXECUTION_ENABLED 必须为 true 或 false。');
   if (env.LAB_HITL_DEMO_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_HITL_DEMO_ENABLED)) throw new Error('LAB_HITL_DEMO_ENABLED 必须为 true 或 false。');
-  if (env.LAB_RESULT_UI_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_RESULT_UI_ENABLED)) throw new Error('LAB_RESULT_UI_ENABLED 必须为 true 或 false。');
   const baseUrl = normalizeModelEndpoint(env.LLM_BASE_URL || 'https://api.deepseek.com');
   const identity = { provider: env.LLM_PROVIDER || 'deepseek', model: env.LLM_MODEL || 'deepseek-flash', baseUrl };
   const parameters: ModelParameterOverrides = {};
   if (env.LLM_CONTEXT_WINDOW !== undefined) parameters.contextWindow = integer(env, 'LLM_CONTEXT_WINDOW', 0, 8192, 2_000_000);
   if (env.LLM_MAX_OUTPUT_TOKENS !== undefined) parameters.maxOutputTokens = integer(env, 'LLM_MAX_OUTPUT_TOKENS', 0, 1, 2_000_000);
-  const legacy = ['REQUEST_TIMEOUT_MS', 'MAX_TOOL_CALLS', 'MAX_OUTPUT_TOKENS'].filter(name => env[name] !== undefined);
-  if (legacy.length) console.warn(`已忽略旧实验配置：${legacy.join('、')}。整轮时限请使用 AGENT_RUN_TIMEOUT_MS；模型输出能力请使用 LLM_MAX_OUTPUT_TOKENS 或模型设置；不再限制累计工具次数。`);
+  const legacy = ['REQUEST_TIMEOUT_MS', 'MAX_TOOL_CALLS', 'MAX_OUTPUT_TOKENS', 'LAB_RESULT_UI_ENABLED'].filter(name => env[name] !== undefined);
+  if (legacy.length) console.warn(`已忽略旧实验配置：${legacy.join('、')}。整轮时限请使用 AGENT_RUN_TIMEOUT_MS；模型输出能力请使用 LLM_MAX_OUTPUT_TOKENS 或模型设置；不再限制累计工具次数；聊天结果流式展示现已默认按当前会话工具能力启用。`);
   return { ...identity, ...resolveModelParameters(identity, parameters), thinkingMode: env.LLM_THINKING_MODE === undefined ? undefined : resolveModelThinking(identity, env.LLM_THINKING_MODE).thinkingMode, listenHost, publicOrigin,
     apiKey: env.LLM_API_KEY?.trim() || '', dataDir: resolve(env.LAB_DATA_DIR || '.local'),
     ...(mode === 'login' ? { auth: { secret: env.LAB_SESSION_SECRET!, sessionMs: integer(env, 'LAB_SESSION_HOURS', 8, 1, 168) * 3600000 } } : {}),
     seatId, testSeats: parseTestSeats(env.LAB_TEST_SEATS, seatId), hitlDemoEnabled: env.LAB_HITL_DEMO_ENABLED === 'true',
-    resultUiEnabled: env.LAB_RESULT_UI_ENABLED === 'true',
     fileLimits: { maxFileBytes: integer(env, 'LAB_MAX_FILE_BYTES', 100 * 1024 * 1024, 1, 1024 * 1024 * 1024), maxAttachments: integer(env, 'LAB_MAX_ATTACHMENTS', 20, 1, 100) },
     execution: { enabled: env.LAB_EXECUTION_ENABLED !== 'false', image: env.LAB_EXECUTION_IMAGE || 'berserk-file-runtime:w01-5',
       cpus: integer(env, 'LAB_EXECUTION_CPUS', 2, 1, 32), memoryMb: integer(env, 'LAB_EXECUTION_MEMORY_MB', 1024, 128, 65536),
+      tmpfsMiB: integer(env, 'LAB_EXECUTION_TMPFS_MB', 512, 1, 65536),
       pidsLimit: integer(env, 'LAB_EXECUTION_PIDS', 128, 16, 4096),
       uid: integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647),
       gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647) },
     port: integer(env, 'PORT', 4310, 1024, 65535),
+    subagentLimits: {
+      maxDepth: integer(env, 'SUBAGENT_MAX_DEPTH', defaultSubagentLimits.maxDepth, 0, 16),
+      maxConcurrentSubagents: integer(env, 'SUBAGENT_MAX_CONCURRENT', defaultSubagentLimits.maxConcurrentSubagents, 1, 128),
+      maxSubagentsPerRequest: integer(env, 'SUBAGENT_MAX_PER_REQUEST', defaultSubagentLimits.maxSubagentsPerRequest, 1, 1024),
+      maxTurnsPerSubagent: integer(env, 'SUBAGENT_MAX_TURNS', defaultSubagentLimits.maxTurnsPerSubagent, 1, 50),
+      maxInlineResultBytes: integer(env, 'SUBAGENT_MAX_INLINE_RESULT_BYTES', defaultSubagentLimits.maxInlineResultBytes, 1, 20 * 1024 * 1024),
+      ...(env.SUBAGENT_TIMEOUT_MS ? { maxSubagentTimeoutMs: integer(env, 'SUBAGENT_TIMEOUT_MS', 0, 1, 2147483647) } : {}),
+    },
     agentRunTimeoutMs: integer(env, 'AGENT_RUN_TIMEOUT_MS', 0, 0, 2147483647),
     httpIdleTimeoutMs: integer(env, 'LLM_HTTP_IDLE_TIMEOUT_MS', 300000, 0, 2147483647),
     ...(env.LLM_REQUEST_TIMEOUT_MS === undefined ? {} : { llmRequestTimeoutMs: integer(env, 'LLM_REQUEST_TIMEOUT_MS', 0, 1, 2147483647) }),

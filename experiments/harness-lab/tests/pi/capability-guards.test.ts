@@ -65,8 +65,10 @@ describe('independent capability guard regressions through actual Pi loops', () 
     const session = await lab.createSession();
     lab.capabilities.setState({ expertId: 'role-reviewer' }, 'banned');
     await lab.start(session.id, '委派检查').run(() => {});
-    expect(fake.calls).toHaveLength(1);
-    expect(lab.get(session.id).lastResult?.status).toBe('failed');
+    expect(fake.calls).toHaveLength(2);
+    expect(fake.calls.every(call => !call.context.systemPrompt?.includes('你是子 Agent'))).toBe(true);
+    expect(fake.calls[1].context.messages).toContainEqual(expect.objectContaining({role:'toolResult',toolName:'subagent',isError:true}));
+    expect(lab.get(session.id).lastResult?.status).toBe('succeeded');
     expect(lab.get(session.id).subagents?.some(child => child.status === 'succeeded')).not.toBe(true);
   });
 

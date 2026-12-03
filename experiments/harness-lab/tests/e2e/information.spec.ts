@@ -160,7 +160,7 @@ test('received attachment and explicit capabilities are carried into the first c
     await expect.poll(() => processingCalls().length).toBe(calls + 1);
     const action = env.store.listActions().find(item => item.kind === 'analysis')!; expect(action.imports).toHaveLength(1);
     expect(await readFile(join(env.lab.files.filesDirectory(action.workspaceId!, 'a'), action.imports![0]!.path), 'utf8')).toBe('附件原文：道路施工，等待恢复。'); expect(env.messages).toHaveLength(1);
-    expect(env.messages[0]).toMatchObject({ sessionId: action.sessionId, body: { fileRefs: [{ path: action.imports![0]!.path }], skill: { id: 'synthesis' }, agent: { name: 'analyst' } } });
+    expect(env.messages[0]).toMatchObject({ sessionId: action.sessionId, body: { fileRefs: [{ path: action.imports![0]!.path }], skill: { id: 'synthesis' }, agents: [{ name: 'analyst' }] } });
     const snapshot = env.lab.get(action.sessionId!, 'a');
     expect(snapshot.messages.filter(message => message.role === 'user')).toHaveLength(1);
     expect(snapshot.messages.find(message => message.role === 'user')?.text).toContain('请结合这份信息');

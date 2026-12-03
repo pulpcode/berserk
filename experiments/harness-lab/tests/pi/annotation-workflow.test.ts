@@ -317,3 +317,46 @@ it('rejects source-cache overflow without forgetting existing usable sources', a
   await tool.execute('import',imports[0].arguments as never,undefined,undefined,{} as never);
   expect(lab.annotations!.binding(actor,session.id).draft?.headRevision).toBe(2);
 });
+
+it('delegates business reads with the parent principal and draft while keeping its write authority independent', async () => {
+  let childTurn = 0;
+  let parentTurn = 0;
+  const s = await setup(context => {
+    if (context.systemPrompt?.includes('你是子 Agent')) {
+      childTurn++;
+      if (childTurn === 1) return {tools:[draftRead, sourceRead]};
+      if (childTurn === 2) return {tools:[{name:'task_resource_query', arguments:{operation:'query',purpose:'task'}}]};
+      if (childTurn === 3) {
+        const msg = context.messages.at(-1);
+        const json = msg?.role === 'toolResult' && msg.content[0]?.type === 'text' ? JSON.parse(msg.content[0].text) : undefined;
+        return {tools:[{name:'task_resource_query',arguments:{operation:'read',resultRef:json.data.resultRef}}]};
+      }
+      return {text:'已读取父会话的草稿与固定查询。'};
+    }
+    if (parentTurn++ === 0) return {tools:[{name:'subagent',arguments:{agent:'map-reader',task:'核对草稿及资源。'}}]};
+    if (parentTurn === 2) return {tools:[rename('子任务只读结果不能授权修改')]};
+    return {text:'保留现有草稿。'};
+  });
+  await s.lab.capabilities.registerExpert({expertId:'map-reader',name:'只读资料专家',description:'读取指定草稿',releaseVersion:'1.0.0',
+    instructions:'只读检查。',modes:['delegated'],selectable:false,system:false,skills:[],
+    allowedTools:['annotation_read','situation_query','task_resource_query']});
+  const queries = vi.spyOn(s.lab.context!, 'query');
+  const request = s.lab.start(s.session.id,'核对当前草稿。',{},'alpha');
+  await request.run(() => {});
+  const state = s.lab.get(s.session.id,'alpha');
+  expect(state.subagents?.[0], JSON.stringify(state.subagents)).toMatchObject({status:'succeeded'});
+  const child = s.calls.filter(call => call.context.systemPrompt?.includes('你是子 Agent'));
+  expect(child).toHaveLength(4);
+  expect(child[0].context.tools?.map(tool => tool.name).sort()).toEqual(['annotation_read','situation_query','task_resource_query']);
+  const reads = child[3].context.messages.filter(m => m.role === 'toolResult');
+  expect(reads.map(m => [m.toolName,m.isError])).toEqual([
+    ['annotation_read',false],['situation_query',false],['task_resource_query',false],['task_resource_query',false],
+  ]);
+  expect(queries.mock.calls.length).toBeGreaterThan(0);
+  expect(queries.mock.calls.every(call => call[2].kind === 'seat' && call[2].seatId === 'alpha' && call[2].readId === request.requestId)).toBe(true);
+  expect(state.messages.find(m => m.toolName === 'annotation_action')?.isError).toBe(true);
+  await s.lab.close();
+  const reopened = await PiLab.create(s.config, s.runtime);
+  clean.push(() => reopened.close());
+  expect(reopened.get(s.session.id, 'alpha').recoveryWarning).toBeFalsy();
+});

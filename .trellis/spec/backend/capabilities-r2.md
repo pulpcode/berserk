@@ -2,11 +2,11 @@
 
 ## Scope and ownership
 
-R2 extends the existing capability store with organization drafts, validation, isolated trials, atomic publication, ordinary lifecycle, seat use policy and personal/seat/task defaults. R3 skills extend this through [R3 Skill Packages](capabilities-r3.md); [R3A conversational authoring](authoring-r3a.md) adds confirmed draft management only; [R4 connectors](connectors-r4.md) add explicit versioned remote action references; R5 background migration, R6 teams and R7 emergency administration remain future work. Never expose banned administration through R2.
+R2 extends the existing capability store with organization drafts, validation, isolated trials, atomic publication, ordinary lifecycle, seat use policy and personal/seat/task defaults. R3 skills extend this through [R3 Skill Packages](capabilities-r3.md); [R3A conversational authoring](authoring-r3a.md) adds confirmed draft management only; [R4 connectors](connectors-r4.md) add explicit versioned remote action references; Fixed-revision expert teams use the same organization drafts and publications. R2 exposes a read-only emergency-ban impact preview. Emergency bans are applied through the operations CLI.
 
 ## Storage and mutation contracts
 
-`capabilities/management.ts` owns R2 tables in capabilities.sqlite schema2; `capabilities/service.ts` owns immutable schema1 expert content and explicit R4 schema2 references, cache, admission and creation intents. Keep original revisionId/digest and all R1 duplicate release labels. A draft CAS conflict preserves client input. Validation binds draftDigest, skills and selected tool policy metadata; changes invalidate prior evidence.
+`capabilities/management.ts` owns R2 tables in capabilities.sqlite schema2; `capabilities/service.ts` owns immutable expert revisions (content schemas 1–3), the revision cache, admission and creation intents. Keep original revisionId/digest and all R1 duplicate release labels. A draft CAS conflict preserves client input. Validation binds draftDigest, skills and selected tool policy metadata; changes invalidate prior evidence.
 
 Organization experts start with empty use policy and no published pointer. Builtins are read-only; copy creates an independent organization ID. Startup cannot overwrite organization publications. Publish requires valid current configuration, explicit use scope, release notes, human publication intent and individually acknowledged risk codes. Isolated trials and their separate administrator result confirmation are optional; no trial status or file-environment trial evidence is a publication gate. The core writes durable blobs before an SQLite transaction commits revision/current pointer/publication/audit/action receipt. Same principal+action+input returns one result; changed input conflicts. Recheck authority after mutex acquisition and after awaited blob writes. New releases are1.0.0 then PATCH; unchanged content does not manufacture releases.
 
@@ -18,9 +18,47 @@ Server routes reject extra authority fields; formal identity comes from current 
 
 Defaults resolve explicit > task > personal > seat > general. Inherit alone falls through; explicit general stops traversal. A selected unavailable default raises409 with its source. Resolve only inside the original creation reservation after looking up an existing receipt. Host-preallocated background paths retain R1 behavior. Optional creation-intent source projects into SessionSnapshot.expertDefaultSource; native ExpertBinding schema1 stays unchanged. History is not retroactively relabeled.
 
+## Delegated experts and fixed teams
+
+### Builtins and revision identity
+
+`registerBuiltins({ skills, roles })` registers the controlled `analyst.md` and `reviewer.md` roles as `role-analyst` and `role-reviewer`. Each retains its original version `1.0.0`, instructions, tools and schema 1 digest, with `system: true`, `selectable: false` and `modes: ['delegated']`. Historical execution manifests resolve their recorded revision and digest. Administrators can inspect the builtin, copy its published configuration to an independent organization draft or override its default all-seat use policy with a revision-checked policy write.
+
+`ExpertDraftContent.modes?: Array<'interactive' | 'delegated'>` defaults to `['interactive']`. Select one or both distinct modes. Only interactive organization publications are selectable for a new chat. Optional `maxTurns` is an integer from 1 through 50 and overrides the runtime turn limit for that child. A draft may contain up to 32 ordered `delegateExperts: Array<{ expertId, revisionId? }>`, with unique expert IDs. Malformed fields fail the draft save. These fields belong to management drafts. Conversational authoring rejects edits to delegation configuration.
+
+`ExpertRevision.schemaVersion` is `1 | 2 | 3`. Publishing a draft containing delegated mode, an explicit team (including `[]`), or a turn limit writes v3. A v3 revision may also carry connector requirements. Keep the existing canonical v1/v2 field sets and digest checks for older content. Omitting a team and binding an empty list have distinct digests and runtime semantics.
+
+### Validation and publication
+
+| Configuration | Validation or publication result |
+|---|---|
+| Delegated-only with a Tier 4 tool | `DELEGATION_TOOL:<id>` error. A dual-mode expert receives a warning and the runtime removes the tool during delegation. External connector requirements follow the same severity rule under `DELEGATION_CONNECTOR`. |
+| `subagent` selected for a delegated or dual-mode draft | Special case `DELEGATION_DEPTH` warning. At the default single delegation level the child has no delegation tool. |
+| Nonempty team | Parent must include interactive mode and `subagent`. Self-reference produces `DELEGATION_SELF`. Each target must have a published delegated revision that is unarchived and enabled at the expert and selected revision levels. An unavailable target produces `DELEGATE_UNAVAILABLE`. |
+| Member revision omitted | Validation resolves the current publication and records concrete `ExpertRef[]` in `ExpertValidation.delegateExperts`. If that pointer moves, publication returns `409 CAPABILITY_CONFLICT` and requires fresh validation. |
+| Member revision explicitly selected | Validation and publication keep precisely that revision, including an available older publication. Publishing a newer member alone leaves the parent's reference intact. |
+
+`CapabilityToolOption.subagentTier?: 1 | 2 | 3 | 4` classifies basic reads, authorized business reads, isolated file work and restricted tools. The catalog labels `subagent` as `专家委派`. Keep the existing tool group, risk acknowledgement and file-environment metadata. The delegated policy digest includes tier metadata, while interactive-only validations retain their original policy digest format. Publication rechecks resolved references, tool policy, warnings, skill dependencies and grants at its existing commit boundary.
+
+### Directory, authorization and impact
+
+`GET /api/sessions/:id/delegatable-agents` returns `Array<ExpertSummary & { agent: AgentInfo }>`. A formal request uses the current caller's seat and principal and must own the session. The read resolves the session's fixed parent binding, rechecks authorization after asynchronous reads and leaves a migrated session's history untouched. Service sessions, a zero depth limit, an unavailable parent or a parent lacking `subagent` return `[]`.
+
+| Parent binding | Candidate revisions |
+|---|---|
+| `axon-general` | Current published delegated revisions available to the seat and principal. |
+| Explicit `delegateExperts` | Only the recorded member revisions, in their declared order. An empty list grants no members. |
+| Other parent with `subagent` and no team | The two available builtin roles, preserving older custom experts' behavior. |
+
+Filter out the parent itself and unavailable members, including revoked seat/account use, disabled, banned or archived targets and unavailable skills. The directory provides display metadata in `name` and `description`. The composer sends `agent.name` and `agent.hash`. A matching builtin fixture uses its existing role name and fixture hash. Organization experts use their expert ID and revision digest. Actual delegation admits the fixed child through `capabilities.acceptRequest()` and enforces current guards.
+
+`GET /api/admin/capabilities/experts/:expertId/impact` returns active request, default reference and `dependentExperts` counts. Count each parent once when its **current published** revision is interactive and explicitly references the target expert ID, including references to older member revisions. Draft edits, superseded parent revisions and implicit fallback roles add no dependencies. This is an expert-wide count even when the administrator is evaluating a particular member revision.
+
+`tests/capability-management-api.test.ts` and `tests/capability-management-security.test.ts` cover draft validation, pins, impact and scoped directory access. `tests/pi/subagent-runtime.test.ts` verifies actual pinned execution, legacy fallback and revocation between directory resolution and child execution.
+
 ## Trial execution boundary
 
-`pi/capability-trials.ts` reuses PiLab and native Pi execution in independent directories/indexes. Internal requestGuard is checked at start, model admission and every tool including after confirmation. Internal executionMode=trial permits fixed unselectable draft binding, records trial manifests and disables Pi automatic retry. No HTTP caller controls these internal options. Trial model credentials stay in memory; no production auth/context/background/agent paths are copied. Inputs are explicit synthetic/de-identified files.
+`pi/capability-trials.ts` reuses PiLab and native Pi execution in independent directories/indexes. Internal requestGuard is checked at start, model admission and every tool including after confirmation. Internal executionMode=trial permits fixed unselectable draft binding, records trial manifests and disables Pi automatic retry. No HTTP caller controls these internal options. Trial model credentials stay in memory; no production auth/context/background/agent paths are copied. Inputs are explicit synthetic/de-identified files. Starting an interactive isolated trial requires an interactive draft. A delegated-only draft can be validated and published directly. Switching an existing draft to delegated-only preserves its prior trial records.
 
 A closed set of synthetic read adapters can be injected only into an authless trial host. Business writes are excluded, never faked as real effects; unsupported real integrations/schema compatibility remain explicitly unverified. Declared file tools require actual controlled execution availability. FakeDocker tests are not realDocker evidence. Trial downloads use administrator/owner-bound routes, never production workspace paths.
 

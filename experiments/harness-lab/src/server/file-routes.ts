@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { Readable } from 'node:stream';
-import type { FileService } from '../files/service.js';
+import type { PiLab } from '../pi/lab.js';
+import { openSubagentArtifact } from '../pi/subagent-artifacts.js';
 import { RequestError } from '../contracts/errors.js';
 import { sendFile } from './file-response.js';
 import { apiScope } from './seat-scope.js';
@@ -8,8 +9,30 @@ import { apiScope } from './seat-scope.js';
 const uuid = { type: 'string', format: 'uuid' };
 const emptyQuery = { type: 'object', additionalProperties: false };
 
-export async function fileRoutes(app: FastifyInstance, files: FileService, maxFileBytes: number, scope = apiScope({})) {
+export async function fileRoutes(app: FastifyInstance, lab: Pick<PiLab, 'files' | 'get' | 'access'>, maxFileBytes: number, scope = apiScope({})) {
+  const files = lab.files;
   const params = (key?: string) => scope.params({ id: uuid, ...(key ? { [key]: uuid } : {}) });
+  app.get<{ Params: { sessionId: string; subagentId: string; artifactId: string }; Querystring: { preview?: string } }>(
+    `${scope.base}/sessions/:sessionId/subagents/:subagentId/artifacts/:artifactId`, {
+      schema: { params: scope.params({ sessionId: uuid, subagentId: uuid, artifactId: uuid }), querystring: {
+        type: 'object', additionalProperties: false, properties: { preview: { type: 'string', enum: ['1'] } },
+      } },
+    }, async (request, reply) => {
+      const seatId = scope.seat(request);
+      const { sessionId, subagentId, artifactId } = request.params;
+      const session = lab.get(sessionId, seatId);
+      const child = session.subagents?.find(item => item.subagentId === subagentId);
+      const ref = child?.artifacts?.find(item => item.artifactId === artifactId);
+      const terminalV2 = child?.expertId !== undefined && !['running', 'stopping'].includes(child.status);
+      if (!child || child.status === 'interrupted' || ((terminalV2 || child.artifacts !== undefined) && !ref)) throw new RequestError('SUBAGENT_ARTIFACT_NOT_FOUND', '候选产物不存在。', 404);
+      const owner = { workspaceId: session.workspaceId, seatId, sessionId, requestId: child.parentRequestId, subagentId };
+      const content = await openSubagentArtifact(files, owner, artifactId, ref);
+      if ((request.authValid && !request.authValid()) || (request.workspaceIdentity && lab.access?.workspaceIdentity(request.workspaceIdentity.userId)?.seatId !== seatId)) {
+        content.stream.destroy();
+        throw new RequestError('AUTH_REQUIRED', '登录已失效，请重新登录。', 401);
+      }
+      return sendFile(reply, content, !!request.query.preview);
+    });
   app.post<{ Params: { id: string }; Body: { name: string; size: number } }>(`${scope.base}/workspaces/:id/uploads`, {
     schema: { params: params(), querystring: emptyQuery, body: { type: 'object', required: ['name', 'size'], additionalProperties: false,
       properties: { name: { type: 'string', minLength: 1, maxLength: 255 }, size: { type: 'integer', minimum: 0, maximum: maxFileBytes } } } },

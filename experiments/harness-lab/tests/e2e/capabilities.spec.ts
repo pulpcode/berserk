@@ -117,7 +117,7 @@ test('ordinary new conversation keeps the general assistant and uses an action I
     await expect(page.locator('.session-expert-identity')).toContainText('Axon 通用助手');
     expect(env.creationBodies[0]).toMatchObject({ clientActionId: expect.any(String) });
     expect(env.creationBodies[0].expertRef).toBeUndefined();
-    expect(env.fake.calls).toHaveLength(1);
+    expect(env.fake.calls.filter(call => call.context.tools?.length)).toHaveLength(1);
   } finally { await env.close(); }
 });
 

@@ -1,6 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseFrontmatter } from '@earendil-works/pi-coding-agent';
+import { expertRevision } from '../capabilities/service.js';
+import type { ExpertRevision } from '../contracts/capabilities.js';
 import { RequestError } from '../contracts/errors.js';
 import { checkDirectory, hashContent, readControlled } from '../resources/files.js';
 import { fixtureDir } from '../tools/sources.js';
@@ -14,6 +16,16 @@ export interface AgentRole {
   readonly hash: string;
 }
 const invalid = (message: string) => new RequestError('ROLE_CONFIG_INVALID', `子 Agent 角色配置错误：${message}`, 503);
+
+/** Current fixtures retain their legacy selection hash. Historical revisions use their own digest. */
+export function roleForExpert(expert: ExpertRevision, fixtures: AgentRole[]): AgentRole {
+  const name = expert.system && expert.expertId.startsWith('role-') ? expert.expertId.slice(5) : expert.expertId;
+  const fixture = expert.system && fixtures.find(role => role.name === name);
+  if (fixture && expertRevision({ expertId: expert.expertId, releaseVersion: '1.0.0', name,
+    description: fixture.description, instructions: fixture.systemPrompt, modes: ['delegated'],
+    selectable: false, system: true, allowedTools: [...fixture.tools], skills: [] }).digest === expert.digest) return fixture;
+  return { name, description: expert.description, systemPrompt: expert.instructions, tools: expert.allowedTools ?? [], hash: expert.digest };
+}
 
 /** Each request gets its own immutable definitions; no global directory or model discovery. */
 export async function loadAgentRoles(directory = join(fixtureDir, 'agents'), signal?: AbortSignal): Promise<AgentRole[]> {

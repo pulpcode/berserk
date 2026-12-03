@@ -176,3 +176,132 @@ export function evaluateCommand(command: string, cwd = '/workspace'): CommandDec
   visit(tree.rootNode);
   return decision;
 }
+
+const childCommands = new Set(['cat', 'ls', 'wc', 'head', 'tail', 'cut', 'sort', 'uniq', 'grep', 'rg',
+  'md5sum', 'sha256sum', 'pwd', 'echo', 'printf', 'cp', 'mv', 'tee', 'sed', 'touch', 'mkdir', 'python', 'python3', 'node']);
+const childRoot = /^\/workspace\/\.axon-subagents\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
+const rejectChild = (reason: string): CommandDecision => result('deny', 'subagent.restricted', reason);
+
+/** The AST gives immediate feedback on explicit destinations. The in-container
+ * guard enforces the same boundary on scripts, implicit filenames and syscalls. */
+export function evaluateSubagentCommand(command: string, workRoot: string): CommandDecision {
+  const parent = evaluateCommand(command);
+  if (parent.decision !== 'allow') return { ...parent, decision: 'deny' };
+  if (!childRoot.test(workRoot)) return rejectChild('子专家临时目录无效。');
+  const tree = parser!.parse(command);
+  const writable = (value: string) => {
+    const path = posix.resolve(workRoot, value);
+    return !!value && !value.split('/').includes('..') && !value.includes('\\') &&
+      (path === workRoot || path.startsWith(workRoot + '/') || path === '/tmp' || path.startsWith('/tmp/'));
+  };
+  const deniedWrite = () => rejectChild('子专家只能修改自己的临时目录或 /tmp 中的文件。');
+  for (const redirect of tree.rootNode.descendantsOfType('file_redirect')) {
+    const operator = redirect.children.find(child => !child.isNamed)?.type;
+    if (operator === '<' || operator === '<&' || operator === '>&') continue;
+    const destination = redirect.childForFieldName('destination');
+    const target = destination && literal(destination);
+    if (target !== '/dev/null' && (!target || !writable(target))) return deniedWrite();
+  }
+  for (const node of tree.rootNode.descendantsOfType('command')) {
+    const nameNode = node.childForFieldName('name');
+    const name = nameNode && literal(nameNode);
+    if (!name || !childCommands.has(name) || node.namedChildren.some(n => n.type === 'variable_assignment')) {
+      return rejectChild('该调用形式不在子专家可分析的命令范围内。');
+    }
+    const args = node.namedChildren.filter(n => n.id !== nameNode!.id)
+      .map(n => literal(n) ?? simpleFilenameGlob(n) ?? '');
+    const operands = args.filter(v => !v.startsWith('-') || v === '-');
+    let targets: string[] = [];
+    if (name === 'mv' || name === 'cp') {
+      // Accept ordinary source... destination syntax. Target-directory, backup
+      // and link options alter which operands are modified and are not supported.
+      if (args.some(v => v.startsWith('-') && v !== '--' && !/^-[frRTvn]+$/.test(v))) return deniedWrite();
+      targets = name === 'mv' ? operands : operands.slice(-1);
+    } else if (name === 'touch' || name === 'mkdir' || name === 'tee') {
+      if (args.some(v => v.startsWith('-') && v !== '--' && !/^-[acpm]+$/.test(v))) return deniedWrite();
+      targets = operands;
+    } else if (name === 'sed') {
+      const expr = operands[0] ?? '';
+      // These simple print/substitute forms cannot open implicit r/w/e files.
+      if (!/^s\/(?:\\.|[^/\\\n])*\/(?:\\.|[^/\\\n])*\/[gIip0-9]*$/.test(expr) && !/^\d+(?:,\d+)?p$/.test(expr)) return deniedWrite();
+      if (args.some(v => v.startsWith('-') && !['-i', '-n', '--'].includes(v))) return deniedWrite();
+      if (args.includes('-i')) targets = operands.slice(1);
+    } else if (name === 'uniq') {
+      if (args.some(v => v.startsWith('-') && v !== '--' && !/^-[cdui]+$/.test(v))) return deniedWrite();
+      targets = operands.slice(1);
+    } else if (name === 'sort') {
+      if (args.some(v => v.startsWith('--output') || /^-[^-]*o/.test(v))) return deniedWrite();
+    }
+    if (targets.some(v => !writable(v))) return deniedWrite();
+  }
+  return parent;
+}
+
+interface InspectionCommand { name: string; flags: string[]; literals: string[]; files: string[] }
+interface InspectionPipeline { commands: InspectionCommand[]; input?: string; output?: string; append?: boolean }
+
+/** Portable, structured subset for locked images running under CPU emulation.
+ * Utilities only get fixed flags, literal data, and already-opened file descriptors.
+ * Never pass a user-supplied shell string to this runner. */
+export function inspectionPipeline(command: string): InspectionPipeline | undefined {
+  const children = parser?.parse(command).rootNode.namedChildren;
+  if (children?.length !== 1) return;
+  let body = children[0];
+  const plan: InspectionPipeline = { commands: [] };
+  if (body.type === 'redirected_statement') {
+    for (const redirect of body.namedChildren.filter(n => n.type === 'file_redirect')) {
+      const dest = redirect.childForFieldName('destination');
+      const path = dest && literal(dest);
+      const operator = redirect.children.find(n => !n.isNamed)?.type;
+      if (!path || redirect.namedChildren.length !== 1) return;
+      if (operator === '<' && !plan.input) plan.input = path;
+      else if (['>', '>>'].includes(operator ?? '') && !plan.output) {
+        plan.output = path; plan.append = operator === '>>';
+      } else return;
+    }
+    body = body.childForFieldName('body')!;
+  }
+  if (body.type === 'pipeline' && body.children.some(n => !n.isNamed && n.type !== '|')) return;
+  const commands = body.type === 'pipeline' ? body.namedChildren : [body];
+  const allowedFlags: Record<string, RegExp | null> = {
+    cat: /^-[bEnsT]+$/, wc: /^-[cwlLm]+$/, sort: /^-[bdfhnruV]+$/,
+    uniq: /^-[cdui]+$/, head: /^-(?:[0-9]+|[nc][+-]?[0-9]+)$/, tail: /^-(?:[0-9]+|[nc][+-]?[0-9]+)$/,
+    ls: /^-[la1]+$/, mkdir: /^-p$/, tee: /^-a$/, sed: /^-n$/,
+    pwd: null, cp: null, mv: null, touch: null,
+    grep: /^-[FEivncwx]+$/, md5sum: /^-[bt]+$/, sha256sum: /^-[bt]+$/,
+  };
+  for (const node of commands) {
+    if (node.type !== 'command') return;
+    const words = node.namedChildren.map(literal);
+    if (!words.every((word): word is string => word !== undefined)) return;
+    const [name, ...args] = words;
+    const part: InspectionCommand = { name, flags: [], literals: [], files: [] };
+    if (name === 'echo' || name === 'printf') part.literals = args;
+    else if (Object.hasOwn(allowedFlags, name)) {
+      while (args[0]?.startsWith('-') && args[0] !== '--') {
+        if ((name === 'head' || name === 'tail') && (args[0] === '-n' || args[0] === '-c')) {
+          const flag = args.shift()!;
+          const count = args.shift();
+          if (!count || !/^[+-]?[0-9]+$/.test(count)) return;
+          part.flags.push(flag, count);
+          continue;
+        }
+        if (!allowedFlags[name]?.test(args[0])) return;
+        part.flags.push(args.shift()!);
+      }
+      if (args[0] === '--') args.shift();
+      if (name === 'grep' || name === 'sed') {
+        if (args.length === 0) return;
+        part.literals.push(args.shift()!);
+      }
+      if (['cp', 'mv'].includes(name) && args.length !== 2) return;
+      if (name === 'pwd' && args.length) return;
+      if (name === 'ls' && args.length > 1) return;
+      if (name === 'uniq' && args.length > 1) return;
+      if (['cp', 'mv', 'touch', 'mkdir'].includes(name) && commands.length !== 1) return;
+      part.files = args;
+    } else return;
+    plan.commands.push(part);
+  }
+  return plan;
+}

@@ -17,6 +17,10 @@ const definition = (instructions = '固定专家指令', skills: ControlledSkill
   expertId: 'test-expert', releaseVersion: '1.0.0', name: '测试专家', description: '用于独立数据验证', instructions,
   modes: ['interactive'], selectable: true, system: true, allowedTools: ['source_read', 'skill_read'], skills,
 });
+const roles = [
+  { name: 'analyst', description: '分析', tools: ['source_read'], systemPrompt: '只读分析', hash: hashContent('只读分析') },
+  { name: 'reviewer', description: '检查', tools: [], systemPrompt: '只读检查', hash: hashContent('只读检查') },
+];
 async function open(directory?: string, maxCacheBytes?: number) {
   directory ??= await mkdtemp(join(tmpdir(), 'axon-capabilities-')); if (!directories.includes(directory)) directories.push(directory);
   const service = await CapabilityService.open(directory, { maxCacheBytes }); services.add(service);
@@ -50,10 +54,7 @@ describe('immutable capability registrations and snapshots', () => {
   });
   it('exposes only the professional example, preserving general and delegated tool scopes', async () => {
     const { service } = await open();
-    await service.registerBuiltins({ skills: [skill('synthesis'), skill('review')], roles: [
-      { name: 'analyst', description: '分析', tools: ['source_read'], systemPrompt: '只读分析', hash: hashContent('只读分析') },
-      { name: 'reviewer', description: '检查', tools: [], systemPrompt: '只读检查', hash: hashContent('只读检查') },
-    ] });
+    await service.registerBuiltins({ skills: [skill('synthesis'), skill('review')], roles });
     expect((await service.list()).map(item => item.expertId)).toEqual([SYNTHESIS_EXPERT_ID]);
     expect((await service.current()).expertId).toBe(GENERAL_EXPERT_ID);
     expect((await service.current()).allowedTools).toBeNull();
@@ -62,6 +63,28 @@ describe('immutable capability registrations and snapshots', () => {
     await expect(service.detail(GENERAL_EXPERT_ID)).rejects.toMatchObject({ code: 'EXPERT_NOT_FOUND' });
     await expect(service.detail('role-analyst')).rejects.toMatchObject({ code: 'EXPERT_NOT_FOUND' });
     expect((await service.detail(SYNTHESIS_EXPERT_ID)).dependencies.map(item => item.id)).toEqual(['review', 'synthesis']);
+  });
+  it('preserves historical role and connector digests through startup and cold schema 3 reads', async () => {
+    const { service, directory } = await open();
+    const [analyst] = await service.registerRoles(roles);
+    expect(analyst.digest).toBe('faa0677774f2c7367a70c626b81881b924d471212d67d34515fc1cf3f9971d64');
+    const connector = await service.registerExpert({...definition(), connectorRequirements: []});
+    expect(connector.digest).toBe('4209f248e78cd805b525ad32fed88a2574320579a79752571083b3fa8b26f8af');
+    const delegated = await service.registerExpert({...definition(), schemaVersion: 3, modes: ['delegated'], selectable: false});
+    expect(delegated.schemaVersion).toBe(3);
+    const ref = {expertId: analyst.expertId, revisionId: analyst.revisionId};
+    const team = await service.registerExpert({...definition(), allowedTools: ['subagent'], delegateExperts: [ref], maxTurns: 50, connectorRequirements: []});
+    expect(team).toMatchObject({schemaVersion: 3, delegateExperts: [ref], maxTurns: 50, connectorRequirements: []});
+    close(service);
+    const reopened = (await open(directory)).service;
+    await reopened.registerBuiltins({skills: [skill('synthesis'), skill('review')], roles: [{...roles[0], systemPrompt: '新版分析'}, roles[1]]});
+    expect(await reopened.resolve(ref, analyst.digest)).toEqual(analyst);
+    expect(await reopened.resolve(connector, connector.digest)).toEqual(connector);
+    expect(await reopened.resolve(delegated, delegated.digest)).toEqual(delegated);
+    expect(await reopened.resolve(team, team.digest)).toEqual(team);
+    for (const maxTurns of [0, 51, 1.5]) {
+      await expect(reopened.registerExpert({...definition(), maxTurns})).rejects.toMatchObject({code: 'CAPABILITY_STATE_INVALID'});
+    }
   });
   it('fails closed for corrupt expert content, missing dependency blob, wrong digest and missing revision', async () => {
     const { service, directory } = await open();
@@ -93,6 +116,31 @@ describe('immutable capability registrations and snapshots', () => {
 });
 
 describe('current capability authority and admitted requests', () => {
+  it('resolves dynamic, legacy and explicitly empty teams; pinned teams use the exact revision and live grants', async () => {
+    const { service } = await open();
+    await service.registerBuiltins({skills: [skill('synthesis'), skill('review')], roles});
+    const first = await service.registerExpert({...definition('v1'), expertId: 'custom-child', modes: ['delegated'], selectable: false, system: false});
+    const ref = {expertId: first.expertId, revisionId: first.revisionId};
+    const team = await service.registerExpert({...definition(), allowedTools: ['subagent'], delegateExperts: [ref]});
+    const next = await service.registerExpert({...first, instructions: 'v2'});
+    const query = (parent: typeof first) => service.resolveDelegatable(parent, 'seat-a', 'user-a');
+    expect((await query(await service.current())).map(item => item.expertId)).toEqual(['custom-child', 'role-analyst', 'role-reviewer']);
+    expect((await query(await service.current(SYNTHESIS_EXPERT_ID))).map(item => item.expertId)).toEqual(['role-analyst', 'role-reviewer']);
+    expect((await query(team)).map(item => item.revisionId)).toEqual([first.revisionId]);
+    expect(await query(await service.registerExpert({...definition(), allowedTools: ['subagent'], delegateExperts: []}))).toEqual([]);
+    expect(await query(await service.registerExpert(definition()))).toEqual([]);
+
+    service.setState(next, 'disabled');
+    expect((await query(team)).map(item => item.digest)).toEqual([first.digest]);
+    expect((await service.listDelegatable('seat-a', 'user-a')).map(item => item.expertId)).not.toContain(first.expertId);
+    service.setAccess('user-a', first.expertId, false);
+    expect(await query(team)).toEqual([]);
+    expect((await service.resolveDelegatable(team, 'seat-a', 'user-b')).map(item => item.digest)).toEqual([first.digest]);
+    service.setState(first, 'banned');
+    expect(await service.resolveDelegatable(team, 'seat-a', 'user-b')).toEqual([]);
+    service.setAccess('user-a', GENERAL_EXPERT_ID, false);
+    expect(await query(await service.current())).toEqual([]);
+  });
   it('allows ordinary-disabled admitted work to finish but rejects new work and cancels after a ban', async () => {
     const { service } = await open();
     const revision = await service.registerExpert(definition());

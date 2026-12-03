@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,27 +9,38 @@ import { PiLab } from '../src/pi/lab.js';
 import { loadConfig } from '../src/server/config.js';
 import { createApp } from '../src/server/app.js';
 import type { SessionSnapshot, StreamEvent } from '../src/contracts/index.js';
+import { prepareProbeTeam, verifyProbeArtifact, verifyProbeReplay, verifyProbeTeam } from './probe-subagent-team.js';
 
-const config = loadConfig({...process.env,LAB_AUTH_MODE:'test'});
-assert.ok(config.apiKey, '请先配置 LLM_API_KEY；未发送模型请求。');
+// npm run probe:subagent                 original read-only and cancellation checks
+// npm run probe:subagent -- --parallel   pinned team, with promotion when the locked image is available
+// npm run probe:subagent -- --artifacts  same team, require the locked Docker path
+const teamMode = process.argv.includes('--parallel') || process.argv.includes('--artifacts');
+const requireArtifacts = process.argv.includes('--artifacts');
+const lock: { image: string } = JSON.parse(await readFile(new URL('../../../release/sandbox-image.json', import.meta.url), 'utf8'));
+assert.match(lock.image, /@sha256:[a-f0-9]{64}$/);
+const config = loadConfig({ ...process.env, LAB_AUTH_MODE: 'test', ...(teamMode ? { LAB_EXECUTION_IMAGE: lock.image, LAB_EXECUTION_ENABLED: 'true' } : {}) });
 const resume = process.argv.indexOf('--resume');
 const browserMode = process.argv.indexOf('--browser');
 const stopMode = process.argv.indexOf('--stop');
 const existing = Math.max(resume, browserMode, stopMode);
+if (resume < 0 && browserMode < 0) assert.ok(config.apiKey, '请先配置 LLM_API_KEY；未发送模型请求。');
 config.dataDir = existing >= 0 ? process.argv[existing + 1] : await mkdtemp(join(tmpdir(), 'berserk-subagent-live-'));
-if (browserMode >= 0) {
-  const socket = createServer();
-  await new Promise<void>(resolve => socket.listen(0, '127.0.0.1', resolve));
-  const address = socket.address(); assert.ok(address && typeof address !== 'string'); config.port = address.port;
-  await new Promise<void>(resolve => socket.close(() => resolve()));
-}
 // Explicit probe deadline only. Product defaults remain unlimited whole-request duration.
 config.agentRunTimeoutMs = 300_000;
 const lab = await PiLab.create(config);
-const evidence: Array<{ label: string; input: string; snapshot: SessionSnapshot; events: StreamEvent[] }> = [];
+let app: Awaited<ReturnType<typeof createApp>> | undefined;
+let closed = false;
+async function closeProbe() {
+  if (closed) return;
+  closed = true;
+  if (app) await app.close(); else await lab.close();
+}
+const evidence: Array<{ label: string; input: string; snapshot: SessionSnapshot; events: StreamEvent[]; elapsedMs?: number }> = [];
 let failure: string | undefined;
+let teamEvidence: Record<string, unknown> | undefined;
 const answer = (snapshot: SessionSnapshot) => snapshot.messages.filter(message => message.role === 'assistant').at(-1)?.text ?? '';
 async function ask(sessionId: string, input: string, label: string, cancelChild = false) {
+  const started = performance.now();
   const events: StreamEvent[] = [];
   const request = lab.start(sessionId, input);
   let stopped = false;
@@ -44,7 +54,8 @@ async function ask(sessionId: string, input: string, label: string, cancelChild 
     });
   } finally { clearTimeout(timer); }
   const snapshot = lab.get(sessionId);
-  evidence.push({ label, input, snapshot, events });
+  const elapsedMs = Math.round(performance.now() - started);
+  evidence.push({ label, input, snapshot, events, elapsedMs });
   console.info(`${label}: ${snapshot.lastResult?.status}; 子任务 ${snapshot.subagents?.filter(child => child.parentRequestId === request.requestId).length ?? 0}`);
   assert.equal(snapshot.lastResult?.status, cancelChild ? 'cancelled' : 'succeeded', snapshot.lastResult?.message);
   if (cancelChild) assert.ok(stopped, '必须实际进入子模型执行后停止，才能记为通过。');
@@ -59,6 +70,16 @@ async function verifyStop() {
     await ask(stopping.id, '不继续上一项分析，不委派子任务。请只回复“可以继续”。', '停止后正常续聊');
 
 }
+async function verifyRestart(snapshot: SessionSnapshot) {
+  await writeFile(join(config.dataDir, 'expected-subagents.json'), JSON.stringify(snapshot.subagents, null, 2), { mode: 0o600 });
+  await closeProbe();
+  const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--resume', config.dataDir, snapshot.id], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    env: { ...process.env, LLM_API_KEY: '', ...(teamMode ? { LAB_EXECUTION_IMAGE: lock.image, LAB_EXECUTION_ENABLED: 'true' } : {}) },
+  });
+  const code = await new Promise<number | null>((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
+  assert.equal(code, 0, '独立进程重载及不可变子任务比对失败');
+}
 try {
   if (stopMode >= 0) {
     await verifyStop();
@@ -66,43 +87,63 @@ try {
     const { chromium, expect } = await import('@playwright/test');
     const snapshot = lab.get(process.argv[browserMode + 2]);
     assert.ok(snapshot.subagents?.length);
-    const app = await createApp(lab, true);
-    await app.listen({ port: config.port, host: '127.0.0.1' });
+    app = await createApp(lab, true);
+    const origin = await app.listen({ port: 0, host: '127.0.0.1' });
     const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || (existsSync('/Applications/Google Chrome.app') ? 'chrome' : undefined) });
     try {
       const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
       let posts = 0;
       page.on('request', request => { if (request.method() === 'POST') posts++; });
-      await page.goto(`http://127.0.0.1:${config.port}`);
+      await page.goto(origin);
       await page.getByRole('button', { name: snapshot.title, exact: true }).click();
       await expect(page.locator('.subagent-card')).toHaveCount(snapshot.subagents.length);
       for (const child of snapshot.subagents) {
         const card = page.locator(`[data-subagent-id="${child.subagentId}"]`);
-        await expect(card.locator('summary')).toHaveAttribute('aria-label', `${child.role} 子任务：已完成`);
+        await expect(card.locator('summary')).toHaveAttribute('aria-label', / Agent：已完成$/);
       }
       const first = page.locator('.subagent-card').first();
+      if (!await first.locator('summary').isVisible()) {
+        const turn = page.locator('[data-turn-process-request]').filter({ has: first });
+        if (await turn.count() && !await turn.isVisible()) await page.locator('[data-turn-control="' + await turn.getAttribute('data-turn-process-request') + '"]').click();
+        const process = first.locator('xpath=ancestor::details[not(@open)][1]');
+        if (await process.count()) await process.locator(':scope > summary').click();
+      }
       await first.locator('summary').focus(); await page.keyboard.press('Enter');
       await expect(first.locator('.subagent-result')).toBeVisible();
       await expect(first.locator('.subagent-task')).toHaveText(snapshot.subagents[0].task);
       await page.screenshot({ path: join(config.dataDir, 'subagents-desktop.png'), fullPage: true });
-      await page.setViewportSize({ width: 375, height: 812 });
+      await page.setViewportSize({ width: 1060, height: 800 });
       await first.scrollIntoViewIfNeeded();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-      await page.screenshot({ path: join(config.dataDir, 'subagents-mobile.png'), fullPage: true });
+      await page.screenshot({ path: join(config.dataDir, 'subagents-desktop-narrow.png'), fullPage: true });
       await page.reload();
       await expect(page.locator('.subagent-card')).toHaveCount(snapshot.subagents.length);
       assert.equal(posts, 0, '查看和刷新子任务不得启动模型或重复委派');
-      evidence.push({ label: '真实历史网页展示、键盘、375px及刷新', input: '', snapshot, events: [] });
+      evidence.push({ label: '真实历史网页展示、键盘、桌面窄窗及刷新', input: '', snapshot, events: [] });
       console.info('真实父子历史网页展示通过，查看／刷新没有 POST。');
-    } finally { await browser.close(); await app.close(); }
+    } finally { await browser.close(); }
   } else if (resume >= 0) {
     const sessionId = process.argv[resume + 2];
     const expected = JSON.parse(await readFile(join(config.dataDir, 'expected-subagents.json'), 'utf8'));
     const snapshot = lab.get(sessionId);
-    assert.equal(snapshot.recoveryWarning, undefined);
-    assert.deepEqual(snapshot.subagents, expected);
-    assert.equal(lab.list().some(session => expected.some((child: { subagentId: string }) => child.subagentId === session.id)), false);
+    await verifyProbeReplay(lab, snapshot, expected);
     console.info('独立进程重新加载父子记录通过；没有重发模型请求。');
+  } else if (teamMode) {
+    const sandbox = lab.info().files?.executionAvailable === true;
+    console.info('锁定执行镜像 ' + lock.image + (sandbox ? ' 可用' : ' 不可用，Tier 3 链路未验证'));
+    if (requireArtifacts) assert.ok(sandbox, '本模式要求锁定 Docker 执行环境可用');
+    const team = await prepareProbeTeam(lab, sandbox);
+    const snapshot = await ask(team.session.id, team.input, '固定版本培训专家团并行委派');
+    const audit = await verifyProbeTeam(lab, snapshot, team.members);
+    teamEvidence = { ...audit, sessionId: snapshot.id, requestElapsedMs: evidence.at(-1)!.elapsedMs,
+      latestWriterRevisionId: team.latestWriterRevisionId, lockedImage: lock.image, sandboxAvailable: sandbox, replayVerified: false };
+    if (sandbox) {
+      app = await createApp(lab);
+      teamEvidence.artifact = await verifyProbeArtifact(lab, app, snapshot);
+    }
+    await verifyRestart(snapshot);
+    teamEvidence.replayVerified = true;
+    console.info(JSON.stringify(teamEvidence, null, 2));
   } else {
     const session = await lab.createSession();
     const first = await ask(session.id,
@@ -127,26 +168,18 @@ try {
     assert.ok(children.some(child => child.role === 'analyst' && child.status === 'succeeded'));
     assert.ok(children.some(child => child.role === 'reviewer' && child.status === 'succeeded'));
     assert.equal(new Set(children.map(child => child.subagentId)).size, children.length);
-    await writeFile(join(config.dataDir, 'expected-subagents.json'), JSON.stringify(third.subagents, null, 2), { mode: 0o600 });
-
     await verifyStop();
-
-    await lab.close();
-    const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--resume', config.dataDir, session.id], { stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '';
-    child.stdout.on('data', chunk => { output += String(chunk); }); child.stderr.on('data', chunk => { output += String(chunk); });
-    const exitCode = await new Promise<number | null>((resolve, reject) => { child.on('error', reject); child.on('close', resolve); });
-    assert.equal(exitCode, 0, `独立进程加载失败：${output.slice(-1500)}`);
-    console.info(output.trim());
+    await verifyRestart(third);
   }
 } catch (error) {
-  failure = error instanceof Error ? error.message : '真实验收失败';
+  const message = error instanceof Error ? error.message : '真实验收失败';
+  failure = config.apiKey ? message.replaceAll(config.apiKey, '[redacted]') : message;
   process.exitCode = 1;
 } finally {
-  await lab.close();
+  await closeProbe();
   const filename = browserMode >= 0 ? 'browser-evidence.json' : resume >= 0 ? 'resume-evidence.json' : stopMode >= 0 ? 'stop-evidence.json' : 'evidence.json';
   await writeFile(join(config.dataDir, filename), JSON.stringify({ date: new Date().toISOString(), provider: config.provider,
-    model: config.model, pi: '0.85.1', failure, evidence }, null, 2), { mode: 0o600 });
+    model: config.model, pi: '0.85.1', failure, team: teamEvidence, evidence }, null, 2), { mode: 0o600 });
   if (failure) console.error(failure);
   console.info(`证据：${join(config.dataDir, filename)}`);
 }

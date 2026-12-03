@@ -6,12 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentSession, SessionManager } from '@earendil-works/pi-coding-agent';
 import { PiLab } from '../../src/pi/lab.js';
 import { createApp } from '../../src/server/app.js';
-import { COMPOSER_INPUT, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, composerInputText, composerInputType, recordedComposerText, decodeComposerInput, composerHistory, type ComposerInputRecord } from '../../src/pi/composer-input.js';
+import { COMPOSER_INPUT, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V9, composerInputText, composerInputType, recordedComposerText, selectedChildInput, decodeComposerInput, composerHistory, resolveComposerSelection, type ComposerInputRecord } from '../../src/pi/composer-input.js';
 import legacyInputs from './fixtures/composer-input-legacy.json';
 import v3Inputs from './fixtures/composer-input-v3.json';
 import v4Inputs from './fixtures/composer-input-v4.json';
 import { FILE_INPUT } from '../../src/pi/file-history.js';
-import { CHILD_ORIGIN, SUBAGENT_START } from '../../src/pi/subagent-history.js';
+import { CHILD_ORIGIN, SUBAGENT_START_V2 } from '../../src/pi/subagent-history.js';
 import { validateHistoryEvidence } from '../../src/pi/history-evidence.js';
 import { RESOURCE_ENTRY, RESULT_ENTRY, SKILL_ENTRY } from '../../src/pi/resource-tools.js';
 import { fakeRuntime, testConfig } from './fake-runtime.js';
@@ -54,6 +54,51 @@ describe('controlled composer inputs through native Pi sessions', () => {
     expect(loaded.selections).toEqual(user.selections);
     expect(loaded.attachments).toEqual(user.attachments);
     expect(events.indexOf(loaded)).toBeLessThan(events.findIndex(event => event.type === 'text.delta'));
+  });
+
+  it('applies the v9 limit to the combined legacy and multi-agent selection before recording', () => {
+    const roles = Array.from({ length: 33 }, (_, index) => ({
+      name: 'expert-' + index, description: '核对资料', tools: [], systemPrompt: '仅核对资料', hash: 'a'.repeat(64),
+    }));
+    const refs = roles.map(({ name, hash }) => ({ name, hash }));
+    const agents = refs.slice(0, 32);
+    const snapshot = { workspaceId: 'test', instructions: [], sources: [], skills: [] };
+    const resolve = (agent: typeof refs[number]) => resolveComposerSelection({ agent, agents }, snapshot, roles);
+
+    expect(resolve(refs[0]!)?.agents).toHaveLength(32);
+    expect(() => resolve(refs[32]!)).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT', statusCode: 400 }));
+  });
+
+  it('binds multiple selected experts in v9, deduplicates legacy overlap and replays exact evidence', async () => {
+    const { lab, config, calls, session, skill, agents } = await setup();
+    const app = await createApp(lab); cleanup.push(() => app.close());
+    const directory = await app.inject('/api/sessions/' + session.id + '/delegatable-agents');
+    expect(directory.statusCode).toBe(200);
+    const refs = directory.json<import('../../src/contracts/index.js').DelegatableAgent[]>().map(({ agent: { name, hash } }) => ({ name, hash }));
+    expect(refs).toEqual(agents.map(({ name, hash }) => ({ name, hash })));
+    expect(refs.length).toBeGreaterThan(1);
+    const response = await app.inject({ method: 'POST', url: '/api/sessions/' + session.id + '/messages',
+      payload: { text: '核对数据', agent: refs[0], agents: refs, skill: { id: skill.id, hash: skill.hash } } });
+    expect(response.statusCode).toBe(200);
+    const selection = { skill, agents };
+    expect(lab.get(session.id).messages[0].selections).toEqual(selection);
+    const file = await parentFile(config);
+    const entries = SessionManager.open(file).getBranch();
+    const entry = entries.find(e => e.type === 'custom_message' && e.customType === COMPOSER_INPUT_V9);
+    if (entry?.type !== 'custom_message') throw new Error('v9 composer record missing');
+    const details = decodeComposerInput(entry.details, session.workspaceId, session.id, COMPOSER_INPUT_V9);
+    expect(entry.content).toBe(recordedComposerText(details));
+    expect(JSON.stringify(calls[0].context.messages)).toContain('通过 subagent 分别委派');
+    for (const role of agents) expect(selectedChildInput(selection, [], role.name)).toEqual({ skill, files: [] });
+    expect(selectedChildInput(selection, [], 'other')).toBeUndefined();
+    for (const invalid of [{ agent: agents[0] }, { agents: [agents[0], agents[0]] }, { agents: [] }]) {
+      expect(() => decodeComposerInput({ ...details, ...invalid }, session.workspaceId, session.id, COMPOSER_INPUT_V9)).toThrow();
+    }
+    expect(() => decodeComposerInput(details, session.workspaceId, session.id, COMPOSER_INPUT)).toThrow();
+    expect(() => composerHistory(entries.map(e => e === entry ? { ...e, content: entry.content + ' ' } : e), session.workspaceId, session.id)).toThrow();
+    await lab.close();
+    const next = await restart(config);
+    expect(next.get(session.id).messages[0].selections).toEqual(selection);
   });
 
   it('loads explicit Skill once without a synthetic tool call and retains its exact version after restart', async () => {
@@ -214,7 +259,7 @@ describe('controlled composer inputs through native Pi sessions', () => {
       ? { tools: [{ name: 'subagent', arguments: { agent: 'analyst', task: '检查' } }] } : { text: '完成' });
     const snapshot = await ask(lab, session.id, { skill, agent: agents.find(agent => agent.name === 'analyst') }); await lab.close();
     const parent = (await readFile(await parentFile(config), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
-    const start = parent.find(line => line.customType === SUBAGENT_START).data;
+    const start = parent.find(line => line.customType === SUBAGENT_START_V2).data;
     const dir = join(config.dataDir, 'subagents', session.id, snapshot.subagents![0].subagentId);
     const child = (await readFile(join(dir, (await readdir(dir))[0]), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
     expect(child.find(line => line.customType === CHILD_ORIGIN).data).toEqual(start);
@@ -230,7 +275,8 @@ describe('composer HTTP scope and ordinary file input limits', () => {
     expect((await app.inject(url)).json()).toEqual(agents);
     expect((await app.inject(url.replace('seat-a', 'seat-b'))).statusCode).toBe(404);
     expect((await app.inject(`${url}?seatId=seat-b`)).statusCode).toBe(400);
-    for (const payload of [{ skill: { id: skill.id, hash: skill.hash, content: 'override' } }, { agent: { ...agents[0], tools: ['bash'] } }]) {
+    for (const payload of [{ skill: { id: skill.id, hash: skill.hash, content: 'override' } }, { agent: { ...agents[0], tools: ['bash'] } },
+      { agents: Array.from({ length: 33 }, () => ({ name: agents[0].name, hash: agents[0].hash })) }]) {
       expect((await app.inject({ method: 'POST', url: `${base}/sessions/${session.id}/messages`, payload: { text: '检查', ...payload } })).statusCode).toBe(400);
     }
     const response = await app.inject({ method: 'POST', url: `${base}/sessions/${session.id}/messages`, payload: { text: '检查', skill: { id: skill.id, hash: skill.hash } } });

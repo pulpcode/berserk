@@ -93,7 +93,7 @@ test('cancelled commands show stopped while nonzero exits, timeouts and cleanup 
     await expect(page.locator('summary').filter({ hasText: /^命令已停止$/ })).toHaveCount(2);
     await expect(page.locator('.tool-result.failed > summary')).toHaveCount(3);
     await expect(page.locator('summary').filter({ hasText: /^已执行命令$/ })).toHaveCount(1);
-    const stopped = page.locator('.tool-result').filter({ hasText: log });
+    const stopped = page.locator('.tool-result[data-work-message-id="tool-1"]');
     await stopped.locator('summary').click();
     await expect(stopped.locator('pre')).toHaveText(`${cancelled}\n已保留命令日志：${log}`);
     await expect(stopped).not.toHaveClass(/failed/);

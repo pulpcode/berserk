@@ -133,7 +133,7 @@ describe('B first batch process content', () => {
     const blocks = chatBlocks(snapshot);
     expect(blocks.map(block => block.kind)).toEqual(['message', 'process', 'message', 'process', 'message']);
     expect(blocks[1].kind === 'process' && blocks[1].items[0].key).toBe('thinking:b0');
-    expect(blocks[2].kind === 'message' && blocks[2].message.text).toBe('进度说明');
+    expect(blocks[2].kind === 'message' && blocks[2].blockText).toBe('进度说明');
     expect(blocks[3].kind === 'process' && blocks[3].items[0].key).toBe('thinking:b2');
   });
 });
@@ -141,15 +141,42 @@ describe('B first batch process content', () => {
 it('B first batch never hides across consumed user inputs or unresolved results', () => {
   const snapshot = base([msg('u', 'user'), msg('read', 'tool'), msg('u2', 'user'), msg('edit', 'tool'), msg('final', 'assistant')]);
   const groups = chatBlocks(snapshot).filter((block): block is ProcessGroup => block.kind === 'process');
-  expect(turnFoldable(snapshot, 'r1', groups)).toBe(false);
+  expect(turnFoldable(snapshot.messages.filter(message => message.requestId === 'r1'), groups)).toBe(false);
   snapshot.messages = snapshot.messages.filter(message => message.id !== 'u2');
-  expect(turnFoldable(snapshot, 'r1', groups)).toBe(true);
+  expect(turnFoldable(snapshot.messages.filter(message => message.requestId === 'r1'), groups)).toBe(true);
   snapshot.messages[1].resultMissing = true;
-  expect(turnFoldable(snapshot, 'r1', groups)).toBe(false);
+  expect(turnFoldable(snapshot.messages.filter(message => message.requestId === 'r1'), groups)).toBe(false);
 });
 it('B first batch uses only reliable matching times', () => {
   expect(turnDuration('2026-11-13T00:00:00Z', '2026-11-13T00:00:23Z')).toBe('23 秒');
   expect(turnDuration(undefined, '2026-11-13T00:00:23Z')).toBeUndefined();
   expect(turnDuration('bad', 'bad')).toBeUndefined();
   expect(turnDuration('2026-11-13T00:00:23Z', '2026-11-13T00:00:00Z')).toBeUndefined();
+});
+
+describe('parallel delegation batches', () => {
+  function member(id: string, start: number, end: number): SubagentSummary {
+    return { ...child, subagentId: id, toolCallId: id, startedAt: new Date(start).toISOString(), completedAt: new Date(end).toISOString() };
+  }
+  const result = (id: string, requestId = 'r1') => msg(id, 'tool', { toolName: 'subagent', toolCallId: id, requestId });
+  const marker = (id: string, calls: string[]) => msg(id, 'assistant', { text: '', content: [], subagentToolCallIds: calls });
+  it('uses native call order across interleaved results, retains distinct batches and skips tool-only assistant bubbles', () => {
+    const snapshot = base([result('a', 'old'), marker('m1', ['a', 'b']), result('b'), result('a'), marker('m2', ['c', 'd']), result('d'), result('c'), msg('final', 'assistant')]);
+    snapshot.subagents = [member('b', 3, 4), member('a', 1, 2), { ...member('a-old', 1, 2), toolCallId: 'a', parentRequestId: 'old' },
+      { ...member('d', 5, 7), status: 'failed' }, member('c', 5, 8)];
+    const blocks = chatBlocks(snapshot);
+    expect(blocks.map(block => block.kind)).toEqual(['process', 'subagent-group', 'subagent-group', 'message']);
+    const members = blocks.flatMap(block => block.kind === 'subagent-group' ? [block.children.map(item => item.subagentId)] : []);
+    expect(members).toEqual([['a', 'b'], ['c', 'd']]);
+    snapshot.subagents = snapshot.subagents.filter(entry => entry.subagentId !== 'a');
+    expect(chatBlocks(snapshot)[1].key).toBe(blocks[1].key);
+  });
+
+  it('only groups adjacent overlapping legacy calls and preserves sequential boundaries', () => {
+    const snapshot = base([result('a'), result('b'), result('c'), msg('note', 'assistant'), result('d')]);
+    snapshot.subagents = [member('a', 0, 3), member('b', 2, 4), member('c', 4, 6), member('d', 5, 7)];
+    const blocks = chatBlocks(snapshot);
+    expect(blocks.map(block => block.kind)).toEqual(['subagent-group', 'process', 'message', 'process']);
+    expect(blocks[0].kind === 'subagent-group' && blocks[0].children.map(item => item.subagentId)).toEqual(['a', 'b']);
+  });
 });

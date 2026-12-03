@@ -8,12 +8,15 @@ export interface SkillRevision {
   revisionId: string; digest: string; schemaVersion?: 2; packageDigest?: string; resourceRoot?: string;
 }
 export interface ExpertRevision extends ExpertRef {
-  schemaVersion: 1 | 2; connectorRequirements?: ConnectorRequirement[]; releaseVersion: string; digest: string;
+  schemaVersion: 1 | 2 | 3; connectorRequirements?: ConnectorRequirement[]; releaseVersion: string; digest: string;
   name: string; description: string; instructions: string;
   modes: CapabilityMode[]; selectable: boolean; system: boolean;
   /** null retains the host's existing permission-filtered set; never grants new tools. */
   allowedTools: string[] | null;
   skills: SkillRevision[];
+  /** An explicit empty team has no members. Omission preserves the legacy role selection. */
+  delegateExperts?: ExpertRef[];
+  maxTurns?: number;
 }
 export interface CapabilityAvailability { available: boolean; state: CapabilityState; reason?: string }
 export interface ExpertDependency {

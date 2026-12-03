@@ -2,25 +2,25 @@
 
 ## 1. Scope / Trigger
 
-Read when changing composer file references, explicit Skill loading, role selection or their native history projection. Keep Pi's ordinary parent loop and readonly child mechanism. A selected role expresses user intent; only a real `subagent` tool call creates a child.
+Read when changing composer file references, explicit Skill loading, role selection or their native history projection. Pi's native parent loop owns delegation. A selected role expresses user intent. Only an admitted `subagent` tool call creates a child.
 
 ## 2. Signatures
 
-- Scoped `GET /workspaces/:id/agents` returns `{name,description,hash}[]` from existing controlled roles.
-- `POST /sessions/:id/messages` accepts optional `skill:{id,hash}`, `agent:{name,hash}`, and `contextRefs:ContextRef[]`, alongside existing text/uploadIds/fileRefs. Reject extra fields; clients cannot supply Skill content, source object bodies, system prompts or permissions.
+- `GET /api/sessions/:id/delegatable-agents` returns the session's authorized `DelegatableAgent[]`. Display `name`/`description` and submit `item.agent`'s `name` and `hash`. The legacy workspace role endpoint remains available for its fixture catalog.
+- `POST /api/sessions/:id/messages` accepts optional `agents:{name,hash}[]`, legacy `agent:{name,hash}`, a Skill reference and context references alongside text and files. The `agents` array permits at most 32 references. If both agent fields are supplied, put the legacy entry first, check each hash against the captured catalog, and deduplicate by name in original order. Reject more than 32 distinct names in the union before model work or composer persistence. Reject extra authority fields.
 - `resolveComposerSelection` validates against the request resource snapshot and roles. `snapshotSkill` is shared with `skill_read`.
-- `PublicMessage.selections` contains the resolved Skill (including body) and/or role metadata for historical display.
+- `PublicMessage.selections` contains the resolved Skill (including body), context and/or structured role metadata for historical display.
 - `resources.loaded` SSE optionally includes `selections: LoadedComposerSelection` and `attachments: FileRef[]`, resolved by the host before the first model call.
 
 ## 3. Contracts
 
 Resolve uploads and references in the captured seat's session workspace, deduplicate by resolved path, then apply the existing combined file limit. Same filenames in different directories remain distinct. File metadata is not a frozen business handoff or proof of reading.
 
-The disk workspace index keeps the legacy `synthesis`/`review` pair. `effectiveSkillIds` adds the deployed `map-annotations` and `spatial-analysis` methods for foreground resource info, snapshot, readSkill and conversation continuation choices. Background execution still loads only its explicit Profile skillIds; child tool whitelists are unchanged. Skill availability never grants annotation tools. The model sees catalog metadata until explicit selection or `skill_read` supplies the controlled body.
+The disk workspace index keeps the legacy `synthesis`/`review` pair. `effectiveSkillIds` adds the deployed `map-annotations` and `spatial-analysis` methods for foreground resource info, snapshot, readSkill and conversation continuation choices. Background execution still loads only its explicit Profile skillIds. Child tool grants are resolved independently of Skill selection. Skill availability never grants annotation tools. The model sees catalog metadata until explicit selection or `skill_read` supplies the controlled body.
 
 Controlled catalog descriptions come from the deployed Skill file frontmatter through `pi/skill-metadata.ts`, which reuses Pi’s public `parseFrontmatter` inside the SDK adapter boundary. Registration still owns allowed IDs, display names and versions. Validate matching `name`, a nonempty string `description` and nonempty body; preserve and hash the exact original file content. Do not duplicate descriptions in the registration table or introduce workspace-wide discovery.
 
-Native resource/composer decoders accept only the four controlled IDs (at most four catalog entries), retaining body/hash/request ownership checks and unchanged old record text. Old two-/three-Skill and new four-Skill histories must reopen together. Older binaries are not valid rollback targets for new Skill histories without a compatibility build or restoring a stopped pre-upgrade backup.
+Preserve legacy controlled Skill IDs and the exact text of their historical records. Version-aware composer readers also validate revision-bound package Skills (v7/v9) and management Skills (v8). Check body, hash, provenance and owning request according to the saved version.
 
 The current `skill_read.id` schema enumerates the captured snapshot's available IDs, with each literal's display name and frontmatter description. Do not embed bodies in the schema or maintain another catalog. An empty snapshot omits the tool; role tool whitelists still apply. Server snapshot validation remains authoritative. Explicitly delivered body reuse does not require a redundant read; schema presentation is not evidence of automatic method selection.
 
@@ -34,11 +34,24 @@ Publish the resolved current-request inputs in the existing `resources.loaded` e
 
 Map object references use complete `{systemId,objectType,objectId}` keys, at most 20, deduplicated independently of file limits. Before prompting, the host reads all selected current objects through `ContextService` as the authenticated seat. Missing/forbidden objects or failed queries stop preparation; do not silently send partial selections. Store the validated references and actual query envelopes (256 KiB combined limit) in the existing native custom input. `PublicMessage.selections.context` projects these facts on reopen. This is material supplied by the host, not a fabricated model tool call. Validate stored query/ref coverage and timestamps; never reload current facts to replace history. Old records without context retain their existing representation. See [Situation Map](./situation-map.md).
 
-Persist `berserk.composer-input.v1` through Pi's public custom-message API with `display:false`, owning workspace/session/request IDs and resolved selections. Save ordinary user text separately. Native history decoding validates ownership, hashes, body, ordering and duplicate records. Old histories require no migration. Normal Pi compaction can summarize this input; full JSONL remains available.
+### Versioned composer input
 
-New explicit annotation selections use `berserk.composer-input.v6`; other map-bearing selections use v5 while method/role-only inputs retain v1; existing v1/v2/v3/v4 histories remain readable with their exact original text. V5 preserves v4 explanations of the fixed draft baseline, owned draft revision and draft-only writability next to automatic metadata; this block does not provide task-current adoption state. These essential meanings are always supplied without requiring a selected Skill or `skill_read`. V5 omits only annotation selection metadata hashes from model text, retaining original native details and explicitly limiting selection summaries to their selected range. See [Map Annotations](./map-annotations.md) for the version routing and rollback contract. Do not modify old template output to update instructions for new requests.
+Persist resolved selections through Pi's public custom-message API with `display:false` and owning workspace, session and request IDs. Save ordinary user text separately. One composer record is allowed per request. On reopen, compare its complete text to `recordedComposerText` for the **stored** type. Compaction can summarize the input for the model while the full native record remains available.
 
-When the parent calls the selected role, `selectedChildInput` forwards the Skill body and file references in addition to the actual task. Other roles do not receive that automatic selection. Children retain their readonly tool whitelist; an analyst can use an already loaded Skill without acquiring `skill_read`. Do not copy parent history into child context. Do not overwrite the parent-generated task or add hidden retries/forced dispatch.
+Current writers choose `berserk.composer-input.v9` whenever the resolved `agents` array is nonempty, including a single entry. Persist 1–32 unique ordered `AgentInfo` objects with `name`, `description` and `hash`, with no legacy `agent` in that record. The v9 prompt preserves the version-appropriate Skill/map block and adds the role list and delegation guidance. Management Skills cannot be combined with agents. A stale or unknown role fails preparation.
+
+Without an agent array, the writer uses v8 for management Skills, v7 for package Skills, v6 for explicit annotation selections, v5 for other map context and v1 for ordinary method or legacy single-role selections. V2–v4 remain history formats. Preserve v1–v8 templates byte-for-byte, including exact map explanations and locators. Read facts, hashes and references from the saved record. [Map Annotations](map-annotations.md)
+
+When a role matches either the single selection or an entry in the multi-selection, `selectedChildInput` forwards the selected Skill and file references. Merge explicit tool files by resolved path, and validate an explicit tool `skillId` against the captured parent snapshot. The child's pinned Skills and tiered permissions remain independently enforced. Keep the parent-generated task and optional context as the child's user prompt.
+
+### Interleaved child evidence
+
+Revision-backed delegations use `berserk.subagent-start.v2` and `berserk.subagent-result.v2` in the parent history. START records workspace, parent session and request, native tool call, child/session IDs, task, fixed role/prompt hash, effective tools, start time, depth, immutable `expertRef` and `expertDigest`. It can carry `context`, `skillId`, resolved file/Skill input and the inline byte limit. The child's single `berserk.subagent-origin.v1` entry carries the matching START payload. RESULT records request ID, child ID, terminal summary and usage. Revision-backed summaries carry expert/revision identity and can carry artifact refs and `resultTruncated`.
+
+- Pair each START with a preceding native `subagent` call **in that request**. Check role, task, optional context/Skill, selected role hash and file inputs. Each admitted tool call ID maps to one subagent ID and a distinct child session. Multiple STARTs may interleave, and child B can finish before A.
+- Before any v2 parent terminal, every admitted child must have exactly one matching RESULT and one subsequent native `toolResult`. Match the call ID, text, `isError` and `details.subagent`. Reject duplicate calls, premature returns and mixed START/RESULT versions. A crash before terminal leaves unmatched children interrupted, without re-execution.
+- Reopen the child and verify the matching origin, immutable expert revision/digest, manifest, depth/ancestry, parent team binding, allowed tools, inherited identity/model, resource snapshot, actual task/context and terminal result/usage. Validate successful save-tool receipts against file candidates, and verify persisted bytes, size and SHA-256 of each listed candidate. A truncated success requires exactly one `full_output` matching the final child text and the bounded inline representation. Early v2 records without an inline limit use 16 KiB.
+- Retain v1 START/RESULT decoding and historical call/terminal rules, including legacy failed/cancelled parent receipts. Resolve historical `role-<name>` manifests by their saved revision and digest. Keep valid parent history readable when child evidence is damaged, mark `recoveryWarning` and block continuation. Malformed parent evidence fails strict decoding.
 
 Cancellation between saving custom input and saving user text can leave input history without an associated user message. Preserve native history, render only associated selections and never replay the request automatically. Historical context can still influence a model; absence of host replay is not a guarantee of semantic forgetting.
 
@@ -50,6 +63,8 @@ Cancellation between saving custom input and saving user text can leave input hi
 | Unknown Skill or role | `RESOURCE_NOT_FOUND`; no model call |
 | Selected Skill/role hash changed | `SELECTION_CHANGED` 409; select again |
 | Extra authority fields | Strict schema rejection |
+| `agents` has more than 32 entries or combined fields select more than 32 distinct roles | Admission fails before composer persistence |
+| Duplicate v2 START/RESULT, mismatched native return or corrupted candidate | Reject invalid parent evidence or block continuation for invalid child evidence |
 | Foreign workspace or unsafe/missing file | Existing seat/file error before model use |
 | Repeated file via upload and reference | One entry, counted once |
 | Bad native record or child-input mismatch | Existing history validation failure; no reconstructed success |
@@ -65,7 +80,7 @@ Good: reviewer receives a selected review method and file paths, actually reads 
 
 Good: selected inputs appear in the owning user bubble while the answer is streaming, using loaded metadata before the first reply delta. Base: plain-text requests carry no selections or attachments.
 
-Bad: reporting a completed delegation from a selection tag, trusting browser-supplied Skill text, adding child write tools, or counting uploads and references separately before deduplication.
+Bad: reporting a completed delegation from a selection tag, trusting browser-supplied Skill text, granting child write permission based on a composer selection, or counting uploads and references separately before deduplication.
 
 ## 6. Tests Required
 
@@ -73,7 +88,7 @@ Bad: reporting a completed delegation from a selection tag, trusting browser-sup
 
 `tests/pi/map-skill.test.ts` also verifies the spatial catalog, exact explicit/on-demand body delivery, strict metadata rejection and restart without rewriting the legacy workspace index. This establishes delivery correctness, not live-model method-selection quality.
 
-`tests/pi/composer-input.test.ts` exercises the actual Pi loop with deterministic model output: controlled loading, selected child inputs, permissions, invalid selections, file deduplication, preparation/cancel boundaries, compaction and restart. Existing subagent/history/recovery tests remain required. `tests/e2e/references.spec.ts` covers browser drafts, candidates and submission.
+`tests/pi/composer-input.test.ts` exercises the actual Pi loop with deterministic model output: controlled loading, selected child inputs, permissions, invalid selections, file deduplication, preparation/cancel boundaries, compaction and restart. `tests/pi/subagent-runtime.test.ts`, `tests/pi/subagent.test.ts` and `tests/pi/subagent-files-runtime.test.ts` cover interleaved persistence, restart and altered child evidence. `tests/e2e/references.spec.ts` covers browser drafts, candidates and submission.
 
 Streaming regressions: `composer-input.test.ts` checks loaded Skill/role/files against the terminal user message and observes zero model calls at publication; `context-composer-map.test.ts` checks actual query envelopes and absence of a success event for invalid refs. `tests/e2e/chat.spec.ts` checks visible Skill/role/map/file references before completion, retention across deltas/polls/navigation, foreign event rejection, settled/reloaded history and plain follow-up isolation.
 
@@ -87,4 +102,4 @@ Correct: inspect the delivered input and actual delegation task, fix a demonstra
 
 Wrong: only patch the React snapshot with loaded inputs while the stream closure still holds a text-only user message; the next delta erases the metadata. Correct: merge inputs into the guarded stream-local message list before publishing the snapshot.
 
-Explicit annotation selections use composer v6 locators as specified in [Map Annotations](map-annotations.md#complete-explicit-reference-reads-2026-11-03). Other map inputs remain v5. Keep old template bytes and strict readers intact.
+Explicit annotation selections use composer v6 locators as specified in [Map Annotations](map-annotations.md#complete-explicit-reference-reads-2026-11-03). V7 and v9 can also carry these locators. Keep old template bytes and strict readers intact.

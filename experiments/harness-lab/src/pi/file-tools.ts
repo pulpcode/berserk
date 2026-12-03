@@ -19,9 +19,9 @@ export function mapBashLogText(text: string, virtualLog: string) {
   return text.replace(new RegExp(`${escapedPrefix}[a-f0-9]+\\.log`, 'g'), virtualLog)
     .replace(/(?:\/[\w.-]+)+\/pi-bash-[^\s\])"']+\.log/g, virtualLog);
 }
-export function workspaceFileTools(sandbox: RequestSandbox) {
+export function workspaceFileTools(sandbox: Pick<RequestSandbox, 'access' | 'stat' | 'exists' | 'readFile' | 'readdir' | 'glob' | 'grep'>) {
   return [
-    defineTool(createReadToolDefinition('/workspace', { operations: {
+    defineTool({ ...createReadToolDefinition('/workspace', { operations: {
       access: path => sandbox.access(path), detectImageMimeType: async () => undefined,
       readFile: async path => {
         const bytes = await sandbox.readFile(path);
@@ -30,10 +30,10 @@ export function workspaceFileTools(sandbox: RequestSandbox) {
         if (bytes.includes(0)) throw new Error('这是二进制文件，请用脚本解析。');
         return bytes;
       },
-    } })),
-    defineTool(createLsToolDefinition('/workspace', { operations: { exists: path => sandbox.exists(path), stat: path => sandbox.stat(path), readdir: path => sandbox.readdir(path) } })),
-    defineTool({name:'grep',label:'搜索文件内容',description:'在/workspace、只读/logs或当前请求已激活的/skills中搜索文本；不读取其他宿主路径。',parameters:Type.Object({pattern:Type.String({minLength:1,maxLength:1024}),path:Type.Optional(Type.String({maxLength:4096})),glob:Type.Optional(Type.String({maxLength:1024})),ignoreCase:Type.Optional(Type.Boolean()),literal:Type.Optional(Type.Boolean()),limit:Type.Optional(Type.Integer({minimum:1,maximum:1000}))},{additionalProperties:false}),executionMode:'sequential',execute:async(_id,params)=>{const path=params.path??'/workspace';const resolved=path.startsWith('/')?path:`/workspace/${path}`;const result=await sandbox.grep(resolved,params);return{content:[{type:'text' as const,text:JSON.stringify(result)}],details:result};}}),
-    defineTool(createFindToolDefinition('/workspace', { operations: { exists: path => sandbox.exists(path), glob: (pattern, cwd, options) => sandbox.glob(pattern, cwd, options) } })),
+    } }), executionMode: 'parallel' }),
+    defineTool({ ...createLsToolDefinition('/workspace', { operations: { exists: path => sandbox.exists(path), stat: path => sandbox.stat(path), readdir: path => sandbox.readdir(path) } }), executionMode: 'parallel' }),
+    defineTool({name:'grep',label:'搜索文件内容',description:'在/workspace、只读/logs或当前请求已激活的/skills中搜索文本；不读取其他宿主路径。',parameters:Type.Object({pattern:Type.String({minLength:1,maxLength:1024}),path:Type.Optional(Type.String({maxLength:4096})),glob:Type.Optional(Type.String({maxLength:1024})),ignoreCase:Type.Optional(Type.Boolean()),literal:Type.Optional(Type.Boolean()),limit:Type.Optional(Type.Integer({minimum:1,maximum:1000}))},{additionalProperties:false}),executionMode:'parallel',execute:async(_id,params)=>{const path=params.path??'/workspace';const resolved=path.startsWith('/')?path:`/workspace/${path}`;const result=await sandbox.grep(resolved,params);return{content:[{type:'text' as const,text:JSON.stringify(result)}],details:result};}}),
+    defineTool({ ...createFindToolDefinition('/workspace', { operations: { exists: path => sandbox.exists(path), glob: (pattern, cwd, options) => sandbox.glob(pattern, cwd, options) } }), executionMode: 'parallel' }),
   ];
 }
 export function writableFileTools(sandbox: RequestSandbox, options: { seatId?: string; background?: boolean; logsDir: string; requestId: string; workspaceId: string; sessionId: string; manager: SessionManager; files: Pick<FileService, 'publish'>; signal: AbortSignal; authorizeDataset?: () => void; output: (file: FileOutput) => void }) {
@@ -42,11 +42,11 @@ export function writableFileTools(sandbox: RequestSandbox, options: { seatId?: s
     ? 'bash 调用由服务端命令规则检查。后台不能等待人工确认；待审或禁止的命令不执行，工具返回原因。可选择获准步骤继续；无法完成时如实说明已完成内容和限制。'
     : 'bash 调用由服务端命令规则检查。需授权的命令会在实际执行前暂停，网页展示完整命令供用户明确确认或拒绝；发起工具调用本身不代表已获批准。不要用 ask_user 代替操作授权。用户拒绝后，不要通过改写命令或其他工具执行同一被拒绝操作。';
   return [
-    defineTool(createWriteToolDefinition('/workspace', { operations: { writeFile: (path, content) => sandbox.writeFile(path, content), mkdir: (path) => sandbox.mkdir(path) } })),
-    defineTool(createEditToolDefinition('/workspace', { operations: { readFile: path => sandbox.readFile(path), writeFile: (path, content) => sandbox.writeFile(path, content), access: path => sandbox.access(path) } })),
+    defineTool({ ...createWriteToolDefinition('/workspace', { operations: { writeFile: (path, content) => sandbox.writeFile(path, content), mkdir: (path) => sandbox.mkdir(path) } }), executionMode: 'sequential' }),
+    defineTool({ ...createEditToolDefinition('/workspace', { operations: { readFile: path => sandbox.readFile(path), writeFile: (path, content) => sandbox.writeFile(path, content), access: path => sandbox.access(path) } }), executionMode: 'sequential' }),
     // A custom system prompt replaces Pi's default promptGuidelines; the tool
     // description reaches the provider in both execution modes.
-    defineTool({ ...bash, description: `${bash.description}\n命令在本次请求的隔离容器中执行，工作目录是 /workspace；无网络，不包含模型密钥。\n${commandGuidance}`,
+    defineTool({ ...bash, executionMode: 'sequential', description: `${bash.description}\n命令在本次请求的隔离容器中执行，工作目录是 /workspace；无网络，不包含模型密钥。\n${commandGuidance}`,
       execute: async (...args: Parameters<typeof bash.execute>) => {
         options.signal.throwIfAborted();
         const directory = join(options.logsDir, options.requestId);
