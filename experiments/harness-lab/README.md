@@ -196,7 +196,7 @@ W01-5 已接入文件功能，真实 Ubuntu 容器验收状态见[阶段记录](
 在 Ubuntu 应用目录构建镜像（构建时需要下载基础镜像和依赖）：
 
 ```bash
-docker build -t berserk-file-runtime:w01-5 execution-image
+docker build -t berserk-file-runtime:java17-1 execution-image
 npm run probe:execution
 ```
 
@@ -206,7 +206,7 @@ npm run probe:execution
 | --- | --- | --- |
 | LAB_SEAT_ID | test-seat | 服务端固定席位 |
 | LAB_EXECUTION_ENABLED | true | 是否注册容器文件工具 |
-| LAB_EXECUTION_IMAGE | berserk-file-runtime:w01-5 | 已构建的本地镜像 |
+| LAB_EXECUTION_IMAGE | berserk-file-runtime:java17-1 | 已构建的本地镜像 |
 | LAB_EXECUTION_CPUS / LAB_EXECUTION_MEMORY_MB / LAB_EXECUTION_PIDS | 2 / 1024 / 128 | 单请求容器资源 |
 | LAB_EXECUTION_UID / LAB_EXECUTION_GID | 应用进程 UID/GID | 非 root 容器身份 |
 | LAB_MAX_FILE_BYTES / LAB_MAX_ATTACHMENTS | 104857600 / 20 | 单文件传输与单条消息附件上限 |
