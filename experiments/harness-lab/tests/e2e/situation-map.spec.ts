@@ -62,6 +62,39 @@ test('global and task maps query union, keep stale source data, use only fixture
   await page.screenshot({path:test.info().outputPath('task-map-desktop.png')});expect(env.fake.calls).toHaveLength(0);
  }finally{await env.close();}
 });
+test('source status stays quiet during scene polling and shows progress for explicit reads',async({page})=>{
+ const env=await setup(page,false,false,undefined,true);
+ let releaseRead!:()=>void;
+ const holdReads=()=>new Promise<void>(resolve=>{releaseRead=resolve;});
+ let gate=holdReads(),reads=0;
+ try{
+  await page.route(url=>url.pathname==='/api/context/situation',async route=>{
+   reads++;await gate;await route.fallback();
+  });
+  await page.getByRole('button',{name:'态势地图',exact:true}).click();
+  await openFilters(page);
+  const summary=page.getByRole('region',{name:'来源态势',exact:true}).locator('.source-scope-summary');
+  const refreshing=page.getByRole('button',{name:'正在刷新…',exact:true});
+  await expect(summary).toContainText('正在更新');
+  await expect(refreshing).toBeDisabled();
+  releaseRead();
+  await expect(sourceObjects(page)).toHaveCount(53);
+  await expect(summary).not.toContainText('正在更新');
+
+  gate=holdReads();
+  const beforePoll=reads;
+  await expect.poll(()=>reads).toBeGreaterThan(beforePoll);
+  await expect(summary).not.toContainText('正在更新');
+  const refresh=page.getByRole('button',{name:'刷新态势',exact:true});
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect(summary).toContainText('正在更新');
+  await expect(refreshing).toBeDisabled();
+  releaseRead();
+  await expect(refresh).toBeEnabled();
+  await expect(summary).not.toContainText('正在更新');
+ }finally{releaseRead();await env.close();}
+});
 test('scene map reads 53 real source objects, separates vehicles and preserves old position and business clock',async({page})=>{
  await captureMap(page);await localVectorTiles(page);const env=await setup(page,false,false,basemapFixture,true);
  try{
@@ -89,7 +122,7 @@ test('object draft loads native context on explicit send; verified answer opens 
   await page.getByRole('button',{name:'打开态势地图',exact:true}).click();
   const panel=page.getByRole('complementary',{name:'地图工作区'});await openContents(page);await expect(sourceObjects(panel)).toHaveCount(4);await openFilters(page);await panel.getByRole('button',{name:'查看全部获准态势',exact:true}).click();await expect(sourceObjects(panel)).toHaveCount(6);await pickSource(page,'资源池',/西区可用车辆/);await panel.getByRole('button',{name:'引用到对话',exact:true}).click();await expect(page.getByLabel('本次引用的地图对象')).toContainText('ui-vehicles-west-01');await page.getByRole('button',{name:'关闭态势地图',exact:true}).click();expect(env.fake.calls).toHaveLength(0);
   const input=page.getByRole('textbox',{name:'发送消息'});await input.fill('这条道路当前情况如何？');await page.reload();await expect(input).toHaveValue('这条道路当前情况如何？');await expect(page.getByLabel('本次引用的地图对象')).toContainText(env.road.objectId);
-  await expect(page.getByRole('button',{name:'发送消息',exact:true})).toBeEnabled();await input.press('Enter');await expect(page.getByLabel('Axon 的回复')).toContainText('可供进一步分析');expect(env.fake.calls).toHaveLength(1);
+  await expect(page.getByRole('button',{name:'发送消息',exact:true})).toBeEnabled();await input.press('Enter');await expect(page.getByLabel('Axon 的回复')).toContainText('可供进一步分析');expect(env.fake.calls.filter(call=>call.context.tools?.length)).toHaveLength(1);
   await expect(page.getByLabel('Axon 的回复').getByRole('button',{name:'无依据道路'})).toHaveCount(0);
   await input.fill('还需要哪些资料？');await page.getByLabel('Axon 的回复').getByRole('button',{name:'西区通道'}).click();await expect(page.getByRole('complementary',{name:'地图工作区'})).toBeVisible();await expect(input).toHaveValue('还需要哪些资料？');await expect(input).toBeEditable();await expect(page.getByRole('complementary',{name:'地图工作区'}).getByRole('heading',{name:'西区通道',exact:true})).toBeVisible();await expect(page.getByRole('complementary',{name:'地图工作区'}).locator('canvas')).toBeVisible();await page.screenshot({path:test.info().outputPath('map-sidepanel-1440.png')});await page.setViewportSize({width:1280,height:960});await page.screenshot({path:test.info().outputPath('map-sidepanel-1280.png')});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await openFilters(page);await panel.getByRole('button',{name:'返回范围浏览',exact:true}).click();await expect(sourceObjects(panel)).toHaveCount(4);await expect(panel.getByRole('combobox',{name:'来源',exact:true})).toBeVisible();

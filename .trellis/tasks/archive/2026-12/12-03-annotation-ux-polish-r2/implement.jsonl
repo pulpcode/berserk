@@ -1,0 +1,4 @@
+{"file":".trellis/spec/frontend/map-symbols.md","reason":"遵循桌面单地图、连续标绘、旋转手柄、相机保护、未保存预览与暂停恢复契约"}
+{"file":".trellis/spec/backend/map-annotations.md","reason":"遵循会话草稿 CAS、固定发布版、任务当前设定、未知回执查询与来源快照边界"}
+{"file":".trellis/spec/backend/task-resource-experience.md","reason":"编辑资源数量、关系、可用状态与依据时间时保留既有证据与跨任务关联"}
+{"file":".trellis/spec/backend/situation-map.md","reason":"保持来源态势只读身份与用户标注身份独立，正确协调底图与同位选择"}

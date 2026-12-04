@@ -46,8 +46,29 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     let analysisFocus="";
     let dismissedAnalysisPanelFocus="";
     let analysisSelection: string | undefined;
-    const annotationRuntime=createAnnotationRuntime(instance,()=>latest.current.annotations);
-    const sourceLabels=createSourceLabels(instance,key=>{if(latest.current.annotations?.edit&&!latest.current.annotations.edit.paused)return;latest.current.annotations?.pick([]);latest.current.select(key);});
+    const sourceHitLayers=['business:symbols','business:point-halo','business:resources','business:roads','business:areas','business:execution-tracks'];
+    const querySourceHits=(point:{x:number;y:number})=>{
+      const available=sourceHitLayers.filter(id=>instance.getLayer(id));
+      if(!available.length)return [];
+      const pad=6;
+      const hits=instance.queryRenderedFeatures([[point.x-pad,point.y-pad],[point.x+pad,point.y+pad]],{layers:available});
+      const keys=new Set<string>();
+      for(const hit of hits){
+        const hitKey=hit.properties?.key?String(hit.properties.key):'';
+        if(!hitKey)continue;
+        keys.add(hitKey);
+        const target=latest.current.objects.find(item=>refKey(item.ref)===hitKey);
+        if(target?.geometry?.type==='Point'){
+          const coord=JSON.stringify(target.geometry.coordinates);
+          for(const other of latest.current.objects){
+            if(other.geometry?.type==='Point' && JSON.stringify(other.geometry.coordinates)===coord)keys.add(refKey(other.ref));
+          }
+        }
+      }
+      return [...keys];
+    };
+    const annotationRuntime=createAnnotationRuntime(instance,()=>latest.current.annotations,querySourceHits);
+    const sourceLabels=createSourceLabels(instance,(key,event)=>{if(annotationRuntime.ownsDrawingClick(event))return;latest.current.annotations?.pick([]);latest.current.select(key);});
     const basemapRuntime=createBasemapRuntime(instance,setStatus);basemap.current=basemapRuntime;
     instance.addControl(new NavigationControl(), 'bottom-left');
     const update = () => {
@@ -115,7 +136,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     instance.on('load',update);
     instance.on('zoomend',()=>sourceLabels.update(latest.current.objects,latest.current.selected,latest.current.sourceTimes,!latest.current.annotations?.edit || latest.current.annotations.edit.paused));
     instance.on('click', event => {
-      if(latest.current.annotations?.edit && !latest.current.annotations.edit.paused)return;
+      if(annotationRuntime.ownsDrawingClick(event.originalEvent))return;
       const hits=instance.queryRenderedFeatures(event.point);
       if(hits.some(feature=>feature.properties?.group && feature.properties?.objectId)){latest.current.select('');return;}
       const feature=hits.find(feature=>['business:symbols','business:point-halo','business:resources','business:roads','business:areas','business:execution-tracks'].includes(feature.layer.id) && feature.properties?.key);
@@ -131,9 +152,18 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
   }, []);
   useEffect(()=>{basemap.current?.update(basemapConfig,view);},[basemapConfig,view]);
   useEffect(()=>{updater.current();},[analysis,analysisPanel,analysisPanelOpen,closeAnalysisPanel,objects,sourceTimes,selected,annotations,focusRequest,deferFocus]);
+  const attributions=useMemo(()=>{
+    const seen=new Set<string>();
+    return activeBasemapKinds(view).flatMap(kind=>basemapConfig[kind].attributions).filter(item=>{
+      const key=`${item.text}\0${item.url}`;
+      if(seen.has(key))return false;
+      seen.add(key);
+      return true;
+    });
+  },[basemapConfig,view]);
   return <div className="situation-canvas-wrap"><div ref={container} className="situation-canvas" aria-label="态势地图画布"/>
     <div className="situation-basemap-switch" role="group" aria-label="底图视图">{basemapViews.map(option=><button key={option.id} type="button" aria-pressed={view===option.id} onClick={()=>chooseView(option.id)}>{option.label}</button>)}</div>
-    <div className="situation-attribution" aria-label="底图署名">{activeBasemapKinds(view).flatMap(kind=>basemapConfig[kind].attributions).map((item,index)=><a key={`${index}:${item.url}`} href={item.url} target="_blank" rel="noreferrer">{item.text}</a>)}</div>
+    <div className="situation-attribution" aria-label="底图署名">{attributions.map((item,index)=><a key={`${index}:${item.url}`} href={item.url} target="_blank" rel="noreferrer">{item.text}</a>)}</div>
     {(error || symbolError || status.errors.length>0 || status.notices.length>0) && <div className="situation-map-feedback" role="status">
       {error || <>{symbolError&&<p>{symbolError}</p>}{status.errors.map(message=><p key={message}>{message}</p>)}{status.errors.length>0&&<button type="button" onClick={()=>basemap.current?.retry()}>重试底图</button>}{status.notices.map(message=><p key={message}>{message}</p>)}</>}
     </div>}

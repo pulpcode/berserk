@@ -4,7 +4,7 @@ import { refKey } from './evidence';
 import { positionNote, sourceCategory } from './map-data';
 
 /** Labels group coincident source coordinates without moving the reported positions. */
-export function createSourceLabels(map:LibreMap,pick:(key:string)=>void) {
+export function createSourceLabels(map:LibreMap,pick:(key:string,event:MouseEvent)=>void) {
   let markers:Marker[]=[];let renderKey='';
   const clear=()=>{markers.forEach(marker=>marker.remove());markers=[];};
   return {
@@ -26,7 +26,7 @@ export function createSourceLabels(map:LibreMap,pick:(key:string)=>void) {
         const addItem=(item:SituationObject)=>{
           const button=document.createElement('button');button.type='button';button.textContent=item.name;button.setAttribute('aria-pressed',String(refKey(item.ref)===selected));
           if(!interactive){button.style.pointerEvents='none';button.tabIndex=-1;}
-          button.addEventListener('click',event=>{event.stopPropagation();pick(refKey(item.ref));});element.append(button);
+          button.addEventListener('click',event=>{event.stopPropagation();pick(refKey(item.ref),event);});element.append(button);
           const note=positionNote(item,sourceTimes[item.ref.systemId]);if(note){const text=document.createElement('small');text.className='source-position-note';text.textContent=note;element.append(text);}
         };
         if(facilities.length)facilities.forEach(addItem);

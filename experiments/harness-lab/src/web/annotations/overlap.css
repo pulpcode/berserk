@@ -1,0 +1,71 @@
+.annotation-marker > .annotation-point-count {
+  position: absolute;
+  left: var(--annotation-count-offset);
+  bottom: var(--annotation-count-offset);
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--accent, #426354);
+  color: #fff;
+  box-shadow: 0 1px 4px #182e2438;
+  font: 600 12px/1.1 system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.annotation-marker > .annotation-point-count:disabled {
+  opacity: 1;
+  pointer-events: none;
+}
+.annotation-marker > .annotation-point-count:focus-visible {
+  outline: 2px solid var(--accent, #426354);
+  outline-offset: 2px;
+}
+.annotation-overlap .annotation-overlap-context {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.annotation-overlap .annotation-overlap-group-title {
+  margin: 8px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.annotation-overlap > button.annotation-overlap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 5px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.annotation-overlap > button.annotation-overlap-row:hover,
+.annotation-overlap > button.annotation-overlap-row:focus-visible {
+  background: var(--accent-soft, #edf3ef);
+}
+.annotation-overlap-icon {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+}
+.annotation-overlap-icon > .annotation-symbol { width: 13px; height: 13px; }
+.annotation-overlap-name { min-width: 0; overflow-wrap: anywhere; }
+.annotation-overlap-name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
