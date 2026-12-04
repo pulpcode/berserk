@@ -3,7 +3,7 @@
   "name": "result-ui-redesign",
   "title": "重构聊天结果展示为轻量 ui_render 工具并修复工具 Schema 与校验反馈",
   "description": "",
-  "status": "in_progress",
+  "status": "review",
   "dev_type": null,
   "scope": "experiments/harness-lab",
   "package": null,
@@ -15,12 +15,12 @@
   "branch": "codex/fix-result-ui",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "76b1c314cfdaba954f074e3c7723826eccd820d1",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "已合并 main 并发布 4316，现场核验通过，等待用户使用验收。",
   "meta": {}
 }
