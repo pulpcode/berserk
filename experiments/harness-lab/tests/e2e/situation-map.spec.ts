@@ -62,6 +62,39 @@ test('global and task maps query union, keep stale source data, use only fixture
   await page.screenshot({path:test.info().outputPath('task-map-desktop.png')});expect(env.fake.calls).toHaveLength(0);
  }finally{await env.close();}
 });
+test('source status stays quiet during scene polling and shows progress for explicit reads',async({page})=>{
+ const env=await setup(page,false,false,undefined,true);
+ let releaseRead!:()=>void;
+ const holdReads=()=>new Promise<void>(resolve=>{releaseRead=resolve;});
+ let gate=holdReads(),reads=0;
+ try{
+  await page.route(url=>url.pathname==='/api/context/situation',async route=>{
+   reads++;await gate;await route.fallback();
+  });
+  await page.getByRole('button',{name:'态势地图',exact:true}).click();
+  await openFilters(page);
+  const summary=page.getByRole('region',{name:'来源态势',exact:true}).locator('.source-scope-summary');
+  const refreshing=page.getByRole('button',{name:'正在刷新…',exact:true});
+  await expect(summary).toContainText('正在更新');
+  await expect(refreshing).toBeDisabled();
+  releaseRead();
+  await expect(sourceObjects(page)).toHaveCount(53);
+  await expect(summary).not.toContainText('正在更新');
+
+  gate=holdReads();
+  const beforePoll=reads;
+  await expect.poll(()=>reads).toBeGreaterThan(beforePoll);
+  await expect(summary).not.toContainText('正在更新');
+  const refresh=page.getByRole('button',{name:'刷新态势',exact:true});
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect(summary).toContainText('正在更新');
+  await expect(refreshing).toBeDisabled();
+  releaseRead();
+  await expect(refresh).toBeEnabled();
+  await expect(summary).not.toContainText('正在更新');
+ }finally{releaseRead();await env.close();}
+});
 test('scene map reads 53 real source objects, separates vehicles and preserves old position and business clock',async({page})=>{
  await captureMap(page);await localVectorTiles(page);const env=await setup(page,false,false,basemapFixture,true);
  try{

@@ -43,7 +43,7 @@ export default function SituationView({ taskId,readOnly=false,sourceActions, ana
   const setErrors=useCallback((fn:(old:Record<string,string>)=>Record<string,string>)=>setErrorState(old=>({key:scopeKey,values:fn(old?.key===scopeKey?old.values:{})})),[scopeKey]);
   useEffect(()=>{
     const controller=new AbortController();
-    async function load(){ try { const [cat,conf]=await Promise.all(['/api/context/catalog','/api/context/map-config'].map(async path=>(await checkResponse(await client.request(client.url(path),{signal:controller.signal,cache:'no-store'}))).json())); if(!controller.signal.aborted){setCatalog(cat);setConfig(old=>JSON.stringify(old)===JSON.stringify(conf)?old:conf);setSetupError('');} } catch(error){if(!controller.signal.aborted)setSetupError(error instanceof Error?error.message:'地图配置读取失败');} }
+    async function load(){ try { const [cat,conf]=await Promise.all(['/api/context/catalog','/api/context/map-config'].map(async path=>(await checkResponse(await client.request(client.url(path),{signal:controller.signal,cache:'no-store'}))).json())); if(!controller.signal.aborted){setCatalog(old=>JSON.stringify(old)===JSON.stringify(cat)?old:cat);setConfig(old=>JSON.stringify(old)===JSON.stringify(conf)?old:conf);setSetupError('');} } catch(error){if(!controller.signal.aborted)setSetupError(error instanceof Error?error.message:'地图配置读取失败');} }
     void load(); return()=>controller.abort();
   },[client,revision]);
   const systems=catalog?.systems.filter(system=>system.capabilities.includes('situation_current')) || [];
@@ -52,8 +52,11 @@ export default function SituationView({ taskId,readOnly=false,sourceActions, ana
     if(!catalog || (taskMode && !all && !hasRange && !area && !stableInitial)) return;
     const token=++generation.current; const controller=new AbortController(); let pending=false;let readId='';let sceneRead=false;let nextReadAt=0;
     const transport=async (params:SituationQueryParams)=> (await checkResponse(await client.request(client.url(`/api/context/situation${taskQuery}`),{method:'POST',headers:{'Content-Type':'application/json','x-axon-read-id':readId,'x-axon-map-display':'1'},body:JSON.stringify(params),signal:controller.signal}))).json() as Promise<ContextQueryResult>;
+    // Only the first read for this scope or explicit refresh needs visible feedback.
+    let foreground=true;
     const refresh=async()=>{
-      if(pending || Date.now()<nextReadAt || document.visibilityState==='hidden'|| !root.current?.getClientRects().length)return; pending=true;const startedAt=Date.now();readId=randomUUID();setBusy(true);
+      if(pending || Date.now()<nextReadAt || document.visibilityState==='hidden'|| !root.current?.getClientRects().length)return; pending=true;const startedAt=Date.now();readId=randomUUID();
+      if(foreground)setBusy(true);
       try {
         let queries:SituationQueryParams[] = stableInitial ? [{systemId:stableInitial.ref.systemId,mode:'current',objectRefs:[stableInitial.ref]}] : all || area ? catalog.systems.filter(s=>s.capabilities.includes('situation_current') && (!source || s.id===source)).map(s=>({systemId:s.id,mode:'current',...(area?{areaIds:[area]}:{})})) : taskQueries(catalog,stableContext);
         if(!all && !stableInitial && stableContext?.businessRefs) {
@@ -74,11 +77,11 @@ export default function SituationView({ taskId,readOnly=false,sourceActions, ana
             setSources(old=>old[id]?.snapshotClock&&merged.snapshotClock&&JSON.stringify(old[id].snapshotClock)===JSON.stringify(merged.snapshotClock)?old:({...old,[id]:merged}));setErrors(old=>({...old,[id]:''}));
           }catch(error){if(!controller.signal.aborted && token===generation.current){if(error && typeof error==='object' && 'status' in error && [401,403,404].includes(Number(error.status)))setSources(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!==id)));setErrors(old=>({...old,[id]:error instanceof Error?error.message:'态势更新失败'}));}}
         }
-      }finally{pending=false;nextReadAt=startedAt+(sceneRead?1000:15000);if(!controller.signal.aborted && token===generation.current)setBusy(false);}
+      }finally{pending=false;nextReadAt=startedAt+(sceneRead?1000:15000);if(foreground && !controller.signal.aborted && token===generation.current){setBusy(false);foreground=false;}}
     };
     const visibleRefresh=()=>{nextReadAt=0;void refresh();};
     void refresh();const timer=window.setInterval(()=>void refresh(),1000);document.addEventListener('visibilitychange',visibleRefresh);
-    return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',visibleRefresh);};
+    return()=>{controller.abort();if(foreground && pending)setBusy(false);clearInterval(timer);document.removeEventListener('visibilitychange',visibleRefresh);};
   },[client,taskQuery,catalog,revision,taskMode,hasRange,all,area,stableInitial,source,stableContext,setSources,setErrors]);
   // Query results own the tree, selection and counts; local visibility only affects map geometry.
   const objects=useMemo(()=>uniqueObjects(Object.values(sources).flatMap(value=>value.items)),[sources]);
