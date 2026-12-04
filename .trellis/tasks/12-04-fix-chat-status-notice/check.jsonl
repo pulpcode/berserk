@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/harness-lab.md", "reason": "核对选中会话轮询、快照版本、草稿与消息发送约束"}
+{"file": ".trellis/spec/frontend/chat-result-ui.md", "reason": "核对已受理请求在真实断流后的提示与终态判定"}
