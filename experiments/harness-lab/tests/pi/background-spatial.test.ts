@@ -94,6 +94,23 @@ it('publishes native spatial evidence, reads the fixed result after source chang
   expect(fake.calls).toHaveLength(4);
 });
 
+it('projects only background input kinds and rejects fields from another operation before resolving a result', async () => {
+  const s = await setup((_context, index) => index === 0 ? { tools: [
+    { name: 'spatial_analyze', arguments: { operation: 'read', resultRef: 'unused', distanceM: 12 } },
+    { name: 'spatial_analyze', arguments: { operation: 'measure', metric: 'length', input: { kind: 'annotation', ref: { publicationId: randomUUID() } } } },
+  ] } : index === 1 ? { tools: [{ name: 'information_record_analysis_update', arguments: empty }] } : { text: '参数已拒绝' });
+  const run = s.next();
+  const result = await s.executor.execute(run.job, run.input);
+  const errors = result.snapshot.messages.filter(message => message.toolName === 'spatial_analyze');
+  expect(errors.map(message => message.isError)).toEqual([true, true]);
+  expect(errors[0].text).toContain('与操作不匹配');
+  const schema = s.fake.calls[0].context.tools?.find(tool => tool.name === 'spatial_analyze')?.parameters;
+  expect(schema).toMatchObject({ required: ['operation'], properties: { input: { anyOf: [
+    { properties: { kind: { const: 'source' } } }, { properties: { kind: { const: 'result' } } },
+  ] } } });
+  expect(s.fetch).not.toHaveBeenCalled();
+});
+
 it('rejects corrupted successful spatial history before feeding it to a continued background model',async()=>{
   const s=await setup((_context,index)=>index===0?{tools:[{name:'spatial_analyze',arguments:{operation:'relate',relation:'intersects',input:source('road','route'),target:source('area','zone')}}]}:{text:'完成'});
   const first=s.next();await s.executor.execute(first.job,first.input);

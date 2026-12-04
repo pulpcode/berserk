@@ -29,6 +29,8 @@ import { TaskResourceService } from '../context/task-resources.js';
 import { extractResourceResult, type ResourceResult } from '../contracts/resource-results.js';
 import { taskResourceTools } from './task-resource-tools.js';
 import { buildResultUiInstructions } from '../presentation/result-ui-instructions.js';
+import { extractUiRender, RequestUiRender, resolveUiDataset } from './ui-render-tool.js';
+import type { UiRenderArtifact } from '../contracts/ui-render.js';
 import { extractBashDataset } from './result-dataset-receipt.js';
 import { resolveResourceResult, validateResourceDelivery } from './task-resource-results.js';
 import { SpatialInputs } from '../spatial/inputs.js';
@@ -134,6 +136,7 @@ export interface PreprocessInput {
 export interface PreprocessReference { jobId: string; sessionId: string; directory: string; streamEpochId?: string; requestId?: string; contextPrincipal?: Extract<ContextPrincipal,{kind:'service'}> }
 interface RequestModel { id: string; config: LabConfig; runtime: ModelRuntime; version: string }
 export interface Active {
+  uiRender?: RequestUiRender;
   subagentRuntime?: SubagentRuntime;
   delegation?: {depth: number; ancestorExpertIds: string[]};
   principal?: ContextPrincipal;
@@ -1229,7 +1232,7 @@ export class PiLab {
     let connectorRefs: ConnectorReference[] | undefined;
     const inputRequests = new Set<string>();
     let assistantOrdinal = 0;
-    const toolInputs = new Map<string, { name: string; input: ReturnType<typeof publicToolInput> }>();
+    const toolInputs = new Map<string, { name: string; input: ReturnType<typeof publicToolInput>; uiArgs?: unknown }>();
     for (const entry of entries) {
       if (entry.type === 'custom' && entry.customType === RESOURCE_ENTRY) { requestId = (entry.data as { requestId: string }).requestId; connectorRefs = undefined; assistantOrdinal = 0; toolInputs.clear(); }
       if (entry.type === 'custom' && entry.customType === RESULT_ENTRY) requestId = undefined;
@@ -1254,6 +1257,8 @@ export class PiLab {
       const resultDataset = !record.service && requestId && message.role === 'toolResult' && message.toolName === 'bash'
         && toolInputs.get(message.toolCallId)?.name === 'bash'
         ? extractBashDataset(message.details, message.isError, text, { sessionId: id, requestId, toolCallId: message.toolCallId }) : undefined;
+      const uiRender = !record.service && requestId && message.role === 'toolResult' && message.toolName === 'ui_render'
+        ? extractUiRender(message.details, message.isError, text, toolInputs.get(message.toolCallId)?.uiArgs, { sessionId: id, requestId, toolCallId: message.toolCallId }) : undefined;
       const projected = message.role === 'assistant' ? assistantProjection(message.content, requestId ? `${requestId}:assistant:${assistantOrdinal++}` : entry.id) : undefined;
       if (message.role === 'toolResult') {
         const pendingIndex = messages.findIndex(item => item.role === 'tool' && item.toolStatus === 'running' && item.requestId === requestId && item.toolCallId === message.toolCallId);
@@ -1261,7 +1266,7 @@ export class PiLab {
       }
       if (text || projected?.content?.length || projected?.subagentToolCallIds || message.role === 'toolResult') messages.push({
         id: entry.id, ...(requestId ? { requestId } : {}), role: message.role === 'toolResult' ? 'tool' : message.role, text, ...(projected ?? {}),
-        ...(message.role === 'toolResult' ? { toolName: publicToolName(message.toolName), toolCallId: message.toolCallId, toolStatus: 'completed', toolInput: toolInputs.get(message.toolCallId)?.input, toolDetails: publicToolDetails(message.toolName, message.details, message.isError), isError: message.isError, annotationResult: extractAnnotationResult(message.details, message.toolName, message.isError, text), spatialResult, resourceResult, taskDiscovery, resultDataset } : {}),
+        ...(message.role === 'toolResult' ? { toolName: publicToolName(message.toolName), toolCallId: message.toolCallId, toolStatus: 'completed', toolInput: toolInputs.get(message.toolCallId)?.input, toolDetails: publicToolDetails(message.toolName, message.details, message.isError), isError: message.isError, annotationResult: extractAnnotationResult(message.details, message.toolName, message.isError, text), spatialResult, resourceResult, taskDiscovery, resultDataset, uiRender } : {}),
         ...(message.role === 'user' && requestId && !inputRequests.has(requestId) && selections.has(requestId) ? { selections: selections.get(requestId) } : {}),
         ...(message.role === 'user' && requestId && !inputRequests.has(requestId) && connectorRefs ? { connectorRefs } : {}),
         ...(message.role === 'user' && requestId && !inputRequests.has(requestId) && history.inputs.has(requestId) ? { attachments: history.inputs.get(requestId) } : {}),
@@ -1271,7 +1276,7 @@ export class PiLab {
       if (message.role === 'assistant' && requestId) for (const [index, block] of message.content.entries()) {
         if (block.type === 'toolCall') {
           const input = publicToolInput(block.name, block.arguments);
-          toolInputs.set(block.id, { name: block.name, input });
+          toolInputs.set(block.id, { name: block.name, input, uiArgs: block.name === 'ui_render' ? block.arguments : undefined });
           if (requestId === record.active?.id) messages.push({ id: block.id, requestId, role: 'tool', toolName: publicToolName(block.name), toolCallId: block.id, toolInput: input, toolStatus: 'running', text: '' });
         }
         if (block.type === 'toolCall' && interrupted.get(requestId)?.pendingTools.has(block.id)) messages.push({
@@ -1397,7 +1402,7 @@ export class PiLab {
     const resourceToolsEligible = !personalOnly && !active.background && !authoring && Boolean(this.annotations && active.annotationActor);
     const resourceUiAvailable = foregroundResultUi && resourceToolsEligible && expertAllowsTool('task_resource_query');
     const datasetUiAvailable = foregroundResultUi && Boolean(active.sandbox) && expertAllowsTool('bash');
-    const resultUiBody = buildResultUiInstructions({ resource: resourceUiAvailable, dataset: datasetUiAvailable });
+    const resultUiBody = foregroundResultUi ? buildResultUiInstructions({ resource: resourceUiAvailable, dataset: datasetUiAvailable }) : '';
     const resultUi = resultUiBody ? `\n${resultUiBody}\n` : '';
     const taskInformationContext = !personalOnly && !role && !active.service && this.taskInformation
       ? '\n可用 task_information_list 查询获准任务的关联信息，按需用 task_information_read 读取指定版本的原文或分析；省略 taskId 时使用当前任务。' : '';
@@ -1557,6 +1562,26 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         child => onUpdate?.({ content: [{ type: 'text', text: `${child.role}：${child.status}` }], details: { subagent: child } })),
     })] : [])]).filter(tool => (!role || role.tools.includes(tool.name))
       && (!active.service || (role ? role.tools : active.service.tools).includes(tool.name)) && expertAllowsTool(tool.name));
+    if (foregroundResultUi) {
+      const sessionId = record.manager.getSessionId();
+      active.uiRender = new RequestUiRender({ sessionId, requestId: active.id }, () => {
+        authorizeRequest();
+        this.access?.assertCanUseWorkspace(record.seatId);
+        this.workspaces.get(record.workspaceId, record.seatId);
+      }, {
+        attachments: active.files,
+        resource: ref => {
+          if (!resourceUiAvailable) return false;
+          try {
+            const origin = resolveResourceResult(record.manager.getBranch(), ref);
+            this.authorizeResourceHistory(record, origin, active.annotationActor);
+            return true;
+          } catch { return false; }
+        },
+        dataset: ref => datasetUiAvailable ? resolveUiDataset(record.manager.getBranch(), sessionId, active.id, ref) : undefined,
+      });
+      customTools.push(active.uiRender.tool());
+    }
     if (!role && !active.background && !active.service && !authoring && this.executionMode !== 'trial' && this.connectors && active.actorUserId && this.access) {
       const userId = active.actorUserId;
       const workspace = this.workspaces.get(record.workspaceId,record.seatId);
@@ -2259,18 +2284,36 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         content: recordedComposerText({...active.selections,requestId:active.id}), details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, ...active.selections } });
       if (!active.reason) {
         let streamAssistantOrdinal = -1;
+        let announcedResultUi = false;
         const liveToolInputs = new Map<string, ReturnType<typeof publicToolInput>>();
+        const uiInputs = new Map<string, unknown>();
+        const publishPreview = (toolCallId: string, uiRender: UiRenderArtifact | null) =>
+          emit({ ...base, type: 'ui.preview', toolCallId, uiRender });
         unsubscribe = session.subscribe(event => {
           if (record.active !== active || active.reason) return;
           if (event.type === 'message_start' && event.message.role === 'assistant') {
             streamAssistantOrdinal++;
+            active.uiRender?.reset(publishPreview);
           } else if ((event.type === 'message_update' || event.type === 'message_end') && event.message.role === 'assistant') {
+            let preparingResultUi: true | undefined;
+            if (active.uiRender && event.type === 'message_update' &&
+              (event.assistantMessageEvent.type === 'toolcall_start' || event.assistantMessageEvent.type === 'toolcall_delta' || event.assistantMessageEvent.type === 'toolcall_end')) {
+              const update = event.assistantMessageEvent;
+              const block = update.partial.content[update.contentIndex];
+              if (block?.type === 'toolCall') {
+                if (!announcedResultUi && block.name === 'ui_render') {
+                  preparingResultUi = true;
+                  announcedResultUi = true;
+                }
+                active.uiRender.preview(update.contentIndex, block, update.type === 'toolcall_delta' ? update.delta : '', publishPreview);
+              }
+            }
             if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') {
               if (active.timings && active.timings.firstTextMs === undefined) active.timings.firstTextMs = Date.now() - active.acceptedAt;
               emit({ ...base, type: 'text.delta', delta: event.assistantMessageEvent.delta });
             }
             const projected = assistantProjection(event.message.content, `${active.id}:assistant:${streamAssistantOrdinal}`);
-            emit({ ...base, type: 'assistant.updated', message: { id: projected.presentationId!, requestId: active.id, role: 'assistant', ...projected } });
+            emit({ ...base, type: 'assistant.updated', preparingResultUi, message: { id: projected.presentationId!, requestId: active.id, role: 'assistant', ...projected } });
           } else if (event.type === 'compaction_start') {
             active.annotationState?.pause();
             active.compacting = true;
@@ -2299,6 +2342,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
             }
             setPhase(record, active, 'generating');
           } else if (event.type === 'auto_retry_start') {
+            active.uiRender?.reset(publishPreview);
             child?.retry();
           } else if (event.type === 'auto_retry_end' && !event.success) {
             this.stop(record, active, 'failure', providerError(event.finalError || ''));
@@ -2308,6 +2352,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
             setPhase(record, active, event.toolName === 'subagent' ? 'subagent' : 'tool', publicToolName(event.toolName));
             const toolInput = publicToolInput(event.toolName, event.args);
             liveToolInputs.set(event.toolCallId, toolInput);
+            if (event.toolName === 'ui_render') uiInputs.set(event.toolCallId, event.args);
             emit({ ...base, type: 'tool.started', toolCallId: event.toolCallId, toolName: publicToolName(event.toolName), toolInput });
           } else if (event.type === 'tool_execution_update' && event.toolName === 'bash') {
             const result = event.partialResult as { details?: unknown };
@@ -2337,8 +2382,14 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
                 resultDataset = extractBashDataset(result.details, event.isError, text, { ...base, toolCallId: event.toolCallId });
               } catch { /* A result whose workspace is no longer readable cannot be published. */ }
             }
+            const uiRender = event.toolName === 'ui_render' && active.uiRender
+              ? extractUiRender(result.details, event.isError, text, uiInputs.get(event.toolCallId), { ...base, toolCallId: event.toolCallId }) : undefined;
+            if (event.toolName === 'ui_render') {
+              active.uiRender?.forget(event.toolCallId);
+              uiInputs.delete(event.toolCallId);
+            }
             emit({ ...base, type: 'tool.completed', toolCallId: event.toolCallId, toolName: publicToolName(event.toolName), text, isError: event.isError, toolInput, toolDetails: publicToolDetails(event.toolName, result.details, event.isError),
-              taskDiscovery: extractTaskDiscovery(result.details, event.toolName, event.isError, text), annotationResult: extractAnnotationResult(result.details, event.toolName, event.isError, text), resourceResult, resultDataset,
+              taskDiscovery: extractTaskDiscovery(result.details, event.toolName, event.isError, text), annotationResult: extractAnnotationResult(result.details, event.toolName, event.isError, text), resourceResult, resultDataset, uiRender,
               spatialResult: extractSpatialResult(result.details, event.toolName, event.isError, text) });
           }
         });

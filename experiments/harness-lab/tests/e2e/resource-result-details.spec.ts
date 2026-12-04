@@ -8,25 +8,18 @@ import { expect, test, type Response } from '@playwright/test';
 import { openDatabase } from '../../src/access/database';
 import { AccessStore } from '../../src/access/store';
 import type { AnnotationRef } from '../../src/contracts/annotations';
-import { resourceUiCatalog, resourceUiFence } from '../../src/presentation/resource-ui';
 import { PiLab } from '../../src/pi/lab';
 import { createApp } from '../../src/server/app';
 import { fakeRuntime, testConfig } from '../pi/fake-runtime';
 import { basemapFixture } from './basemap-fixtures';
 
 function block(id: string, resultRef: string, section: 'sources' | 'details') {
-  const node = (id: string, type: string, props: object = {}, children: string[] = []) =>
-    JSON.stringify({ op: 'add', path: '/elements/' + id, value: { type, props, children } });
-  return [
-    '```' + resourceUiFence,
-    JSON.stringify({ id, catalog: resourceUiCatalog, resultRef }),
-    JSON.stringify({ op: 'add', path: '/root', value: 'root' }),
-    node('root', 'Stack', {}, section === 'sources' ? ['metrics', 'chart', 'evidence'] : ['metrics', 'evidence']),
-    node('metrics', 'ResourceMetrics'),
-    ...(section === 'sources' ? [node('chart', 'ResourceBar')] : []),
-    node('evidence', 'ResourceResultView', { section }),
-    '```',
-  ].join('\n');
+  return { name: 'ui_render', arguments: { root: id, components: [
+    { id, type: 'Stack', children: section === 'sources' ? ['metrics', 'chart', 'evidence'] : ['metrics', 'evidence'] },
+    { id: 'metrics', type: 'ResourceMetrics', props: { resultRef } },
+    ...(section === 'sources' ? [{ id: 'chart', type: 'ResourceBar', props: { resultRef } }] : []),
+    { id: 'evidence', type: 'ResourceResultView', props: { resultRef, section } },
+  ] } };
 }
 
 test('streams concise resource views with one fixed result, rechecks details and restores the original evidence', async ({ page, baseURL }) => {
@@ -61,8 +54,13 @@ test('streams concise resource views with one fixed result, rechecks details and
     const output = result?.role === 'toolResult' && result.content.find(part => part.type === 'text');
     if (!output) throw new Error('Missing fixed resource result');
     const ref = JSON.parse(output.text).data.resultRef;
+    if (index === 2) return { tools: [block('overview', ref, 'sources'), block('items', ref, 'details')] };
+    const card = context.messages.findLast(message => message.role === 'toolResult' && message.toolName === 'ui_render');
+    const instruction = card?.role === 'toolResult' && card.content.find(part => part.type === 'text')?.text;
+    expect(instruction).toMatch(/固定版本.*纳入条件.*证据缺口/);
+    expect(instruction).toMatch(/不要重复列出条目总数、各类别小计或资源名单/);
     return { textChunks: (async function* () {
-      yield '已整理资源。\n\n' + block('overview', ref, 'sources') + '\n\n' + block('items', ref, 'details') + '\n';
+      yield '已整理资源。\n\n';
       await gate;
       yield '\n核对完成。';
     })() };
@@ -138,7 +136,7 @@ test('streams concise resource views with one fixed result, rechecks details and
     const original = lab.get(session.id, 'alpha').messages.find(message => message.resourceResult)?.resourceResult;
     expect(original?.items).toHaveLength(12);
     expect(original?.summary).toMatchObject({ itemCount: 12, entityCount: null });
-    expect(runtime.calls.at(-1)?.context.systemPrompt).toContain('ResourceResultView');
+    expect(runtime.calls.at(-1)?.context.tools?.find(tool => tool.name === 'ui_render')?.description).toContain('ResourceResultView');
     finishReply();
     await expect(page.getByText('核对完成。')).toBeVisible();
     await expect.poll(() => lab.get(session.id, 'alpha').lastResult?.status).toBe('succeeded');
@@ -175,7 +173,14 @@ test('streams concise resource views with one fixed result, rechecks details and
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await app.close();
-    const restartedRuntime = await fakeRuntime(config, () => ({ text: '普通文字。' }));
+    const restartedRuntime = await fakeRuntime(config, context => {
+      const latest = context.messages.at(-1);
+      if (latest?.role === 'toolResult') {
+        expect(latest.isError).toBe(true);
+        return { text: '当前会话无法读取这份原始资源。' };
+      }
+      return { tools: [block('foreign', original!.resultRef, 'sources')] };
+    });
     lab = await PiLab.create(config, restartedRuntime.runtime);
     app = await createApp(lab);
     api = new URL(await app.listen({ host: '127.0.0.1', port: 0 }));
@@ -194,10 +199,21 @@ test('streams concise resource views with one fixed result, rechecks details and
     await expect(details.getByRole('alert')).toBeVisible();
     await expect(detailBlock.getByText('台账条目 01', { exact: true })).toHaveCount(0);
     await expect(detailBlock).not.toContainText('12 项');
+    await expect(overview).not.toContainText('12 项');
+    await expect(chart).toHaveCount(0);
     await page.unroute(snapshotRoute);
     await details.getByRole('button', { name: '重新读取', exact: true }).click();
     await expect(details.getByText('台账条目 01', { exact: true })).toBeVisible();
     await expect(detailBlock).toContainText('12 项');
+    await expect(chart).toBeVisible();
+    const other = await lab.createSession(workspace.id, 'alpha');
+    await page.goto(`${origin}/?session=${other.id}`);
+    await expect(page.getByRole('button', { name: '选择模型', exact: true })).toBeEnabled();
+    await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('显示另一会话的资源结果。');
+    await page.getByRole('button', { name: '发送消息', exact: true }).click();
+    await expect(page.getByText('当前会话无法读取这份原始资源。')).toBeVisible();
+    await expect(page.locator('[data-result-ui-block]')).toHaveCount(0);
+    expect(lab.get(other.id, 'alpha').messages.some(message => message.uiRender)).toBe(false);
   } finally {
     finishReply();
     proxy.closeAllConnections();

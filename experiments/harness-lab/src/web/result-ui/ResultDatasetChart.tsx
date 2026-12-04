@@ -39,7 +39,8 @@ export function createDatasetChartOption(chart: PreparedChart, config: ChartConf
         const index = params.dataIndex;
         const row = rows[index];
         if (!row) return '';
-        return [`${columnLabel(x)} ${labelFor(row)}`, ...y.map(column =>
+        const pointLabel = config.kind === 'scatter' && typeof row.values.label === 'string' ? [row.values.label] : [];
+        return [...pointLabel, `${columnLabel(x)} ${labelFor(row)}`, ...y.map(column =>
           `${columnLabel(column)} ${displayDatasetCell(row.values[column.id])}`)].join('\n');
       },
     },
@@ -102,13 +103,13 @@ export function createDatasetChartOption(chart: PreparedChart, config: ChartConf
   if (config.kind === 'line') {
     return {
       ...cartesian,
-      xAxis: { ...valueAxis, type: x.type === 'datetime' ? 'time' : 'value', scale: true, name: x.unit },
+      xAxis: config.categoryAxis ? categoryAxis : { ...valueAxis, type: x.type === 'datetime' ? 'time' : 'value', scale: true, name: x.unit },
       yAxis: { ...valueAxis, name: yAxisName },
       series: y.map((column, index) => ({
         name: seriesName(index), type: 'line', connectNulls: false,
         symbol: ['circle', 'rect', 'triangle', 'diamond'][index % 4],
         lineStyle: { type: index % 2 ? 'dashed' : 'solid' },
-        data: rows.map(row => [orderedCoordinate(row, x), numericCell(row, column)]),
+        data: config.categoryAxis ? rows.map(row => numericCell(row, column)) : rows.map(row => [orderedCoordinate(row, x), numericCell(row, column)]),
       })),
     };
   }
@@ -148,25 +149,27 @@ function ChartSurface({ chart, config }: { chart: PreparedChart; config: ChartCo
     data-result-ui-dataset-chart={config.kind} data-result-ui-chart="" aria-hidden="true" />;
 }
 
-export function ResultDatasetChart({ dataset, config }: { dataset: ResultDatasetV1; config: ChartConfig }) {
+export function ResultDatasetChart({ dataset, config, title, inline = false }: { dataset: ResultDatasetV1; config: ChartConfig; title?: string; inline?: boolean }) {
   const prepared = useMemo(() => prepareDatasetChart(dataset, config), [dataset, config]);
   const label = config.donut ? '环形图' : chartLabels[config.kind];
   return <figure className="chat-result-ui-figure" aria-label={label}>
-    <figcaption>{label}{typeof prepared !== 'string' && <span> · {columnLabel(prepared.x)} / {prepared.y.map(columnLabel).join('、')}</span>}</figcaption>
+    <figcaption>{title || label}{typeof prepared !== 'string' && <span> · {columnLabel(prepared.x)} / {prepared.y.map(columnLabel).join('、')}</span>}</figcaption>
     {typeof prepared === 'string' ? <p className="chat-result-ui-notice">{prepared}</p> : <>
       {prepared.total !== undefined && <p className="chat-result-ui-notice">
         构成比例的分母为 {prepared.total}{prepared.y[0].unit ? ` ${prepared.y[0].unit}` : ''}
       </p>}
+      {config.kind === 'radar' && prepared.y.some(column => column.radarScale?.source.startsWith('按本图数据范围归一化'))
+        && <p className="chat-result-ui-notice">按本图数据范围归一化，各轴量程与原值见下方。</p>}
       {prepared.note && <p className="chat-result-ui-notice">{prepared.note}</p>}
       <ChartSurface chart={prepared} config={config} />
       <details className="chat-result-ui-values">
         <summary>查看图表数值</summary>
         {config.kind === 'radar' && <dl>{prepared.y.map(column => <div key={column.id}>
           <dt>{columnLabel(column)}</dt>
-          <dd>{column.radarScale!.min}–{column.radarScale!.max} · {column.radarScale!.direction === 'higher' ? '越高越优' : '越低越优'}
+          <dd>{column.radarScale!.min}–{column.radarScale!.max} · {column.radarScale!.source.startsWith('按本图数据范围归一化') ? '按数据范围显示' : column.radarScale!.direction === 'higher' ? '越高越优' : '越低越优'}
             {' · '}{column.radarScale!.source}</dd>
         </div>)}</dl>}
-        <ResultDatasetTable columns={[prepared.x, ...prepared.y]} rows={prepared.rows} title="图表数值" />
+        <ResultDatasetTable chartValues showRowIds={!inline} columns={[...(inline && config.kind === 'scatter' ? dataset.columns.filter(c => c.id === 'label') : []), prepared.x, ...prepared.y]} rows={prepared.rows} title="图表数值" />
       </details>
     </>}
   </figure>;

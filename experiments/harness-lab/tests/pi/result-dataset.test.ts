@@ -7,7 +7,7 @@ import { openDatabase } from '../../src/access/database.js';
 import { AccessStore } from '../../src/access/store.js';
 import type { AuthSession } from '../../src/contracts/access.js';
 import type { SessionSnapshot, StreamEvent } from '../../src/contracts/index.js';
-import { resultDatasetMaxBytes, type ResultDatasetV1 } from '../../src/contracts/result-dataset.js';
+import { createResultDatasetRef, resultDatasetMaxBytes, resultDatasetReceipt, validateResultDataset, type ResultDatasetV1 } from '../../src/contracts/result-dataset.js';
 import { DockerExecutionService, type DockerRunner } from '../../src/execution/docker.js';
 import { createApp } from '../../src/server/app.js';
 import { PiLab } from '../../src/pi/lab.js';
@@ -169,11 +169,12 @@ it('leaves ordinary, malformed, truncated, background and failed command output 
   const session = await env.lab.createSession();
   const events: StreamEvent[] = [];
   await env.lab.start(session.id, '执行命令').run(event => events.push(event));
-  expect(env.fake.calls[0]?.context.systemPrompt).toContain('dataset-v1');
+  expect(env.fake.calls[0]?.context.systemPrompt).toContain('result-dataset.v1');
   expect(env.fake.calls[0]?.context.systemPrompt).not.toContain('resource-v1');
   const completed = events.filter((event): event is Extract<StreamEvent, { type: 'tool.completed' }> => event.type === 'tool.completed');
   expect(completed).toHaveLength(cases.size);
   expect(completed.every(event => !event.resultDataset)).toBe(true);
+  expect(completed.every(event => !event.text.includes('数据集未通过校验'))).toBe(true);
   expect(completed.find(event => event.toolInput?.command === 'cat ordinary.txt')?.text).toContain('普通命令输出');
   expect(completed.find(event => event.toolInput?.command === 'cat truncated.txt')?.toolDetails?.truncated).toBe(true);
   expect(completed.find(event => event.toolInput?.command === 'python3 failed.py')?.isError).toBe(true);
@@ -187,6 +188,43 @@ it('leaves ordinary, malformed, truncated, background and failed command output 
   const toolResult = background.lab.get(backgroundSession.id).messages.find(message => message.toolName === 'bash');
   expect(toolResult?.resultDataset).toBeUndefined();
   expect(toolResult?.text).toContain('甲班');
+});
+
+it('explains invalid fields to the model, keeps the command log, and captures its corrected Chinese row IDs', async () => {
+  const fixed = { ...dataset, rows: dataset.rows.map(row => ({ ...row, id: String(row.values.team) })) };
+  const invalid = { ...fixed, rows: [fixed.rows[0], { id: '甲班', values: { team: '乙班', orders: '八' } }] };
+  const commands = ['cat invalid.json', 'cat fixed.json'];
+  const env = await setup(new Map(commands.map((cmd, i) => [cmd, { bytes: Buffer.from(JSON.stringify([invalid, fixed][i])) }])),
+    index => index < 2 ? { tools: [{ name: 'bash', arguments: { command: commands[index] } }] } : { text: '已完成' });
+  const session = await env.lab.createSession();
+  await env.lab.start(session.id, '按班组汇总').run(() => {});
+  const results = env.lab.get(session.id).messages.filter(message => message.toolName === 'bash');
+  expect(results).toHaveLength(2);
+  expect(results[0].resultDataset).toBeUndefined();
+  expect(results[0].toolDetails?.fullOutputPath).toMatch(/^\/logs\//);
+  expect(results[0].text).toContain(JSON.stringify(invalid));
+  expect(results[0].text).toContain('未生成 resultRef');
+  expect(results[0].text).toContain('rows[1].id 必须唯一');
+  expect(results[0].text).toContain('rows[1].values.orders');
+  expect(JSON.stringify(env.fake.calls[1].context.messages.filter(message => message.role === 'toolResult'))).toContain('rows[1].values.orders');
+  expect(results[1].resultDataset?.dataset).toEqual(fixed);
+});
+
+it('keeps ASCII column and historical receipt rules while accepting bounded Unicode row IDs', () => {
+  function withId(id: string) { return { ...dataset, rows: [{ ...dataset.rows[0], id }] }; }
+  expect(validateResultDataset(withId('甲班'))).toMatchObject({ ok: true });
+  expect(validateResultDataset(withId('🚒'.repeat(64)))).toMatchObject({ ok: true });
+  for (const id of ['', ' ', '甲\u007f乙', '甲\n乙', '甲\u0085乙', '甲'.repeat(65), '__proto__', 'constructor', 'prototype']) {
+    expect(validateResultDataset(withId(id))).toMatchObject({ ok: false, errors: [expect.stringContaining('rows[0].id')] });
+  }
+  expect(validateResultDataset({ ...dataset, columns: [{ id: '工单', label: '工单', type: 'number' }], rows: [] })).toMatchObject({
+    ok: false, errors: [expect.stringContaining('columns[0].id')],
+  });
+  expect(validateResultDataset({ ...dataset, provenance: { ...dataset.provenance, scope: '' } })).toMatchObject({
+    ok: false, errors: [expect.stringContaining('provenance.scope')],
+  });
+  const scope = { sessionId: 'session', requestId: 'req', toolCallId: 'tool', resultRef: createResultDatasetRef('req', 'tool') };
+  expect(resultDatasetReceipt({ ...scope, dataset: withId('constructor') })?.dataset).toEqual(withId('constructor'));
 });
 
 function openAiReply(model: string, command?: string) {
@@ -215,12 +253,25 @@ function anthropicReply(model: string, command?: string) {
 
 type WireBlock = { type: string; text?: string; content?: WireBlock[] | string; tool_use_id?: string };
 type WireMessage = { role: string; content: WireBlock[] | string; tool_call_id?: string };
+type WireSchema = { type?: string; properties?: Record<string, unknown>; required?: string[] };
+
+function assertLocalReferences(root: WireSchema, value: unknown = root) {
+  if (!value || typeof value !== 'object') return;
+  if ('$ref' in value) {
+    const ref = String(value.$ref);
+    expect(ref).toMatch(/^#\//);
+    const target = ref.slice(2).split('/').reduce<unknown>((item, part) =>
+      item && typeof item === 'object' ? (item as Record<string, unknown>)[part.replaceAll('~1', '/').replaceAll('~0', '~')] : undefined, root);
+    expect(target, ref).toBeDefined();
+  }
+  for (const child of Object.values(value)) assertLocalReferences(root, child);
+}
 
 it.each(['openai-completions', 'anthropic-messages'] as const)('sends only the compact dataset receipt through %s', async api => {
   const dataDir = await mkdtemp(join(tmpdir(), 'berserk-r12-wire-'));
   cleanup.push(() => rm(dataDir, { recursive: true, force: true }));
   const command = 'cat orders.result.json';
-  const config = testConfig(dataDir, { api });
+  const config = testConfig(dataDir, { api, seatId: 'alpha', testSeats: [{ id: 'alpha', name: '甲' }] });
   const payloads: string[] = [];
   vi.stubGlobal('fetch', async (input: Request | string | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -231,11 +282,31 @@ it.each(['openai-completions', 'anthropic-messages'] as const)('sends only the c
   });
   const lab = await PiLab.create(config, undefined, fakeExecution(dataDir, new Map([[command, { bytes: output }]])));
   cleanup.push(() => lab.close());
-  const session = await lab.createSession();
-  await lab.start(session.id, '汇总工单').run(() => {});
-  const snapshot = lab.get(session.id);
+  const session = await lab.createSession(undefined, 'alpha');
+  await lab.start(session.id, '汇总工单', {}, 'alpha').run(() => {});
+  const snapshot = lab.get(session.id, 'alpha');
   expect(snapshot.lastResult?.status).toBe('succeeded');
   expect(payloads).toHaveLength(2);
+  const { tools } = JSON.parse(payloads[0]) as { tools: Array<{
+    name: string; input_schema: WireSchema; function: { name: string; parameters: WireSchema };
+  }> };
+  const schemas = new Map(tools.map(tool => api === 'anthropic-messages'
+    ? [tool.name, tool.input_schema] : [tool.function.name, tool.function.parameters]));
+  for (const [name, schema] of schemas) {
+    expect(schema.type, name).toBe('object');
+    if (!['source_list', 'work_item_list'].includes(name)) expect(Object.keys(schema.properties ?? {}), name).not.toHaveLength(0);
+    assertLocalReferences(schema);
+  }
+  for (const [name, discriminator, ...fields] of [
+    ['task_resource_query', 'operation', 'purpose', 'sources', 'annotations', 'resultRef'],
+    ['annotation_read', 'mode', 'ref', 'reference', 'fields', 'objectIds'],
+    ['annotation_action', 'action', 'baseRef', 'revision', 'operations'],
+    ['spatial_analyze', 'operation', 'input', 'target', 'distanceM', 'resultRef'],
+  ]) {
+    const schema = schemas.get(name);
+    expect(schema?.required, name).toEqual([discriminator]);
+    for (const key of [discriminator, ...fields]) expect(schema?.properties, name).toHaveProperty(key);
+  }
   const receipt = snapshot.messages.find(message => message.toolName === 'bash')?.resultDataset;
   expect(receipt?.dataset).toEqual(dataset);
   expect(receipt?.toolCallId).toBe('dataset-tool');
@@ -250,7 +321,7 @@ it.each(['openai-completions', 'anthropic-messages'] as const)('sends only the c
   expect(JSON.parse(receiptText ?? '')).toEqual({
     format: 'result-dataset.receipt.v1', resultRef: receipt!.resultRef, columns: dataset.columns, rowCount: 2,
   });
-  expect(payloads[1]).not.toContain('乙班');
+  expect(JSON.stringify(messages.filter(message => message.role !== 'system'))).not.toContain('乙班');
   expect(payloads[1]).not.toContain('resultDatasetDigest');
   const directory = join(dataDir, 'sessions');
   const file = (await readdir(directory)).find(name => name.endsWith(`_${session.id}.jsonl`));

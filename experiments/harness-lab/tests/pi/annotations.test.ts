@@ -55,7 +55,10 @@ describe('annotation input and native tools', () => {
       expect(JSON.stringify(action.parameters).includes('set_current')).toBe(allowed);
       expect(action.description.includes('当前席位可以 set_current')).toBe(allowed);
       expect(action.description.includes('当前席位不能设为任务当前')).toBe(!allowed);
-      if(!allowed)expect(action.description).not.toContain('set_current');
+      if(!allowed) {
+        expect(action.description).not.toContain('set_current');
+        await expect(action.execute('adopt', {action:'set_current',publicationId:randomUUID()} as never, undefined, undefined, {} as never)).rejects.toThrow('INVALID_INPUT');
+      }
     }
   });
   it('reopens a native v1/v2/v3/v4/v5 conversation and appends explicit references as v6 without rewriting old input', async () => {
@@ -292,6 +295,19 @@ describe('annotation input and native tools', () => {
   });
 });
 
+it.each([
+  {name:'task_resource_query',arguments:{operation:'read',resultRef:'unused',purpose:'data'}},
+  {name:'task_resource_query',arguments:{operation:'read',resultRef:'unused',purpose:null}},
+  {name:'annotation_read',arguments:{mode:'draft',left:{publicationId:randomUUID()}}},
+  {name:'annotation_action',arguments:{action:'apply',operations:[{op:'rename_set',title:'不会修改草稿'}],revision:1}},
+  {name:'spatial_analyze',arguments:{operation:'read',resultRef:'unused',distanceM:12}},
+])('rejects mixed operation fields before $name accesses a result or changes a draft', async call => {
+  const {lab,session,actor}=await setup((_context,index)=>index===0?{tools:[call]}:{text:'修正参数'});
+  const snapshot=await ask(lab,session.id);
+  expect(snapshot.messages.find(message=>message.toolName===call.name)).toMatchObject({isError:true,text:expect.stringContaining('与操作不匹配')});
+  expect(lab.annotations!.binding(actor,session.id).draft?.headRevision).toBe(1);
+});
+
 it('returns actual selector-scoped counts and pages without pretending unread fields are empty',async()=>{
  const {lab,session,actor,taskId}=await setup();
  lab.annotations!.action(actor,session.id,{action:'apply',clientActionId:randomUUID(),expectedRevision:1,operations:[{op:'add_layer',layer:{layerId:'other',name:'其他图层',order:1,defaultVisible:true,features:[{objectId:'c',name:'其他对象',kind:'point',note:'真实备注',geometry:{type:'Point',coordinates:[122,32]}}]}}]});
@@ -331,11 +347,10 @@ it('delivers named draft reads through the native schema and permits a later edi
  expect(messages[0].annotationResult).toBeUndefined();expect(messages[1].annotationResult?.origin).toBe('write');
  expect(lab.annotations!.binding(actor,session.id).draft?.headRevision).toBe(2);
  const schema=JSON.parse(JSON.stringify(calls[0].context.tools!.find(tool=>tool.name==='annotation_read')!.parameters));
- for(const mode of ['draft','read']) {
-  const branch=schema.anyOf.find((entry:{properties:{mode:{const:string}}})=>entry.properties.mode.const===mode);
-  expect(branch.required).not.toContain('layerNames');expect(branch.properties.layerNames.items.maxLength).toBe(120);
-  expect(branch.allOf).toEqual([{not:{required:['layerIds','layerNames']}},{not:{required:['objectIds','objectNames']}}]);
- }
+ expect(schema.required).toEqual(['mode']);
+ expect(schema.properties.layerNames.items.maxLength).toBe(120);
+ for(const mode of ['draft','read']) expect(schema.properties.layerNames.description).toContain(mode+' 可选');
+ expect(schema.properties.layerNames.description).toContain('与 layerIds 互斥');
 });
 
 it('uses fixed-version layer names and never establishes editing evidence from a fixed read or failed name match',async()=>{
@@ -421,16 +436,19 @@ it('exports the shared bounded symbol catalog and roundtrips professional styles
   const state=new AnnotationRequestState();state.observeDraft(lab.annotations!.binding(actor,session.id));state.beginInference();
   const tools=annotationTools(lab.annotations!,{actor,taskId,sessionId:session.id,requestId:randomUUID(),signal:new AbortController().signal,check:()=>{},state});
   const action=tools.find(tool=>tool.name==='annotation_action')!,read=tools.find(tool=>tool.name==='annotation_read')!;
-  const schema=action.parameters as unknown as {$defs:{style:{properties:{symbolId:{anyOf:Array<{const:string;description:string}>}}}}};
-  expect(schema.$defs.style.properties.symbolId.anyOf.map(item=>item.const)).toEqual(MAP_SYMBOLS.map(symbol=>symbol.id));
+  const schema=JSON.parse(JSON.stringify(action.parameters));
+  const addLayer=schema.properties.operations.items.anyOf.find((entry:{properties:{op:{const:string}}})=>entry.properties.op.const==='add_layer');
+  const feature=addLayer.properties.layer.properties.features.items;
+  const symbols:Array<{const:string;description:string}>=feature.properties.style.properties.symbolId.anyOf;
+  expect(symbols.map(item=>item.const)).toEqual(MAP_SYMBOLS.map(symbol=>symbol.id));
   for (const symbol of MAP_SYMBOLS) {
-    const description=schema.$defs.style.properties.symbolId.anyOf.find(item=>item.const===symbol.id)!.description;
+    const description=symbols.find(item=>item.const===symbol.id)!.description;
     expect(description).toContain(symbol.name);
     expect(description).toContain(symbol.sourceKind==='standard' ? `标准符号 ${MAP_SYMBOL_STANDARD} ${symbol.standardRef}` : '应用扩展（非标准符号）');
     expect(description).toContain(symbol.orientation==='heading' ? '支持 heading' : '固定直立，不支持 heading');
     for(const alias of symbol.aliases)expect(description).toContain(alias);
   }
-  expect(new Set(schema.$defs.style.properties.symbolId.anyOf.map(item=>item.const)).size).toBe(22);
+  expect(new Set(symbols.map(item=>item.const)).size).toBe(22);
   const style={symbolId:'app.rescue-inflatable-boat',iconSize:48,heading:90};
   const args={action:'apply',operations:[{op:'update_object',objectId:'a',changes:{style,informationRole:'plan'}}]};
   expect(()=>validateToolArguments(action,{type:'toolCall',id:'save-symbol',name:action.name,arguments:args})).not.toThrow();
@@ -607,7 +625,9 @@ it('rejects foreign and missing reference locators and extra selectors instead o
  const other=await lab.createSession(session.workspaceId,'alpha');const failed=await ask(lab,other.id);
  expect(failed.messages.find(m=>m.toolName==='annotation_read')).toMatchObject({isError:true,text:expect.stringContaining('ANNOTATION_REFERENCE_NOT_FOUND')});
  const tool=calls[0].context.tools!.find(t=>t.name==='annotation_read')!;
- expect(()=>validateToolArguments(tool,{type:'toolCall',id:'bad',name:tool.name,arguments:{mode:'reference',reference,layerIds:['meeting']}})).toThrow();
+ const actor=lab.annotations!.actorForSeat('alpha'),taskId=lab.workspaces.get(session.workspaceId,'alpha').taskSpaceId!;
+ const read=annotationTools(lab.annotations!,{actor,taskId,sessionId:session.id,requestId:randomUUID(),signal:new AbortController().signal,check:()=>{}}).find(tool=>tool.name==='annotation_read')!;
+ await expect(read.execute('bad',{mode:'reference',reference,layerIds:['meeting']} as never,undefined,undefined,{} as never)).rejects.toThrow('INVALID_INPUT');
  expect(()=>validateToolArguments(tool,{type:'toolCall',id:'bad',name:tool.name,arguments:{mode:'reference',reference:{...reference,index:-1}}})).toThrow();
 });
 

@@ -55,6 +55,14 @@ describe('dataset chart projections', () => {
     expect(prepareDatasetChart(changeRow({ time: null }), input)).toMatchObject({ rows: [dataset.rows[0]], note: '1 行缺少横轴值，未绘制。' });
   });
 
+  it('plots inline ordered categories in the given order and leaves unknown values as gaps', () => {
+    const input = { kind: 'line' as const, categoryAxis: true as const, x: 'team', y: ['orders'] };
+    const prepared = prepareDatasetChart(changeRow({ orders: null }), input);
+    if (typeof prepared === 'string') throw new Error(prepared);
+    const option = createDatasetChartOption(prepared, input, { fontFamily: 'sans-serif', getPropertyValue: () => '#425364' });
+    expect(option).toMatchObject({ xAxis: { type: 'category', data: ['甲班', '乙班'] }, series: [{ data: [12, null], connectNulls: false }] });
+  });
+
   it('requires a fixed scale for every radar axis and refuses out-of-range values', () => {
     const input = { kind: 'radar' as const, x: 'team', y: ['orders', 'done', 'hours'] };
     expect(prepareDatasetChart(dataset, input)).toMatchObject({ rows: dataset.rows });

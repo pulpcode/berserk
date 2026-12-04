@@ -1,8 +1,8 @@
 import { messageAuthoringReceipt } from './authoring-receipt';
 import type { AuthoringReceipt } from '../contracts/authoring';
-import { createContext, lazy, memo, Suspense, useContext, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, memo, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, Terminal, PencilLine, Wrench } from 'lucide-react';
-import Markdown, { type Components, type ExtraProps } from 'react-markdown';
+import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { DelegatableAgent, PublicMessage } from '../contracts/index';
 import { HistoricalFile } from './Files';
@@ -14,39 +14,18 @@ import { SelectionHistory } from './ComposerReferences';
 import { ResourceResultCard } from './ResourceResultCard';
 import { toolActionLabel } from './processGroups';
 import { resourceResultValid } from '../contracts/resource-results';
-import { readResultUiFence } from './result-ui/markdown-fence';
-
-const ResultUiBlock = lazy(() => import('./result-ui/ResultUiBlock'));
-const MarkdownContext = createContext<{
-  evidence?: EvidencePrefix;
-  source: string;
-  sessionId?: string;
-  requestId?: string;
-  active: boolean;
-} | null>(null);
+const MarkdownContext = createContext<EvidencePrefix | undefined>(undefined);
 
 function EvidenceLink({href,children}:{href?:string;children?:ReactNode}) {
-  const reply = useContext(MarkdownContext);
-  const messages = useMemo(() => evidenceMessages(reply?.evidence), [reply?.evidence]);
+  const evidence = useContext(MarkdownContext);
+  const messages = useMemo(() => evidenceMessages(evidence), [evidence]);
   return <MapLink href={href} messages={messages} external>{children}</MapLink>;
-}
-function ReplyPre({ node, ...props }: ComponentProps<'pre'> & ExtraProps) {
-  const reply = useContext(MarkdownContext);
-  const fence = reply?.sessionId && readResultUiFence(reply.source, node);
-  const isResult = Boolean(fence);
-  const evidence = useMemo(() => isResult ? evidenceMessages(reply?.evidence) : [], [isResult, reply?.evidence]);
-  if (!reply?.sessionId || !fence) return <pre {...props} />;
-
-  return <Suspense fallback={<p role="status">正在加载结果展示…</p>}>
-    <ResultUiBlock {...fence} evidence={evidence} sessionId={reply.sessionId} requestId={reply.requestId} active={reply.active} />
-  </Suspense>;
 }
 const markdownComponents: Components = {
   a: EvidenceLink,
-  pre: ReplyPre,
   table: ({ children }) => <div className="markdown-table" role="region" aria-label="回复表格，可横向滚动" tabIndex={0}><table>{children}</table></div>,
 };
-// Changes to tool evidence should update links and result cards without parsing identical text.
+// Changes to tool evidence should update links without parsing identical text.
 const ReplyMarkdown = memo(function ReplyMarkdown({ text }: { text: string }) {
   return <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{text}</Markdown>;
 });
@@ -63,7 +42,7 @@ export function patchLineCounts(patch?: string): { added: number; removed: numbe
   if (!lines || firstHunk === undefined || firstHunk < 0) return undefined;
   return lines.slice(firstHunk + 1).reduce((count, line) => ({ added: count.added + Number(line.startsWith('+')), removed: count.removed + Number(line.startsWith('-')) }), { added: 0, removed: 0 });
 }
-export const Message = memo(function Message({ message, text = message.text, active, workspaceId, sessionId, focusKey, focusTransfers, evidence, finalAnswer = false, openAuthoring, experts }: { experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: EvidencePrefix; message: PublicMessage; text?: string; active: boolean; workspaceId: string; sessionId?: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
+export const Message = memo(function Message({ message, text = message.text, active, workspaceId, focusKey, focusTransfers, evidence, finalAnswer = false, openAuthoring, experts }: { experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: EvidencePrefix; message: PublicMessage; text?: string; active: boolean; workspaceId: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
   const focusRef = useChatItemFocus<HTMLElement>(focusKey, focusTransfers);
   const [open, setOpen] = useState(false);
   if (message.role === 'tool' && message.toolName === 'subagent') return <p className="subagent-placeholder">{message.isError ? 'Agent 任务未完成，请查看回复中的说明。' : message.text || !active ? '未记录可展示的 Agent 任务详情。' : '正在准备 Agent 任务…'}</p>;
@@ -102,7 +81,7 @@ export const Message = memo(function Message({ message, text = message.text, act
         </ul>}
       </div>
       <p>{message.text}</p>
-    </> : <MarkdownContext.Provider value={{ evidence, source: text, sessionId, requestId: message.requestId, active }}>
+    </> : <MarkdownContext.Provider value={evidence}>
       <ReplyMarkdown text={text} />
       {finalAnswer && evidence && message.requestId && <FinalMapLinks evidence={evidence} message={message} />}
     </MarkdownContext.Provider>}</div>

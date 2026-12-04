@@ -1,3 +1,4 @@
+import { branchedTool } from './tool-branch-schema.js';
 import { resourceSchema } from '../contracts/task-resources.js';
 import { MAP_SYMBOLS, MAP_SYMBOL_ICON_SIZE, MAP_SYMBOL_STANDARD } from '../contracts/map-symbols.js';
 import { annotationToolResult } from './annotation-results.js';
@@ -73,6 +74,14 @@ const actionSchemas = [
 ] as const;
 const currentSchema = Type.Object({action: Type.Literal('set_current'), publicationId: uuid}, strict);
 const pagination = {offset: Type.Optional(Type.Integer({minimum: 0})), limit: Type.Optional(Type.Integer({minimum: 1, maximum: 100}))};
+const readTool = branchedTool(Type.Union([
+  Type.Object({mode: Type.Literal('draft'), ...readSelection, fields: readFields, ...pagination}, {...strict, ...readSelectionConstraints}),
+  Type.Object({mode: Type.Literal('reference'), reference: Type.Object({requestId: uuid, index: Type.Integer({minimum:0,maximum:19})},strict), fields: readFields, ...pagination},strict),
+  Type.Object({mode: Type.Literal('read'), ref: annotationRefSchema, ...readSelection, fields: readFields, ...pagination}, {...strict, ...readSelectionConstraints}),
+  Type.Object({mode: Type.Literal('compare'), left: annotationRefSchema, right: annotationRefSchema, ...pagination}, strict),
+  Type.Object({mode: Type.Literal('receipt'), clientActionId: uuid}, strict),
+  Type.Object({mode: Type.Literal('receipt'), requestId: uuid, toolCallId: Type.String({minLength: 1, maxLength: 256})}, strict),
+], {type: 'object'}), 'mode');
 export const annotationFromSourceSchema = Type.Object({items: Type.Array(Type.Object({
   mode: Type.Union([Type.Literal('add'),Type.Literal('refresh')], {description:'add 新建来源标注；refresh 明确重新采用来源几何，替换此前人工调整的几何。'}),
   sourceRef: Type.Object({systemId:id,objectType:id,objectId:id}, {...strict,description:'situation_query 返回的完整来源对象 ref；区域标签不一定是对象 ID。'}),
@@ -111,6 +120,7 @@ export function annotationTools(service: AnnotationService, scope: {actor: Annot
   const canSetCurrent = service.canSetCurrent(scope.actor, scope.taskId);
   const actionSchema = Type.Union([...actionSchemas, currentSchema], {type: 'object', $defs: {geometry, style, resource:resourceSchema, feature, operations}});
   if (!canSetCurrent) actionSchema.anyOf.splice(-1, 1);
+  const actionTool = branchedTool(actionSchema, 'action');
   return [
     defineTool({name: 'annotation_list', label: '浏览任务标注', description: '列出本任务可见的草稿和发布版本及当前设定，只有版本元信息、不含对象字段；发布说明 note 不是对象备注。current.publication 是任务独立选择的发布版；current.publication:null 才表示读取时尚未设置，缺少 current 只是未提供状态。基线、草稿修订和历史回答都不能代替本次查询。采用者字段不证明操作所属会话，也不等于发布者。不会切换本会话编辑目标。drafts/publications 分别是可见草稿/发布版分页，不是地图对象清单。',
       parameters: Type.Object(pagination, strict), executionMode: 'sequential',
@@ -119,16 +129,10 @@ export function annotationTools(service: AnnotationService, scope: {actor: Annot
         state.observeCurrent(result.current.sequence, callId); return result;
       }, signal, 'annotation_list')}),
     defineTool({name: 'annotation_read', label: '读取地图标注', description: 'reference 按宿主展示的requestId/index读取用户完整显式引用，自动保留固定版本和图层/对象范围，不建立可写依据；不同时填写ref或筛选条件，fields和分页不扩大范围。沿用同一范围可复用定位，用户明确改范围时按新要求处理。draft 读取本会话当前草稿（或明确未建草稿状态），收到结果后才可编辑。read 读取明确固定版本，不建立可写依据。返回图层信息及对象基础摘要，额外字段通过 fields 选择；未指定 layerIds/layerNames/objectIds/objectNames 时，在该固定版本的全部对象中分页。objects.total 是本次筛选后分页前的数量；hasMore 只表示同一筛选范围还有后续页，末页不证明已读前页；过滤范围读完不等于全图读完。compare 比较两个固定版本，changes.total/counts 是变化项数量，可涉及标题、图层和对象，不是对象总数；receipt 按动作ID，或原始 requestId + toolCallId 查询已提交动作，不会重放。读取引用不会改变可写草稿。固定 ref 的 set 与 objectId 共同定位对象，不能按同名或跨 set 相同短 ID 替换目标；页面选中和未保存输入不在工具可读内容中。固定版本不代表任务当前；历史 receipt 是原动作结果，不能说成本请求刚完成的操作。',
-      parameters: Type.Union([
-        Type.Object({mode: Type.Literal('draft'), ...readSelection, fields: readFields, ...pagination}, {...strict, ...readSelectionConstraints}),
-        Type.Object({mode: Type.Literal('reference'), reference: Type.Object({requestId: uuid, index: Type.Integer({minimum:0,maximum:19})},strict), fields: readFields, ...pagination},strict),
-        Type.Object({mode: Type.Literal('read'), ref: annotationRefSchema, ...readSelection, fields: readFields, ...pagination}, {...strict, ...readSelectionConstraints}),
-        Type.Object({mode: Type.Literal('compare'), left: annotationRefSchema, right: annotationRefSchema, ...pagination}, strict),
-        Type.Object({mode: Type.Literal('receipt'), clientActionId: uuid}, strict),
-        Type.Object({mode: Type.Literal('receipt'), requestId: uuid, toolCallId: Type.String({minLength: 1, maxLength: 256})}, strict),
-      ], {type: 'object'}), executionMode: 'sequential', execute: (callId, params, signal) => {
+      ...readTool.definition, executionMode: 'sequential', execute: (callId, params, signal) => {
       const query: Partial<AnnotationReadInput> & {mode?:string} = {...params};
       return execute(callId, () => {
+        readTool.validate(params);
         if (params.mode === 'reference') {
           if (!scope.resolveReference) throw new RequestError('ANNOTATION_REFERENCE_NOT_FOUND','当前会话没有可解析的显式引用。',404);
           const selected = scope.resolveReference(params.reference);
@@ -168,8 +172,9 @@ export function annotationTools(service: AnnotationService, scope: {actor: Annot
         return {...result.receipt, ...(result.replayed ? {replayed: true} : {})};
       },signal,'annotation_from_source')}),
     defineTool({name: 'annotation_action', label: '编辑或发布标注', description: '先明确本次对象类型与目标：有会改变保存对象的类型选择时，写入前问清，不自动降级为普通点或占位物；用户明确允许普通点、任选类型或指定默认值时按授权执行。保存成功还须核对对象类型和其余要求。创建、修改和发布仅针对当前会话自己的草稿；任务当前采用是独立的共享设定。创建新草稿明确空白 baseRef:null 或固定 baseRef，无需先读取空草稿；服务检查无草稿和绑定条件，不覆盖已有草稿。修改已有草稿先 annotation_read mode:draft 读取；本轮创建成功可继续新增。版本条件由宿主管理。参数错误只修正参数，缺少依据只补读指定资源；冲突重读对应资源评估。结果不确定先查原回执再重读，不能直接重复写入。复用来源对象几何用 annotation_from_source；本工具用于自定义绘制及名称、样式、说明等编辑。目标对象或图层先按明确引用、名称及已确认上下文定位；必要时定向读取，仍有多个合理候选再简短询问，不默认选第一个。update_object 仅合并顶层字段，style/attributes/geometry/sourceRefs 是整体替换；改方向先读取完整 style，保留其余样式，改名只传 name。冲突后重读最新目标，保留其他字段；请求字段已被他人改动且意图不明确时先澄清，不能把旧完整样式套到新版本覆盖。publish 仅在用户明确要求共享时执行；保存或发布都不会自动设为任务当前，无审批，也不通知、不修改现实来源。说明实际操作效果，无需顺带总结任务当前。若要说明任务当前，以本次 annotation_list 查询或本次实际成功采用回执为依据，分别说明读取或提交时状态；历史回答、旧动作回执及 replayed:true 都不能代替。未提供 current 不能推断为没有当前版本或基线正在被采用。逐项核对用户明确要求与实际成功提交内容；一次保存成功不代表所有要求完成，现有工具可完成的剩余要求应继续执行，不重复询问已明确内容，不补未要求字段。完成用户要求的结果说明与必要分析。事实陈述对应实际读取范围和固定版本，区分已核实事实、推断与建议；已有输入足够时允许正确且可复核的推导，依据不足时按需核对或说明不确定，不从名称、图标或单个属性推断未核实结论，也不为补充无关细节增加查询。地图入口由界面提供，无须顺带复述技术标识。图层和对象ID由模型取唯一短标识。' + (canSetCurrent ? '当前席位可以 set_current，仅在用户明确要求设为任务当前时执行；先 annotation_list 读取当前设定，收到结果后再采用；已有当前版本时先比较再设定。' : '当前席位不能设为任务当前，该操作不在可用参数中；不要尝试采用。'),
-      parameters: actionSchema, executionMode: 'sequential',
+      ...actionTool.definition, executionMode: 'sequential',
       execute: (toolCallId, params, signal) => execute(toolCallId, (scoped, dispatch, committed) => {
+        actionTool.validate(params);
         const clientActionId = annotationActionId(scope.requestId, toolCallId);
         const replay = service.hostReplay(scope.actor, scope.sessionId, {...params, clientActionId});
         if (replay) return {...replay.receipt, replayed: true};

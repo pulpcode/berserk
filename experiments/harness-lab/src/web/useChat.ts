@@ -1,3 +1,4 @@
+import { preloadResultCharts } from './result-ui/chart-loaders';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InputQueueState, Interaction, InteractionResponse, AppInfo, ModelChoices, PublicMessage, RequestState, SessionSnapshot, SessionSummary, SessionActivity, ActivityOverview, StreamEvent, Workspace, InstructionUpdate } from '../contracts/index';
 import { ApiFailure, isConnectionFailure, useApi } from './api';
@@ -9,6 +10,7 @@ import { useAttachments } from './useAttachments';
 import { useComposerSelections, selectionInput, hasSelections } from './useComposerSelections';
 import { isUsableModel, resolveBaseDefaultModel, resolveNewSessionModel } from './model-default';
 import { useModelPreference } from './useModelPreference';
+import { updateToolMessages, withdrawUiPreviews } from './chat-tool-stream';
 import { createTranscriptSources } from './chat-transcript';
 
 function stored(key: string): Record<string, string> {
@@ -581,6 +583,7 @@ export function useChat(enabled = true, authenticated = false) {
         structuredAssistant = true;
         const incoming = event.message;
         if (incoming.requestId !== event.requestId || incoming.role !== 'assistant') return;
+        if (event.preparingResultUi) preloadResultCharts();
         messages = messages.filter(message => !message.id.startsWith('stream-assistant-'));
         const position = messages.findIndex(message => message.id === incoming.id || Boolean(incoming.presentationId && message.presentationId === incoming.presentationId));
         messages = position < 0 ? [...messages, incoming] : messages.map((message, index) => index === position ? incoming : message);
@@ -590,9 +593,9 @@ export function useChat(enabled = true, authenticated = false) {
         if (last?.role === 'assistant') messages = [...messages.slice(0, -1), { ...last, text: last.text + event.delta }];
         else messages = [...messages, { id: `stream-assistant-${assistantNumber++}`, role: 'assistant', requestId: event.requestId, text: event.delta }];
       }
-      if (event.type === 'tool.started') messages = [...messages, { id: event.toolCallId, toolCallId: event.toolCallId, role: 'tool', requestId: event.requestId, toolName: event.toolName, toolInput: event.toolInput, toolStatus: 'running', text: '' }];
-      if (event.type === 'tool.updated') messages = messages.map(message => message.requestId === event.requestId && message.toolCallId === event.toolCallId ? { ...message, text: event.text, toolDetails: event.toolDetails, toolStatus: 'running' } : message);
-      if (event.type === 'tool.completed') messages = messages.map(message => message.requestId === event.requestId && message.toolCallId === event.toolCallId ? { ...message, text: event.text, toolInput: event.toolInput || message.toolInput, toolDetails: event.toolDetails, toolStatus: 'completed', isError: event.isError, annotationResult: event.annotationResult, spatialResult: event.spatialResult, taskDiscovery: event.taskDiscovery, resourceResult: event.resourceResult, resultDataset: event.resultDataset } : message);
+      if (event.type === 'ui.preview' || event.type === 'tool.started' || event.type === 'tool.updated' || event.type === 'tool.completed') {
+        messages = updateToolMessages(messages, event);
+      }
       let fileOutputs = current.fileOutputs;
       if (event.type === 'files.output') {
         if (event.file.workspaceId !== current.workspaceId || event.file.sessionId !== id || event.file.requestId !== event.requestId) return;
@@ -611,7 +614,7 @@ export function useChat(enabled = true, authenticated = false) {
         : event.type === 'text.delta' || event.type === 'assistant.updated' ? 'generating' : current.active?.phase;
       const active: RequestState = { requestId: event.requestId, status: current.active?.status === 'stopping' ? 'stopping' : 'responding', phase,
         ...(phase === 'tool' ? { toolName: event.type === 'tool.started' ? event.toolName : current.active?.toolName } : {}) };
-      const contentUpdate = event.type === 'text.delta' || event.type === 'assistant.updated' || event.type === 'tool.updated';
+      const contentUpdate = event.type === 'text.delta' || event.type === 'assistant.updated' || event.type === 'tool.updated' || event.type === 'ui.preview';
       if (contentUpdate && sameRequest(active, current.active) && sameRequest(active, activitiesRef.current.find(item => item.id === id)?.active)) {
         // Reject reads started before this event, even if a legacy delta has no new content.
         revisions.current[id] = (revisions.current[id] || 0) + 1;
@@ -638,7 +641,14 @@ export function useChat(enabled = true, authenticated = false) {
       }
     }
     finally {
-      if (streams.current.get(id)?.token === token) streams.current.delete(id);
+      if (streams.current.get(id)?.token === token) {
+        streams.current.delete(id);
+        const current = snapshotsRef.current[id];
+        if (!stream.terminal && current) {
+          const recovered = withdrawUiPreviews(current.messages, stream.requestId);
+          if (recovered !== current.messages) put({ ...current, messages: recovered });
+        }
+      }
       await refresh(id);
     }
   }, [draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, applyInputQueue, applyInteraction, sendMessage, recover, refresh, markConnectorSend, transcripts]);

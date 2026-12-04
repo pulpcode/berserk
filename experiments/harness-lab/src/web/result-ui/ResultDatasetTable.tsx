@@ -4,7 +4,7 @@ import { columnLabel, displayDatasetCell } from './dataset-chart';
 
 const pageSize = 20;
 
-export function ResultDatasetTable({ columns, rows, title = '结果表格' }: Pick<ResultDatasetV1, 'columns' | 'rows'> & { title?: string }) {
+export function ResultDatasetTable({ columns, rows, title = '结果表格', showRowIds = true, chartValues = false }: Pick<ResultDatasetV1, 'columns' | 'rows'> & { title?: string; showRowIds?: boolean; chartValues?: boolean }) {
   const [requestedPage, setPage] = useState(0);
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const page = Math.min(requestedPage, pageCount - 1);
@@ -12,17 +12,17 @@ export function ResultDatasetTable({ columns, rows, title = '结果表格' }: Pi
 
   return <div className="chat-result-ui-table">
     <div className="chat-result-ui-table-scroll" role="region" aria-label={`${title}，可横向滚动`} tabIndex={0}>
-      <table data-result-ui-dataset-table={title === '结果表格' ? '' : undefined}>
+      <table data-result-ui-dataset-table={chartValues ? undefined : ''}>
         <caption>{title}</caption>
-        <thead><tr><th scope="col">行标识</th>{columns.map(column => <th key={column.id} scope="col">{columnLabel(column)}</th>)}</tr></thead>
+        <thead><tr>{showRowIds && <th scope="col">行标识</th>}{columns.map(column => <th key={column.id} scope="col">{columnLabel(column)}</th>)}</tr></thead>
         <tbody>
           {visible.map(row => <tr key={row.id}>
-            <th scope="row">{row.id}</th>
+            {showRowIds && <th scope="row">{row.id}</th>}
             {columns.map(column => <td key={column.id} className={column.type === 'number' ? 'chat-result-ui-number' : undefined}>
               {displayDatasetCell(row.values[column.id])}
             </td>)}
           </tr>)}
-          {!rows.length && <tr><td colSpan={columns.length + 1}>计算结果没有数据行。</td></tr>}
+          {!rows.length && <tr><td colSpan={columns.length + Number(showRowIds)}>计算结果没有数据行。</td></tr>}
         </tbody>
       </table>
     </div>

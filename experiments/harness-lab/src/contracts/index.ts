@@ -6,6 +6,7 @@ import type { ExpertSummary, SessionExpert } from './capabilities.js';
 export type * from './capabilities.js';
 import type { TaskDiscovery } from './continuous.js';
 import type { ResourceResult } from './resource-results.js';
+import type { UiRenderArtifact } from './ui-render.js';
 import type { ResultDatasetReceipt } from './result-dataset.js';
 import type { SpatialResult } from './spatial.js';
 import type { AnnotationResult } from './annotation-results.js';
@@ -41,6 +42,7 @@ export interface PublicMessage {
   annotationResult?: AnnotationResult | null;
   spatialResult?: SpatialResult | null; resourceResult?: ResourceResult | null;
   resultDataset?: ResultDatasetReceipt;
+  uiRender?: UiRenderArtifact;
   taskDiscovery?: TaskDiscovery | null;
   attachments?: FileRef[];
   selections?: LoadedComposerSelection;
@@ -308,10 +310,11 @@ export type StreamEvent = {
   | { type: 'resources.loaded'; resources: WorkspaceResources; selections?: LoadedComposerSelection; attachments?: FileRef[] }
   | { type: 'instructions.updated'; change: InstructionUpdate }
   | { type: 'text.delta'; delta: string }
-  | { type: 'assistant.updated'; message: PublicMessage }
+  | { type: 'assistant.updated'; message: PublicMessage; preparingResultUi?: true }
+  | { type: 'ui.preview'; toolCallId: string; uiRender: UiRenderArtifact | null }
   | { type: 'tool.started'; toolCallId: string; toolName: string; toolInput?: PublicToolInput }
   | { type: 'tool.updated'; toolCallId: string; toolName: string; text: string; toolDetails?: PublicToolDetails }
-  | { type: 'tool.completed'; toolCallId: string; toolName: string; text: string; isError: boolean; toolInput?: PublicToolInput; toolDetails?: PublicToolDetails; annotationResult?: AnnotationResult | null; spatialResult?: SpatialResult | null; resourceResult?: ResourceResult | null; resultDataset?: ResultDatasetReceipt; taskDiscovery?: TaskDiscovery | null }
+  | { type: 'tool.completed'; toolCallId: string; toolName: string; text: string; isError: boolean; toolInput?: PublicToolInput; toolDetails?: PublicToolDetails; annotationResult?: AnnotationResult | null; spatialResult?: SpatialResult | null; resourceResult?: ResourceResult | null; resultDataset?: ResultDatasetReceipt; uiRender?: UiRenderArtifact; taskDiscovery?: TaskDiscovery | null }
   | { type: 'interaction.updated'; interaction: Interaction }
   | { type: 'subagent.updated'; subagent: SubagentSummary }
   | { type: 'files.output'; file: FileOutput }
