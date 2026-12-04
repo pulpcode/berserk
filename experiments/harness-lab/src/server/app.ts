@@ -301,7 +301,9 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
   const uuid = { type: 'string', format: 'uuid' };
   const workspaceBody = { type: 'object', properties: { workspaceId: uuid }, additionalProperties: false };
   app.get(`${scope.base}/workspaces`, async request => lab.workspaces.list(scope.seat(request)));
-  app.get(`${scope.base}/activity`, { schema: { querystring: { type: 'object', additionalProperties: false } } }, async request => lab.activity(scope.seat(request)));
+  app.get<{ Querystring: { selectedSessionId?: string } }>(`${scope.base}/activity`, {
+    schema: { querystring: { type: 'object', properties: { selectedSessionId: uuid }, additionalProperties: false } },
+  }, async request => lab.activity(scope.seat(request), request.query.selectedSessionId));
   app.post<{ Body: { name: string } }>(`${scope.base}/workspaces`, { schema: { body: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 60 } }, required: ['name'], additionalProperties: false } } }, async (request, reply) => {
     if (lab.access) { const actor=workspaceIdentityOf(request); const task=lab.access.create(actor,{title:request.body.name,goal:'',visibility:'private',clientActionId:randomUUID()}); return reply.code(201).send(await lab.workspaces.ensureWorkspace(task.id,actor.seatId,task.title)); }
     return reply.code(201).send(await lab.workspaces.create(request.body.name, undefined, scope.seat(request)));

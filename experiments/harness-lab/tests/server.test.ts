@@ -50,6 +50,12 @@ describe('local API with real Pi sessions', () => {
     // The old list remains scoped and retains its exact public shape.
     expect((await app.inject('/api/sessions')).json()).toEqual([{ id: a.id, workspaceId: a.workspaceId, title: a.title, updatedAt: a.updatedAt }]);
     expect((await app.inject(`/api/activity?workspaceId=${a.workspaceId}`)).statusCode).toBe(400);
+    const expertReads = vi.spyOn(lab.capabilities, 'sessionExpert');
+    const selected = (await app.inject(`/api/activity?selectedSessionId=${a.id}`)).json<ActivityOverview>();
+    expect(expertReads).toHaveBeenCalledTimes(1);
+    const { expertId, revisionId, currentRevisionId, availability } = a.expert!;
+    expect(selected.sessions.find(item => item.id === a.id)?.expertStatus).toEqual({ expertId, revisionId, currentRevisionId, availability });
+    expect(selected.sessions.find(item => item.id === b.id)).not.toHaveProperty('expertStatus');
   });
 
   it('creates, lists and reads isolated sessions, and streams a request with an authoritative final snapshot', async () => {

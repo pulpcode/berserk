@@ -105,6 +105,8 @@ export interface SessionSummary { id: string; workspaceId: string; workItemId?: 
 /** Host queue projection only; never appended to native conversation history. */
 export interface BackgroundJobReservation { id: string; status: 'queued' | 'running'; revision: number }
 export interface SessionActivity extends SessionSummary {
+  /** Mutable expert fields for the explicitly viewed conversation only. */
+  expertStatus?: Pick<SessionExpert, 'expertId' | 'revisionId' | 'currentRevisionId' | 'availability'>;
   backgroundJob?: BackgroundJobReservation;
   active: RequestState | null;
   lastResult: Pick<RequestResult, 'requestId' | 'status'> | null;

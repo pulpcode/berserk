@@ -4,6 +4,22 @@ import { ApiFailure, NetworkFailure, createApiClient, isConnectionFailure } from
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('reports server keepalives separately from reply events across chunk boundaries', async () => {
+  const event = { type: 'response.started', sessionId: 'session', requestId: 'request' };
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const chunks = [': ignored\r\n\r\n: keep', 'alive\r', '\n\r\ndata: ' + JSON.stringify(event) + '\n\n'];
+      for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+      controller.close();
+    },
+  });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(stream)));
+  const receive = vi.fn(), heartbeat = vi.fn();
+  await createApiClient().sendMessage('session', 'hello', receive, undefined, { onKeepalive: heartbeat });
+  expect(heartbeat).toHaveBeenCalledTimes(1);
+  expect(receive.mock.calls).toEqual([[event]]);
+});
+
 it('normalizes fetch transport failures without retrying mutations', async () => {
   const fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
   vi.stubGlobal('fetch', fetch);
@@ -11,6 +27,16 @@ it('normalizes fetch transport failures without retrying mutations', async () =>
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(new NetworkFailure()).not.toBeInstanceOf(ApiFailure);
   expect(isConnectionFailure(new NetworkFailure())).toBe(true);
+});
+
+it('classifies a broken GET response body as a transport failure and preserves malformed JSON errors', async () => {
+  const brokenBody = new ReadableStream({ start(controller) { controller.error(new TypeError('terminated')); } });
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(new Response(brokenBody))
+    .mockResolvedValueOnce(new Response('{')));
+  const client = createApiClient();
+  await expect(client.api('/api/sessions/a')).rejects.toBeInstanceOf(NetworkFailure);
+  await expect(client.api('/api/sessions/a')).rejects.toBeInstanceOf(SyntaxError);
 });
 
 it('does not misclassify an intentional abort or API permission failure as disconnection', async () => {

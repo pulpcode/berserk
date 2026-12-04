@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import type { SessionSnapshot, CompactionDetail, SubagentSummary, LoadedComposerSelection } from '../../src/contracts/index';
 import { mockApi } from './chat-fixture';
 
-test('resolved references stay visible during streaming, polling and navigation before completion', async ({ page }) => {
+test('resolved references stay visible during streaming, activity updates and navigation before completion', async ({ page }) => {
   const mock = await mockApi(page);
   try {
     await page.goto('/');
@@ -44,11 +44,13 @@ test('resolved references stay visible during streaming, polling and navigation 
     await user.getByRole('button', { name: 'Skill · 资料综合写作', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('本轮实际加载的 Skill 正文');
     await page.getByRole('button', { name: '关闭面板', exact: true }).click();
-    // A later delta and selected-session polling must retain the loaded metadata.
+    // Healthy streaming and activity updates must retain the loaded metadata.
     mock.event('A', { type: 'text.delta', sessionId: 'A', requestId, delta: '，继续处理' });
     await expect(page.getByLabel('Axon 的回复')).toContainText('继续处理');
     const reads = mock.counts.sessionReads.length;
-    await expect.poll(() => mock.counts.sessionReads.length).toBeGreaterThan(reads);
+    const activityReads = mock.counts.activityReads;
+    await expect.poll(() => mock.counts.activityReads).toBeGreaterThan(activityReads);
+    expect(mock.counts.sessionReads).toHaveLength(reads);
     await expect(user.getByLabel('本条消息引用的文件')).toContainText('方案.md');
     await page.getByRole('button', { name: '会话 B', exact: true }).click();
     await expect(user).toHaveCount(0);
@@ -88,6 +90,7 @@ test('历史正文相同时地图链接随前序证据修正', async ({ page }) 
     const action = reply.getByRole('button', { name: '查看 H05' });
     await expect(action).toBeVisible();
     session.messages[0].text = receipt(2);
+    session.updatedAt = new Date().toISOString();
     await expect(action).toHaveCount(0);
     await expect(reply.getByText('查看 H05', { exact: true })).toBeVisible();
   } finally { await mock.close(); }
@@ -496,7 +499,7 @@ test('失败请求不展示调试资料入口，准备失败恢复草稿且刷�
     mock.faults.sessionReads = true;
     await input.fill('准备阶段取消'); await input.press('Enter');
     await expect(input).toHaveValue('准备阶段取消');
-    await expect(page.getByText('会话查询暂时失败', { exact: true })).toBeVisible();
+    await expect(page.getByText('会话查询暂时失败', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled();
     mock.faults.sessionReads = false;
     await input.fill('首个模型调用失败'); await input.press('Enter');
@@ -1306,8 +1309,14 @@ test('子事件不抢阅读位置或输入焦点，断线后查询恢复且不�
       lastResult: { requestId: 'old-request', status: 'succeeded' },
       messages: [...session.messages, { id: 'prior-result', requestId: 'old-request', role: 'assistant', text: '前一轮的终态快照' }],
     };
-    await page.route('**/api/sessions/A', route => route.fulfill({ json: priorResult }), { times: 1 });
-    await expect(page.getByText('前一轮的终态快照', { exact: true })).toBeVisible();
+    let oldReadServed = false;
+    await page.route('**/api/sessions/A', async route => {
+      await route.fulfill({ json: priorResult });
+      oldReadServed = true;
+    }, { times: 1 });
+    await expect.poll(() => oldReadServed).toBe(true);
+    await expect(page.getByText('前一轮的终态快照', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '停止回复', exact: true })).toBeEnabled();
     await expect(reconnect).toBeVisible();
     await expect(page.locator('[data-subagent-id="reconnect-child"]')).toHaveCount(1);
     mock.updateChild('A', { ...child, status: 'succeeded', result: '断线后由查询获取的结果。' });
@@ -1777,7 +1786,7 @@ for (const action of ['create', 'workspace'] as const) {
   });
 }
 
-test('首轮处理中动态标题更新后，流事件和详情轮询不会恢复新会话标题', async ({ page }) => {
+test('首轮处理中动态标题更新后，流事件和活动摘要不会恢复新会话标题', async ({ page }) => {
   const mock = await mockApi(page);
   try {
     mock.sessions.get('A')!.title = '新会话';
@@ -1799,7 +1808,9 @@ test('首轮处理中动态标题更新后，流事件和详情轮询不会恢�
     mock.event('A', { type: 'text.delta', sessionId: 'A', requestId: session.active!.requestId, delta: '，继续处理' });
     await expect(page.getByText('A 的回复，继续处理', { exact: true })).toBeVisible();
     const reads = mock.counts.sessionReads.length;
-    await expect.poll(() => mock.counts.sessionReads.length).toBeGreaterThan(reads + 1);
+    const activityReads = mock.counts.activityReads;
+    await expect.poll(() => mock.counts.activityReads, { timeout: 8000 }).toBeGreaterThan(activityReads + 1);
+    expect(mock.counts.sessionReads).toHaveLength(reads);
     await expect(title).toHaveAttribute('data-title-regressions', '0');
     await expect(title).toHaveText(session.title);
     mock.finish('A');
