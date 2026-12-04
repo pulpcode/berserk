@@ -38,6 +38,10 @@ describe('two test seats on one service', () => {
     const wb = (await app.inject(`${B}/workspaces`)).json<WorkspaceList>().workspaces[0];
     expect(wa.id).not.toBe(wb.id);
     const sa = (await app.inject({ method: 'POST', url: `${A}/sessions`, payload: { workspaceId: wa.id } })).json<SessionSnapshot>();
+    const foreignView = await app.inject(`${B}/activity?selectedSessionId=${sa.id}`);
+    expect(foreignView.statusCode).toBe(200);
+    expect(foreignView.payload).not.toContain(sa.id);
+    expect(foreignView.payload).not.toContain('expertStatus');
     const sbResponse = await app.inject({ method: 'POST', url: `${B}/sessions`, payload: { workspaceId: wb.id } });
     expect(sbResponse.statusCode).toBe(200); const sb = sbResponse.json<SessionSnapshot>();
     expect((await app.inject(`${A}/sessions/${sa.id}`)).statusCode).toBe(200);

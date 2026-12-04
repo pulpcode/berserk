@@ -28,6 +28,29 @@ function initialWorkspace(key: string) {
 }
 const reason = (error: unknown) => error instanceof Error ? error.message : '连接异常，请稍后查询会话状态。';
 const replyConnectionNotice = '连接已断开，正在查询会话状态；消息不会重复发送。';
+const detailPollInterval = 1800;
+const streamSilenceLimit = 45_000;
+const detailRetryNotice = '暂时无法确认本轮状态，正在重试。';
+
+interface ReplyStream { token: symbol; requestId?: string; previousResultId: string; terminal: boolean; lastActivity: number; controller: AbortController }
+interface DetailView {
+  id: string;
+  failures: number;
+  showingRetryNotice?: boolean;
+  retry: boolean;
+  overview?: SessionActivity;
+  read?: { manual: boolean; done: Promise<void> };
+}
+
+function healthy(stream?: ReplyStream) {
+  return Boolean(stream?.requestId && !stream.terminal && Date.now() - stream.lastActivity < streamSilenceLimit);
+}
+
+function settled(snapshot: SessionSnapshot, requestId: string) {
+  return snapshot.active?.requestId !== requestId
+    && (snapshot.lastResult?.requestId === requestId || snapshot.turns?.some(turn => turn.requestId === requestId));
+}
+
 type ChatError = string | { recoveryRequestId: string };
 const errorText = (error: ChatError | undefined) => typeof error === 'object' ? replyConnectionNotice : error;
 
@@ -57,6 +80,19 @@ function sameActivity(a: SessionActivity, b?: SessionActivity) {
     && a.lastResult?.requestId === b.lastResult?.requestId && a.lastResult?.status === b.lastResult?.status;
 }
 
+function needsDetailForActivity(summary: SessionActivity, current: SessionSnapshot, hasStream: boolean) {
+  if (hasStream) {
+    const waiting = summary.active?.phase === 'waiting_answer' || summary.active?.phase === 'waiting_confirmation';
+    return summary.active?.status === 'stopping' && current.active?.status !== 'stopping'
+      || waiting && !current.interactions?.some(item => item.requestId === summary.active?.requestId && item.status === 'pending');
+  }
+  return !sameRequest(summary.active, current.active)
+    || summary.lastResult?.requestId !== current.lastResult?.requestId || summary.lastResult?.status !== current.lastResult?.status
+    || summary.backgroundJob?.id !== current.backgroundJob?.id || summary.backgroundJob?.revision !== current.backgroundJob?.revision
+    || summary.backgroundJob?.status !== current.backgroundJob?.status || summary.recoveryWarning !== current.recoveryWarning
+    || summary.updatedAt !== current.updatedAt;
+}
+
 /** Interaction outcomes only advance; delayed HTTP acknowledgements may omit execution evidence. */
 function mergeInteraction(previous: Interaction | undefined, incoming: Interaction): Interaction {
   if (!previous) return incoming;
@@ -66,7 +102,7 @@ function mergeInteraction(previous: Interaction | undefined, incoming: Interacti
   return incoming;
 }
 
-export function useChat(enabled = true, authenticated = false) {
+export function useChat(enabled = true, authenticated = false, visible = true) {
   const { api, sendMessage, storageKey } = useApi();
   const modelPreference = useModelPreference(enabled, authenticated);
   const { preference, readLatest: readLatestModelPreference } = modelPreference;
@@ -112,7 +148,9 @@ export function useChat(enabled = true, authenticated = false) {
   const snapshotsRef = useRef(snapshots);
   const [transcripts] = useState(createTranscriptSources);
   const revisions = useRef<Record<string, number>>({});
-  const streams = useRef(new Map<string, { token: symbol; requestId?: string; terminal: boolean }>());
+  const streams = useRef(new Map<string, ReplyStream>());
+  const recoveryRequests = useRef(new Map<string, string>());
+  const detailView = useRef<DetailView | undefined>(undefined);
   const interactionLocks = useRef(new Set<string>());
   const [interactionSubmissions, setInteractionSubmissions] = useState<Record<string, InteractionSubmission>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
@@ -225,42 +263,101 @@ export function useChat(enabled = true, authenticated = false) {
   const getDraftVersion = useCallback((id: string) => draftVersions.current[id] || '', []);
   const inputQueue = useInputQueue({ snapshots, apply: applyInputQueue, getDraft, getDraftVersion, setDraft: draft });
 
-  const refresh = useCallback(async (id: string) => {
-    if (modelLocks.current.has(id)) return;
+  const refresh = useCallback((id: string, manual = true): Promise<void> => {
+    const view = detailView.current;
+    if (!view || view.id !== id || modelLocks.current.has(id)) return Promise.resolve();
+    if (view.read) {
+      if (manual) view.read.manual = true;
+      return view.read.done;
+    }
+
     const revision = revisions.current[id] || 0;
-    try {
-      const result = await api<SessionSnapshot>(`/api/sessions/${encodeURIComponent(id)}`);
-      // A GET started before a newer stream event must not overwrite that event.
-      if (revision !== (revisions.current[id] || 0) || modelLocks.current.has(id)) return;
-      const stream = streams.current.get(id);
-      if (stream && !stream.terminal && result.active) {
-        const current = snapshotsRef.current[id];
-        if (current && result.active.requestId === stream.requestId) put({ ...current, title: result.title, expert: result.expert, interactions: result.interactions, active: result.active, inputQueue: result.inputQueue });
-        return;
-      }
-      // Polling may observe completion before the final SSE frame arrives.
-      if (stream && !stream.terminal && !result.active) return;
-      const baseline = result.lastResult?.requestId || '';
-      const notAccepted = !result.active && !result.recoveryWarning && connectorSends.current[id] === `pending:${baseline}`;
-      put(result);
-      if (notAccepted) {
-        recover(id);
-        markConnectorSend(id, baseline);
-      }
-      setErrors(previous => {
-        const error = previous[id];
-        if (typeof error !== 'object') {
-          return error === replyConnectionNotice && !result.active && (result.lastResult || notAccepted) ? { ...previous, [id]: '' } : previous;
+    const overviewAtStart = view.overview;
+    const startStream = streams.current.get(id);
+    const checkingSilentStream = startStream?.requestId && !healthy(startStream) ? startStream : undefined;
+    const read = { manual, done: Promise.resolve() };
+    view.read = read;
+    read.done = (async () => {
+      try {
+        const result = await api<SessionSnapshot>(`/api/sessions/${encodeURIComponent(id)}`);
+        if (detailView.current !== view) return;
+        const workspace = snapshotsRef.current[id]?.workspaceId ?? activitiesRef.current.find(item => item.id === id)?.workspaceId;
+        if (result.id !== id || workspace && result.workspaceId !== workspace) throw new Error('会话详情归属不一致，请重新查询。');
+        view.failures = 0;
+        view.showingRetryNotice = false;
+        setReadErrors(previous => previous[id] ? { ...previous, [id]: '' } : previous);
+
+        // Reachability and content freshness are separate: a successful stale read clears
+        // only its read notice. Later events or model changes retain their newer snapshot.
+        if (modelLocks.current.has(id) || revision !== (revisions.current[id] || 0)) return;
+        // A concurrent activity read may report the same change as this GET.
+        // Accept matching details; retry only if newer metadata disagrees.
+        const latest = view.overview;
+        if (latest && latest !== overviewAtStart && (latest.title !== result.title || latest.workItemId !== result.workItemId
+          || needsDetailForActivity(latest, result, false))) {
+          view.retry = true;
+          return;
         }
-        const { recoveryRequestId } = error;
-        const settled = result.active?.requestId !== recoveryRequestId
-          && (result.lastResult?.requestId === recoveryRequestId || result.turns?.some(turn => turn.requestId === recoveryRequestId));
-        return settled ? { ...previous, [id]: '' } : previous;
-      });
-      setPending(previous => ({ ...previous, [id]: false }));
-      setReadErrors(previous => ({ ...previous, [id]: '' }));
-      setModelErrors(previous => previous[id] ? { ...previous, [id]: '' } : previous);
-    } catch (error) { if (revision === (revisions.current[id] || 0)) setReadErrors(previous => ({ ...previous, [id]: reason(error) })); }
+        view.retry = false;
+        const stream = streams.current.get(id);
+        if (stream && !stream.terminal) {
+          if (result.active && result.active.requestId === stream.requestId) {
+            const current = snapshotsRef.current[id];
+            if (current) put({ ...current, title: result.title, expert: result.expert, interactions: result.interactions,
+              active: result.active, inputQueue: result.inputQueue });
+            return;
+          }
+          if (stream.requestId) {
+            if ((checkingSilentStream !== stream && healthy(stream)) || !settled(result, stream.requestId)) return;
+          } else {
+            // No admission frame reached the browser. Switch to the server's
+            // session view only after it has advanced beyond the pre-send state.
+            if (Date.now() - stream.lastActivity < streamSilenceLimit) return;
+            if (!result.active && (!result.lastResult || result.lastResult.requestId === stream.previousResultId)) return;
+          }
+          stream.terminal = true;
+          streams.current.delete(id);
+          stream.controller.abort();
+          if (stream.requestId && result.lastResult?.requestId === stream.requestId && result.lastResult.status === 'succeeded') {
+            setCompletedForeground({ sessionId: id, requestId: stream.requestId });
+          }
+        }
+        const recoveryId = recoveryRequests.current.get(id);
+        if (recoveryId) {
+          if (settled(result, recoveryId)) recoveryRequests.current.delete(id);
+          else if (result.active?.requestId !== recoveryId) return;
+        }
+        const baseline = result.lastResult?.requestId || '';
+        const notAccepted = !result.active && !result.recoveryWarning && connectorSends.current[id] === `pending:${baseline}`;
+        put(result);
+        if (notAccepted) {
+          recover(id);
+          markConnectorSend(id, baseline);
+        }
+        setErrors(previous => {
+          const error = previous[id];
+          const clear = typeof error === 'object' ? settled(result, error.recoveryRequestId)
+            : error === replyConnectionNotice && !result.active && (result.lastResult || notAccepted);
+          return clear ? { ...previous, [id]: '' } : previous;
+        });
+        setPending(previous => previous[id] ? { ...previous, [id]: false } : previous);
+        setModelErrors(previous => previous[id] ? { ...previous, [id]: '' } : previous);
+      } catch (error) {
+        if (detailView.current !== view) return;
+        const transient = isConnectionFailure(error) || (error instanceof ApiFailure && error.status === 500);
+        view.retry = transient;
+        view.failures = transient ? view.failures + 1 : 0;
+        const immediate = read.manual || !snapshotsRef.current[id] || !transient;
+        if (immediate || (view.failures >= 2 && !healthy(streams.current.get(id)))) {
+          view.showingRetryNotice = !immediate;
+          const message = immediate ? reason(error) : detailRetryNotice;
+          setReadErrors(previous => previous[id] === message ? previous : { ...previous, [id]: message });
+        }
+      } finally {
+        view.read = undefined;
+      }
+    })();
+    return read.done;
   }, [api, put, recover, markConnectorSend]);
 
   const applyInteraction = useCallback((item: Interaction) => {
@@ -280,6 +377,7 @@ export function useChat(enabled = true, authenticated = false) {
   }, [put]);
   const queryInteraction = useCallback(async (item: Interaction) => {
     const key = item.interactionId;
+    const view = detailView.current;
     if (interactionLocks.current.has(key)) return;
     interactionLocks.current.add(key);
     setInteractionSubmissions(previous => ({ ...previous, [key]: { ...previous[key], busy: true } }));
@@ -288,7 +386,11 @@ export function useChat(enabled = true, authenticated = false) {
       const latest = result.interactions?.find(entry => entry.interactionId === key && entry.requestId === item.requestId);
       if (!latest || result.id !== item.sessionId || result.workspaceId !== item.workspaceId) throw new Error('未查询到该交互，请刷新会话后核对。');
       applyInteraction(latest);
-      setReadErrors(previous => ({ ...previous, [item.sessionId]: '' }));
+      if (view && detailView.current === view && view.id === item.sessionId && !view.read) {
+        view.failures = 0;
+        view.showingRetryNotice = false;
+        setReadErrors(previous => previous[item.sessionId] ? { ...previous, [item.sessionId]: '' } : previous);
+      }
       setInteractionSubmissions(previous => ({ ...previous, [key]: { error: latest.status === 'pending' ? '尚未收到提交，请核对后手动重试。' : '' } }));
     } catch (error) { setInteractionSubmissions(previous => ({ ...previous, [key]: { needsQuery: true, error: `查询未完成，草稿已保留。${reason(error)}` } })); }
     finally { interactionLocks.current.delete(key); }
@@ -313,9 +415,21 @@ export function useChat(enabled = true, authenticated = false) {
     if (!enabled) return Promise.resolve();
     if (activityRequest.current) return activityRequest.current;
     const before = { ...revisions.current };
+    const viewed = detailView.current;
+    const selectedExpert = viewed && snapshotsRef.current[viewed.id]?.expert;
     const request = (async () => {
       try {
-        const overview = await api<ActivityOverview>('/api/activity');
+        const overview = await api<ActivityOverview>(viewed && selectedExpert
+          ? `/api/activity?selectedSessionId=${encodeURIComponent(viewed.id)}` : '/api/activity');
+        // Stopping is monotonic for this request, even when a newer text delta
+        // makes the rest of this overview stale. Keep later deltas from undoing it.
+        const selectedId = detailView.current?.id;
+        const reported = overview.sessions.find(item => item.id === selectedId)?.active;
+        const local = selectedId ? snapshotsRef.current[selectedId] : undefined;
+        if (selectedId && reported?.status === 'stopping' && streams.current.get(selectedId)?.requestId === reported.requestId
+          && local?.active?.requestId === reported.requestId && local.active.status !== 'stopping') {
+          put({ ...local, active: { ...local.active, status: 'stopping' } });
+        }
         // A slow overview must not roll back a stream or a newer selected-session GET.
         const incoming = overview.sessions.filter(item => {
           const stream = streams.current.get(item.id);
@@ -324,13 +438,34 @@ export function useChat(enabled = true, authenticated = false) {
         });
         let nextSnapshots = snapshotsRef.current;
         for (const item of incoming) {
-          if (!sameActivity(item, activitiesRef.current.find(old => old.id === item.id))) {
+          const snapshot = nextSnapshots[item.id];
+          if (!snapshot) continue;
+          let expert = snapshot.expert;
+          const status = item.expertStatus;
+          if (viewed === detailView.current && viewed?.id === item.id && status && expert
+            && status.expertId === expert.expertId && status.revisionId === expert.revisionId
+            && (status.currentRevisionId !== expert.currentRevisionId || status.availability.available !== expert.availability.available
+              || status.availability.state !== expert.availability.state || status.availability.reason !== expert.availability.reason)) {
+            expert = { ...expert, availability: status.availability, currentRevisionId: status.currentRevisionId, updateAvailable: status.currentRevisionId !== expert.revisionId };
             revisions.current[item.id] = (revisions.current[item.id] || 0) + 1;
           }
-          // Keep accepted title metadata in the stream's cached snapshot too.
-          // Otherwise its next event republishes the pre-send title to navigation.
-          const snapshot = nextSnapshots[item.id];
-          if (snapshot && snapshot.title !== item.title) nextSnapshots = { ...nextSnapshots, [item.id]: { ...snapshot, title: item.title } };
+          // Apply only authoritative metadata, preserving the stream-owned transcript.
+          if (snapshot.title !== item.title || snapshot.workItemId !== item.workItemId || expert !== snapshot.expert) {
+            nextSnapshots = { ...nextSnapshots, [item.id]: { ...snapshot, title: item.title, workItemId: item.workItemId, expert } };
+          }
+        }
+        const view = detailView.current;
+        const summary = view && incoming.find(item => item.id === view.id);
+        if (view && summary && !sameActivity(summary, view.overview)) {
+          view.overview = summary;
+          const current = snapshotsRef.current[view.id];
+          const local = streams.current.get(view.id);
+          // The local stream owns the transcript. A changed overview can still
+          // reveal an external stop or a pending interaction not yet delivered.
+          if (current && needsDetailForActivity(summary, current, healthy(local))) {
+            view.retry = true;
+            void refresh(view.id, false);
+          }
         }
         if (nextSnapshots !== snapshotsRef.current) { snapshotsRef.current = nextSnapshots; setSnapshots(nextSnapshots); }
         const merged = mergeById(activitiesRef.current, incoming);
@@ -372,7 +507,7 @@ export function useChat(enabled = true, authenticated = false) {
     activityRequest.current = request;
     void request.finally(() => { if (activityRequest.current === request) activityRequest.current = null; }).catch(() => {});
     return request;
-  }, [api, enabled, selectForWorkspace, selectWorkspace]);
+  }, [api, enabled, put, refresh, selectForWorkspace, selectWorkspace]);
   const refreshModels = useCallback(async () => {
     if (!enabled) return;
     if (modelListRequest.current) return modelListRequest.current;
@@ -449,11 +584,33 @@ export function useChat(enabled = true, authenticated = false) {
     return () => { window.clearInterval(interval); window.removeEventListener('focus', update); };
   }, [enabled, refreshActivity]);
   useEffect(() => {
-    if (!enabled || !selected) return;
-    void refresh(selected);
-    const interval = window.setInterval(() => { void refresh(selected); }, 1800);
-    return () => window.clearInterval(interval);
-  }, [enabled, selected, refresh]);
+    if (!enabled || !visible || !selected) return;
+    const view: DetailView = { id: selected, failures: 0, retry: true };
+    detailView.current = view;
+    setReadErrors(previous => previous[selected] ? { ...previous, [selected]: '' } : previous);
+    void refresh(selected, false);
+    const check = () => {
+      const stream = streams.current.get(selected);
+      const snapshot = snapshotsRef.current[selected];
+      if (healthy(stream)) {
+        if (view.retry && view.overview && snapshot && needsDetailForActivity(view.overview, snapshot, true)) void refresh(selected, false);
+        return;
+      }
+      if (view.retry || snapshot?.active || recoveryRequests.current.has(selected)
+        || connectorSends.current[selected]?.startsWith('pending:')
+        || (stream && !stream.terminal && Date.now() - stream.lastActivity >= streamSilenceLimit)) {
+        void refresh(selected, false);
+      }
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    const interval = window.setInterval(check, detailPollInterval);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      detailView.current = undefined;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [enabled, visible, selected, refresh]);
 
   const createWorkspace = useCallback(async (name: string) => {
     const workspace = await api<Workspace>('/api/workspaces', { name });
@@ -535,12 +692,21 @@ export function useChat(enabled = true, authenticated = false) {
     if (!id || streams.current.has(id) || snapshotsRef.current[id]?.expert?.availability.available === false) return;
     const before = snapshotsRef.current[id];
     const activity = activitiesRef.current.find(item => item.id === id);
-    if (!before || before.active || before.backgroundJob || activity?.active || activity?.backgroundJob || connectorSends.current[id]?.startsWith('pending:')) return;
+    if (!before || recoveryRequests.current.has(id) || before.active || before.backgroundJob || activity?.active || activity?.backgroundJob || connectorSends.current[id]?.startsWith('pending:')) return;
     const baseline = before.lastResult?.requestId || '';
     const hasConnectorRefs = Boolean(picks.connectorRefs?.length);
     markConnectorSend(id, hasConnectorRefs ? `pending:${baseline}` : undefined);
     const token = Symbol();
-    const stream = { token, requestId: undefined as string | undefined, terminal: false };
+    const stream: ReplyStream = { token, previousResultId: baseline, terminal: false, lastActivity: Date.now(), controller: new AbortController() };
+    const pulse = () => {
+      if (streams.current.get(id) !== stream || stream.terminal || !stream.requestId) return;
+      stream.lastActivity = Date.now();
+      const view = detailView.current;
+      if (view?.id === id && view.showingRetryNotice) {
+        view.showingRetryNotice = false;
+        setReadErrors(previous => previous[id] === detailRetryNotice ? { ...previous, [id]: '' } : previous);
+      }
+    };
     streams.current.set(id, stream);
     setPending(previous => ({ ...previous, [id]: true }));
     setErrors(previous => ({ ...previous, [id]: '' }));
@@ -556,6 +722,7 @@ export function useChat(enabled = true, authenticated = false) {
       if (stream.requestId && event.requestId !== stream.requestId) return;
       if (event.type === 'response.started') { stream.requestId = event.requestId; messages = messages.map(message => message.id === 'sending-user' ? { ...message, requestId: event.requestId } : message); setInstructionChanges(previous => ({ ...previous, [id]: [] })); }
       if (event.requestId !== stream.requestId) return;
+      pulse();
       const current = snapshotsRef.current[id];
       if (!current) return;
       if (event.type === 'instructions.updated') setInstructionChanges(previous => ({ ...previous, [id]: [...(previous[id] || []), event.change] }));
@@ -628,7 +795,7 @@ export function useChat(enabled = true, authenticated = false) {
       put({ ...current, messages, ...(fileOutputs ? { fileOutputs } : {}), ...(subagents ? { subagents } : {}), ...(event.type === 'context.compaction_completed' ? { latestCompaction: event.compaction } : {}), active });
     };
     try {
-      await sendMessage(id, text, receive, { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) });
+      await sendMessage(id, text, receive, { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) }, { onKeepalive: pulse, signal: stream.controller.signal });
       if (!stream.terminal) setErrors(previous => ({ ...previous, [id]: stream.requestId ? { recoveryRequestId: stream.requestId } : replyConnectionNotice }));
     } catch (error) {
       // After admission, a reload/disconnection can interrupt the stream while the
@@ -641,15 +808,18 @@ export function useChat(enabled = true, authenticated = false) {
       }
     }
     finally {
-      if (streams.current.get(id)?.token === token) {
+      if (streams.current.get(id) === stream) {
         streams.current.delete(id);
-        const current = snapshotsRef.current[id];
-        if (!stream.terminal && current) {
-          const recovered = withdrawUiPreviews(current.messages, stream.requestId);
-          if (recovered !== current.messages) put({ ...current, messages: recovered });
+        if (!stream.terminal) {
+          if (stream.requestId) recoveryRequests.current.set(id, stream.requestId);
+          const current = snapshotsRef.current[id];
+          if (current) {
+            const recovered = withdrawUiPreviews(current.messages, stream.requestId);
+            if (recovered !== current.messages) put({ ...current, messages: recovered });
+          }
         }
+        await refresh(id, false);
       }
-      await refresh(id);
     }
   }, [draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, applyInputQueue, applyInteraction, sendMessage, recover, refresh, markConnectorSend, transcripts]);
 
@@ -674,6 +844,12 @@ export function useChat(enabled = true, authenticated = false) {
     return Object.hasOwn(draftsRef.current, id) || attachments.current(id).length > 0 || hasSelections(selection);
   }
 
+  const sendError = errorText(errors[selected]);
+  const readError = detailView.current?.id === selected ? readErrors[selected] : undefined;
+  // A user asking for status needs the concrete lookup failure. Keep the
+  // request's recovery marker so it can reappear when the lookup succeeds.
+  const selectedError = sendError === replyConnectionNotice && readError && readError !== detailRetryNotice
+    ? readError : sendError || readError;
   return { info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
     activities, activityError, activityConnectionError, refreshActivity, markRead, noteNavigation, adopt: put, hasDraft, transcriptFor: transcripts.forSnapshot,
     drafts, resolveDraftModel, submitSession, defaultModelResolution, baseDefaultModel, modelPreference, setScopedDraft: draft,
@@ -694,6 +870,6 @@ export function useChat(enabled = true, authenticated = false) {
     recoverableSelectionDiffers: JSON.stringify(selectionInput({ ...composerSelections.recovery[selected] })) !== JSON.stringify(selectionInput({ ...composerSelections.all[draftKey] })),
     submitted: connectorSends.current[selected]?.startsWith('pending:') ? '' : submitted[selected] || '', restoreSubmitted: () => { draft(draftKey, submittedRef.current[selected] || ''); composerSelections.restore(draftKey); },
     instructionChanges: snapshots[selected]?.lastResult?.instructionChanges || instructionChanges[selected] || [],
-    pending: pending[selected] || connectorSends.current[selected]?.startsWith('pending:') || false, error: errorText(errors[selected]) || readErrors[selected]
+    pending: pending[selected] || connectorSends.current[selected]?.startsWith('pending:') || false, error: selectedError
       || errorText(errors[`workspace:${workspaceId}`]) || errorText(errors['']) || '', refresh, bootstrap };
 }

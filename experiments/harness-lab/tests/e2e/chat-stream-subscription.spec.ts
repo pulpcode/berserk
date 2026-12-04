@@ -52,8 +52,10 @@ test('流式正文先于旧查询生效，切回原会话可见后台收到的�
     const requestId = session.active!.requestId;
     session.active!.phase = 'generating';
     const stale = { ...session, title: '过期的查询标题' };
+    await page.getByRole('button', { name: '会话 B', exact: true }).click();
     let pendingRead: Route | undefined;
     await page.route('**/api/sessions/A', route => { pendingRead = route; }, { times: 1 });
+    await page.getByRole('button', { name: /^会话 A/ }).click();
     await expect.poll(() => Boolean(pendingRead)).toBe(true);
 
     mock.event('A', { sessionId: 'A', requestId, type: 'text.delta', delta: '一' });

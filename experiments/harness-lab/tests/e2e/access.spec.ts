@@ -355,7 +355,7 @@ test('directory outages show one content status, preserve navigation and drafts,
     await composer.fill('断连期间保留的草稿');
     page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/') && request.method() !== 'GET') writes++; });
     await page.route('**/api/tasks', route => failing ? route.abort('failed') : route.fallback());
-    await page.route('**/api/activity', route => failing ? route.abort('failed') : route.fallback());
+    await page.route(url => url.pathname === '/api/activity', route => failing ? route.abort('failed') : route.fallback());
     const status = page.getByRole('status', { name: '数据更新状态' });
     await expect(status).toContainText('暂时无法连接服务，正在重试。', { timeout: 10000 });
     await expect(status).toHaveCount(1);

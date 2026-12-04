@@ -100,7 +100,8 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const { api, domId, storageKey } = useApi();
   const canCollaborate=identity?.canCollaborate!==false;
   const modelSettingsAvailable = !identity || Boolean(administratorAccount);
-  const chat = useChat(canCollaborate, Boolean(identity));
+  const [view, setView] = useState(() => routeView(!!identity,canCollaborate,personalOnly));
+  const chat = useChat(canCollaborate, Boolean(identity), seatActive && view === 'chat');
   const suggestionPreference = usePromptSuggestionPreference();
   const workActivityPreference = useWorkActivityPreference();
   const [workPanelOpen, setWorkPanelOpen] = useState(false);
@@ -120,7 +121,6 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const taskMeta=identity ? Object.fromEntries(navigationWorkspaces.map(w=>[w.id,{visibility:taskFor(w.id)!.visibility,state:taskFor(w.id)!.state}])) : undefined;
   const refreshModelInfo = chat.refreshInfo;
   useEffect(() => { if (seatActive) void refreshModelInfo().catch(() => {}); }, [seatActive, refreshModelInfo]);
-  const [view, setView] = useState(() => routeView(!!identity,canCollaborate,personalOnly));
   const modelLeaveGuard = useRef<(() => boolean) | undefined>(undefined);
   const registerModelLeaveGuard = useCallback((guard: (() => boolean) | undefined) => {
     modelLeaveGuard.current = guard;

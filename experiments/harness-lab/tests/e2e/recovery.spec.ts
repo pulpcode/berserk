@@ -76,12 +76,14 @@ test('interrupted saved input stays in history; only an explicit new message con
 test('interruption preserves independent draft, attachments and focus across switch and refresh', async ({ page }) => {
   const { state } = await fixture(page, { draft: '正在编辑的新草稿' });
   const composer = page.getByRole('textbox', { name: '发送消息' });
+  await expect(page.getByRole('article', { name: '你的消息' })).toHaveText('此前发送的内容');
   await expect(composer).toHaveValue('正在编辑的新草稿');
   await expect(page.getByText('新草稿附件.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('此前附件.txt', { exact: true })).toHaveCount(0);
   await composer.focus();
   const before = state.reads;
-  await expect.poll(() => state.reads).toBeGreaterThan(before);
+  await page.waitForResponse(response => new URL(response.url()).pathname === '/api/activity');
+  expect(state.reads).toBe(before);
   await expect(composer).toBeFocused();
   await page.getByRole('button', { name: '另一会话', exact: true }).click();
   await expect(composer).toHaveValue('');

@@ -132,8 +132,14 @@ test('a disabled expert retains its conversation and draft while sending is bloc
     await expect(page.locator('.session-expert-identity')).toContainText('资料综合专家');
     const session = (await env.lab.list())[0];
     const detail = await env.lab.get(session.id);
+    await page.waitForResponse(response => new URL(response.url()).searchParams.get('selectedSessionId') === session.id);
+    let detailReads = 0;
+    page.on('request', request => {
+      if (request.method() === 'GET' && new URL(request.url()).pathname === `/api/sessions/${session.id}`) detailReads++;
+    });
     env.lab.capabilities.setState({ expertId: detail.expert!.expertId }, 'disabled', '专家已停用，请联系管理员核对。');
     await expect(page.locator('.expert-unavailable')).toContainText('专家已停用');
+    expect(detailReads).toBe(0);
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('保留这段待发送内容');
     await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeDisabled();
     await page.reload();

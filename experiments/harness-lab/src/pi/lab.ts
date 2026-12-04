@@ -891,12 +891,18 @@ export class PiLab {
     return { ...record.summary!.value, ...(workItemId ? { workItemId } : {}) };
   }
 
-  activity(seatId = this.config.seatId ?? 'test-seat'): ActivityOverview {
+  private sessionExpert(record: RecordState) {
+    return this.capabilities.sessionExpert(record.expert ?? this.generalExpert, record.binding?.userId ?? `seat:${record.seatId}`, record.seatId);
+  }
+
+  activity(seatId = this.config.seatId ?? 'test-seat', selectedSessionId?: string): ActivityOverview {
     const spaces=this.workspaces.list(seatId),visible=new Set(spaces.workspaces.map(workspace=>workspace.id));
     return { ...spaces, sessions: [...this.records.values()].filter(record => record.seatId === seatId&&visible.has(record.workspaceId)).map(record => {
       const summary = this.summary(record);
       const backgroundJob = this.backgroundHooks?.getReservation?.(summary.id);
-      return { ...summary, ...(backgroundJob ? { backgroundJob: { ...backgroundJob } } : {}), active: requestState(record.active),
+      const expert = summary.id === selectedSessionId && !record.service ? this.sessionExpert(record) : undefined;
+      return { ...summary, ...(expert ? { expertStatus: { expertId: expert.expertId, revisionId: expert.revisionId, currentRevisionId: expert.currentRevisionId, availability: expert.availability } } : {}),
+        ...(backgroundJob ? { backgroundJob: { ...backgroundJob } } : {}), active: requestState(record.active),
         lastResult: record.result ? { requestId: record.result.requestId, status: record.result.status } : null,
         ...(record.warning ? { recoveryWarning: record.warning } : {}), statusUpdatedAt: record.statusUpdatedAt || summary.updatedAt };
     }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
@@ -1303,7 +1309,7 @@ export class PiLab {
     return {
       ...this.summary(record),
       ...(!record.service && this.capabilities.sourceForSession(id) ? {expertDefaultSource:this.capabilities.sourceForSession(id)} : {}),
-      ...(!record.service ? { expert: { ...this.capabilities.sessionExpert(record.expert ?? this.generalExpert, record.binding?.userId ?? `seat:${record.seatId}`, record.seatId),
+      ...(!record.service ? { expert: { ...this.sessionExpert(record),
         ...(record.binding?.legacy || !record.binding ? { legacy: true as const } : {}) } } : {}), modelId: record.service ? record.active?.model.id ?? this.settings.defaultModelId() : selectedModelId(entries, record.workspaceId, id), ...(backgroundJob ? { backgroundJob: { ...backgroundJob } } : {}), id, workspaceId: record.workspaceId, title: messages.find(message => message.role === 'user')?.text.slice(0, 40) || '新会话',
       updatedAt: entries.at(-1)?.timestamp || record.manager.getHeader()!.timestamp,
       ...(record.intake ? {inputQueue: record.intake.state()} : {}),

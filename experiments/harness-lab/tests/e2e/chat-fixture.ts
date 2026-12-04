@@ -110,8 +110,8 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
     if (path === '/api/activity') {
       counts.activityReads++;
       if (faults.activity) return json({ error: { code: 'SERVER_ERROR', message: '动态暂时不可用' } }, 503);
-      const overview: ActivityOverview = { defaultWorkspaceId: 'w1', workspaces, sessions: [...sessions.values()].map(({ id, workspaceId, title, updatedAt, active, lastResult, recoveryWarning }) => ({
-        id, workspaceId, title, updatedAt, active, lastResult: lastResult ? { requestId: lastResult.requestId, status: lastResult.status } : null, recoveryWarning, statusUpdatedAt: updatedAt,
+      const overview: ActivityOverview = { defaultWorkspaceId: 'w1', workspaces, sessions: [...sessions.values()].map(({ id, workspaceId, title, updatedAt, active, lastResult, recoveryWarning, backgroundJob }) => ({
+        id, workspaceId, title, updatedAt, active, lastResult: lastResult ? { requestId: lastResult.requestId, status: lastResult.status } : null, recoveryWarning, backgroundJob, statusUpdatedAt: updatedAt,
       })) };
       if (faults.holdActivity) { faults.holdActivity = false; const captured = JSON.parse(JSON.stringify(overview)) as ActivityOverview; faults.releaseActivity = () => json(captured); return; }
       return json(overview);
@@ -179,10 +179,11 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
     const reply = input.text === '生成表格' ? tableReply : `${id} 的回复`;
     session.messages.push({ id: `user-${requestId}`, role: 'user', requestId, text: input.text! });
     session.messages.push({ id: `assistant-${requestId}`, role: 'assistant', requestId, text: reply });
-    session.active = { requestId, status: 'responding' };
+    session.active = { requestId, status: 'responding', phase: 'generating' };
     session.lastResult = null;
     response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
     responses.set(id, response);
+    if (input.text === '等待第一个推送事件') { response.flushHeaders(); return; }
     event(id, { type: 'response.started', sessionId: id, requestId });
     event(id, { type: 'text.delta', sessionId: id, requestId: 'old-request', delta: '其他请求的迟到消息' });
     event(id, { type: 'text.delta', sessionId: 'other-session', requestId, delta: '其他会话的迟到消息' });
@@ -205,5 +206,6 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing test server address');
   await page.route('**/api/**', route => route.continue({ url: `http://127.0.0.1:${address.port}${new URL(route.request().url()).pathname}${new URL(route.request().url()).search}` }));
-  return { origin: `http://127.0.0.1:${address.port}`, artifactFiles, sessions, workspaces, instructions, faults, counts, finish, event, updateChild, disconnect: (id: string) => { responses.get(id)?.end(); responses.delete(id); }, compactions, modelFaults, modelWrites, setModel: (settings: Partial<ModelSettings>) => { modelSettings = { ...modelSettings, ...settings }; }, close: async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); } };
+  const keepalive = (id: string) => responses.get(id)?.write(': keepalive\n\n');
+  return { keepalive, origin: `http://127.0.0.1:${address.port}`, artifactFiles, sessions, workspaces, instructions, faults, counts, finish, event, updateChild, disconnect: (id: string) => { responses.get(id)?.end(); responses.delete(id); }, compactions, modelFaults, modelWrites, setModel: (settings: Partial<ModelSettings>) => { modelSettings = { ...modelSettings, ...settings }; }, close: async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); } };
 }

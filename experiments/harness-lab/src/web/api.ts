@@ -32,16 +32,26 @@ export async function api<T>(path: string, body?: object, method: 'POST' | 'PUT'
   return response.json() as Promise<T>;
 }
 
+type MessageInputs = ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] };
+interface StreamOptions { onKeepalive?: () => void; signal?: AbortSignal }
+
 // A disconnected response never retries the POST: the server may still be working.
-export async function sendMessage(sessionId: string, text: string, onEvent: (event: StreamEvent) => void, attachments?: ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] }, apiRoot = '/api', transport: typeof fetch = fetch): Promise<void> {
+export async function sendMessage(
+  sessionId: string, text: string, onEvent: (event: StreamEvent) => void, attachments?: MessageInputs,
+  apiRoot = '/api', transport: typeof fetch = fetch, { onKeepalive, signal }: StreamOptions = {},
+): Promise<void> {
   const response = await checkResponse(await transport(`${apiRoot}/sessions/${encodeURIComponent(sessionId)}/messages`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...attachments }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...attachments }), signal,
   }));
   if (!response.body) throw new Error('连接未返回消息流，请查询会话状态。');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   const dispatch = (frame: string) => {
+    if (frame === ': keepalive') {
+      onKeepalive?.();
+      return;
+    }
     const data = frame.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
     if (data) onEvent(JSON.parse(data) as StreamEvent);
   };
@@ -95,9 +105,17 @@ export function createApiClient(seatId?: string, auth?: AuthSession, invalid?: (
       : seatId ? `${key}:seat:${seatId}` : key,
     api: async <T,>(path: string, body?: object, method: 'POST' | 'PUT' | 'DELETE' = 'POST'): Promise<T> => {
       const response=await checkResponse(await request(url(path),body===undefined ? {cache:'no-store'} : {method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
-      return response.json() as Promise<T>;
+      try {
+        return await response.json() as T;
+      } catch (error) {
+        controller.signal.throwIfAborted();
+        // Fetch can return headers before the connection drops partway through a snapshot.
+        if (body === undefined && error instanceof TypeError) throw new NetworkFailure();
+        throw error;
+      }
     },
-    sendMessage: (sessionId: string, text: string, receive: (event: StreamEvent) => void, attachments?: ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] }) => sendMessage(sessionId, text, receive, attachments, root, request),
+    sendMessage: (sessionId: string, text: string, receive: (event: StreamEvent) => void, attachments?: MessageInputs, options?: StreamOptions) =>
+      sendMessage(sessionId, text, receive, attachments, root, request, options),
   };
 }
 export const ApiContext = createContext(createApiClient());
