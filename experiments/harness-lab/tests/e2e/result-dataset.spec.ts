@@ -11,7 +11,6 @@ import { openDatabase } from '../../src/access/database';
 import { AccessStore } from '../../src/access/store';
 import { DockerExecutionService, type DockerRunner } from '../../src/execution/docker';
 import { PiLab } from '../../src/pi/lab';
-import { datasetUiInstructions } from '../../src/presentation/dataset-ui';
 import { createApp } from '../../src/server/app';
 import { fakeRuntime, testConfig } from '../pi/fake-runtime';
 import { basemapFixture } from './basemap-fixtures';
@@ -90,31 +89,30 @@ test('renders five chart types from a real CSV calculation during streaming and 
   const gate = new Promise<void>(resolve => { finish = resolve; });
   const fake = await fakeRuntime(config, (context, index) => {
     if (index === 0) return { tools: [{ name: 'bash', arguments: { command: 'python3 orders.py' } }] };
-    expect(context.systemPrompt).toContain('dataset-v1');
+    expect(context.tools?.some(tool => tool.name === 'ui_render')).toBe(true);
     const result = context.messages.findLast(message => message.role === 'toolResult' && message.toolName === 'bash');
     const content = result?.role === 'toolResult' && result.content.find(part => part.type === 'text');
     if (!content) throw new Error('Missing Bash result');
     const receipt = JSON.parse(content.text);
     expect(receipt).toMatchObject({ format: 'result-dataset.receipt.v1', rowCount: 2 });
     expect(receipt).not.toHaveProperty('rows');
-    const fence = datasetUiInstructions.split('\n').slice(-7);
-    fence[1] = fence[1]!.replace('dataset:从工具结果复制', receipt.resultRef);
-    const charts = [
-      { kind: 'pie', x: 'team', y: ['orders'] },
-      { kind: 'line', x: 'sequence', y: ['orders', 'cumulative'] },
-      { kind: 'radar', x: 'team', y: ['orders', 'sequence', 'share'] },
-      { kind: 'scatter', x: 'sequence', y: ['orders'] },
-    ];
-    const root = JSON.parse(fence[3]!);
-    root.value.children.push(...charts.map(chart => chart.kind));
-    fence[3] = JSON.stringify(root);
-    const more = charts.map(props => JSON.stringify({
-      op: 'add', path: '/elements/' + props.kind, value: { type: 'ChartView', props, children: [] },
-    }));
+    if (index === 1) {
+      const charts = [
+        { kind: 'bar', x: 'team', y: ['orders'] }, { kind: 'pie', x: 'team', y: ['orders'] },
+        { kind: 'line', x: 'sequence', y: ['orders', 'cumulative'] },
+        { kind: 'radar', x: 'team', y: ['orders', 'sequence', 'share'] },
+        { kind: 'scatter', x: 'sequence', y: ['orders'] },
+      ];
+      return { tools: [{ name: 'ui_render', arguments: { root: 'orders', components: [
+        { id: 'orders', type: 'Stack', children: [...charts.map(chart => chart.kind), 'table'] },
+        ...charts.map(chart => ({ id: chart.kind, type: 'ChartView', props: { ...chart, resultRef: receipt.resultRef } })),
+        { id: 'table', type: 'ResultTable', props: { resultRef: receipt.resultRef } },
+      ] } }] };
+    }
     return { textChunks: (async function* () {
-      yield '已按班组汇总。\n\n' + [...fence.slice(0, -1), ...more].join('\n') + '\n';
+      yield '已按班组汇总。\n\n';
       await gate;
-      yield fence.at(-1) + '\n\n工单统计已完成。';
+      yield '工单统计已完成。';
     })() };
   });
   let lab = await PiLab.create(config, fake.runtime, makeExecution());
@@ -187,7 +185,7 @@ test('renders five chart types from a real CSV calculation during streaming and 
     await expect(table.getByRole('row').filter({ hasText: '甲班' })).toContainText('12');
     await expect(table.getByRole('row').filter({ hasText: '乙班' })).toContainText('8');
     expect(calculationCount).toBe(1);
-    expect(lab.get(session.id, 'alpha').messages.filter(message => message.role === 'tool').map(message => message.toolName)).toEqual(['bash']);
+    expect(lab.get(session.id, 'alpha').messages.filter(message => message.role === 'tool').map(message => message.toolName)).toEqual(['bash', 'ui_render']);
     const width = (await bar.boundingBox())!.width;
     await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
     await page.getByRole('separator', { name: '调整对话与地图宽度' }).press('Home');

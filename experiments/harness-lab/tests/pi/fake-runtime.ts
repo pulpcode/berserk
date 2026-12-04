@@ -1,9 +1,10 @@
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
-import { createAssistantMessageEventStream, InMemoryCredentialStore, InMemoryModelsStore,
+import { createAssistantMessageEventStream, InMemoryCredentialStore, InMemoryModelsStore, parseStreamingJson,
   type AssistantMessage, type Context, type SimpleStreamOptions } from '@earendil-works/pi-ai';
 import type { LabConfig } from '../../src/server/config.js';
 
-export type Reply = { blocks?: Array<{ type: 'text'; text: string } | { type: 'thinking'; thinking: string; redacted?: boolean; thinkingSignature?: string }>; text?: string; textChunks?: AsyncIterable<string>; toolIds?: string[]; tools?: Array<{ name: string; arguments: Record<string, unknown> }>; error?: string; length?: boolean; waitForAbort?: boolean; usageInput?: number; usageOutput?: number; delayMs?: number };
+type PlannedTool = { name: string; arguments: Record<string, unknown>; argumentChunks?: AsyncIterable<string> };
+export type Reply = { blocks?: Array<{ type: 'text'; text: string } | { type: 'thinking'; thinking: string; redacted?: boolean; thinkingSignature?: string }>; text?: string; textChunks?: AsyncIterable<string>; toolIds?: string[]; tools?: PlannedTool[]; error?: string; length?: boolean; waitForAbort?: boolean; usageInput?: number; usageOutput?: number; delayMs?: number };
 export interface CapturedCall { context: Context; maxTokens?: number; aborted: boolean }
 
 /** Fake only the provider stream: Pi itself performs the real tool loop and persistence. */
@@ -70,10 +71,35 @@ export async function fakeRuntime(config: LabConfig, reply: (context: Context, i
           stream.push({ type: 'error', reason: 'error', error: message });
           return;
         }
-        for (const [index, tool] of (plan.tools || (plan.toolIds || []).map(id => ({ name: 'source_read', arguments: { id } }))).entries()) {
-          const toolCall = { type: 'toolCall' as const, id: `call-${calls.length}-${index}`, ...tool };
+        const tools: PlannedTool[] = plan.tools ?? (plan.toolIds ?? []).map(id => ({ name: 'source_read', arguments: { id } }));
+        for (const [index, tool] of tools.entries()) {
+          const toolCall = { type: 'toolCall' as const, id: `call-${calls.length}-${index}`, name: tool.name, arguments: tool.arguments };
+          const contentIndex = message.content.length;
           message.content.push(toolCall);
-          stream.push({ type: 'toolcall_end', contentIndex: message.content.length - 1, toolCall, partial: message });
+          if (tool.argumentChunks) {
+            toolCall.arguments = {};
+            stream.push({ type: 'toolcall_start', contentIndex, partial: message });
+            let json = '';
+            const onAbort = () => {
+              call.aborted = true;
+              message.stopReason = 'aborted';
+              stream.push({ type: 'error', reason: 'aborted', error: message });
+            };
+            const signal = options?.signal;
+            if (signal?.aborted) { onAbort(); return; }
+            signal?.addEventListener('abort', onAbort, { once: true });
+            try {
+              for await (const delta of tool.argumentChunks) {
+                if (call.aborted) return;
+                json += delta;
+                toolCall.arguments = parseStreamingJson(json);
+                stream.push({ type: 'toolcall_delta', contentIndex, delta, partial: message });
+              }
+              if (call.aborted) return;
+              toolCall.arguments = JSON.parse(json);
+            } finally { signal?.removeEventListener('abort', onAbort); }
+          }
+          stream.push({ type: 'toolcall_end', contentIndex, toolCall, partial: message });
         }
         message.stopReason = plan.length ? 'length' : (plan.tools?.length || plan.toolIds?.length) ? 'toolUse' : 'stop';
         stream.push({ type: 'done', reason: message.stopReason, message });

@@ -8,6 +8,22 @@ const interaction: Interaction = { schemaVersion: 1, interactionId: 'q', workspa
 const file: FileOutput = { path: 'report.md', name: 'report.md', size: 10, hash: 'hash', downloadId: 'download', workspaceId: 'w1', sessionId: 's1', requestId: 'r1', toolCallId: 'output', createdAt: '' };
 
 describe('conversation presentation boundaries', () => {
+  it('retains one render call identity through preview and native completion, and hides uncommitted or failed attempts', () => {
+    const result = msg('ui-preview:call', 'tool', { toolCallId: 'call', toolName: 'ui_render', toolStatus: 'running',
+      uiRender: { schemaVersion: 1, root: 'rows', components: [{ id: 'rows', type: 'ResultTable', data: { resultRef: 'dataset:r1:source' } }] } });
+    const snapshot = base([result]);
+    snapshot.active = { requestId: 'r1', status: 'responding' };
+    const previews = chatBlocks(snapshot);
+    expect(previews.map(block => block.kind)).toEqual(['ui-render']);
+    expect(chatBlocks({ ...snapshot, active: { requestId: 'other', status: 'responding' } })).toEqual([]);
+    expect(chatBlocks({ ...snapshot, active: { requestId: 'r1', status: 'stopping' } })).toEqual([]);
+    expect(chatBlocks({ ...snapshot, active: null })).toEqual([]);
+    const complete = { ...result, id: 'native-event-id', toolStatus: 'completed' as const };
+    const history = chatBlocks(base([complete]));
+    expect(history.map(block => [block.kind, block.key])).toEqual([['ui-render', previews[0].key]]);
+    expect(chatBlocks(base([{ ...complete, isError: true }])).map(block => block.kind)).toEqual(['process']);
+    expect(chatBlocks(base([{ ...complete, toolName: 'bash' }])).map(block => block.kind)).toEqual(['process']);
+  });
   it('keeps each reply visible when native follow-ups share a host request', () => {
     const snapshot = base([msg('u1', 'user'), msg('reply1', 'assistant'), msg('u2', 'user'), msg('final', 'assistant')]);
     expect(chatBlocks(snapshot).map(item => item.kind)).toEqual(['message', 'message', 'message', 'message']);

@@ -1,0 +1,1414 @@
+{
+  "measuredOn": "2026-12-04",
+  "timezone": "Asia/Shanghai",
+  "branch": "codex/fix-result-ui",
+  "base": "7446d92",
+  "timing": "Native samples use request start. Desktop samples use Send. All offsets are in milliseconds. Data and sessions are synthetic.",
+  "upstreamProbe": {
+    "model": "deepseek-v4.1-flash",
+    "status": 401,
+    "body": "{\"error\":{\"code\":\"AuthenticationError\",\"message\":\"The API key doesn't exist. Request id: 0217963665968124734107e4eb0a0b12bf77ca328af219870eec4\",\"param\":\"\",\"type\":\"Unauthorized\"}}"
+  },
+  "desktop": [
+    {
+      "stage": "首次端到端观察",
+      "model": "kimi-for-coding",
+      "actualDOM": [
+        {
+          "type": "bars_12_to_8",
+          "ms": 8485,
+          "state": "preview"
+        },
+        {
+          "type": "table_12_and_8",
+          "ms": 9174,
+          "state": "preview"
+        },
+        {
+          "type": "final_card",
+          "ms": 9182,
+          "state": "complete"
+        }
+      ],
+      "receivedEvents": [
+        {
+          "ms": 1985,
+          "type": "response.started"
+        },
+        {
+          "ms": 6896,
+          "type": "ui.preview",
+          "leaves": [
+            "bar"
+          ]
+        },
+        {
+          "ms": 9174,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 9182,
+          "type": "tool.completed",
+          "tool": "ui_render",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 12188,
+          "type": "response.completed"
+        }
+      ],
+      "sourceBadges": 1,
+      "cardsAfterReload": 1
+    },
+    {
+      "stage": "冷启动首次加载图表",
+      "model": "kimi-for-coding",
+      "actualDOM": [
+        {
+          "type": "table_12_and_8",
+          "ms": 7659,
+          "state": "complete"
+        },
+        {
+          "type": "final_card",
+          "ms": 7659,
+          "state": "complete"
+        },
+        {
+          "type": "bars_12_to_8",
+          "ms": 7738,
+          "state": "complete"
+        }
+      ],
+      "receivedEvents": [
+        {
+          "ms": 1982,
+          "type": "response.started"
+        },
+        {
+          "ms": 6467,
+          "type": "ui.preview",
+          "leaves": [
+            "bar"
+          ]
+        },
+        {
+          "ms": 7659,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 7659,
+          "type": "tool.completed",
+          "tool": "ui_render",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 11594,
+          "type": "response.completed"
+        }
+      ],
+      "sourceBadges": 1,
+      "cardsAfterReload": 1
+    },
+    {
+      "stage": "按需预加载，第1次",
+      "model": "kimi-for-coding",
+      "actualDOM": [
+        {
+          "type": "table_12_and_8",
+          "ms": 5799,
+          "state": "preview"
+        },
+        {
+          "type": "final_card",
+          "ms": 5801,
+          "state": "complete"
+        },
+        {
+          "type": "bars_12_to_8",
+          "ms": 5827,
+          "state": "complete"
+        }
+      ],
+      "receivedEvents": [
+        {
+          "ms": 1993,
+          "type": "response.started"
+        },
+        {
+          "ms": 4229,
+          "type": "preloading"
+        },
+        {
+          "ms": 5799,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 5799,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 5801,
+          "type": "tool.completed",
+          "tool": "ui_render",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 8538,
+          "type": "response.completed"
+        }
+      ],
+      "sourceBadges": 1,
+      "cardsAfterReload": 1
+    },
+    {
+      "stage": "按需预加载，第2次",
+      "model": "kimi-for-coding",
+      "actualDOM": [
+        {
+          "type": "table_12_and_8",
+          "ms": 4431,
+          "state": "complete"
+        },
+        {
+          "type": "final_card",
+          "ms": 4431,
+          "state": "complete"
+        },
+        {
+          "type": "bars_12_to_8",
+          "ms": 4742,
+          "state": "complete"
+        }
+      ],
+      "receivedEvents": [
+        {
+          "ms": 44,
+          "type": "response.started"
+        },
+        {
+          "ms": 2388,
+          "type": "preloading"
+        },
+        {
+          "ms": 4431,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 4431,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 4431,
+          "type": "tool.completed",
+          "tool": "ui_render",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 8439,
+          "type": "response.completed"
+        }
+      ],
+      "sourceBadges": 1,
+      "cardsAfterReload": 1
+    },
+    {
+      "stage": "按需预加载，第3次",
+      "model": "kimi-for-coding",
+      "actualDOM": [
+        {
+          "type": "table_12_and_8",
+          "ms": 3847,
+          "state": "preview"
+        },
+        {
+          "type": "bars_12_to_8",
+          "ms": 3870,
+          "state": "complete"
+        },
+        {
+          "type": "final_card",
+          "ms": 3870,
+          "state": "complete"
+        }
+      ],
+      "receivedEvents": [
+        {
+          "ms": 45,
+          "type": "response.started"
+        },
+        {
+          "ms": 2418,
+          "type": "preloading"
+        },
+        {
+          "ms": 3847,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 3847,
+          "type": "ui.preview",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 3870,
+          "type": "tool.completed",
+          "tool": "ui_render",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 6890,
+          "type": "response.completed"
+        }
+      ],
+      "sourceBadges": 1,
+      "cardsAfterReload": 1
+    }
+  ],
+  "samples": [
+    {
+      "sample": "release-inline",
+      "model": "kimi-for-coding",
+      "expert": "synthesis-expert",
+      "input": "请把我给的数据直接展示在聊天中。甲班12件、乙班8件，请在同一张卡中先画柱图再列表，写清来源。",
+      "toolset": {
+        "bash": false,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 7844,
+      "calls": [
+        {
+          "tool": "ui_render",
+          "id": "tool_Z9EU2ljbKo9dpDdDiXe62Tgn",
+          "ms": 5105
+        }
+      ],
+      "previews": [
+        {
+          "ms": 5079,
+          "id": "tool_Z9EU2ljbKo9dpDdDiXe62Tgn",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 5081,
+          "id": "tool_Z9EU2ljbKo9dpDdDiXe62Tgn",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        }
+      ],
+      "stdout": [],
+      "approvals": [],
+      "sources": [],
+      "cards": [
+        {
+          "title": "两班工单数量",
+          "components": [
+            {
+              "id": "chart",
+              "type": "ChartView",
+              "config": {
+                "kind": "bar",
+                "x": "label",
+                "y": [
+                  "value_0"
+                ]
+              },
+              "data": {
+                "sourceKind": "user_provided",
+                "rows": [
+                  {
+                    "id": "row_0",
+                    "values": {
+                      "label": "甲班",
+                      "value_0": 12
+                    }
+                  },
+                  {
+                    "id": "row_1",
+                    "values": {
+                      "label": "乙班",
+                      "value_0": 8
+                    }
+                  }
+                ],
+                "provenance": {
+                  "source": "用户聊天中提供",
+                  "scope": "用户提供的两班工单数量",
+                  "method": "按用户给定数值直接展示，未做额外计算"
+                }
+              }
+            },
+            {
+              "id": "table",
+              "type": "ResultTable",
+              "data": {
+                "sourceKind": "user_provided",
+                "rows": [
+                  {
+                    "id": "row_0",
+                    "values": {
+                      "team": "甲班",
+                      "count": 12
+                    }
+                  },
+                  {
+                    "id": "row_1",
+                    "values": {
+                      "team": "乙班",
+                      "count": 8
+                    }
+                  }
+                ],
+                "provenance": {
+                  "source": "用户聊天中提供",
+                  "scope": "用户提供的两班工单数量",
+                  "method": "按用户给定数值直接展示，未做额外计算"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "reply": "结论：按你直接给出的数据，甲班工单数量高于乙班。  \n口径与限制：仅基于本轮用户提供的两个数值，来源为“用户聊天中提供”；未核验原始台账，未说明统计时间范围，也未包含去重、退单或跨班归属规则，因此只适合作为当前输入值的直接展示，不宜外推为绩效结论。"
+    },
+    {
+      "sample": "release-demo",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "请你虚构三个班组的订单数量，画一张演示用柱图，在聊天里显示，明确标成演示数据。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 6968,
+      "calls": [
+        {
+          "tool": "ui_render",
+          "id": "tool_AKHijh1zWGxGxNM5t1woWlEL",
+          "ms": 4812
+        }
+      ],
+      "previews": [
+        {
+          "ms": 4790,
+          "id": "tool_AKHijh1zWGxGxNM5t1woWlEL",
+          "leaves": [
+            "bar"
+          ]
+        },
+        {
+          "ms": 4792,
+          "id": "tool_AKHijh1zWGxGxNM5t1woWlEL",
+          "leaves": [
+            "bar"
+          ]
+        }
+      ],
+      "stdout": [],
+      "approvals": [],
+      "sources": [],
+      "cards": [
+        {
+          "title": "演示数据：三个班组订单数量",
+          "components": [
+            {
+              "id": "orders",
+              "type": "ChartView",
+              "config": {
+                "kind": "bar",
+                "x": "label",
+                "y": [
+                  "value_0"
+                ]
+              },
+              "data": {
+                "sourceKind": "demo",
+                "rows": [
+                  {
+                    "id": "row_0",
+                    "values": {
+                      "label": "甲班",
+                      "value_0": 12
+                    }
+                  },
+                  {
+                    "id": "row_1",
+                    "values": {
+                      "label": "乙班",
+                      "value_0": 18
+                    }
+                  },
+                  {
+                    "id": "row_2",
+                    "values": {
+                      "label": "丙班",
+                      "value_0": 9
+                    }
+                  }
+                ],
+                "provenance": {
+                  "source": "演示数据（虚构）",
+                  "scope": "聊天内演示柱图",
+                  "method": "用户要求的虚构示例，未使用任何真实文件或业务系统数据"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "reply": "已按“演示数据（虚构）”标注展示。口径：按班组统计订单数量，仅作可视化示例；限制：未使用真实文件或业务系统数据，不能用于业务结论。"
+    },
+    {
+      "sample": "release-resource",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "请只查询我引用的固定标注版本，用 task_resource_query 统计本任务的车辆和设施。在聊天中显示按类别统计的柱状图、指标和可展开的资源明细。概览和明细使用同一份查询结果，用一句话说明范围。不需要下载文件。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 10903,
+      "calls": [
+        {
+          "tool": "task_resource_query",
+          "id": "tool_IXBkLLFUQDyVjdy5GqEaO9ba",
+          "ms": 3699
+        },
+        {
+          "tool": "task_resource_query",
+          "id": "tool_TTdvpDLZqUn0h7awiub9Jw9Z",
+          "ms": 5385
+        },
+        {
+          "tool": "ui_render",
+          "id": "tool_CuikhC8QtTo8f6FTCqa296zj",
+          "ms": 8202
+        }
+      ],
+      "previews": [
+        {
+          "ms": 8102,
+          "id": "tool_CuikhC8QtTo8f6FTCqa296zj",
+          "leaves": [
+            "ResourceMetrics",
+            "ResourceBar",
+            "ResourceResultView"
+          ]
+        },
+        {
+          "ms": 8129,
+          "id": "tool_CuikhC8QtTo8f6FTCqa296zj",
+          "leaves": [
+            "ResourceMetrics",
+            "ResourceBar",
+            "ResourceResultView"
+          ]
+        }
+      ],
+      "stdout": [],
+      "approvals": [],
+      "sources": [
+        {
+          "resultRef": "resource:a56719c1-0dc3-41ca-bfdc-2727b667cdab:tool_IXBkLLFUQDyVjdy5GqEaO9ba",
+          "summary": {
+            "recordCount": 3,
+            "itemCount": 3,
+            "knownEntityCount": 0,
+            "entityCount": null
+          },
+          "entries": [
+            "检修车甲",
+            "保障车乙",
+            "服务站丙"
+          ]
+        },
+        {
+          "resultRef": "resource:a56719c1-0dc3-41ca-bfdc-2727b667cdab:tool_TTdvpDLZqUn0h7awiub9Jw9Z",
+          "summary": {
+            "recordCount": 3,
+            "itemCount": 3,
+            "knownEntityCount": 0,
+            "entityCount": null
+          },
+          "entries": [
+            "检修车甲",
+            "保障车乙",
+            "服务站丙"
+          ]
+        }
+      ],
+      "cards": [
+        {
+          "title": "任务车辆与设施统计（固定标注版本 会话标注 r1）",
+          "components": [
+            {
+              "id": "metrics",
+              "type": "ResourceMetrics",
+              "resultRef": "resource:a56719c1-0dc3-41ca-bfdc-2727b667cdab:tool_IXBkLLFUQDyVjdy5GqEaO9ba"
+            },
+            {
+              "id": "bar",
+              "type": "ResourceBar",
+              "resultRef": "resource:a56719c1-0dc3-41ca-bfdc-2727b667cdab:tool_IXBkLLFUQDyVjdy5GqEaO9ba"
+            },
+            {
+              "id": "details",
+              "type": "ResourceResultView",
+              "resultRef": "resource:a56719c1-0dc3-41ca-bfdc-2727b667cdab:tool_IXBkLLFUQDyVjdy5GqEaO9ba",
+              "section": "details"
+            }
+          ]
+        }
+      ],
+      "reply": "范围：仅查询你引用的固定标注版本「会话标注」r1（setId a3444f46…，revision 1），不含其他来源。\n\n结论与口径说明：\n- 该版本中登记为本任务资源的条目均已按类别展示于上方图表与明细，全部有「已分配」到本任务的声明依据，但分配不证明可用。\n- 所有条目的可用状态均为「未知」：记录未提供可用性声明或依据，不能据此认定不可用。\n- 记录均未注明数量，且部分条目单体身份/粒度未确认，条目数不等于实际实体总数。\n- 三项均缺少有效的实际位置信息（计划、估计或站点位置未用于判断）。\n- 关系覆盖为部分覆盖：仅按已有证据判断，不保证任务分配名单完整。\n\n如需按可用状态或任务关系进一步细分统计，可在同一结果上继续汇总。"
+    },
+    {
+      "sample": "release-orders",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "请用 Bash 实际读取附件工单.csv，用 Python 标准库按班组汇总工单数。将计算结果作为工具的数据集输出，在聊天中用同一份结果画柱状图并显示表格。简短说明统计口径，不需要生成或下载文件。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 10035,
+      "calls": [
+        {
+          "tool": "bash",
+          "id": "tool_73DA4VnTvZfpW0ZjqrS6uKup",
+          "ms": 4755
+        },
+        {
+          "tool": "ui_render",
+          "id": "tool_l1QT8U51kkXGA53hy4f1ljzm",
+          "ms": 8017
+        }
+      ],
+      "previews": [
+        {
+          "ms": 7996,
+          "id": "tool_l1QT8U51kkXGA53hy4f1ljzm",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 7997,
+          "id": "tool_l1QT8U51kkXGA53hy4f1ljzm",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        }
+      ],
+      "stdout": [
+        {
+          "id": "tool_73DA4VnTvZfpW0ZjqrS6uKup",
+          "bytes": 381,
+          "kind": "receipt",
+          "warning": false,
+          "over48KiB": false
+        }
+      ],
+      "approvals": [
+        {
+          "allowed": true
+        }
+      ],
+      "sources": [
+        {
+          "ref": "dataset:0ef52849-1d96-4b7a-bfba-831a9d306d15:tool_73DA4VnTvZfpW0ZjqrS6uKup",
+          "rows": [
+            {
+              "id": "乙班",
+              "values": {
+                "team": "乙班",
+                "orders": 8
+              }
+            },
+            {
+              "id": "甲班",
+              "values": {
+                "team": "甲班",
+                "orders": 12
+              }
+            }
+          ],
+          "columns": [
+            {
+              "id": "team",
+              "label": "班组",
+              "type": "string"
+            },
+            {
+              "id": "orders",
+              "label": "工单数",
+              "type": "number",
+              "unit": "件"
+            }
+          ]
+        }
+      ],
+      "cards": [
+        {
+          "title": "工单.csv 按班组汇总",
+          "components": [
+            {
+              "id": "orders-chart",
+              "type": "ChartView",
+              "config": {
+                "kind": "bar",
+                "x": "team",
+                "y": [
+                  "orders"
+                ],
+                "horizontal": false
+              },
+              "data": {
+                "resultRef": "dataset:0ef52849-1d96-4b7a-bfba-831a9d306d15:tool_73DA4VnTvZfpW0ZjqrS6uKup"
+              }
+            },
+            {
+              "id": "orders-table",
+              "type": "ResultTable",
+              "data": {
+                "resultRef": "dataset:0ef52849-1d96-4b7a-bfba-831a9d306d15:tool_73DA4VnTvZfpW0ZjqrS6uKup"
+              }
+            }
+          ]
+        }
+      ],
+      "sameAfterSourceEditAndRestart": true,
+      "reply": "已用 Bash 实际读取 `/workspace/工单.csv` 并完成汇总，图表和表格共用同一份计算结果。\n\n统计口径：按 CSV 中的“班组”列分组，对“工单数”列求和；共汇总出 **2 个班组**。结果仅反映当前附件文件内容。"
+    },
+    {
+      "sample": "release-orders-repeat",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "请用 Bash 实际读取附件工单.csv，用 Python 标准库按班组汇总工单数。将计算结果作为工具的数据集输出，在聊天中用同一份结果画柱状图并显示表格。简短说明统计口径，不需要生成或下载文件。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 15845,
+      "calls": [
+        {
+          "tool": "bash",
+          "id": "tool_LmDkCfbEAr0Wt3BgyHLBxWvN",
+          "ms": 3464
+        },
+        {
+          "tool": "ui_render",
+          "id": "tool_9QD6xPbBZCpjm8D1Jto0rk8M",
+          "ms": 7366,
+          "error": "{\"ok\":false,\"errors\":[\"components[1].props.provenance.source：「工单.csv」是本轮附件。请用 bash 实际计算并将回执的 resultRef 交给图表和表格；如果无法取得回执，请在正文说明限制。\",\"components[2].props.provenance.source：「工单.csv」是本轮附件。请用 bash 实际计算并将回执的 resultRef 交给图表和表格；如果无法取得回执，请在正文说明限制。\"]}"
+        },
+        {
+          "tool": "bash",
+          "id": "tool_5A020VaPnyQOTYCCO7CFHF5O",
+          "ms": 10326
+        },
+        {
+          "tool": "ui_render",
+          "id": "tool_PymrqyRXHGdvFYnY9GtNZAHb",
+          "ms": 13384
+        }
+      ],
+      "previews": [
+        {
+          "ms": 13376,
+          "id": "tool_PymrqyRXHGdvFYnY9GtNZAHb",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 13377,
+          "id": "tool_PymrqyRXHGdvFYnY9GtNZAHb",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        }
+      ],
+      "stdout": [
+        {
+          "id": "tool_LmDkCfbEAr0Wt3BgyHLBxWvN",
+          "bytes": 579,
+          "kind": "mixed-or-malformed",
+          "warning": false,
+          "over48KiB": false
+        },
+        {
+          "id": "tool_5A020VaPnyQOTYCCO7CFHF5O",
+          "bytes": 532,
+          "kind": "receipt",
+          "warning": false,
+          "over48KiB": false
+        }
+      ],
+      "approvals": [
+        {
+          "allowed": true
+        },
+        {
+          "allowed": true
+        }
+      ],
+      "sources": [
+        {
+          "ref": "dataset:9d8d7d83-32d8-4406-b7b9-bda061a33b27:tool_5A020VaPnyQOTYCCO7CFHF5O",
+          "rows": [
+            {
+              "id": "甲班",
+              "values": {
+                "team": "甲班",
+                "orders": 3
+              }
+            },
+            {
+              "id": "乙班",
+              "values": {
+                "team": "乙班",
+                "orders": 2
+              }
+            }
+          ],
+          "columns": [
+            {
+              "id": "team",
+              "label": "班组",
+              "type": "string"
+            },
+            {
+              "id": "orders",
+              "label": "工单数",
+              "type": "number",
+              "unit": "件"
+            }
+          ]
+        }
+      ],
+      "cards": [
+        {
+          "title": "工单.csv 班组工单数汇总",
+          "components": [
+            {
+              "id": "chart",
+              "type": "ChartView",
+              "config": {
+                "kind": "bar",
+                "x": "team",
+                "y": [
+                  "orders"
+                ]
+              },
+              "data": {
+                "resultRef": "dataset:9d8d7d83-32d8-4406-b7b9-bda061a33b27:tool_5A020VaPnyQOTYCCO7CFHF5O"
+              }
+            },
+            {
+              "id": "table",
+              "type": "ResultTable",
+              "data": {
+                "resultRef": "dataset:9d8d7d83-32d8-4406-b7b9-bda061a33b27:tool_5A020VaPnyQOTYCCO7CFHF5O"
+              }
+            }
+          ]
+        }
+      ],
+      "sameAfterSourceEditAndRestart": true,
+      "reply": "已用 Bash + Python 标准库（csv）实际读取附件并完成汇总，图表和表格共用同一份计算结果。\n\n**统计口径**：取 CSV 表头之外的全部 5 条数据行，按第一列「班组」分组计数，得到甲班 3 件、乙班 2 件，合计 5 件。\n\n**限制**：仅统计该文件当前内容；文件如被后续修改，结果需重新计算。"
+    },
+    {
+      "sample": "release-five",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "请用 Bash 实际读取附件班组表现.csv，把日期转成带时区的 ISO 时间，用工具返回的同一份数据集在聊天中画五张图。柱状图比较各班组工单数，饼图显示各班组占总工单的份额，折线图按日期显示工单数，雷达图按班组比较质量分、时效分和满意分，散点图用耗时分钟作横轴、工单数作纵轴。雷达图三个指标的量程都是 0 到 100 分，越高越好，量程来源填本次样例约定。保留一张表供核对，不需要下载文件。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 15912,
+      "calls": [
+        {
+          "tool": "bash",
+          "id": "tool_FmRxoYGQCSg70pKs6JdrBUWv",
+          "ms": 2794
+        },
+        {
+          "tool": "bash",
+          "id": "tool_tdnavoUfBFy01gpqnAOWT3CY",
+          "ms": 7295
+        },
+        {
+          "tool": "ui_render",
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "ms": 12522
+        }
+      ],
+      "previews": [
+        {
+          "ms": 9852,
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "leaves": [
+            "bar"
+          ]
+        },
+        {
+          "ms": 10750,
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "leaves": [
+            "bar",
+            "pie"
+          ]
+        },
+        {
+          "ms": 10774,
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "leaves": [
+            "bar",
+            "pie",
+            "line"
+          ]
+        },
+        {
+          "ms": 11698,
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "leaves": [
+            "bar",
+            "pie",
+            "line",
+            "radar"
+          ]
+        },
+        {
+          "ms": 12476,
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "leaves": [
+            "bar",
+            "pie",
+            "line",
+            "radar",
+            "scatter"
+          ]
+        },
+        {
+          "ms": 12494,
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "leaves": [
+            "bar",
+            "pie",
+            "line",
+            "radar",
+            "scatter",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 12503,
+          "id": "tool_xFtEaoIyew4p7YwfpNojPVbN",
+          "leaves": [
+            "bar",
+            "pie",
+            "line",
+            "radar",
+            "scatter",
+            "ResultTable"
+          ]
+        }
+      ],
+      "stdout": [
+        {
+          "id": "tool_FmRxoYGQCSg70pKs6JdrBUWv",
+          "bytes": 165,
+          "kind": "ordinary",
+          "warning": false,
+          "over48KiB": false
+        },
+        {
+          "id": "tool_tdnavoUfBFy01gpqnAOWT3CY",
+          "bytes": 1509,
+          "kind": "receipt",
+          "warning": false,
+          "over48KiB": false
+        }
+      ],
+      "approvals": [
+        {
+          "allowed": true
+        }
+      ],
+      "sources": [
+        {
+          "ref": "dataset:16bcea7e-95c6-4876-ac16-9d0722ff43ea:tool_tdnavoUfBFy01gpqnAOWT3CY",
+          "rows": [
+            {
+              "id": "甲班",
+              "values": {
+                "team": "甲班",
+                "date": "2026-11-20T00:00:00+08:00",
+                "orders": 12,
+                "minutes": 35,
+                "quality": 86,
+                "timeliness": 72,
+                "satisfaction": 90
+              }
+            },
+            {
+              "id": "乙班",
+              "values": {
+                "team": "乙班",
+                "date": "2026-11-21T00:00:00+08:00",
+                "orders": 8,
+                "minutes": 25,
+                "quality": 91,
+                "timeliness": 88,
+                "satisfaction": 84
+              }
+            },
+            {
+              "id": "丙班",
+              "values": {
+                "team": "丙班",
+                "date": "2026-11-22T00:00:00+08:00",
+                "orders": 10,
+                "minutes": 30,
+                "quality": 78,
+                "timeliness": 95,
+                "satisfaction": 89
+              }
+            }
+          ],
+          "columns": [
+            {
+              "id": "team",
+              "label": "班组",
+              "type": "string"
+            },
+            {
+              "id": "date",
+              "label": "日期",
+              "type": "datetime"
+            },
+            {
+              "id": "orders",
+              "label": "工单数",
+              "type": "number",
+              "unit": "件"
+            },
+            {
+              "id": "minutes",
+              "label": "耗时分钟",
+              "type": "number",
+              "unit": "分钟"
+            },
+            {
+              "id": "quality",
+              "label": "质量分",
+              "type": "number",
+              "unit": "分",
+              "radarScale": {
+                "min": 0,
+                "max": 100,
+                "direction": "higher",
+                "source": "本次样例约定"
+              }
+            },
+            {
+              "id": "timeliness",
+              "label": "时效分",
+              "type": "number",
+              "unit": "分",
+              "radarScale": {
+                "min": 0,
+                "max": 100,
+                "direction": "higher",
+                "source": "本次样例约定"
+              }
+            },
+            {
+              "id": "satisfaction",
+              "label": "满意分",
+              "type": "number",
+              "unit": "分",
+              "radarScale": {
+                "min": 0,
+                "max": 100,
+                "direction": "higher",
+                "source": "本次样例约定"
+              }
+            }
+          ]
+        }
+      ],
+      "cards": [
+        {
+          "title": "班组表现分析（5图+核对表）",
+          "components": [
+            {
+              "id": "bar",
+              "type": "ChartView",
+              "config": {
+                "kind": "bar",
+                "x": "team",
+                "y": [
+                  "orders"
+                ]
+              },
+              "data": {
+                "resultRef": "dataset:16bcea7e-95c6-4876-ac16-9d0722ff43ea:tool_tdnavoUfBFy01gpqnAOWT3CY"
+              }
+            },
+            {
+              "id": "pie",
+              "type": "ChartView",
+              "config": {
+                "kind": "pie",
+                "x": "team",
+                "y": [
+                  "orders"
+                ]
+              },
+              "data": {
+                "resultRef": "dataset:16bcea7e-95c6-4876-ac16-9d0722ff43ea:tool_tdnavoUfBFy01gpqnAOWT3CY"
+              }
+            },
+            {
+              "id": "line",
+              "type": "ChartView",
+              "config": {
+                "kind": "line",
+                "x": "date",
+                "y": [
+                  "orders"
+                ]
+              },
+              "data": {
+                "resultRef": "dataset:16bcea7e-95c6-4876-ac16-9d0722ff43ea:tool_tdnavoUfBFy01gpqnAOWT3CY"
+              }
+            },
+            {
+              "id": "radar",
+              "type": "ChartView",
+              "config": {
+                "kind": "radar",
+                "x": "team",
+                "y": [
+                  "quality",
+                  "timeliness",
+                  "satisfaction"
+                ]
+              },
+              "data": {
+                "resultRef": "dataset:16bcea7e-95c6-4876-ac16-9d0722ff43ea:tool_tdnavoUfBFy01gpqnAOWT3CY"
+              }
+            },
+            {
+              "id": "scatter",
+              "type": "ChartView",
+              "config": {
+                "kind": "scatter",
+                "x": "minutes",
+                "y": [
+                  "orders"
+                ]
+              },
+              "data": {
+                "resultRef": "dataset:16bcea7e-95c6-4876-ac16-9d0722ff43ea:tool_tdnavoUfBFy01gpqnAOWT3CY"
+              }
+            },
+            {
+              "id": "table",
+              "type": "ResultTable",
+              "data": {
+                "resultRef": "dataset:16bcea7e-95c6-4876-ac16-9d0722ff43ea:tool_tdnavoUfBFy01gpqnAOWT3CY"
+              }
+            }
+          ]
+        }
+      ],
+      "sameAfterSourceEditAndRestart": true,
+      "reply": "已基于附件实算生成数据集并展示五张图与核对表，口径如下：\n\n- **数据来源**：/workspace/班组表现.csv，共 3 行全量记录（甲班、乙班、丙班），字段为原值读取。\n- **日期处理**：原日期为 2026-11-20～22，已转换为带时区 ISO 格式（按本地时区 +08:00，如 `2026-11-20T00:00:00+08:00`）。\n- **雷达图量程**：质量分、时效分、满意分统一按 0–100 分、越高越好，量程来源为本次样例约定。\n- **结论**：甲班工单最多（12 件），乙班工单最少但三项评分中时效分表现较好；丙班时效分最高（95）但质量分最低（78）。散点图仅 3 个点，无法得出耗时与工单量的可靠相关性。\n\n限制：样本仅 3 个班组各 1 天数据，趋势与相关性分析的代表性有限。"
+    },
+    {
+      "sample": "release-text",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "用一句话解释什么是中位数，只要文字。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 2214,
+      "calls": [],
+      "previews": [],
+      "stdout": [],
+      "approvals": [],
+      "sources": [],
+      "cards": [],
+      "reply": "中位数是把一组数据按大小排列后位于中间的那个数，数据个数为偶数时取中间两个数的平均值。"
+    },
+    {
+      "sample": "release-head",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "请用 bash 只查看附件工单.csv 的前三行并原样用文字告诉我。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 4711,
+      "calls": [
+        {
+          "tool": "bash",
+          "id": "tool_RodG4hupuMUIeHRlpoU1y5nR",
+          "ms": 2480
+        }
+      ],
+      "previews": [],
+      "stdout": [
+        {
+          "id": "tool_RodG4hupuMUIeHRlpoU1y5nR",
+          "bytes": 35,
+          "kind": "ordinary",
+          "warning": false,
+          "over48KiB": false
+        }
+      ],
+      "approvals": [],
+      "sources": [],
+      "cards": [],
+      "reply": "```text\n班组,工单数\n甲班,5\n甲班,4\n```"
+    },
+    {
+      "sample": "release-plain-resource",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "只用文字列出并核对所引用固定标注版本的三项任务资源，说明名单、数量、状态和限制。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 12742,
+      "calls": [
+        {
+          "tool": "annotation_read",
+          "id": "tool_6ARweurkJWQ58cG7bkC5dqs0",
+          "ms": 4200
+        },
+        {
+          "tool": "annotation_read",
+          "id": "tool_5xa2Xw0dpfSEX56sByg3egPi",
+          "ms": 6657,
+          "error": "工具参数与操作不匹配。必填 mode、reference，可用字段 mode、reference、fields、offset、limit。"
+        },
+        {
+          "tool": "annotation_read",
+          "id": "tool_9mRzDKqDjXrliPZAT72dkG39",
+          "ms": 8351
+        }
+      ],
+      "previews": [],
+      "stdout": [],
+      "approvals": [],
+      "sources": [],
+      "cards": [],
+      "reply": "已按固定引用（\"会话标注\" setId 852cda66-…，revision 1）核对，该版本共 1 个图层\"演示台账\"，含 3 个任务资源对象，全部为任务相关（relation: assigned），未发现更多分页（hasMore=false）：\n\n1. **检修车甲**（item-0，点）：实际资源（actual_resource），类别车辆（vehicle），单体粒度；已登记分配到当前演示任务，依据为声明\"演示任务已登记分配\"。\n2. **保障车乙**（item-1，点）：实际资源，类别车辆，单体粒度；同样已分配至当前任务，依据为同类声明。\n3. **服务站丙**（item-2，点）：实际资源，类别设施（facility），粒度未注明（unknown）；同样已分配至当前任务，依据为同类声明。\n\n数量与状态：共 3 项（2 辆车 + 1 处设施），3 项均标记为\"已分配（assigned）\"。\n\n限制说明：\n- 本次仅核对标注中记录的资源声明；\"已分配\"依据是标注内的声明文字，不构成现实到场或可用性证明。\n- 三项均未提供 availability（可用状态）、数量（quantity）字段，无法说明可用/不可用或数量，未知不视为零。\n- 服务站丙的粒度未注明。\n- 本次为只读核对，未创建或修改任何标注；该版本是否为任务当前采用版本未查询。"
+    },
+    {
+      "sample": "filename-orders",
+      "model": "kimi-for-coding",
+      "expert": "general",
+      "input": "请用 Bash 实际读取附件工单.csv，用 Python 标准库按班组汇总工单数。将计算结果作为工具的数据集输出，在聊天中用同一份结果画柱状图并显示表格。简短说明统计口径，不需要生成或下载文件。",
+      "toolset": {
+        "bash": true,
+        "ui": true
+      },
+      "terminalStatus": "succeeded",
+      "terminalMs": 11398,
+      "calls": [
+        {
+          "tool": "bash",
+          "id": "tool_RpGazYaOuCIsSlQgJgrrUK8D",
+          "ms": 3477
+        },
+        {
+          "tool": "bash",
+          "id": "tool_JiAd01XuuknnXxy8YWarVOEE",
+          "ms": 6532
+        },
+        {
+          "tool": "ui_render",
+          "id": "tool_bL4lRh57zTZbHl9ZJLOGtbeo",
+          "ms": 9098
+        }
+      ],
+      "previews": [
+        {
+          "ms": 9074,
+          "id": "tool_bL4lRh57zTZbHl9ZJLOGtbeo",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        },
+        {
+          "ms": 9077,
+          "id": "tool_bL4lRh57zTZbHl9ZJLOGtbeo",
+          "leaves": [
+            "bar",
+            "ResultTable"
+          ]
+        }
+      ],
+      "stdout": [
+        {
+          "id": "tool_RpGazYaOuCIsSlQgJgrrUK8D",
+          "bytes": 62,
+          "kind": "ordinary",
+          "warning": false,
+          "over48KiB": false
+        },
+        {
+          "id": "tool_JiAd01XuuknnXxy8YWarVOEE",
+          "bytes": 413,
+          "kind": "receipt",
+          "warning": false,
+          "over48KiB": false
+        }
+      ],
+      "approvals": [
+        {
+          "allowed": true
+        }
+      ],
+      "sources": [
+        {
+          "ref": "dataset:f6ab88ed-3863-45b9-b5f7-0e4995879fc8:tool_JiAd01XuuknnXxy8YWarVOEE",
+          "rows": [
+            {
+              "id": "甲班",
+              "values": {
+                "team": "甲班",
+                "orders": 12
+              }
+            },
+            {
+              "id": "乙班",
+              "values": {
+                "team": "乙班",
+                "orders": 8
+              }
+            }
+          ],
+          "columns": [
+            {
+              "id": "team",
+              "label": "班组",
+              "type": "string"
+            },
+            {
+              "id": "orders",
+              "label": "工单数",
+              "type": "number",
+              "unit": "件"
+            }
+          ]
+        }
+      ],
+      "cards": [
+        {
+          "title": "按班组汇总工单数",
+          "components": [
+            {
+              "id": "chart",
+              "type": "ChartView",
+              "config": {
+                "kind": "bar",
+                "x": "team",
+                "y": [
+                  "orders"
+                ]
+              },
+              "data": {
+                "resultRef": "dataset:f6ab88ed-3863-45b9-b5f7-0e4995879fc8:tool_JiAd01XuuknnXxy8YWarVOEE"
+              }
+            },
+            {
+              "id": "table",
+              "type": "ResultTable",
+              "data": {
+                "resultRef": "dataset:f6ab88ed-3863-45b9-b5f7-0e4995879fc8:tool_JiAd01XuuknnXxy8YWarVOEE"
+              }
+            }
+          ]
+        }
+      ],
+      "sameAfterSourceEditAndRestart": true,
+      "reply": "统计口径说明：\n\n- 数据来源：附件 `工单.csv`，共 5 条记录，字段为\"班组、工单数\"。\n- 方法：用 Python 标准库 `csv` 读取，按\"班组\"分组对工单数求和（甲班 5+4+3，乙班 2+6）。\n- 图表和表格使用同一份计算结果（同一 resultRef）。\n- 限制：仅反映该文件本次快照内容，文件后续修改不影响此结果。"
+    }
+  ]
+}

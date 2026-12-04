@@ -11,7 +11,7 @@ export function indexEvidence(messages: PublicMessage[], cache: WeakMap<PublicMe
   const before = new Map<PublicMessage, EvidencePrefix>();
   let prefix: EvidencePrefix | undefined;
   for (const message of messages) {
-    if (message.role === 'assistant' && prefix) before.set(message, prefix);
+    if ((message.role === 'assistant' || message.toolName === 'ui_render') && prefix) before.set(message, prefix);
     if (message.role !== 'tool' && !message.selections?.context?.queries?.length) continue;
     let next = cache.get(message);
     if (!next || next.previous !== prefix) {

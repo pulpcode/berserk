@@ -1,102 +1,65 @@
-# Chat Result UI
+# Chat result UI
 
-## Scope
+## Scope and entry points
 
-R1.1 adds resource metrics and a category bar chart to the existing desktop conversation. Keep the ordinary Markdown reply and its tool details available in the same turn.
+Foreground interactive experts have the native Pi tool `ui_render`, including experts without Bash or a resource query. Delegated agents, preprocessing, background jobs, authoring and isolated trials do not receive it. The existing startup warning for a residual `LAB_RESULT_UI_ENABLED` still applies. Ordinary conversation, plain-text resource requests and regular command output use their respective existing paths.
 
-## Entry points
+- `src/presentation/ui-catalog.ts` declares the model-visible schema, generates the tool description from component signatures and validates the card.
+- `src/pi/ui-render-preview.ts` and `src/pi/ui-render-tool.ts` handle argument fragments, authorization and native receipts. `src/pi/lab.ts` connects them to Pi, the existing SSE stream and session snapshots.
+- `src/web/useChat.ts`, `processGroups.ts` and `result-ui/UiRenderCard.tsx` position cards in the conversation and render the existing React/ECharts components. Markdown code fences, including historical `berserk-ui-v1`, render as ordinary code.
 
-- `src/presentation/resource-ui.ts`, `src/presentation/dataset-ui.ts`, and `src/presentation/result-ui-instructions.ts` define the fence, catalogs, and deduplicated model instructions.
-- `ChatPresentation` supplies the session and preceding public tool messages to `ChatMessage`.
-- `readResultUiSnapshot(previous, lines, closed)` accepts complete fence-body lines from the current cumulative text snapshot.
-- Result UI generation is always enabled for eligible foreground requests according to each request's registered tool capabilities (`task_resource_query` for `resource-v1`, `bash` for `dataset-v1`). Subagents, background runs, service preprocessing, authoring, and isolated trials do not receive result UI instructions or capture datasets. Legacy `LAB_RESULT_UI_ENABLED` environment values are ignored with a startup warning. History rendering always remains available.
+## Signatures and contracts
 
-## Format and data
+`ui_render({title?, root, components: [{id, type, props?, children?}]})` accepts a single leaf as root or a tree of up to 16 nodes. A `Stack` orders its children. Each node has one location in the tree. Resource leaves are `ResourceMetrics`, `ResourceBar` and `ResourceResultView` (one per card, with `section` set to `sources` or `details`). Dataset leaves are `ResultTable` and `ChartView`. Supported charts are bar, pie, line, radar and scatter.
 
-`berserk-ui-v1` is a dedicated top-level code fence beginning in column one. Its first nonblank line contains `id`, `catalog: "resource-v1"` and the exact `resultRef`. Subsequent lines are native json-render SpecStream patches for `/root` or `/elements/<id>`. The root is a `Stack` with a list of distinct child IDs. The leaves `ResourceMetrics` and `ResourceBar` use empty props and no children.
+| Source | What the model supplies | What the UI reads |
+| --- | --- | --- |
+| Task resource result | Resource leaf with an authorized `resultRef` | Fixed original resource result from an earlier successful call in the same session. Authorization is checked again on history reads and on opening or paging details. |
+| Bash calculation | Dataset leaf with a `resultRef`, plus chart column IDs when needed | Previously validated Bash receipt in the same session and request. The card stores the reference and display options. An edit to the source file cannot change the saved result. |
+| User values, demonstration, estimate or context summary | Inline values and `provenance: {sourceKind, source, scope?, method?}` | Normalized dataset and source label. Allowed kinds are `user_provided`, `demo`, `estimate` and `context_summary`. Numeric unknowns remain null. |
 
-The browser resolves the reference from preceding successful `task_resource_query` projections in the same session. Prefer the current request's projection when present. The existing live and historical tool projections supply authorization, and the browser validates the selected ResourceResult. Pi retains the original text and tool result. Reopening a conversation decodes that saved text and result using the existing snapshot request.
+For inline observations, a source naming a selected attachment by filename or workspace path requires the Bash receipt. The same check runs for previews and final execution. A user can still visualize numbers supplied directly in chat or explicitly labeled demos and estimates.
 
-The category chart uses `resourceStatisticsItems` and counts items by category. Levels of resource identity, quantity and evidence remain in the original result. Display a null entity count as unknown with the known entity count beside it. Carry the fixed statistics time and applicable relation, availability, spatial scope and coverage.
+The Bash receipt represents one complete UTF-8 JSON object with `format: "result-dataset.v1"`. The shared contract allows up to 48 KiB, 32 columns and 1,000 rows. Column IDs remain bounded identifiers. Row IDs are unique, nonblank short strings, including Chinese. Inline tables accept up to 200 rows and 16 columns. Inline radar charts without supplied axis limits disclose the per-axis scale derived from the plotted values. Receipt-backed radar charts require the original axis metadata.
 
-## Validation and user states
+## Event order, persistence and recovery
 
-| State | Outcome |
+1. Pi emits native `toolcall_delta` updates. If a provider initially supplies only the content index, the host keeps the bounded prefix private until Pi supplies the tool name and call ID. A component can enter a preview when its JSON object has closed, its position is reachable from the known root, its props are valid and its source is authorized. A split number or escaped string cannot enter a card mid-value.
+2. When the model selects the foreground display tool, one transient `assistant.updated.preparingResultUi` hint lets the browser download the lazy chart modules while arguments are still arriving. It contains no data and creates no visible node. The existing SSE connection delivers `ui.preview {sessionId, requestId, toolCallId, uiRender}` on changes. The artifact contains the currently valid leaves in reading order. A null artifact withdraws the preview. The browser associates it with the matching call and displays a generating state.
+3. Pi executes the tool against the complete input. Successful native details contain `{uiRender, uiRenderDigest}`. The artifact has `schemaVersion: 1`, `root`, optional `title` and display-ordered `components`. The digest binds the original arguments, normalized result, recorded receipt text, session, request and tool call. Replays verify the text saved at execution so later wording changes preserve history. Successful `tool.completed.uiRender` finalizes the card in the same place. Snapshots project `PublicMessage.uiRender` from the paired native call and successful receipt.
+4. A failed tool call remains in the process log with actionable field errors. The model can issue a corrected call in the same turn. Interrupted streams recover from the existing session snapshot. Uncommitted previews disappear on failure, cancellation, provider retry or recovery. A model that sends its arguments in one chunk may first display the whole card. Timing depends on the provider.
+
+## Validation and error matrix
+
+| Condition | Expected behavior |
 | --- | --- |
-| Full patch line with a resolvable registered leaf | Render immediately, including while the assistant is still responding |
-| Incomplete line or unresolved leaf in an open stream | Wait for a complete patch or show the available registered leaves |
-| Identical cumulative text | Reuse the snapshot |
-| Replaced cumulative text | Rebuild from that snapshot's own lines |
-| Invalid version, operation, component or graph | Hide raw patch content and report the invalid block. Retain any already validated renderable leaves |
-| Result missing from current authorized evidence | Report the original result as unavailable |
-| Reply stops with an open fence | Mark the block incomplete |
-| Ordinary, quoted, list-nested or enclosing Markdown example | Keep it as code |
+| Closed chart, incomplete sibling table | Publish the chart after validation. Wait for the complete table. |
+| Partial number, unknown root or unavailable reference | Withhold the affected leaf. |
+| Invalid lengths or chart mapping, mixed inline and reference props, missing nodes, cycles or repeated IDs | Reject the final call with field paths. The model can correct the input. |
+| An optional envelope field has an invalid value such as `title: null` | The native `prepareArguments` hook reports the field before Pi normalizes or coerces it. Single-shot and streamed calls use the same original arguments to verify a successful receipt. |
+| Bash output is valid JSON declaring a dataset but contains an invalid field | Return dataset field errors and retain the execution log. |
+| Bash output is ordinary text, contaminated, truncated, oversized or unparsable | Preserve ordinary command output. No dataset receipt is issued. |
+| Missing, mismatched or altered successful native receipt | Omit the card from the snapshot. |
+| A historical reference has lost access | Withhold protected rows and show the unavailable state. |
+| SSE ends without a terminal frame | Reread the admitted request from its session snapshot without resending the prompt. |
 
 ## Examples
 
-- The sample in `resourceUiInstructions` is also an executable parser and browser fixture. It compiles a stack with metrics and a bar chart from one fixed resource reference.
-- A plain Markdown answer can sit before and after that fence. A dashboard option or model-supplied bar value in a component's props fails validation.
+A user supplies 12 and 8 and asks for a chart. A valid inline leaf is
 
-## Verification
+```json
+{"root":"orders","components":[{"id":"orders","type":"ChartView","props":{"kind":"bar","labels":["甲班","乙班"],"series":[{"name":"工单","unit":"件","values":[12,8]}],"provenance":{"sourceKind":"user_provided","source":"用户本轮消息"}}}]}
+```
 
-Run `tests/result-ui-stream.test.ts` for fragmented lines, repeated snapshots, replacement, invalid patches, terminal validation, and composed instruction deduplication. Run `tests/web/result-ui-markdown.test.ts` for CommonMark handling and exact line boundaries. Run `tests/e2e/result-ui.spec.ts` against real local Pi and tool execution with a deterministic provider. It holds the response open while looking for metrics and then SVG bars, checks counts and unknowns, drags the desktop splitter, restarts the server, and opens the original session again.
+For an uploaded CSV the Bash receipt supplies the values. Copying those rows into inline chart props discards the fixed source. Pass the receipt's `resultRef`, `kind`, `x` and `y` to the chart instead. For a text-only resource list the assistant gives the names, quantities, status and limits in its ordinary answer. After visualizing a resource result, the prose supplies independent conclusions and scope. Preserve the distinction between related and assigned resources and between unknown and zero.
 
-## Implementation guidance
+## Tests and observations
 
-Feed the compiler only from the merged assistant message. Subscribing directly to both `text.delta` and `assistant.updated` duplicates patches. Keep ordinary React presentations and chart parameters in the web module. Supply exact category values through the chart's keyboard-accessible disclosure.
-
-## R1.2 calculation datasets
-
-### Scope and signatures
-
-- An eligible foreground `bash` call supplies fixed values for chat charts and tables whenever `bash` is available in that foreground session. Non-foreground runs (subagent, background, service, authoring, trial) never capture datasets. Stored results remain available through authorized history.
-- Use the same `berserk-ui-v1` fence with catalog `dataset-v1`, a `Stack` root, empty props for `ResultTable`, and `ChartView` props `{kind, x, y, horizontal?, donut?}`. The model selects existing column IDs. `horizontal` applies to bars and `donut` applies to pies.
-
-### Data contract
-
-- A successful command can emit one UTF-8 JSON object with `format: "result-dataset.v1"`, typed columns, row IDs, and provenance. The shared contract caps data at 48 KiB, 32 columns, and 1,000 rows.
-- The Pi tool result stores the validated dataset and its digest in native `details`. Model-facing text contains `resultRef`, column descriptors, and the row count. The existing `tool.completed` event and session snapshot project a scoped `resultDataset` only from the validated receipt.
-- Consume a preceding completed `bash` receipt with the exact session, request, and tool-call identity. The browser renders from the recorded values, including after a restart or source file edit.
-
-### Validation and states
-
-| Condition | Outcome |
-| --- | --- |
-| Oversized, truncated, invalid UTF-8 or invalid JSON output | No dataset reference. Ordinary command output and logs remain available |
-| Incomplete fence while streaming | Render resolved components as their complete patch lines arrive |
-| Missing, invalid, or foreign receipt | Show the unavailable-result notice |
-| Chart column, unit, scale or shape mismatch | Display chart validation feedback and retain the valid table |
-
-### Good, base, and bad cases
-
-- Good. A CSV summary supplies a chart and table in the active turn. The same values survive a source edit and service restart.
-- Base. An ordinary command keeps its existing output. An explicit file download uses its own file tool.
-- Bad. The chart consumes values from model-authored patches or a reference copied from another turn.
-
-### Tests required
-
-Run `tests/pi/result-dataset.test.ts` for receipt validation and replay, `tests/web/result-dataset-chart.test.ts` for normal and invalid mappings, and `tests/e2e/result-dataset.spec.ts` for CSV upload, chart timing before reply close, and restart after a source edit. Keep the R1.1 streaming browser regression.
-
-### Renderer and data source
-
-Pass fixed numeric values from the validated receipt to the chart component. Keep tool execution, result persistence, and optional file publication outside the renderer.
-
-## R1.3 resource sources and details
-
-- A `resource-v1` stack may contain one `ResourceResultView` leaf. Its props contain only `section`, with value `sources` or `details`, and its child list is empty. Existing metric and bar leaves remain valid.
-- A resource block with this leaf shows the fixed time, applicable scope, and important coverage gaps once. Its disclosure starts closed. The sources view displays fixed origins, coverage, and exclusions. The details view adds quantity groups, ten candidates per page, and per-item evidence. A task candidate outside `resourceStatisticsItems` has a visible exclusion label.
-- Opening or paging rereads the existing authorized session snapshot for the exact `resultRef`. The inline block shares the refreshed result across its metrics, chart, and details. Failed reads clear this block's data and keep its retry control. Paging preserves keyboard focus while loading. The ordinary process card also reuses the underlying React details and read logic.
-- Run `tests/e2e/resource-result-details.spec.ts` for streaming before reply completion, compact copy, keyboard disclosure and paging, per-item evidence, map navigation, restart replay, denied reads, and retry.
-
-## R1.4 interrupted streams
-
-- After `response.started`, an SSE connection error or EOF without a terminal frame uses the existing session snapshot lookup. Keep the original request ID, preserve the view of that request, and leave the send count at one.
-- Clear the recovery notice when the admitted request has a matching terminal result. An older or unrelated terminal result is insufficient.
-- `tests/e2e/result-ui.spec.ts` drops the connection after the first chart, rereads the active request, then stops it. The test compares the request ID and checks the chart, ordinary prose, incomplete fence state and persisted history.
+- `tests/pi/result-dataset.test.ts` exercises both Pi adapters on the wire. The resource, annotation and spatial schemas expose top-level properties and discriminators and resolve local references. Each execution still validates its strict operation variant. `tests/pi/provider-payload.test.ts` checks the published model guidance.
+- `tests/pi/ui-render-preview.test.ts`, `tests/ui-render-catalog.test.ts` and `tests/pi/ui-render.test.ts` cover fragmentation, sources, graph and chart validation, same-turn correction, integrity and restart. `tests/pi/result-dataset.test.ts` covers the native Bash receipt, corrections and foreground eligibility.
+- `tests/e2e/result-ui.spec.ts` holds one call open inside `12` and again after the chart. Check the bar values, subsequent table, same DOM card on completion, cancellation, reconnect, retry and restart. `tests/e2e/result-dataset.spec.ts` checks the five charts and source edits. `tests/e2e/resource-result-details.spec.ts` checks source authorization, keyboard paging and narrow desktop layout.
+- For real providers record each use case's first-call validity, recovery attempts, committed components and relative order of preview, tool completion and terminal event. Keep these measurements separate from a deterministic provider or a Docker test double.
 
 ## Architecture boundary and evolution triggers
 
-- `result-dataset.v1` currently reuses the existing foreground `bash` tool stdout and native Pi tool-result `details` instead of introducing a dedicated dataset-submission tool or secondary result store. This keeps R1 lightweight while reusing container execution, command approval, logs, and native session replay.
-- Re-evaluate introducing a `bash`-decoupled dataset submission channel only when either trigger occurs:
-  1. A confirmed product requirement needs general charts/tables from non-file or cross-tool sources (e.g., MCP connectors, multi-source context, task information) or in environments without Docker sandbox execution.
-  2. Live-model validation repeatedly fails due to `bash` stdout contamination (library warnings, extra logs) or formatting fragility.
+`ui_render` covers general presentation independently of Docker. File calculations continue to use the foreground Bash stdout receipt and Pi's native tool result. Use an existing authorized business result for authoritative data and inline values for explicitly sourced user or illustrative data. Reassess a dedicated dataset submission channel if repeated real-provider runs lose required data through stdout contamination, truncation or serialization failures, or if an authoritative source needs to publish fixed datasets without Bash. Record the observed failures separately from corrected component-argument errors.

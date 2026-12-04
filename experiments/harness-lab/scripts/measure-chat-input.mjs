@@ -76,17 +76,14 @@ function datasetResult(requestId, toolCallId) {
   } };
 }
 
-function reply(scenario, n, receipt) {
+function reply(scenario, n) {
   const size = 50 + n;
   const title = '测量正文\n\n';
   switch (scenario) {
     case 'paragraphs': return title + '段落含 **说明** 与一条记录。\n\n'.repeat(size);
     case 'fence': return title + '```text\n' + 'sample line with some output\n'.repeat(size);
     case 'table': return title + '| 名称 | 数量 |\n| --- | --- |\n' + '| 文件 | 2 |\n'.repeat(size);
-    case 'dataset': return title + ['```berserk-ui-v1', JSON.stringify({ id: 'example', catalog: 'dataset-v1', resultRef: receipt.resultRef }),
-      JSON.stringify({ op: 'add', path: '/root', value: 'root' }),
-      JSON.stringify({ op: 'add', path: '/elements/root', value: { type: 'Stack', props: {}, children: ['table'] } }),
-      JSON.stringify({ op: 'add', path: '/elements/table', value: { type: 'ResultTable', props: {}, children: [] } }), '```', '', '结果说明。'.repeat(size)].join('\n');
+    case 'dataset': return title + '结果说明。'.repeat(size);
     default: return title + '字'.repeat(n + 1);
   }
 }
@@ -195,10 +192,16 @@ async function run(scenario, count, round) {
     if (scenario.startsWith('bash') || scenario === 'dataset') {
       send({ type: 'tool.started', toolCallId: toolId, toolName: 'bash' });
       if (scenario === 'bash-open') await page.locator('details.tool-result > summary').last().click();
-      if (scenario === 'dataset') send({ type: 'tool.completed', toolCallId: toolId, toolName: 'bash', text: 'ok', isError: false, resultDataset: receipt });
+      if (scenario === 'dataset') {
+        send({ type: 'tool.completed', toolCallId: toolId, toolName: 'bash', text: 'ok', isError: false, resultDataset: receipt });
+        const uiRender = { schemaVersion: 1, root: 'table', components: [{ id: 'table', type: 'ResultTable', data: { resultRef: receipt.resultRef } }] };
+        send({ type: 'ui.preview', toolCallId: 'display', uiRender });
+        send({ type: 'tool.started', toolCallId: 'display', toolName: 'ui_render' });
+        send({ type: 'tool.completed', toolCallId: 'display', toolName: 'ui_render', text: '已展示', isError: false, uiRender });
+      }
     }
     const stream = (n, includeThinking = false) => {
-      const text = reply(scenario, n, receipt);
+      const text = reply(scenario, n);
       send({ type: 'text.delta', delta: '字' });
       const content = [{ id: 'block', type: 'text', text }];
       if (includeThinking) content.unshift({ id: 'thinking', type: 'thinking', text: '思考'.repeat(n) });

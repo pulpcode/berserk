@@ -7,6 +7,8 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
+.chat-result-ui-source { display: inline-block; padding: 2px 7px; margin-bottom: 4px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+.chat-result-ui-item { display: grid; gap: 8px; min-width: 0; }
 .chat-result-ui-heading h3 { margin: 0 0 6px; }
 .chat-result-ui-heading p { margin: 0 0 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .chat-result-ui-heading .chat-result-ui-coverage { color: var(--warning); }

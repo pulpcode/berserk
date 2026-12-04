@@ -95,7 +95,7 @@ it('applies unified D1+ transient reminders only on instruction change or same-t
 });
 
 it('keeps annotation receipts in native details and UI while the actual provider receives projected content and v6 references', async () => {
-  const payloads: Array<{messages: WireMessage[]; tools: Array<{function: {name: string; description: string; parameters: {anyOf: Array<{required?: string[]; properties: Record<string, {description?: string; const?: string}>}>}}}>}> = [];
+  const payloads: Array<{messages: WireMessage[]; tools: Array<{function: {name: string; description: string; parameters: {required: string[]; properties: Record<string, {description?: string}>}}}>}> = [];
   let publicationId = '';
   vi.stubGlobal('fetch', async (input: Request | string | URL, init?: RequestInit) => {
     payloads.push(JSON.parse(String(init?.body ?? (input instanceof Request ? await input.text() : ''))));
@@ -133,27 +133,23 @@ it('keeps annotation receipts in native details and UI while the actual provider
   expect(definitions.find(tool=>tool.name==='spatial_analyze')!.description).toContain('先提出聚焦澄清并等待');
   expect(definitions.find(tool=>tool.name==='spatial_analyze')!.description).not.toContain('询问或完整分列条件答案');
   const readDefinition=definitions.find(tool=>tool.name==='annotation_read')!;
-  const referenceBranch=readDefinition.parameters.anyOf.find(branch=>branch.properties.mode.const==='reference')!;
-  expect(referenceBranch.required).toContain('reference');
-  expect(referenceBranch.properties).not.toHaveProperty('layerIds');
-  expect(wire).toContain('requestId');
-  for(const branch of readDefinition.parameters.anyOf.filter(branch=>'layerIds' in branch.properties)) {
-    for(const optional of ['layerIds','layerNames','objectIds','objectNames','fields']) expect(branch.required??[]).not.toContain(optional);
-    expect(branch.properties.fields.description).toContain('基础摘要始终包含 objectId/name/kind/layerId');
-    expect(branch.properties.fields.description).toContain('省略或空数组均仅返回摘要');
-    expect(branch.properties.fields.description).toContain('未请求字段不代表字段为空');
-    expect(branch.properties.layerIds.description).toContain('与 layerNames 互斥');
-    expect(branch.properties.layerNames.description).toContain('固定版本中的图层名称精确筛选');
-    expect(branch.properties.layerNames.description).toContain('与 layerIds 互斥');
-    expect(branch).toMatchObject({allOf:[{not:{required:['layerIds','layerNames']}},{not:{required:['objectIds','objectNames']}}]});
-    expect(branch.properties.objectNames.description).toContain('同名对象全部保留并分页');
-    expect(branch.properties.objectNames.description).toContain('不保证每个名称都命中');
-    expect(branch.properties.objectNames).toMatchObject({items:{maxLength:120,pattern:'\\S'}});
-    expect(branch.properties.layerIds.description).toContain('已有摘要足以回答时无需重复读取');
-    expect(branch.properties.objectIds.description).toContain('同时指定 layerIds 或 layerNames 时取交集');
-    expect(branch.properties.layerIds.description).toContain('同时指定 objectIds 时取交集');
-  }
-  expect(readDefinition.parameters.anyOf.filter(branch=>'layerIds' in branch.properties)).toHaveLength(2);
+  const readSchema = readDefinition.parameters;
+  expect(readSchema.required).toEqual(['mode']);
+  expect(readSchema.properties.reference).toMatchObject({required:['requestId','index'],description:expect.stringContaining('reference 必填')});
+  expect(readSchema.properties.layerIds.description).not.toContain('reference');
+  for(const optional of ['layerIds','layerNames','objectIds','objectNames','fields']) expect(readSchema.required??[]).not.toContain(optional);
+  expect(readSchema.properties.fields.description).toContain('基础摘要始终包含 objectId/name/kind/layerId');
+  expect(readSchema.properties.fields.description).toContain('省略或空数组均仅返回摘要');
+  expect(readSchema.properties.fields.description).toContain('未请求字段不代表字段为空');
+  expect(readSchema.properties.layerIds.description).toContain('与 layerNames 互斥');
+  expect(readSchema.properties.layerNames.description).toContain('固定版本中的图层名称精确筛选');
+  expect(readSchema.properties.layerNames.description).toContain('与 layerIds 互斥');
+  expect(readSchema.properties.objectNames.description).toContain('同名对象全部保留并分页');
+  expect(readSchema.properties.objectNames.description).toContain('不保证每个名称都命中');
+  expect(readSchema.properties.objectNames).toMatchObject({items:{maxLength:120,pattern:'\\S'}});
+  expect(readSchema.properties.layerIds.description).toContain('已有摘要足以回答时无需重复读取');
+  expect(readSchema.properties.objectIds.description).toContain('同时指定 layerIds 或 layerNames 时取交集');
+  expect(readSchema.properties.layerIds.description).toContain('同时指定 objectIds 时取交集');
   expect(readDefinition.description).toContain('未指定 layerIds/layerNames/objectIds/objectNames 时，在该固定版本的全部对象中分页');
   expect(readDefinition.description).toContain('可涉及标题、图层和对象，不是对象总数');
   expect(definitions.find(tool=>tool.name==='annotation_list')!.description).toContain('发布说明 note 不是对象备注');

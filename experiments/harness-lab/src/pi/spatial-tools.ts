@@ -1,3 +1,4 @@
+import { branchedTool } from './tool-branch-schema.js';
 import { resolveResourceResult } from './task-resource-results.js';
 import { defineTool } from '@earendil-works/pi-coding-agent';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
@@ -36,14 +37,16 @@ export const spatialAnalyzeSchema=Type.Union([
   Type.Object({operation:Type.Literal('nearest'),input:inputFor('已完成属性/区域筛选的候选点集合。'),target:inputFor('一个参考点。'),count:Type.Integer({minimum:1,maximum:500,description:'最多返回多少项；items 按 distanceM 升序，再按完整身份排序，同距不扩大数量。'})},strict),
   Type.Object({operation:Type.Literal('summarize'),input:inputFor('实际待统计集合，通常引用 filter 的 resultRef；按完整身份去重。'),field:Type.String({minLength:1,maxLength:128,description:'已存在的顶层标量属性；按类别计对象数量，不对该属性求和；缺字段失败。'})},strict),
 ],{type:'object',$defs:{input}});
+const foregroundTool = branchedTool(spatialAnalyzeSchema, 'operation');
+const backgroundTool = branchedTool({...spatialAnalyzeSchema, $defs:{input:Type.Union([sourceInput,resultInput])}}, 'operation');
 const spatialDescription='只读基础空间分析。input 为明确来源范围、固定标绘版本或本会话真实 resultRef；来源范围自动完整分页（最多500对象），缺几何/字段、缺页或超限明确失败，不能解释为零。source objectRefs最多20个完整引用，areaIds最多10个区域标签；省略 objectRefs/areaIds 表示该来源全体授权对象；与当前视口无关。measure: distance点点球面米、point_to_line点到线最短米、length折线米、area面平方米。relate: input contains target（闭区域包含边界），intersects含边界接触，disjoint分离。filter: spatial.target 是区域或参考点/线，contains 表示区域包含候选；distanceM 为点候选到参考点/线距离≤阈值，attributes为实际顶层标量字段的AND条件。nearest: input候选点，target单点；先完成所有筛选后取count，同距按完整身份排序，不代表最快/路线/专业派遣。classify_points: input候选点，target单个Polygon（可含孔）；classifications 按 itemId 返回 interior内部/boundary边界/exterior外部，values 返回各类数量与 total。孔内为外部，内外环边界均为边界，不加距离容差，不支持MultiPolygon。summarize按实际字段去重分类。buffer仅点线，距离(0,50000]米，生成几何可通过{kind:result,resultRef,geometry:true}继续使用；若结果含生成geometry，必须显式选择geometry:true使用固定生成范围，或geometry:false/itemIds使用原对象；都省略时返回AMBIGUOUS，不会默取原点。结果未生成geometry时可省略选择并复用items。显式选择读取原快照，无需重算或额外用户确认。read按resultRef读取固定原结果并重检权限，不替换为最新数据。scope 是实际计算选择，candidateCount 是该次输入候选数量，items 是可继续使用的结果集合，referenceItems 仅为参照对象；nearest 保留返回顺序及 distanceM。每次一项操作，无需复制坐标。';
 
 export function spatialTools(annotations:AnnotationService,context:ContextService|undefined,manager:SessionManager,scope:{resultEntries?: () => ReturnType<SessionManager['getBranch']>;actor:AnnotationActor;sessionId:string;taskId:string;requestId:string;signal:AbortSignal;check:()=>void;state:AnnotationRequestState;skillIds?:readonly string[]}) {
   const service=new SpatialAnalysisService(annotations,context);
   const captured=(signal?:AbortSignal)=>({...scope,signal:signal?AbortSignal.any([scope.signal,signal]):scope.signal,check:()=>{scope.check();annotations.actorForSeat(scope.actor.seatId,scope.actor.userId);annotations.binding(scope.actor,scope.sessionId);},resolveResourceResult:(ref:string)=>resolveResourceResult(scope.resultEntries?.() ?? manager.getBranch(),ref),resolveResult:(ref:string)=>resolveSpatialResult(scope.resultEntries?.() ?? manager.getBranch(),ref)});
   return [defineTool({name:'spatial_analyze',label:'空间分析',description:'先明确参照对象与候选集合各自的数据来源和范围；当前请求或有效前文已明确就执行，用户需要单一范围而仍有会改变答案的选择时先提出聚焦澄清并等待，再进行业务统计；仅在用户明确要求比较、允许多范围或问题本身要求分别分析时并列结果，不默认选一个来源，不先统计多区再以结尾邀请代替澄清。只读基础空间分析。kind:resource 直接使用 task_resource_query 的固定 resultRef，保留缺位置项为未分类，不计为外部；schemaVersion 3 的 completeness 单列完整候选与未分类数。input 为明确来源范围、固定标绘版本或本会话真实 resultRef；来源范围自动完整分页（最多500对象），缺几何/字段、缺页或超限明确失败，不能解释为零。source objectRefs最多20个完整引用，areaIds最多10个区域标签；省略 objectRefs/areaIds 表示该来源全体授权对象；与当前视口无关。measure: distance点点球面米、point_to_line点到线最短米、length折线米、area面平方米。relate: input contains target（闭区域包含边界），对点命中不能单独区分内部与边界；intersects含边界接触，disjoint分离。filter: spatial.target 是区域或参考点/线，contains 表示区域包含候选；distanceM 为点候选到参考点/线距离≤阈值，attributes为实际顶层标量字段的AND条件。nearest: input候选点，target单点；先完成所有筛选后取count，同距按完整身份排序，不代表最快/路线/专业派遣。classify_points: input候选点，target单个Polygon（可含孔）；classifications 按 itemId 返回 interior内部/boundary边界/exterior外部，values 返回各类数量与 total。孔内为外部，内外环边界均为边界，不加距离容差，不支持MultiPolygon。summarize按实际字段去重分类。buffer仅点线，距离(0,50000]米，生成几何可通过{kind:result,resultRef,geometry:true}继续使用；若结果含生成geometry，必须显式选择geometry:true使用固定生成范围，或geometry:false/itemIds使用原对象；都省略时返回AMBIGUOUS，不会默取原点。结果未生成geometry时可省略选择并复用items。显式选择读取原快照，无需重算或额外用户确认。read按resultRef读取固定原结果并重检权限，不替换为最新数据。scope 是实际计算选择，candidateCount 是该次输入候选数量，items 是可继续使用的结果集合，referenceItems 仅为参照对象；nearest 保留返回顺序及 distanceM。每次一项操作，无需复制坐标。',
-    parameters:spatialAnalyzeSchema,executionMode:'sequential',execute:async(callId,params,signal)=>{
-      try {const active=captured(signal);const result=await service.analyze(params as unknown as SpatialRequest,active,scope.requestId,callId);
+    ...foregroundTool.definition,executionMode:'sequential',execute:async(callId,params,signal)=>{
+      try {foregroundTool.validate(params);const active=captured(signal);const result=await service.analyze(params as unknown as SpatialRequest,active,scope.requestId,callId);
         return spatialToolResult(params.operation==='read'?{...result,delivery:{requestId:scope.requestId,toolCallId:callId}}:result);
       }catch(error){scope.signal.throwIfAborted();throw new Error(JSON.stringify({code:error instanceof RequestError?error.code:'SPATIAL_CALCULATION_FAILED',message:error instanceof Error?error.message:'空间分析失败。',outcome:'not_committed',...methodAdvice(error,scope.skillIds)}));}
     }}),defineTool({name:'annotation_from_analysis',label:'保存分析几何',description:'仅用户要求保存时，将本会话可信 resultRef 的原始生成范围（不填itemId）或结果对象（指定itemId）精确保存至当前已有草稿图层。先 annotation_read mode:draft 获取可写依据，当前请求刚创建的草稿可继续。本工具设置几何、名称及目标图层，不接收信息性质、样式或备注；用户明确要求这些属性时，保存成功后以同一对象ID用 annotation_action update_object 继续完成，不重复创建或重新计算。无需抄写坐标。权限重检、CAS、幂等、取消和不确定回执遵循 annotation_action；不支持无损保存含孔面/多面时明确拒绝。不发布、不设为任务当前。',
@@ -69,11 +72,12 @@ export function backgroundSpatialTools(context:ContextService,manager:SessionMan
   const service=new SpatialAnalysisService(undefined,context);
   return [defineTool({name:'spatial_analyze',label:'空间分析',
     description:spatialDescription.replace('明确来源范围、固定标绘版本或本会话真实 resultRef','获准业务来源范围或本会话真实 resultRef')+' 后台不能读取任何标绘或跨会话结果，不能保存、编辑或发布地图。空间关系是任务候选依据，不直接证明任务受影响；还须核对有效时间和任务条件。',
-    parameters:{...spatialAnalyzeSchema,$defs:{input:Type.Union([sourceInput,resultInput])}},executionMode:'sequential',
+    ...backgroundTool.definition,executionMode:'sequential',
     execute:async(callId,params,signal)=>{
       const active:SpatialServiceScope={...scope,signal:signal?AbortSignal.any([scope.signal,signal]):scope.signal,
         resolveResult:ref=>resolveSpatialResult(manager.getBranch(),ref)};
       try {
+        backgroundTool.validate(params);
         const request=params as unknown as SpatialRequest,result=await service.analyze(request,active,scope.requestId,callId);
         return spatialToolResult(request.operation==='read'?{...result,delivery:{requestId:scope.requestId,toolCallId:callId}}:result);
       } catch(error) {

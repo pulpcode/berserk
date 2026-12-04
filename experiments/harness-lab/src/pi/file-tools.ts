@@ -110,7 +110,10 @@ export function writableFileTools(sandbox: RequestSandbox, options: { seatId?: s
           if (structured) {
             options.authorizeDataset?.();
             args[2]?.throwIfAborted();
-            return structured;
+            if (structured.kind === 'receipt') return { content: structured.content, details: structured.details };
+            const diagnostic = '[数据集未通过校验，未生成 resultRef] 请修正以下字段后重试：\n' + structured.errors.join('\n');
+            return { ...result, content: [...result.content, { type: 'text' as const, text: diagnostic }],
+              details: { ...result.details, fullOutputPath: virtualLog } };
           }
         }
         return result!;

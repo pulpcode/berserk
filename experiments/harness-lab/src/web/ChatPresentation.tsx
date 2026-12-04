@@ -1,3 +1,5 @@
+import { ResourceReadProvider } from './ResourceResultCard';
+import { UiRenderCard } from './result-ui/UiRenderCard';
 import type { AuthoringReceipt } from '../contracts/authoring';
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Brain, ChevronDown, ListChecks } from 'lucide-react';
@@ -146,11 +148,11 @@ export const ChatPresentation = memo(function ChatPresentation({ snapshot, activ
     const turn = message.requestId ? turns.get(message.requestId)?.turn : undefined;
     return <Message experts={experts} openAuthoring={openAuthoring} key={item.key} focusKey={`${snapshot.id}:${item.key}`} focusTransfers={focusTransfers}
       message={message} text={item.blockText} finalAnswer={turn?.finalMessageId === message.id && (item.lastTextBlock ?? !message.content)}
-      evidence={message.role === 'assistant' ? evidence.get(message) : undefined} sessionId={snapshot.id}
+      evidence={message.role === 'assistant' ? evidence.get(message) : undefined}
       workspaceId={snapshot.workspaceId} active={busy && message.requestId === active?.requestId} />;
   };
   const seen = new Set<string>();
-  return <div className="chat-presentation" ref={root}>{blocks.map(block => {
+  return <ResourceReadProvider key={snapshot.id} sessionId={snapshot.id}><div className="chat-presentation" ref={root}>{blocks.map(block => {
     const requestId = requestOf(block);
     const display = requestId ? turns.get(requestId) : undefined;
     const turn = display?.turn;
@@ -177,6 +179,7 @@ export const ChatPresentation = memo(function ChatPresentation({ snapshot, activ
         const key = turnKey(block.requestId);
         choices.set(key, { open: true, manual: true, settled: choices.get(key)?.settled || false });
       }
-    }}><Process group={block} choiceKey={`${snapshot.id}:${block.key}`} choices={choices} canAutoCollapse={canAutoCollapse} active={active}>{block.items.map(render)}</Process></div> : block.kind === 'files' ? <FileOutputGroup files={block.files} /> : render(block)}</div>;
-  })}</div>;
+    }}><Process group={block} choiceKey={`${snapshot.id}:${block.key}`} choices={choices} canAutoCollapse={canAutoCollapse} active={active}>{block.items.map(render)}</Process></div> : block.kind === 'ui-render' ? <UiRenderCard artifact={block.artifact} sessionId={snapshot.id}
+      requestId={block.requestId} evidence={evidence.get(block.message)} preview={block.message.toolStatus === 'running'} /> : block.kind === 'files' ? <FileOutputGroup files={block.files} /> : render(block)}</div>;
+  })}</div></ResourceReadProvider>;
 });

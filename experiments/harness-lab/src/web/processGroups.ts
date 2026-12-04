@@ -1,3 +1,4 @@
+import type { UiRenderArtifact } from '../contracts/ui-render';
 import type { FileOutput, PublicMessage, SessionSnapshot, SubagentSummary } from '../contracts/index';
 import { conversationItems, type ConversationItem } from './SubagentCard';
 
@@ -8,14 +9,15 @@ export type DisplayItem = Exclude<ConversationItem, { kind: 'message' }> | Messa
 export type ProcessGroup = { kind: 'process'; key: string; requestId: string; items: DisplayItem[]; collapsible: boolean; tools: number; agents: number; categories: string[] };
 /** Presentation-only group of adjacent same-request downloads; order and ownership stay untouched. */
 export type FileGroup = { kind: 'files'; key: string; requestId: string; files: FileOutput[] };
-export type ChatBlock = DisplayItem | ProcessGroup | FileGroup;
-export const requestOf = (item: ChatBlock) => item.kind === 'process' || item.kind === 'files' ? item.requestId : item.kind === 'thinking' || item.kind === 'subagent-group' ? item.requestId : item.kind === 'message' ? item.message.requestId : item.kind === 'subagent' ? item.child.parentRequestId : item.kind === 'interaction' ? item.interaction.requestId : item.file.requestId;
+type UiRenderBlock = { kind: 'ui-render'; key: string; requestId: string; message: PublicMessage; artifact: UiRenderArtifact };
+export type ChatBlock = DisplayItem | ProcessGroup | FileGroup | UiRenderBlock;
+export const requestOf = (item: ChatBlock) => item.kind === 'process' || item.kind === 'files' || item.kind === 'ui-render' ? item.requestId : item.kind === 'thinking' || item.kind === 'subagent-group' ? item.requestId : item.kind === 'message' ? item.message.requestId : item.kind === 'subagent' ? item.child.parentRequestId : item.kind === 'interaction' ? item.interaction.requestId : item.file.requestId;
 const matchesOutput = (message: PublicMessage, file: FileOutput) => message.role === 'tool' && message.toolName === 'file_output' && message.requestId === file.requestId && message.toolCallId === file.toolCallId;
 
 const toolActions: Record<string, string> = {
   capability_authoring_catalog: '查看能力目录', capability_authoring_read: '读取草稿或回执', capability_authoring_propose: '准备草稿候选', capability_authoring_save: '保存能力草稿', capability_authoring_report: '读取已有报告', capability_authoring_method: '读取创作方法',
   read: '读取文件', write: '写入文件', edit: '修改文件', bash: '执行命令', ls: '列出文件', find: '查找文件',
-  file_output: '提供文件', task_resource_query: '查询资源', spatial_analyze: '空间分析',
+  file_output: '提供文件', ui_render: '展示结果', task_resource_query: '查询资源', spatial_analyze: '空间分析',
   work_item_list: '查看工作待办', work_item_read: '查看工作详情', work_item_action: '工作交接', work_item_prepare: '准备交接', work_item_commit: '执行交接', handoff_import_file: '复制交接文件',
   'work_item.list': '查看工作待办', 'work_item.read': '查看工作详情', 'work_item.prepare': '准备交接', 'work_item.commit': '执行交接', 'handoff.import_file': '复制交接文件',
   'instructions.update': '更新指令', 'instructions.read': '读取指令', 'skill.read': '读取 Skill', 'source.read': '读取资料', 'source.list': '读取资料',
@@ -105,8 +107,17 @@ export function chatBlocks(snapshot: SessionSnapshot): ChatBlock[] {
   const blocks: ChatBlock[] = [];
   for (const item of items) {
     const requestId = requestOf(item);
+    if (item.kind === 'message' && requestId && item.message.role === 'tool' && item.message.toolName === 'ui_render') {
+      const message = item.message;
+      const live = message.toolStatus === 'running' && requestId === snapshot.active?.requestId && snapshot.active.status !== 'stopping';
+      if (!message.isError && !message.resultMissing && message.toolCallId && message.uiRender && (live || message.toolStatus === 'completed')) {
+        blocks.push({ kind: 'ui-render', key: `ui:${requestId}:${message.toolCallId}`, requestId, message, artifact: message.uiRender });
+        continue;
+      }
+      if (message.toolStatus === 'running' && message.id === `ui-preview:${message.toolCallId}`) continue;
+    }
     // Every ordinary assistant reply stays visible; only tool results and eligible Agent records fold.
-    const process = requestId && (item.kind === 'thinking' ? true : item.kind === 'subagent' ? ['running', 'stopping', 'succeeded'].includes(item.child.status) : item.kind === 'message' && item.message.role === 'tool' && !item.message.isError && !item.message.resultMissing && item.message.toolName !== 'file_output' && item.message.toolName !== 'subagent');
+    const process = requestId && (item.kind === 'thinking' ? true : item.kind === 'subagent' ? ['running', 'stopping', 'succeeded'].includes(item.child.status) : item.kind === 'message' && item.message.role === 'tool' && (!item.message.isError || item.message.toolName === 'ui_render') && !item.message.resultMissing && item.message.toolName !== 'file_output' && item.message.toolName !== 'subagent');
     if (!process || !requestId) {
       if (item.kind === 'file') {
         // Only adjacent files with the same known request merge; legacy files keep a single-file wrapper.
@@ -144,7 +155,7 @@ export function turnFoldable(messages: PublicMessage[], groups: ProcessGroup[]):
   let processStarted = false;
   for (const message of messages) {
     if (message.role === 'user' && processStarted) return false;
-    if (message.isError || message.resultMissing) return false;
+    if ((message.isError && message.toolName !== 'ui_render') || message.resultMissing) return false;
     if (message.role === 'tool' || message.content?.some(block => block.type === 'thinking' && block.text.trim())) processStarted = true;
   }
   return true;
