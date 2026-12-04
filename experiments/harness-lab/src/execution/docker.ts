@@ -143,7 +143,7 @@ export class DockerExecutionService {
   constructor(options: ExecutionOptions, readonly runner: DockerRunner = runDocker) {
     const uid = options.uid ?? process.getuid?.() ?? 1000;
     const gid = options.gid ?? process.getgid?.() ?? 1000;
-    this.options = { image: 'berserk-file-runtime:w01-5', enabled: true, cpus: 2, memoryMiB: 1024,
+    this.options = { image: 'berserk-file-runtime:java17-1', enabled: true, cpus: 2, memoryMiB: 1024,
       tmpfsMiB: 512, pidsLimit: 128, maxReadBytes: 100 * 1024 * 1024, maxOutputBytes: 100 * 1024 * 1024,
       uid: uid === 0 ? 1000 : uid, gid: gid === 0 ? 1000 : gid, ...options };
     if (!this.options.instanceId || !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(this.options.image)

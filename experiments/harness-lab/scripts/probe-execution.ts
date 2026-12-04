@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DockerExecutionService, type RequestSandbox } from '../src/execution/docker.js';
 
 const root = await mkdtemp(join(tmpdir(), 'berserk-execution-probe-'));
-const service = new DockerExecutionService({ instanceId: `probe-${randomUUID()}`, image: process.env.EXECUTION_IMAGE || 'berserk-file-runtime:w01-5' });
+const service = new DockerExecutionService({ instanceId: `probe-${randomUUID()}`, image: process.env.EXECUTION_IMAGE || 'berserk-file-runtime:java17-1' });
 const checks: string[] = [];
 const directories = ['seat-a', 'seat-b', 'logs'];
 await Promise.all(directories.map(name => mkdir(join(root, name))));
@@ -31,6 +31,7 @@ try {
 
   assert.match(await command(a, 'id -u; node --version; python --version'), /Python 3\.12/);
   assert.equal((await command(a, 'id -u')).trim() === '0', false);
+  assert.match(await command(a, 'java -version'), /openjdk version "17[."]/);
   const isolation = await command(a, `python - <<'PY'
 import os, socket
 assert 'LLM_API_KEY' not in os.environ
