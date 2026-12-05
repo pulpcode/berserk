@@ -40,10 +40,13 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
   const sessionPath = '/api/sessions/' + session.id;
   const subscriptions: string[] = [];
   let sends = 0, receiptReads = 0, stateReads = 0, blockedReads = 0;
+  const stateResponses: Array<{query: string | null; scope: string; status: string}> = [];
+  let rejectedScope = false;
   let disconnect: (() => void) | undefined;
   let allowSse = true, allowReads = true;
   const proxy = createServer((incoming, outgoing) => {
-    const path = new URL(incoming.url!, target).pathname;
+    const url = new URL(incoming.url!, target);
+    const path = url.pathname;
     const isApi = path.startsWith('/api/');
     const isStream = path.startsWith(sessionPath + '/requests/') && path.endsWith('/events');
     const isState = path.startsWith(sessionPath + '/requests/') && path.endsWith('/state');
@@ -54,6 +57,10 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
     if ((isState || path === sessionPath) && !allowReads) blockedReads++;
     if ((isStream && !allowSse) || ((isState || path === sessionPath) && !allowReads)) {
       outgoing.writeHead(503); outgoing.end(); return;
+    }
+    if (isState && url.searchParams.get('scope') === 'turn' && !rejectedScope) {
+      rejectedScope = true;
+      outgoing.writeHead(400); outgoing.end(); return;
     }
     const upstream = isApi ? target : new URL(baseURL!);
     const headers = { ...incoming.headers, host: upstream.host };
@@ -70,6 +77,14 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
       if (isStream && response.statusCode === 200) {
         subscriptions.push(path);
         disconnect = () => outgoing.destroy();
+      }
+      if (isState && response.statusCode === 200) {
+        const chunks: Buffer[] = [];
+        response.on('data', chunk => chunks.push(chunk));
+        response.on('end', () => {
+          const state = JSON.parse(Buffer.concat(chunks).toString());
+          stateResponses.push({query: url.searchParams.get('baseLeaf'), scope: state.scope, status: state.status});
+        });
       }
       outgoing.writeHead(response.statusCode!, response.headers);
       response.pipe(outgoing);
@@ -95,10 +110,16 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
     offline.open();
     await expect(reply).toHaveText('开头。离线补齐。', { timeout: 12_000 });
     const before = stateReads;
+    const responsesBeforeReconnect = stateResponses.length;
     allowSse = true;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect.poll(() => subscriptions.length, { timeout: 15_000 }).toBe(2);
     await expect.poll(() => stateReads).toBeGreaterThan(before);
+    await expect.poll(() => stateResponses.slice(responsesBeforeReconnect)).toContainEqual({
+      query: session.historyLeaf ?? '', scope: 'turn', status: 'active',
+    });
+    expect(rejectedScope).toBe(true);
+    expect(stateResponses).toContainEqual({query: null, scope: 'full', status: 'active'});
     allowReads = false;
     online.open();
     await expect(reply).toHaveText('开头。离线补齐。重连续写。');
@@ -120,6 +141,7 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
     done.open();
     await expect(secondReply).toHaveText('开头。离线补齐。重连续写。结束。');
     await expect(second.getByRole('button', { name: '停止回复' })).toHaveCount(0);
+    await expect.poll(() => stateResponses).toContainEqual({query: session.historyLeaf ?? '', scope: 'turn', status: 'succeeded'});
     await second.close();
     expect(new Set(subscriptions)).toEqual(new Set([path]));
     expect(sends).toBe(1);

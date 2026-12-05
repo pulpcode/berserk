@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import type { SliceTurnCheckpoint } from '../../src/contracts/live-turn';
 import type { Interaction, PublicMessage, SessionSnapshot } from '../../src/contracts';
 import { mergeTurnCheckpoint } from '../../src/web/turn-checkpoint';
 
@@ -55,4 +56,17 @@ it('uses the reauthorized full history while retaining subsequent turns, local a
   expect(merged.interactions).toEqual([question]);
   expect(merged.active).toEqual(before.active);
   expect(merged.historyLeaf).toBe('leaf-c');
+});
+
+it('replaces the slice once and preserves local answers and approvals across repeated active checkpoints', () => {
+  const approval: Interaction = {...pending, kind:'confirmation', status:'approved', execution:'succeeded',
+    interactionId:'approve', toolCallId:'run', action:{title:'执行', description:'', parameters:{}}, rule:{ruleId:'rule', reason:'', version:'1'}};
+  const answer: Interaction = {...pending, status:'answered'};
+  const before: SessionSnapshot = {...current, historyLeaf:'base', active:{requestId:'a',status:'responding'},
+    messages:[message('prior','前轮'),message('a','收到一半')], interactions:[answer, approval]};
+  const state: SliceTurnCheckpoint = {scope:'turn',sessionId:'session',requestId:'a',epoch:'epoch',seq:8,status:'active',baseLeaf:'base',historyLeaf:'base',
+    turn:{...before, messages:[message('a','补齐正文')], interactions:[pending, {...approval, status:'pending', execution:undefined}]}};
+  const merged = mergeTurnCheckpoint(mergeTurnCheckpoint(before, state), state);
+  expect(merged.messages).toEqual([message('prior','前轮'),message('a','补齐正文')]);
+  expect(merged.interactions).toEqual([answer,approval]);
 });

@@ -1,3 +1,4 @@
+import { get, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,23 +11,34 @@ import { PiLab } from '../src/pi/lab';
 import { createApp } from '../src/server/app';
 import { fakeRuntime, testConfig } from './pi/fake-runtime';
 
-it.each(['frames','bytes','pause-1800','pause-3000'])('isolates a real subscriber under %s pressure', async mode => {
+it.each(['frames','bytes','pause-1800','pause-3000','reader-1800','reader-3000'])('isolates a real subscriber under %s pressure', async mode => {
   const dir = await mkdtemp(join(tmpdir(), 'berserk-slow-observer-'));
   const config = testConfig(dir, {chatStreamReconnect:true});
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   let generate!: () => void;
   const offline = new Promise<void>(resolve => { generate=resolve; });
+  let startReply!: () => void;
+  const bothSubscribed = new Promise<void>(resolve => { startReply = resolve; });
   const offlineText = mode==='frames' ? '.'.repeat(4300) : '离线新增。';
   const overflows: Array<{frames:number; bytes:number; incoming:number}> = [];
+  const naturalPause = mode.startsWith('reader-');
+  const transient = naturalPause || mode.startsWith('pause-');
+  let slowStream: ServerResponse | undefined;
+  let drains = 0, queuedFrames = 0, queuedBytes = 0, toolFrameBytes = 0;
   const send=TurnWriter.prototype.send;
   const measured=vi.spyOn(TurnWriter.prototype,'send').mockImplementation(function(this:TurnWriter, frame) {
     const frames=this.queuedFrames, bytes=this.queuedBytes;
     send.call(this,frame);
+    if (this['stream'] === slowStream) {
+      queuedFrames = Math.max(queuedFrames, this.queuedFrames);
+      queuedBytes = Math.max(queuedBytes, this.queuedBytes);
+      toolFrameBytes = Math.max(toolFrameBytes, frame.bytes);
+    }
     if(frames && !this.queuedFrames) overflows.push({frames,bytes,incoming:frame.bytes});
   });
   const fake = await fakeRuntime(config, () => ({textChunks:(async function* () {
-    yield '断线前。'; await offline;
+    await bothSubscribed; yield '断线前。'; await offline;
     if(mode==='frames') {
       for(let i=0;i<4300;i++) { yield '.'; if(i%32===0) await sleep(1); }
     } else yield offlineText;
@@ -37,8 +49,12 @@ it.each(['frames','bytes','pause-1800','pause-3000'])('isolates a real subscribe
   let unstall: (() => void) | undefined;
   app.addHook('onRequest', async (req, reply) => {
     if (req.headers['x-test-slow']) {
-      reply.raw.cork();
-      unstall = () => reply.raw.uncork();
+      slowStream = reply.raw;
+      slowStream.on('drain', () => { drains++; });
+      if (!naturalPause) {
+        reply.raw.cork();
+        unstall = () => reply.raw.uncork();
+      }
     }
   });
   try {
@@ -50,9 +66,20 @@ it.each(['frames','bytes','pause-1800','pause-3000'])('isolates a real subscribe
     const path = origin + base + '/requests/' + requestId;
     const signal = AbortSignal.timeout(15_000);
     const observe = async (slow=false) => (await fetch(path+'/events', {signal,headers: slow ? {'x-test-slow':'1'} : {}})).text();
-    const fast = observe();
-    const slow = observe(true).catch(() => '');
-    await expect.poll(() => !!unstall).toBe(true);
+    const fast = (await fetch(path + '/events', {signal})).text();
+    const slow = naturalPause ? new Promise<string>((resolve, reject) => {
+      const req = get(path + '/events', {signal, headers: {'x-test-slow': '1'}}, response => {
+        const chunks: Buffer[] = [];
+        response.on('data', chunk => chunks.push(chunk));
+        response.pause();
+        unstall = () => response.resume();
+        response.on('end', () => resolve(Buffer.concat(chunks).toString()));
+        response.on('error', reject);
+      });
+      req.on('error', reject);
+    }) : observe(true).catch(() => '');
+    await expect.poll(() => !!unstall && toolFrameBytes > 0).toBe(true);
+    startReply();
     const turn = lab['record'](session.id).active!.liveTurn!;
     await expect.poll(() => lab.turnState(session.id,requestId).snapshot.messages.at(-1)?.text).toBe('断线前。');
     const ids = {sessionId:session.id,requestId,toolCallId:'fixture',toolName:'read'};
@@ -70,8 +97,8 @@ it.each(['frames','bytes','pause-1800','pause-3000'])('isolates a real subscribe
     let resumed: Promise<string>;
     let calibratedPrefix = '';
     let calibratedSeq = -1;
-    if (mode.startsWith('pause')) {
-      await sleep(Number(mode.slice(6)));
+    if (transient) {
+      await sleep(Number(mode.split('-')[1]));
       unstall!(); resumed=slow;
     } else {
       expect(await slow).toBe('');
@@ -92,20 +119,24 @@ it.each(['frames','bytes','pause-1800','pause-3000'])('isolates a real subscribe
     const deltas = (data: string, after: number) => data.split('\n').filter(line => line.startsWith('data:'))
       .map(line => JSON.parse(line.slice(5)) as TurnFrame)
       .flatMap(frame => frame.seq > after && frame.type === 'event' && frame.event.type === 'text.delta' ? [frame.event.delta] : []).join('');
-    // A subscriber can register after the first delta. Its handshake covers that prefix.
     const expected = prefix + '完成。';
     const fastText = deltas(fastFrames, -1);
-    expect(expected).toBe((fastText.startsWith('断线前。') ? '' : '断线前。') + fastText);
-    if (mode.startsWith('pause')) expect(deltas(slowFrames, -1)).toBe(fastText);
+    expect(fastText).toBe(expected);
+    if (transient) expect(deltas(slowFrames, -1)).toBe(fastText);
     else expect(calibratedPrefix + deltas(slowFrames, calibratedSeq)).toBe(expected);
     expect(fastFrames).toContain('X'.repeat(300*1024));
     expect(fastFrames).toContain('"type":"settled"');
     expect(slowFrames).toContain('"type":"settled"');
     expect(slowFrames).toContain('完成。');
-    if(mode.startsWith('pause')) expect(slowFrames).toContain('X'.repeat(300*1024));
+    if(transient) expect(slowFrames).toContain('X'.repeat(300*1024));
     expect(lab.get(session.id).messages.at(-1)?.text).toBe(prefix+'完成。');
     expect(fake.calls).toHaveLength(1);
+    if (transient) {
+      expect(drains).toBeGreaterThan(0);
+      if (!naturalPause) expect(queuedFrames).toBeGreaterThan(0);
+      console.info('pause', mode, {drains, queuedFrames, queuedBytes, toolFrameBytes});
+    }
   } finally {
-    measured.mockRestore(); generate(); release(); unstall?.(); await app.close(); await rm(dir,{recursive:true,force:true});
+    measured.mockRestore(); startReply(); generate(); release(); unstall?.(); await app.close(); await rm(dir,{recursive:true,force:true});
   }
 },20_000);

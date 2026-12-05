@@ -13,7 +13,7 @@ const event = (seq: number, delta: string): TurnFrame => ({ ...version, seq, typ
 const observers: { stop: () => void }[] = [];
 afterEach(() => { for (const o of observers.splice(0)) o.stop(); });
 
-function fixture(oldServer = false) {
+function fixture(oldServer = false, historyLeaf = () => 'leaf') {
   let write: ReadableStreamDefaultController<Uint8Array>;
   let supply: (s: TurnCheckpoint) => void = () => {};
   const aligned = vi.fn(), checkpoint = vi.fn(), receive = vi.fn(), unavailable = vi.fn();
@@ -31,7 +31,7 @@ function fixture(oldServer = false) {
       supply = s => resolve(Response.json(s));
     });
   });
-  const observer = observeTurn({ ...version, path: '/turn', request, aligned, checkpoint, event: receive, unavailable, historyLeaf: () => "leaf" });
+  const observer = observeTurn({ ...version, path: '/turn', request, aligned, checkpoint, event: receive, unavailable, historyLeaf });
   observers.push(observer);
   return { request, aligned, checkpoint, receive, unavailable, observer, supply: (s: TurnCheckpoint) => supply(s),
     send: (frame: TurnFrame) => write.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(frame) + '\n\n')),
@@ -105,4 +105,18 @@ it('falls back once on a scoped 400 and buffers a large frame across the full ha
   await vi.waitFor(() => expect(f.receive).toHaveBeenCalledTimes(1));
   expect(f.receive.mock.calls[0][0].delta).toBe(delta);
   expect(f.unavailable).not.toHaveBeenCalled();
+});
+
+it('discards an in-flight slice when another tab advances the local base and requests full state once', async () => {
+  let leaf = 'first';
+  const f = fixture(false, () => leaf);
+  f.send({...ready, historyLeaf: leaf});
+  await vi.waitFor(() => expect(f.request).toHaveBeenCalledTimes(2));
+  leaf = 'successor';
+  f.supply({...version, status: 'active', scope: 'turn', baseLeaf: 'first', historyLeaf: 'first', turn: state.snapshot});
+  await vi.waitFor(() => expect(f.request.mock.calls.map(call => call[0])).toEqual(['/turn/events','/turn/state?scope=turn&baseLeaf=first','/turn/state']));
+  expect(f.checkpoint).not.toHaveBeenCalled();
+  f.supply(state);
+  await vi.waitFor(() => expect(f.aligned).toHaveBeenCalledWith(true));
+  expect(f.checkpoint.mock.calls).toEqual([[state]]);
 });
