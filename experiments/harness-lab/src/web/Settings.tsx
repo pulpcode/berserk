@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ListChecks, LogOut, UserRound, SlidersHorizontal } from 'lucide-react';
 import { isBusinessIdentity, type AccountIdentity } from '../contracts/access';
+import { productVersionLabel } from '../product-version';
 import { Panel } from './Resources';
 import { ExpertDefaultPreferences } from './ExpertDefaults';
 import { ModelDefaultPreferences } from './ModelDefaultPreferences';
@@ -59,6 +60,7 @@ export function SettingsPanel({ identity, logout, logoutError, close, suggestion
         {identity && <button type="button" aria-current={section === 'account' ? 'page' : undefined} onClick={() => setSection('account')}><UserRound size={17} aria-hidden="true" />账户</button>}
         {hasPreferences && <button type="button" aria-current={section === 'preferences' ? 'page' : undefined} onClick={() => setSection('preferences')}><SlidersHorizontal size={17} aria-hidden="true" />个人偏好</button>}
         {administrator && <button type="button" aria-current={section === 'background' ? 'page' : undefined} onClick={() => setSection('background')}><ListChecks size={17} aria-hidden="true" />后台作业</button>}
+        <small className="settings-product-version">{productVersionLabel}</small>
       </nav>
       {administrator && section === 'background' && <BackgroundQueueSettings />}
       {section === 'preferences' && <section className="settings-content">
