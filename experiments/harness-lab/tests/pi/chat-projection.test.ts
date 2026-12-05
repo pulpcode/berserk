@@ -86,7 +86,7 @@ it('keeps SDK live blocks, persisted history and restored snapshots consistent, 
   expect(await readFile(path, 'utf8')).toBe(bytes);
 });
 
-it('forwards native bash snapshots and edit evidence through the real tool loop and history projector', async () => {
+it.each([false, true])('forwards native bash snapshots and edit evidence through the real tool loop and history projector (block deltas %s)', async blockDeltas => {
   const dir = await mkdtemp(join(tmpdir(), 'axon-tool-projection-')); cleanup.push(() => rm(dir, { recursive: true, force: true }));
   const config = testConfig(dir);
   const fake = await fakeRuntime(config, (_context, index) => index === 0
@@ -114,7 +114,14 @@ it('forwards native bash snapshots and edit evidence through the real tool loop 
   const execution = () => new DockerExecutionService({ instanceId: dir }, runner);
   const lab = await PiLab.create(config, fake.runtime, execution()); cleanup.push(() => lab.close());
   const session = await lab.createSession(); const events: StreamEvent[] = [];
-  const request = lab.start(session.id, '运行命令并修改文件'); await request.run(event => events.push(event));
+  const request = lab.start(session.id, '运行命令并修改文件'); await request.run(event => events.push(event), { blockDeltas });
+  if (blockDeltas) {
+    const deltas = events.filter(event => event.type === 'text.delta');
+    expect(deltas.map(event => [event.presentationId, event.blockId, event.delta])).toEqual([
+      [`${request.requestId}:assistant:0`, `${request.requestId}:assistant:0:content:1`, '开始处理'],
+      [`${request.requestId}:assistant:2`, `${request.requestId}:assistant:2:content:0`, '处理完成'],
+    ]);
+  }
   const started = events.find(event => event.type === 'tool.started' && event.toolName === 'bash');
   expect(started).toMatchObject({ toolInput: { command: 'echo hello' } });
   const updates = events.filter(event => event.type === 'tool.updated' && event.text);

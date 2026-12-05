@@ -4,6 +4,7 @@ import type { QuestionInteraction } from '../../src/contracts/index';
 
 const detailPath = '/api/sessions/A';
 const readNotice = '暂时无法确认本轮状态，正在重试。';
+const disconnectNotice = '连接已断开，正在查询会话状态；消息不会重复发送。';
 const input = (page: Page) => page.getByRole('textbox', { name: '发送消息' });
 
 // The clock drives browser timers; the activity response confirms a real polling cycle ran.
@@ -102,6 +103,56 @@ test('静默 45 秒后核对，恢复推送退出轮询，快照确认终态后�
     expect(mock.counts.sessionReads.length).toBe(settled);
     await expect(page.getByText('终态后的推送', { exact: false })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '停止回复', exact: true })).toHaveCount(0);
+    expect(mock.counts.sends).toBe(1);
+  } finally { await mock.close(); }
+});
+
+test('首事件前 EOF 时保留提交核对入口，不自动发送第二次', async ({ page }) => {
+  const mock = await mockApi(page);
+  try {
+    await page.goto('/');
+    await input(page).fill('等待第一个推送事件');
+    await input(page).press('Enter');
+    await expect.poll(() => mock.counts.sends).toBe(1);
+    let recovery: Route | undefined;
+    await page.route('**/api/sessions/A', route => { recovery = route; }, { times: 1 });
+    mock.disconnect('A');
+    await expect.poll(() => Boolean(recovery)).toBe(true);
+    await expect(page.getByText(disconnectNotice)).toBeVisible();
+    await expect(page.getByRole('button', { name: '查询状态', exact: true })).toBeVisible();
+    mock.finish('A');
+    await recovery!.fulfill({ json: mock.sessions.get('A') });
+    await expect(page.getByText(disconnectNotice)).toHaveCount(0);
+    expect(mock.counts.sends).toBe(1);
+  } finally { await mock.close(); }
+});
+
+test('已受理的断流静默核对原请求，持续读失败才提示，恢复后可停止同一请求', async ({ page }) => {
+  const mock = await mockApi(page);
+  try {
+    await startStream(page);
+    const session = mock.sessions.get('A')!;
+    const requestId = session.active!.requestId;
+    mock.faults.sessionReads = true;
+    const first = page.waitForResponse(response => new URL(response.url()).pathname === detailPath);
+    mock.disconnect('A');
+    await (await first).finished();
+    await expect(page.getByText(disconnectNotice)).toHaveCount(0);
+    await expect(page.getByText(readNotice)).toHaveCount(0);
+    await expect(page.getByText('A 的回复', { exact: true })).toBeVisible();
+    await tickDetail(page);
+    await expect(page.getByText(readNotice)).toBeVisible();
+    mock.faults.sessionReads = false;
+    session.messages.at(-1)!.text += '，由详情追上';
+    await page.getByRole('button', { name: '查询状态', exact: true }).click();
+    await expect(page.getByText('A 的回复，由详情追上', { exact: true })).toBeVisible();
+    await expect(page.getByText(readNotice)).toHaveCount(0);
+    await expect(page.getByText(disconnectNotice)).toHaveCount(0);
+    await page.getByRole('button', { name: '停止回复', exact: true }).click();
+    await expect.poll(() => mock.counts.cancels).toEqual([requestId]);
+    mock.finish('A', 'cancelled');
+    await tickDetail(page);
+    await expect(page.locator('.composer-stop')).toHaveCount(0);
     expect(mock.counts.sends).toBe(1);
   } finally { await mock.close(); }
 });

@@ -117,7 +117,9 @@ export async function fakeRuntime(config: LabConfig, reply: (context: Context, i
 }
 
 export function testConfig(dataDir: string, overrides: Partial<LabConfig> = {}): LabConfig {
+  // Buffered app.inject fixtures exercise the legacy transport. Real subscription tests opt in.
   return { provider: 'test-local', model: 'deterministic-model', baseUrl: 'https://no-network.invalid',
+    chatStreamReconnect: false,
     apiKey: 'fake-key-NEVER-LEAK-123', dataDir, port: 4310, agentRunTimeoutMs: 0, httpIdleTimeoutMs: 300000,
     contextWindow: 131072, maxOutputTokens: 128, compactionReserveTokens: 16384, compactionKeepRecentTokens: 20000,
     contextSource: 'explicit', outputSource: 'explicit', contextReady: true, ...overrides };

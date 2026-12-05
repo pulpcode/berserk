@@ -27,7 +27,7 @@ The Bash receipt represents one complete UTF-8 JSON object with `format: "result
 1. Pi emits native `toolcall_delta` updates. If a provider initially supplies only the content index, the host keeps the bounded prefix private until Pi supplies the tool name and call ID. A component can enter a preview when its JSON object has closed, its position is reachable from the known root, its props are valid and its source is authorized. A split number or escaped string cannot enter a card mid-value.
 2. When the model selects the foreground display tool, one transient `assistant.updated.preparingResultUi` hint lets the browser download the lazy chart modules while arguments are still arriving. It contains no data and creates no visible node. The existing SSE connection delivers `ui.preview {sessionId, requestId, toolCallId, uiRender}` on changes. The artifact contains the currently valid leaves in reading order. A null artifact withdraws the preview. The browser associates it with the matching call and displays a generating state.
 3. Pi executes the tool against the complete input. Successful native details contain `{uiRender, uiRenderDigest}`. The artifact has `schemaVersion: 1`, `root`, optional `title` and display-ordered `components`. The digest binds the original arguments, normalized result, recorded receipt text, session, request and tool call. Replays verify the text saved at execution so later wording changes preserve history. Successful `tool.completed.uiRender` finalizes the card in the same place. Snapshots project `PublicMessage.uiRender` from the paired native call and successful receipt.
-4. A failed tool call remains in the process log with actionable field errors. The model can issue a corrected call in the same turn. Interrupted streams recover from the existing session snapshot. Uncommitted previews disappear on failure, cancellation, provider retry or recovery. A model that sends its arguments in one chunk may first display the whole card. Timing depends on the provider.
+4. A failed tool call remains in the process log with actionable field errors. The model can issue a corrected call in the same turn. An interrupted request subscription takes a versioned checkpoint. A running preview can survive recovery when present in that checkpoint. Failure, cancellation, provider retry or a checkpoint without that preview withdraws it. A legacy POST stream recovers from the session snapshot and withdraws uncommitted previews. A model that sends its arguments in one chunk may first display the whole card. Timing depends on the provider.
 
 ## Validation and error matrix
 
@@ -41,7 +41,7 @@ The Bash receipt represents one complete UTF-8 JSON object with `format: "result
 | Bash output is ordinary text, contaminated, truncated, oversized or unparsable | Preserve ordinary command output. No dataset receipt is issued. |
 | Missing, mismatched or altered successful native receipt | Omit the card from the snapshot. |
 | A historical reference has lost access | Withhold protected rows and show the unavailable state. |
-| SSE ends without a terminal frame | Reread the admitted request from its session snapshot without resending the prompt. |
+| SSE ends without a terminal frame | Reattach the admitted request and reconcile its versioned state. Legacy POST streams recover from the session snapshot. Both paths keep the original user submission. |
 
 ## Examples
 

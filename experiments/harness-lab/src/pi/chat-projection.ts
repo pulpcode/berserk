@@ -6,15 +6,23 @@ const object = (value: unknown): value is Record<string, unknown> => value !== n
 const text = (value: unknown): value is string => typeof value === 'string';
 const positive = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
 
+export function assistantBlockId(presentationId: string, index: number) {
+  return `${presentationId}:content:${index}`;
+}
+
 /** Only visible native content is public; opaque signatures and redacted blocks never cross this boundary. */
-export function assistantProjection(content: unknown, presentationId: string): Pick<PublicMessage, 'text' | 'content' | 'presentationId' | 'subagentToolCallIds'> {
+export function assistantProjection(content: unknown, presentationId: string, deliveredBlocks?: ReadonlyMap<number, number>): Pick<PublicMessage, 'text' | 'content' | 'presentationId' | 'subagentToolCallIds'> {
   const blocks: PublicAssistantContent[] = [];
   const subagentToolCallIds: string[] = [];
   if (Array.isArray(content)) content.forEach((block: unknown, index) => {
-    if (!object(block)) return;
+    // The SDK reuses the partial message while events wait in its queue.
+    if (!object(block) || (deliveredBlocks && !deliveredBlocks.has(index))) return;
     if (block.type === 'toolCall' && block.name === 'subagent' && text(block.id) && block.id) subagentToolCallIds.push(block.id);
-    if (block.type === 'text' && text(block.text) && block.text) blocks.push({ id: `${presentationId}:content:${index}`, type: 'text', text: block.text });
-    if (block.type === 'thinking' && block.redacted !== true && text(block.thinking) && block.thinking.trim()) blocks.push({ id: `${presentationId}:content:${index}`, type: 'thinking', text: block.thinking });
+    if (block.type === 'text' && text(block.text)) {
+      const value = deliveredBlocks ? block.text.slice(0, deliveredBlocks.get(index) ?? 0) : block.text;
+      if (value) blocks.push({ id: assistantBlockId(presentationId, index), type: 'text', text: value });
+    }
+    if (block.type === 'thinking' && block.redacted !== true && text(block.thinking) && block.thinking.trim()) blocks.push({ id: assistantBlockId(presentationId, index), type: 'thinking', text: block.thinking });
   });
   return { presentationId, text: blocks.filter(block => block.type === 'text').map(block => block.text).join('\n'), content: blocks,
     ...(subagentToolCallIds.length > 1 ? { subagentToolCallIds } : {}) };

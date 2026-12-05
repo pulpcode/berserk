@@ -1,0 +1,5 @@
+{"depth": 1, "states": [4908, 71093], "stateBytes": 76001, "sse": 189056, "ack": 157, "total": 265214}
+{"depth": 2, "states": [4999, 71091], "stateBytes": 76090, "sse": 189056, "ack": 157, "total": 265303}
+{"depth": 3, "states": [4999, 71091], "stateBytes": 76090, "sse": 189056, "ack": 157, "total": 265303}
+{"depth": 4, "states": [4999, 71091], "stateBytes": 76090, "sse": 189056, "ack": 157, "total": 265303}
+{"depth": 5, "states": [903, 66996], "stateBytes": 67899, "sse": 189057, "ack": 157, "total": 257113}

@@ -131,6 +131,7 @@ export interface InputAction {
 }
 export interface InputResult { receipt: InputReceipt | null; queue: InputQueueState }
 export interface SessionSnapshot extends SessionSummary {
+  historyLeaf?: string | null;
   expert?: SessionExpert;
   expertDefaultSource?: 'explicit' | 'task' | 'personal' | 'seat' | 'general';
   inputQueue?: InputQueueState;
@@ -148,6 +149,7 @@ export interface SessionSnapshot extends SessionSummary {
   recoveryWarning?: string;
 }
 export interface AppInfo {
+  chatStreamReconnect?: boolean;
   testSeats?: Array<{ id: string; name: string }>;
   defaultSeatId?: string;
   files?: { enabled: boolean; maxFileBytes: number; maxAttachments: number; executionAvailable: boolean };
@@ -300,24 +302,29 @@ export interface ModelSettingsUpdate extends Omit<ModelCapabilities, 'defaultThi
   expectedVersion: string;
   apiKey?: string;
 }
+export const blockDeltaStream = { header: 'x-axon-chat-stream', value: 'block-deltas' } as const;
+
 export type StreamEvent = {
   sessionId: string;
   requestId: string;
 } & (
   | { type: 'response.started' }
+  | { type: 'request.updated'; active: RequestState }
   | { type: 'input.queue'; queue: InputQueueState }
+  | { type: 'input.connectors'; connectorRefs: ConnectorReference[] }
   | { type: 'input.consumed'; submissionId: string; text: string }
   | { type: 'context.compaction_started'; reason: CompactionReason }
   | { type: 'context.compaction_completed'; compaction: CompactionSummary }
   | { type: 'resources.loaded'; resources: WorkspaceResources; selections?: LoadedComposerSelection; attachments?: FileRef[] }
   | { type: 'instructions.updated'; change: InstructionUpdate }
-  | { type: 'text.delta'; delta: string }
+  | ({ type: 'text.delta'; delta: string } & ({ presentationId: string; blockId: string } | { presentationId?: never; blockId?: never }))
   | { type: 'assistant.updated'; message: PublicMessage; preparingResultUi?: true }
   | { type: 'ui.preview'; toolCallId: string; uiRender: UiRenderArtifact | null }
   | { type: 'tool.started'; toolCallId: string; toolName: string; toolInput?: PublicToolInput }
   | { type: 'tool.updated'; toolCallId: string; toolName: string; text: string; toolDetails?: PublicToolDetails }
   | { type: 'tool.completed'; toolCallId: string; toolName: string; text: string; isError: boolean; toolInput?: PublicToolInput; toolDetails?: PublicToolDetails; annotationResult?: AnnotationResult | null; spatialResult?: SpatialResult | null; resourceResult?: ResourceResult | null; resultDataset?: ResultDatasetReceipt; uiRender?: UiRenderArtifact; taskDiscovery?: TaskDiscovery | null }
   | { type: 'interaction.updated'; interaction: Interaction }
+  | { type: 'tool.evidence'; toolCallId: string; interaction?: Interaction; commandPolicy?: CommandPolicyRecord }
   | { type: 'subagent.updated'; subagent: SubagentSummary }
   | { type: 'files.output'; file: FileOutput }
   | { type: 'response.completed' | 'response.failed' | 'response.cancelled'; snapshot: SessionSnapshot }

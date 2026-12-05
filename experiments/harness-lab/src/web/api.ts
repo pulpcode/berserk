@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AuthSession } from '../contracts/access';
-import type { ApiError, StreamEvent, ComposerSelection } from '../contracts/index';
+import { blockDeltaStream, type ApiError, type StreamEvent, type ComposerSelection } from '../contracts/index';
 
 export const delegatableAgentsPath = (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/delegatable-agents`;
 
@@ -41,8 +41,12 @@ export async function sendMessage(
   apiRoot = '/api', transport: typeof fetch = fetch, { onKeepalive, signal }: StreamOptions = {},
 ): Promise<void> {
   const response = await checkResponse(await transport(`${apiRoot}/sessions/${encodeURIComponent(sessionId)}/messages`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...attachments }), signal,
+    method: 'POST', headers: { 'Content-Type': 'application/json', [blockDeltaStream.header]: blockDeltaStream.value }, body: JSON.stringify({ text, ...attachments }), signal,
   }));
+  await readEventStream(response, frame => onEvent(JSON.parse(frame) as StreamEvent), onKeepalive);
+}
+
+export async function readEventStream(response: Response, onData: (json: string) => void, onKeepalive?: () => void) {
   if (!response.body) throw new Error('连接未返回消息流，请查询会话状态。');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -53,7 +57,7 @@ export async function sendMessage(
       return;
     }
     const data = frame.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
-    if (data) onEvent(JSON.parse(data) as StreamEvent);
+    if (data) onData(data);
   };
   try {
     while (true) {

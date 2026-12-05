@@ -209,6 +209,7 @@ test('shows closed leaves within one tool call, finalizes in place, withdraws fa
       const snapshot = await (await recovery).json();
       expect(snapshot.active?.requestId).toBe(requestId);
       await expect(cancelled).toHaveCount(0);
+      await expect(page.getByText('连接已断开，正在查询会话状态；消息不会重复发送。')).toHaveCount(0);
       await page.getByRole('button', { name: '停止回复', exact: true }).click();
       await expect.poll(() => lab.get(session.id, 'alpha').lastResult?.status).toBe('cancelled');
       expect(runtime.calls.some(call => call.aborted)).toBe(true);

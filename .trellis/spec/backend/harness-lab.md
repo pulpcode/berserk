@@ -6,6 +6,12 @@ Read before changing `experiments/harness-lab` Pi integration, workspace/resourc
 
 By default the service uses a fixed LAB_SEAT_ID. Optional LAB_TEST_SEATS enables two scoped test identities in the same process; workspace/session/resource/file APIs enforce the captured seat. This is not real login or personnel handover. A workspace is unique by taskSpaceId × seatId, and sessions share its files while retaining independent histories. One service process owns a data directory. Do not run multiple processes against the same `LAB_DATA_DIR`.
 
+## Reconnectable foreground turns
+
+The new submission route records the actor, session, submission ID, canonical payload digest and host-assigned request ID durably before starting work. Resolve duplicates before checking a busy session. A matching receipt identifies one original run across client retries and service restarts. A receipt without a live owner or confirmed terminal evidence projects an interrupted outcome. Only an explicit new user submission may start another run.
+
+Subscribe using the request-specific `events` GET. Register the observer before issuing its ready frame. Pair `state` with the same request, epoch and publication sequence. Active checkpoints cover the already-published public Pi projection, including text blocks and tool state. The turn GET serializes each publication once. Each observer queues up to 4,096 waiting frames and 2 MiB after a blocked write, checks access on drain, skips blocked heartbeats, and drains the settled frame before closing. An unblocked write accepts large individual frames. Disconnecting an observer releases only that subscription. Terminal frames carry a marker and the authoritative state is separately readable. A matching Pi history leaf permits a turn slice without scanning the branch. Full state is the default and is required for ambiguous history, compaction, or external authorization evidence. Closing new admission via `LAB_CHAT_STREAM_RECONNECT=0` keeps existing receipts and read endpoints available.
+
 ## 2. Signatures
 
 - `PiLab.create(config, runtime?, execution?)`: construct the concrete Pi integration; optional model and Docker execution services support deterministic integration tests.
@@ -280,7 +286,7 @@ Provider-returned visible thinking, public tool summaries, live bash output, nat
 
 ### 2. Signatures
 
-`PublicMessage` adds optional `presentationId`, ordered `content: PublicAssistantContent[]`, `toolInput`, `toolDetails` and `toolStatus`. When a single native assistant message contains at least two `subagent` calls, live and historical assistant projections include their ordered IDs in `subagentToolCallIds?: string[]`. Preserve this message even if it has no display text. Group only the listed calls, never all children from a request or their private arguments. SSE adds `assistant.updated {message}` and `tool.updated {toolCallId,toolName,text,toolDetails?}`. Existing tool start/completion can carry the optional projections. `ConversationTurn` can carry `startedAt` and `completedAt`.
+`PublicMessage` adds optional `presentationId`, ordered `content: PublicAssistantContent[]`, `toolInput`, `toolDetails` and `toolStatus`. When a single native assistant message contains at least two `subagent` calls, live and historical assistant projections include their ordered IDs in `subagentToolCallIds?: string[]`. Preserve this message even if it has no display text. Group only the listed calls, never all children from a request or their private arguments. SSE adds `assistant.updated {message}` and `tool.updated {toolCallId,toolName,text,toolDetails?}`. With the Web request header `x-axon-chat-stream: block-deltas`, a native ordinary text delta emits one `text.delta {delta,presentationId,blockId}`. Block boundaries and message end still carry public projections. Other clients and in-process listeners retain the legacy event pair; both modes share the 256 KiB HTTP write guard. Existing tool start/completion can carry the optional projections. `ConversationTurn` can carry `startedAt` and `completedAt`.
 
 ### 3. Contracts
 

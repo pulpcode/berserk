@@ -72,7 +72,7 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
       response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': url.searchParams.get('preview') === '1' ? 'inline' : `attachment; filename="${artifact.name}"` });
       response.end(artifact.body); return;
     }
-    if (request.method === 'OPTIONS') { response.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' }); response.end(); return; }
+    if (request.method === 'OPTIONS') { response.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Axon-Chat-Stream' }); response.end(); return; }
     const json = (value: unknown, status = 200) => {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
       response.end(JSON.stringify(value));

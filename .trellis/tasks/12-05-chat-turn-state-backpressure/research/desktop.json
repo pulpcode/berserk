@@ -1,0 +1,43 @@
+{
+  "phase3": {
+    "passed": 386,
+    "failed": 23
+  },
+  "phase2": {
+    "passed": 384,
+    "failed": 25
+  },
+  "bothFailed": [
+    "tests/e2e/administrator.spec.ts:166:1 › an administrator creates personal spaces and resumes ordinary two-turn chat without business access",
+    "tests/e2e/authoring.spec.ts:146:1 › the existing confirmation displays full candidate, rejection leaves no asset, and approved save stays in chat with an actual detail link",
+    "tests/e2e/chat.spec.ts:1003:1 › 容量参数来源、模型切换清空与冲突草稿保护，375px高级设置可用",
+    "tests/e2e/chat.spec.ts:1640:1 › 折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿",
+    "tests/e2e/chat.spec.ts:861:1 › 模型设置只修改所属平台和模型，保存后更新对话模型列表",
+    "tests/e2e/chat.spec.ts:886:1 › 模型配置读取可重试，冲突和失败保留填写内容并要求读取后手动保存",
+    "tests/e2e/chat.spec.ts:927:1 › 跨项目创建失败可见，切换会话保护后续选择，手机新建聚焦输入且设置遮挡不误读",
+    "tests/e2e/chat.spec.ts:974:1 › 未知模型参数阻止发送并保留历史草稿，补填后不自动重发",
+    "tests/e2e/connectors.spec.ts:272:1 › original live confirmation shows exact connection account tool and inert arguments before any remote call",
+    "tests/e2e/context.spec.ts:116:1 › inbox shows native query evidence and sends the explicit question without rerunning preprocessing",
+    "tests/e2e/context.spec.ts:50:1 › task context saves generic references, open time ranges and explicit clearing without creating a workspace",
+    "tests/e2e/execution-feedback.spec.ts:357:1 › v7 advances once while two business maps join the shared live journey",
+    "tests/e2e/hitl.spec.ts:528:1 › accepted stream failure and waiting refresh never restore the already sent message into the composer",
+    "tests/e2e/hitl.spec.ts:556:59 › confirmation cards align with reply content at desktop and narrow widths",
+    "tests/e2e/hitl.spec.ts:556:59 › question cards align with reply content at desktop and narrow widths",
+    "tests/e2e/information.spec.ts:466:1 › reopening an unregistered submission preserves its draft and allows a new explicit send",
+    "tests/e2e/references.spec.ts:179:1 › 375px picker and Skill dialog remain contained with keyboard focus",
+    "tests/e2e/scenario-business-isolation.spec.ts:74:1 › director controls real scenes and reads tasks and receipts without loading business work",
+    "tests/e2e/spatial.spec.ts:79:1 › native save preserves preview geometry and read delivery reopens the original fixed result",
+    "tests/e2e/task-information.spec.ts:127:1 › one information item can start conversations in both related tasks without unlocking a completed form",
+    "tests/e2e/task-information.spec.ts:403:1 › task home describes before provisioning, remembers disclosure, sends a real first message and preserves the previous draft"
+  ],
+  "phase3OnlyFailedIsolatedRerunPassed": [
+    "tests/e2e/annotations.spec.ts:1094:1 › r2 ux polish: multi-vertex edit, structured inputs, inline rename, isolate restore, readable diff and co-located source overlap",
+    "tests/e2e/skills.spec.ts:169:1 › a lost create response retries the same complete draft instead of creating another asset"
+  ],
+  "phase2OnlyFailed": [
+    "tests/e2e/authoring.spec.ts:164:1 › one personal conversation modifies two exact targets without changing unrelated fields",
+    "tests/e2e/chat.spec.ts:652:1 › DSH sidebar hover stays inside a short desktop viewport and closes on scroll, blur or hidden rows",
+    "tests/e2e/handoff.spec.ts:147:1 › seat switches preserve separate drafts, late Pi replies and scoped XHR uploads across tabs",
+    "tests/e2e/task-information.spec.ts:70:1 › multi-task information is visible without workspace creation; task continuation fixes its destination and preserves chat drafts"
+  ]
+}

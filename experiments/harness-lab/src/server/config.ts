@@ -38,6 +38,7 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   /** Controlled fixture directory override for isolated integration tests. */
   agentRolesDir?: string;
   port: number;
+  chatStreamReconnect?: boolean;
   listenHost?: '127.0.0.1' | '0.0.0.0';
   publicOrigin?: string;
   agentRunTimeoutMs: number;
@@ -177,6 +178,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(seatId)) throw new Error('LAB_SEAT_ID 仅允许 1～64 个字母、数字、下划线和短横线。');
   if (env.LAB_EXECUTION_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_EXECUTION_ENABLED)) throw new Error('LAB_EXECUTION_ENABLED 必须为 true 或 false。');
   if (env.LAB_HITL_DEMO_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_HITL_DEMO_ENABLED)) throw new Error('LAB_HITL_DEMO_ENABLED 必须为 true 或 false。');
+  if (env.LAB_CHAT_STREAM_RECONNECT !== undefined && !['0', '1'].includes(env.LAB_CHAT_STREAM_RECONNECT)) throw new Error('LAB_CHAT_STREAM_RECONNECT 必须为 0 或 1。');
   const baseUrl = normalizeModelEndpoint(env.LLM_BASE_URL || 'https://api.deepseek.com');
   const identity = { provider: env.LLM_PROVIDER || 'deepseek', model: env.LLM_MODEL || 'deepseek-flash', baseUrl };
   const parameters: ModelParameterOverrides = {};
@@ -195,6 +197,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
       pidsLimit: integer(env, 'LAB_EXECUTION_PIDS', 128, 16, 4096),
       uid: integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647),
       gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647) },
+    chatStreamReconnect: env.LAB_CHAT_STREAM_RECONNECT !== '0',
     port: integer(env, 'PORT', 4310, 1024, 65535),
     subagentLimits: {
       maxDepth: integer(env, 'SUBAGENT_MAX_DEPTH', defaultSubagentLimits.maxDepth, 0, 16),
