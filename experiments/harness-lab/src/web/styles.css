@@ -371,6 +371,7 @@ input, select { font: inherit; }
 .settings-panel .panel-body { padding: 0; }
 .settings-layout { display: grid; grid-template-columns: 156px minmax(0, 1fr); min-height: 470px; }
 .settings-nav { display: flex; flex-direction: column; gap: 4px; padding: 21px 12px; border-right: 1px solid var(--line); background: #f8f9fa; }
+.settings-product-version { margin: auto 12px 0; color: var(--muted); font-size: 12px; }
 .settings-nav button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: var(--control-radius); padding: 12px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
 .settings-nav button[aria-current="page"], .settings-nav button[aria-current="page"]:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
 .settings-content { padding: 27px 30px 26px; min-width: 0; }

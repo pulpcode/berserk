@@ -1,3 +1,4 @@
+import { productVersionLabel } from '../../src/product-version';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,8 +57,10 @@ async function login(page:Page,name:string) {
   await page.goto('/');await page.getByLabel('席位', { exact: true }).selectOption(name);await page.getByLabel('密码',{exact:true}).fill('test-password-123');await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page.getByRole('button',{name:'登录',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'设置',exact:true})).toBeVisible();
 }
 async function expectAccount(page: Page, name: string) {
+  await expect(page.getByText(productVersionLabel, { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('navigation', { name: '设置分类' }).getByRole('button', { name: '账户', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: '设置分类' }).getByText(productVersionLabel, { exact: true })).toBeVisible();
   const account = page.locator('.account-settings-content');
   await expect(account).toContainText(`用户 ${name}`);
   await expect(account).toContainText(`席位 ${name}`);

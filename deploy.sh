@@ -65,6 +65,7 @@ trap cleanup EXIT
 git -C "$source_root" archive "$revision" | tar -xf - -C "$release"
 app=$release/experiments/harness-lab
 cd "$app"
+product_label=$("$node_bin" --input-type=module -e 'import { productVersionLabel } from "./src/product-version.ts"; console.log(productVersionLabel)')
 npm ci
 npm run build
 
@@ -132,4 +133,4 @@ curl -fsS --noproxy "*" --max-time 5 "$base/api/auth/session" |
 systemctl is-active --quiet "$service"
 sudo systemctl enable "$service"
 finished=true
-printf '部署完成：%s %s %s\n' "$revision" "$service" "$base"
+printf '部署完成：%s %s %s | 产品 %s\n' "$revision" "$service" "$base" "$product_label"
