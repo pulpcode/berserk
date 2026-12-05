@@ -1,3 +1,4 @@
+import type { StreamEvent } from '../contracts/index.js';
 import { ConnectorService } from '../connectors/service.js';
 import { connectorRoutes } from './connector-routes.js';
 import type { ConnectorPrincipal, ConnectorActor } from '../contracts/connectors.js';
@@ -406,14 +407,35 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
     reply.hijack();
     const stream = reply.raw;
     stream.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
-    const authTimer = request.authValid ? setInterval(() => { if (!request.authValid!()) stream.destroy(); },1000) : undefined;
-    stream.once('close',()=>{if(authTimer)clearInterval(authTimer);});
+    const ids = { sessionId: request.params.id, requestId: execution.requestId };
+    const started = Date.now();
+    let closeReason: 'auth_invalid' | 'write_backlog' | undefined;
+    let lastWritten: StreamEvent['type'] | undefined;
+    let peakQueuedBytes = 0;
+    let queuedAtDestroy: number | undefined;
+    console.info('[chat-sse]', JSON.stringify({ event: 'open', ...ids, at: new Date(started).toISOString() }));
+    const destroy = (reason: NonNullable<typeof closeReason>) => {
+      if (!closeReason) {
+        closeReason = reason;
+        queuedAtDestroy = stream.writableLength;
+      }
+      stream.destroy();
+    };
+    const authTimer = request.authValid ? setInterval(() => { if (!request.authValid!()) destroy('auth_invalid'); },1000) : undefined;
+    stream.once('close', () => {
+      if (authTimer) clearInterval(authTimer);
+      console.info('[chat-sse]', JSON.stringify({ event: 'close', ...ids, at: new Date().toISOString(),
+        reason: closeReason ?? (stream.writableFinished ? 'response_finished' : 'transport_closed'),
+        lastWritten, peakQueuedBytes, queuedAtDestroy, elapsedMs: Date.now() - started }));
+    });
     const heartbeat = setInterval(() => { if (!stream.destroyed) stream.write(': keepalive\n\n'); }, 15000);
     const work = execution.run(event => {
       if (stream.destroyed || stream.writableEnded) return;
-      if (request.authValid && !request.authValid()) { stream.destroy(); return; }
-      if (stream.writableLength > 256 * 1024) { stream.destroy(); return; }
+      if (request.authValid && !request.authValid()) { destroy('auth_invalid'); return; }
+      if (stream.writableLength > 256 * 1024) { destroy('write_backlog'); return; }
       stream.write(`data: ${JSON.stringify(event)}\n\n`);
+      lastWritten = event.type;
+      peakQueuedBytes = Math.max(peakQueuedBytes, stream.writableLength);
     });
     void work.finally(() => { clearInterval(heartbeat); if(authTimer)clearInterval(authTimer); if (!stream.destroyed) stream.end(); });
     return reply;

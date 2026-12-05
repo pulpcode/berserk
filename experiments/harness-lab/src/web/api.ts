@@ -47,16 +47,26 @@ export async function sendMessage(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let stage: 'read' | 'parse' | 'dispatch' = 'read';
+  let admittedId: string | undefined;
   const dispatch = (frame: string) => {
     if (frame === ': keepalive') {
+      stage = 'dispatch';
       onKeepalive?.();
       return;
     }
     const data = frame.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
-    if (data) onEvent(JSON.parse(data) as StreamEvent);
+    if (data) {
+      stage = 'parse';
+      const event = JSON.parse(data) as StreamEvent;
+      stage = 'dispatch';
+      if (event?.type === 'response.started' && event.sessionId === sessionId) admittedId = event.requestId;
+      onEvent(event);
+    }
   };
   try {
     while (true) {
+      stage = 'read';
       const { value, done } = await reader.read();
       buffer = (buffer + decoder.decode(value, { stream: !done })).replace(/\r\n/g, '\n');
       let boundary: number;
@@ -69,6 +79,10 @@ export async function sendMessage(
         break;
       }
     }
+  } catch (error) {
+    console.warn('[chat-sse]', { event: 'reader_error', sessionId, requestId: admittedId, stage, at: new Date().toISOString(),
+      errorType: error instanceof Error ? error.name : 'unknown', aborted: signal?.aborted === true });
+    throw error;
   } finally { reader.releaseLock(); }
 }
 

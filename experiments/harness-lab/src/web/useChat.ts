@@ -796,10 +796,15 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     };
     try {
       await sendMessage(id, text, receive, { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) }, { onKeepalive: pulse, signal: stream.controller.signal });
-      if (!stream.terminal) setErrors(previous => ({ ...previous, [id]: stream.requestId ? { recoveryRequestId: stream.requestId } : replyConnectionNotice }));
+      if (!stream.terminal) {
+        console.warn('[chat-sse]', { event: 'eof_before_terminal', sessionId: id, requestId: stream.requestId, at: new Date().toISOString() });
+        setErrors(previous => ({ ...previous, [id]: stream.requestId ? { recoveryRequestId: stream.requestId } : replyConnectionNotice }));
+      }
     } catch (error) {
       // After admission, a reload/disconnection can interrupt the stream while the
       // server still owns this request. Only its terminal snapshot may restore it.
+      if (!stream.terminal) console.warn('[chat-sse]', { event: 'send_error', sessionId: id, requestId: stream.requestId,
+        at: new Date().toISOString(), errorType: error instanceof Error ? error.name : 'unknown', status: error instanceof ApiFailure ? error.status : undefined });
       const unknown = hasConnectorRefs && (!(error instanceof ApiFailure) || isConnectionFailure(error));
       if (!stream.terminal) setErrors(previous => ({ ...previous, [id]: stream.requestId ? { recoveryRequestId: stream.requestId } : unknown ? replyConnectionNotice : reason(error) }));
       if (!stream.requestId && !unknown) {

@@ -20,6 +20,28 @@ it('reports server keepalives separately from reply events across chunk boundari
   expect(receive.mock.calls).toEqual([[event]]);
 });
 
+it.each(['read', 'parse', 'dispatch'] as const)('logs the SSE %s failure without repeating the request', async stage => {
+  const privateText = 'private test content';
+  const error = new TypeError(privateText);
+  const started = { type: 'response.started', sessionId: 'session', requestId: 'request' };
+  const body = stage === 'read'
+    ? new ReadableStream({ start(controller) { controller.error(error); } })
+    : 'data: ' + JSON.stringify(started) + '\n\n' + (stage === 'parse' ? 'data: ' + privateText + '\n\n' : '');
+  const fetch = vi.fn().mockResolvedValue(new Response(body));
+  vi.stubGlobal('fetch', fetch);
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const send = createApiClient().sendMessage('session', privateText, () => { if (stage === 'dispatch') throw error; });
+    if (stage === 'parse') await expect(send).rejects.toBeInstanceOf(SyntaxError);
+    else await expect(send).rejects.toBe(error);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('[chat-sse]', expect.objectContaining({
+      event: 'reader_error', stage, sessionId: 'session', requestId: stage === 'read' ? undefined : 'request',
+    }));
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(privateText);
+  } finally { warn.mockRestore(); }
+});
+
 it('normalizes fetch transport failures without retrying mutations', async () => {
   const fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
   vi.stubGlobal('fetch', fetch);
