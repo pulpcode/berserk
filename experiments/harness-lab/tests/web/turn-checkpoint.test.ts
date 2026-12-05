@@ -36,3 +36,23 @@ it('retains a local answer across a delayed pending or absent copy of the questi
     expect(recovered.interactions).toEqual([answered]);
   }
 });
+
+it('uses the reauthorized full history while retaining subsequent turns, local answers and their leaf', () => {
+  const tool = (requestId: string): PublicMessage => ({id: requestId + ':tool', requestId, role: 'tool', text: '受限结果',
+    toolCallId: 'query', taskDiscovery: { schemaVersion: 1, requestId, toolCallId: 'query', queriedAt: '',
+      inputs: [], tasks: [], spatialResults: [] }});
+  const safe = (requestId: string): PublicMessage => ({...tool(requestId), taskDiscovery: null, text: '权限已撤销'});
+  const question = {...pending, requestId: 'c', status: 'answered' as const};
+  const before: SessionSnapshot = {...current, historyLeaf:'leaf-c', active:{requestId:'c',status:'stopping'}, interactions:[question],
+    turns:[{requestId:'a',status:'succeeded'}, {requestId:'b',status:'succeeded'}],
+    messages:[message('before','旧副本'), tool('before'), message('a','旧正文'), message('b','后继轮 B'), tool('b'), message('c','后继轮 C')]};
+  const snapshot: SessionSnapshot = {...before, historyLeaf:'leaf-a', active:null,
+    turns:[{requestId:'a',status:'succeeded'}], interactions:[],
+    messages:[safe('before'), message('a','最终正文'), message('b','较早的 B'), safe('b')]};
+  const merged = mergeTurnCheckpoint(before, {scope:'full',sessionId:'session',requestId:'a',epoch:'old',seq:40,status:'succeeded',snapshot});
+  expect(merged.messages).toEqual([safe('before'), message('a','最终正文'), message('b','后继轮 B'), safe('b'), message('c','后继轮 C')]);
+  expect(merged.turns).toEqual(before.turns);
+  expect(merged.interactions).toEqual([question]);
+  expect(merged.active).toEqual(before.active);
+  expect(merged.historyLeaf).toBe('leaf-c');
+});

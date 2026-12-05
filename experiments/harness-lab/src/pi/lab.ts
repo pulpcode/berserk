@@ -208,7 +208,7 @@ export interface RecordState {
   lastTurnVersion?: TurnVersion;
   prefixTitle?: string;
   prefix?: {leafId: string | null; hasExternalAuthItems: boolean};
-  settledRange?: {requestId: string; base: string | null; end: string; title: string};
+  settledRange?: {requestId: string; base: string | null; end: string; priorTitle?: string};
   workAnalysis?: { owner: string; version: string; modelId: string; controller: AbortController; done: Promise<WorkActivityResponse> };
   prediction?: { sourceRequestId: string; controller?: AbortController; done?: Promise<PromptSuggestionResponse> };
   expert?: ExpertRevision;
@@ -984,10 +984,10 @@ export class PiLab {
     return {...version, status};
   }
 
-  private activeCheckpoint(record: RecordState, turn: LiveTurn, empty?: SessionSnapshot): FullTurnCheckpoint {
+  private activeCheckpoint(record: RecordState, turn: LiveTurn): FullTurnCheckpoint {
     // Never assign a cursor to Pi's mutable partial. Only older persisted turns and the
     // prefix already published by this observer can contribute to the versioned read.
-    const state = turn.checkpoint(empty ?? this.snapshot(record, turn.historyLeaf));
+    const state = turn.checkpoint(this.snapshot(record, turn.historyLeaf));
     state.snapshot.messages = state.snapshot.messages.map(message => {
       if (message.requestId !== turn.requestId) return message;
       if (message.spatialResult) {
@@ -1017,10 +1017,15 @@ export class PiLab {
       if (baseLeaf !== undefined && baseLeaf === live.historyLeaf && record.prefix?.leafId === baseLeaf
         && !record.prefix.hasExternalAuthItems && !record.warning && !live.historyCompacted) {
         const empty = {...this.turnMetadata(record), title: live.priorTitle || '新会话', messages: [], active:null, lastResult:null};
-        const state = this.activeCheckpoint(record, live, empty);
-        return {...live.version(), scope:'turn', baseLeaf, historyLeaf:baseLeaf, status:'active',
-          turn:{...state.snapshot, title: live.priorTitle || state.snapshot.title},
-          instructionChanges:state.instructionChanges};
+        const state = live.checkpoint(empty);
+        const view = state.snapshot;
+        // Some result types need full native provenance for their access checks.
+        if (!view.messages.some(message => message.spatialResult || message.resourceResult || message.taskDiscovery)) {
+          return {...live.version(), scope: 'turn', baseLeaf, historyLeaf: baseLeaf, status: 'active',
+            turn: {...view, title: live.priorTitle || view.title, turns: [],
+              latestCompaction: view.latestCompaction?.requestId === requestId ? view.latestCompaction : undefined},
+            instructionChanges: state.instructionChanges};
+        }
       }
       return this.activeCheckpoint(record, live);
     }
@@ -1036,11 +1041,11 @@ export class PiLab {
         cursor = entry.parentId;
       }
       if (cursor === baseLeaf && entries[0]?.type === 'custom' && entries[0].customType === RESULT_ENTRY
-          && (entries[0].data as RequestResult).requestId === requestId) {
+          && (entries[0].data as RequestResult).requestId === requestId && !this.externalItems(entries)) {
         const turn = this.projectEntries(record, entries.reverse(), range.end);
-        record.prefix = {leafId:range.end, hasExternalAuthItems: this.externalItems(entries)};
-        record.prefixTitle = range.title;
-        turn.title = range.title;
+        record.prefix = {leafId: range.end, hasExternalAuthItems: false};
+        record.prefixTitle = range.priorTitle || turn.messages.find(message => message.role === 'user')?.text.slice(0, 40);
+        turn.title = record.prefixTitle || '新会话';
         return {...record.lastTurnVersion, scope:'turn', baseLeaf, historyLeaf:range.end,
           status:record.result.status, turn, instructionChanges:record.result.instructionChanges};
       }
@@ -2695,7 +2700,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         const start = active.liveTurn.historyLeaf;
         const end = record.manager.getLeafId();
         record.settledRange = end && !record.warning && !active.liveTurn.historyCompacted && record.prefix?.leafId === start && !record.prefix.hasExternalAuthItems
-          ? {base:start, end, requestId:active.id, title: active.liveTurn.priorTitle || text.slice(0,40)} : undefined;
+          ? {base:start, end, requestId:active.id, priorTitle: active.liveTurn.priorTitle} : undefined;
         active.liveTurn.finish(record.result.status, version => { record.lastTurnVersion = version; });
         active.liveTurn = undefined;
       }

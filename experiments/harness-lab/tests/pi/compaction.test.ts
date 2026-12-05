@@ -71,6 +71,26 @@ describe('native default compaction', () => {
     expect(() => lab.getCompaction(other.id, detail.id)).toThrow(/不存在/);
   });
 
+  it('returns full checkpoints during and after native compaction even with the original leaf', async () => {
+    const { lab, session } = await setup();
+    const before = lab.get(session.id);
+    const requestId = randomUUID();
+    const job = lab.start(session.id, '按最新要求继续', {}, undefined, undefined, undefined, {requestId, claim() {}});
+    const read = () => lab.turnState(session.id, requestId, undefined, true, before.historyLeaf);
+    expect(read().scope).toBe('turn');
+    let compactedScope: string | undefined;
+    lab.observeTurn(session.id, requestId, undefined, frame => {
+      if (frame.type === 'event' && frame.event.type === 'context.compaction_started') compactedScope = read().scope;
+    });
+    await job.run();
+    expect(compactedScope).toBe('full');
+    const final = read();
+    expect(final.scope).toBe('full');
+    if (final.scope === 'turn') throw new Error('预期重新投影压缩后的历史');
+    expect(final.snapshot.latestCompaction?.requestId).toBe(requestId);
+    expect(final.snapshot.messages.slice(0, before.messages.length)).toEqual(before.messages);
+  });
+
   it.each([
     ['empty', {}], ['tool call', { toolIds: ['meeting-notes'] }], ['length', { text: '不完整摘要', length: true }],
     ['authentication', { error: '401 api key secret-content' }],

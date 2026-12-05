@@ -1,4 +1,4 @@
-import type { Interaction, SessionSnapshot } from '../contracts';
+import type { Interaction, PublicMessage, SessionSnapshot } from '../contracts';
 import type { TurnCheckpoint } from '../contracts/live-turn';
 
 export function mergeInteraction(previous: Interaction | undefined, incoming: Interaction): Interaction {
@@ -34,11 +34,46 @@ export function mergeTurnCheckpoint(current: SessionSnapshot | undefined, state:
   const localFinishedLater = !!localResult && localResult !== requestId && current.turns?.some(turn => turn.requestId === requestId);
   const preserveLater = state.status !== 'active' && !!(localActive && localActive !== requestId || localFinishedLater);
   // A terminal GET for an older turn may complete after another tab starts its successor.
-  // Preserve the successor's state and history anchor, even for a full response.
+  // A full projection owns the earlier history, including data redacted since our last read.
+  // Keep only the locally newer suffix when that GET predates the successor's completion.
+  const localLatest = localActive ?? localResult;
+  const fullIncludesLatestResult = preserveLater && state.scope !== 'turn' && localLatest !== undefined
+    && state.snapshot.turns?.some(turn => turn.requestId === localLatest);
   let snapshot: SessionSnapshot;
-  if (state.scope === 'turn' || preserveLater) {
+  if (preserveLater && state.scope !== 'turn' && !fullIncludesLatestResult) {
+    const later = new Set<string>();
+    if (localLatest) later.add(localLatest);
+    const turns = current.turns ?? [];
+    const turnIndex = turns.findIndex(turn => turn.requestId === requestId);
+    if (turnIndex >= 0) for (const turn of turns.slice(turnIndex + 1)) later.add(turn.requestId);
+    const end = current.messages.findLastIndex(item => item.requestId === requestId);
+    if (end >= 0) for (const item of current.messages.slice(end + 1)) if (item.requestId) later.add(item.requestId);
+
+    function withLocalSuffix<T>(incoming: T[] | undefined, local: T[] | undefined, owner: (item: T) => string | undefined) {
+      return [...(incoming ?? []).filter(item => !later.has(owner(item) ?? '')),
+        ...(local ?? []).filter(item => later.has(owner(item) ?? ''))];
+    }
+    const redacted = new Map<string, PublicMessage>();
+    for (const item of view.messages) {
+      if (item.requestId && later.has(item.requestId) && item.toolCallId && (item.spatialResult === null || item.resourceResult === null || item.taskDiscovery === null)) {
+        redacted.set(JSON.stringify([item.requestId, item.toolCallId]), item);
+      }
+    }
+    const messages = withLocalSuffix(view.messages, current.messages, item => item.requestId)
+      .map(item => item.toolCallId ? redacted.get(JSON.stringify([item.requestId, item.toolCallId])) ?? item : item);
+    const optimistic = current.messages.find(item => item.id === 'sending-user' && !item.requestId);
+    if (optimistic) messages.push(optimistic);
+    snapshot = {...current, messages,
+      turns: withLocalSuffix(view.turns, current.turns, item => item.requestId),
+      interactions: withLocalSuffix(view.interactions, current.interactions, item => item.requestId),
+      fileOutputs: withLocalSuffix(view.fileOutputs, current.fileOutputs, item => item.requestId),
+      commandPolicies: withLocalSuffix(view.commandPolicies, current.commandPolicies, item => item.requestId),
+      subagents: withLocalSuffix(view.subagents, current.subagents, item => item.parentRequestId),
+      latestCompaction: current.latestCompaction?.requestId && later.has(current.latestCompaction.requestId)
+        ? current.latestCompaction : view.latestCompaction };
+  } else if (state.scope === 'turn') {
     const nextId = preserveLater ? localActive ?? localResult : undefined;
-    const metadata = preserveLater || state.scope !== 'turn' ? current : {
+    const metadata = preserveLater ? current : {
       ...current, id: view.id, title: view.title, workspaceId: view.workspaceId, workItemId: view.workItemId,
       updatedAt: view.updatedAt, active: view.active, lastResult: view.lastResult, inputQueue: view.inputQueue, historyLeaf: state.historyLeaf,
     };

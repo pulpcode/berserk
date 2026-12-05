@@ -114,6 +114,27 @@ it('hides revoked annotation dependencies and rejects continuation before invoki
   expect(() => s.lab.start(s.session.id, '继续统计', {}, 'alpha')).toThrow();
   expect(s.fake.calls).toHaveLength(calls);
 });
+it('reprojects a resource-bearing prefix after revocation with the same leaf', async () => {
+  const s = await setup((_c, index) => index === 0 ? { tools: [{name: 'task_resource_query', arguments: {operation: 'query', purpose: 'task'}}] } : {text: '完成'});
+  await s.lab.start(s.session.id, '查询资源', {}, 'alpha').run();
+  const before = s.lab.get(s.session.id, 'alpha');
+  expect(before.messages.find(message => message.resourceResult)?.resourceResult?.items[0].name).toBe('救援车');
+  const requestId = randomUUID();
+  const next = s.lab.start(s.session.id, '继续', {}, 'alpha', undefined, undefined, {requestId, claim() {}});
+  try {
+    vi.spyOn(s.lab.annotations!, 'version').mockImplementation(() => { throw new Error('revoked'); });
+    const state = s.lab.turnState(s.session.id, requestId, 'alpha', true, before.historyLeaf);
+    expect(state.scope).toBe('full');
+    if (state.scope === 'turn') throw new Error('预期完整授权投影');
+    expect(state.snapshot.historyLeaf).toBe(before.historyLeaf);
+    const tool = state.snapshot.messages.find(message => message.toolName === 'task_resource_query');
+    expect(tool?.resourceResult).toBeNull();
+    expect(tool?.text).not.toContain('救援车');
+  } finally {
+    s.lab.cancel(s.session.id, requestId, 'alpha');
+    await next.run();
+  }
+});
 it('rechecks permission between tool completion and the next provider call in the same request', async () => {
   const s = await setup((_c, index) => index === 0 ? { tools: [{ name: 'task_resource_query', arguments: { operation: 'query', purpose: 'task' } }] } : { text: '此轮不得到达模型' });
   await s.lab.start(s.session.id, '查询并说明', {}, 'alpha').run(event => {
