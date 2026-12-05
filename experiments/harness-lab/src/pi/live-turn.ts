@@ -1,3 +1,4 @@
+import { encodeTurnFrame, type EncodedTurnFrame } from './turn-frame.js';
 import { RequestError } from '../contracts/errors.js';
 import { randomUUID } from 'node:crypto';
 import type { CommandPolicyRecord, CompactionSummary, FileOutput, InputQueueState, InstructionUpdate, Interaction, PublicMessage, RequestResult, RequestState, SessionSnapshot, StreamEvent, SubagentSummary } from '../contracts/index.js';
@@ -5,7 +6,7 @@ import type { FullTurnCheckpoint, TurnFrame, TurnVersion } from '../contracts/li
 import { appendBlockText, updateToolMessages } from '../contracts/turn-messages.js';
 
 type PublicEvent = Exclude<StreamEvent, {snapshot: SessionSnapshot}>;
-export type TurnListener = (frame: TurnFrame) => void;
+export type TurnListener = (frame: TurnFrame, encoded: EncodedTurnFrame) => void;
 
 /** Only public values published by this request participate in its versioned prefix. */
 export class LiveTurn {
@@ -36,15 +37,16 @@ export class LiveTurn {
 
   observe(listener: TurnListener) {
     if (this.listeners.size >= 32) throw new RequestError('TOO_MANY_OBSERVERS', '本轮观察连接过多，请稍后重试。', 429);
-    const deliver: TurnListener = frame => listener(frame);
+    const deliver: TurnListener = (frame, encoded) => listener(frame, encoded);
     this.listeners.add(deliver);
     return {ready: {type: 'ready', historyLeaf: this.historyLeaf, ...this.version()} as TurnFrame, close: () => { this.listeners.delete(deliver); }};
   }
 
   private send(frame: TurnFrame) {
-    // No replay queue. Each HTTP writer owns and limits its individual socket buffer.
+    if (!this.listeners.size) return;
+    const encoded = encodeTurnFrame(frame);
     for (const listener of this.listeners) {
-      try { listener(frame); } catch { this.listeners.delete(listener); }
+      try { listener(frame, encoded); } catch { this.listeners.delete(listener); }
     }
   }
 

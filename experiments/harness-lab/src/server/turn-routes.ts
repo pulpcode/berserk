@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ComposerSelection } from '../contracts/index.js';
-import type { TurnFrame } from '../contracts/live-turn.js';
+import { encodeTurnFrame } from '../pi/turn-frame.js';
+import { TurnWriter } from './turn-writer.js';
 import { RequestError } from '../contracts/errors.js';
 import type { PiLab } from '../pi/lab.js';
 import { workspaceIdentityOf } from './auth.js';
@@ -87,23 +88,21 @@ export function registerTurnRoutes(app: FastifyInstance, lab: PiLab, scope: Retu
       if (stream.destroyed || stream.writableEnded) return false;
       try { authorize(); return true; } catch { disconnect(); return false; }
     };
-    const send = (frame: TurnFrame) => {
-      if (!allowed()) return;
-      if (stream.writableLength > chatSseWriteLimit) { disconnect(); return; }
-      stream.write(`data: ${JSON.stringify(frame)}\n\n`);
-      if (frame.type === 'settled') stream.end();
-    };
-    const observation = lab.observeTurn(id, requestId, seatId, send, receipts.hasRequest(id, requestId));
+    const writer = new TurnWriter(stream, allowed);
+    let observation;
+    try {
+      observation = lab.observeTurn(id, requestId, seatId, (_frame, encoded) => writer.send(encoded), receipts.hasRequest(id, requestId));
+    } catch (error) {
+      writer.close();
+      throw error;
+    }
     reply.hijack();
     connections.add(disconnect);
     const authTimer = lab.access ? setInterval(allowed, 1000) : undefined;
-    const heartbeat = setInterval(() => {
-      if (!allowed()) return;
-      if (stream.writableLength > chatSseWriteLimit) disconnect();
-      else stream.write(': keepalive\n\n');
-    }, chatHeartbeatMs);
+    const heartbeat = setInterval(() => writer.heartbeat(), chatHeartbeatMs);
     const cleanup = () => {
       connections.delete(disconnect);
+      writer.close();
       observation.close();
       clearInterval(heartbeat);
       clearInterval(authTimer);
@@ -112,7 +111,7 @@ export function registerTurnRoutes(app: FastifyInstance, lab: PiLab, scope: Retu
     stream.once('error', disconnect);
     if (stream.destroyed) { cleanup(); return reply; }
     stream.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
-    send(observation.ready);
+    writer.send(encodeTurnFrame(observation.ready));
     return reply;
   });
 }
