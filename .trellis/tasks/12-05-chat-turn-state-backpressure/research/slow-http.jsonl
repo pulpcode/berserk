@@ -1,0 +1,6 @@
+{"mode": "frames", "queuedFrames": 4096, "queuedBytes": 1911762, "incomingBytes": 467}
+{"mode": "bytes", "queuedFrames": 31, "queuedBytes": 2042993, "incomingBytes": 65903}
+{"mode": "pause-1800", "drains": 21, "queuedFrames": 25, "queuedBytes": 1318539, "largestFrameBytes": 307585}
+{"mode": "pause-3000", "drains": 21, "queuedFrames": 25, "queuedBytes": 1318539, "largestFrameBytes": 307585}
+{"mode": "reader-1800", "drains": 21, "queuedFrames": 15, "queuedBytes": 988545, "largestFrameBytes": 307585}
+{"mode": "reader-3000", "drains": 21, "queuedFrames": 15, "queuedBytes": 988545, "largestFrameBytes": 307585}
