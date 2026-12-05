@@ -8,14 +8,28 @@ export interface TurnVersion {
 }
 
 export type TurnStatus = 'active' | RequestResult['status'];
-export interface TurnCheckpoint extends TurnVersion {
+interface StateVersion extends TurnVersion {
   status: TurnStatus;
-  snapshot: SessionSnapshot;
   instructionChanges?: InstructionUpdate[];
 }
 
+export interface FullTurnCheckpoint extends StateVersion {
+  scope?: 'full';
+  snapshot: SessionSnapshot;
+}
+export type TurnSlice = Pick<SessionSnapshot, 'id' | 'workspaceId' | 'title' | 'updatedAt' | 'workItemId'
+  | 'messages' | 'active' | 'turns' | 'lastResult' | 'interactions' | 'fileOutputs' | 'commandPolicies'
+  | 'subagents' | 'inputQueue' | 'latestCompaction'>;
+export interface SliceTurnCheckpoint extends StateVersion {
+  scope: 'turn';
+  baseLeaf: string | null;
+  historyLeaf: string | null;
+  turn: TurnSlice;
+}
+export type TurnCheckpoint = FullTurnCheckpoint | SliceTurnCheckpoint;
+
 export type TurnFrame = TurnVersion & (
-  | {type: 'ready'}
+  | {type: 'ready'; historyLeaf?: string | null}
   | {type: 'event'; event: Exclude<StreamEvent, {snapshot: SessionSnapshot}>}
-  | {type: 'settled'; status: RequestResult['status']}
+  | {type: 'settled'; historyLeaf?: string | null; status: RequestResult['status']}
 );

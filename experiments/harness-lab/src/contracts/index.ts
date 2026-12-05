@@ -131,6 +131,7 @@ export interface InputAction {
 }
 export interface InputResult { receipt: InputReceipt | null; queue: InputQueueState }
 export interface SessionSnapshot extends SessionSummary {
+  historyLeaf?: string | null;
   expert?: SessionExpert;
   expertDefaultSource?: 'explicit' | 'task' | 'personal' | 'seat' | 'general';
   inputQueue?: InputQueueState;

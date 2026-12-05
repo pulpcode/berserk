@@ -13,7 +13,7 @@ const event = (seq: number, delta: string): TurnFrame => ({ ...version, seq, typ
 const observers: { stop: () => void }[] = [];
 afterEach(() => { for (const o of observers.splice(0)) o.stop(); });
 
-function fixture() {
+function fixture(oldServer = false) {
   let write: ReadableStreamDefaultController<Uint8Array>;
   let supply: (s: TurnCheckpoint) => void = () => {};
   const aligned = vi.fn(), checkpoint = vi.fn(), receive = vi.fn(), unavailable = vi.fn();
@@ -25,12 +25,13 @@ function fixture() {
         signal.addEventListener('abort', () => { try { controller.error(signal.reason); } catch { /* Already closed. */ } }, { once: true });
       },
     }));
+    if (oldServer && String(input).includes('?scope=')) return new Response('{}', {status:400});
     return new Promise<Response>((resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
       supply = s => resolve(Response.json(s));
     });
   });
-  const observer = observeTurn({ ...version, path: '/turn', request, aligned, checkpoint, event: receive, unavailable });
+  const observer = observeTurn({ ...version, path: '/turn', request, aligned, checkpoint, event: receive, unavailable, historyLeaf: () => "leaf" });
   observers.push(observer);
   return { request, aligned, checkpoint, receive, unavailable, observer, supply: (s: TurnCheckpoint) => supply(s),
     send: (frame: TurnFrame) => write.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(frame) + '\n\n')),
@@ -60,7 +61,7 @@ describe('versioned turn alignment', () => {
     await vi.waitFor(() => expect(f.request).toHaveBeenCalledTimes(2));
     if (problem === 'gap') { f.send(event(12, 'missing predecessor')); f.supply(state); }
     if (problem === 'epoch') f.send({ ...event(11, 'old'), epoch: 'restarted' });
-    if (problem === 'overflow') f.send(event(11, 'x'.repeat(256 * 1024)));
+    if (problem === 'overflow') f.send(event(11, 'x'.repeat(2 * 1024 * 1024)));
     await vi.waitFor(() => expect(f.aligned).toHaveBeenCalledWith(false));
     await vi.waitFor(() => expect(f.request.mock.calls.filter(([url]) => String(url).endsWith('/events')).length).toBeGreaterThan(1));
     expect(f.receive).not.toHaveBeenCalled();
@@ -92,4 +93,16 @@ it('uses the existing detail reader for an in-flight legacy POST or an older hos
   expect(needsLegacyTurnDetail(new ApiFailure('旧服务', 'NOT_FOUND', 404))).toBe(true);
   expect(needsLegacyTurnDetail(new ApiFailure('拒绝访问', 'FORBIDDEN', 403))).toBe(false);
   expect(needsLegacyTurnDetail(new ApiFailure('冲突', 'CONFLICT', 409))).toBe(false);
+});
+
+it('falls back once on a scoped 400 and buffers a large frame across the full handshake GET', async () => {
+  const f = fixture(true);
+  f.send({...ready, historyLeaf:'leaf'});
+  await vi.waitFor(() => expect(f.request.mock.calls.map(call => call[0])).toEqual(['/turn/events','/turn/state?scope=turn&baseLeaf=leaf','/turn/state']));
+  const delta = 'x'.repeat(300 * 1024);
+  f.send(event(11, delta));
+  f.supply(state);
+  await vi.waitFor(() => expect(f.receive).toHaveBeenCalledTimes(1));
+  expect(f.receive.mock.calls[0][0].delta).toBe(delta);
+  expect(f.unavailable).not.toHaveBeenCalled();
 });

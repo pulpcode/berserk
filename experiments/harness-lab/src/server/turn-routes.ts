@@ -52,7 +52,7 @@ export function registerTurnRoutes(app: FastifyInstance, lab: PiLab, scope: Retu
       if (lab.config.chatStreamReconnect === false) throw new RequestError('SUBMISSIONS_DISABLED', '此服务当前已关闭新的可恢复提交。', 503);
       const execution = lab.start(sessionId, text, selection, seatId, undefined, userId, admission);
       // No HTTP socket owns this task. Dispatch before the return, even if the peer has already left.
-      void execution.run(() => {}, { blockDeltas: true }).catch(() => {
+      void execution.run().catch(() => {
         // Pi owns execution cleanup and the authoritative result. An absent result remains interrupted.
       });
     });
@@ -69,10 +69,13 @@ export function registerTurnRoutes(app: FastifyInstance, lab: PiLab, scope: Retu
     return receipt;
   });
 
-  app.get<{Params: TurnParams}>(`${base}/requests/:requestId/state`, { schema: turnSchema }, async request => {
+  app.get<{Params: TurnParams; Querystring: {scope?: 'turn'; baseLeaf?: string}}>(`${base}/requests/:requestId/state`, { schema: {
+    ...turnSchema, querystring: { ...querystring, properties: { scope: {const:'turn'}, baseLeaf: {type:'string', maxLength:256} } },
+  } }, async request => {
     const { id, requestId } = request.params;
     const { seatId } = owner(request, id);
-    return lab.turnState(id, requestId, seatId, receipts.hasRequest(id, requestId));
+    const {scope: mode, baseLeaf} = request.query;
+    return lab.turnState(id, requestId, seatId, receipts.hasRequest(id, requestId), mode === 'turn' && baseLeaf !== undefined ? baseLeaf || null : undefined);
   });
 
   app.get<{Params: TurnParams}>(`${base}/requests/:requestId/events`, { schema: turnSchema }, async (request, reply) => {

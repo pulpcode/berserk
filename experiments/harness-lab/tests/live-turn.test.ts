@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SessionManager } from '@earendil-works/pi-coding-agent';
 import type { SessionSnapshot } from '../src/contracts/index.js';
-import type { TurnCheckpoint, TurnFrame } from '../src/contracts/live-turn.js';
+import type { FullTurnCheckpoint, TurnFrame } from '../src/contracts/live-turn.js';
 import { PiLab } from '../src/pi/lab.js';
 import { LiveTurn } from '../src/pi/live-turn.js';
 import { fakeRuntime, testConfig } from './pi/fake-runtime.js';
@@ -27,7 +27,7 @@ it('reads only emitted Pi prefixes, detaches observers independently and resolve
   const accept = () => lab.start(id, '原问题', {}, undefined, undefined, undefined, {requestId: randomUUID(), claim: () => {}});
   const {requestId, run} = accept();
   const seen: TurnFrame[] = [];
-  const checkpoints: TurnCheckpoint[] = [];
+  const checkpoints: FullTurnCheckpoint[] = [];
   const subscription = lab.observeTurn(id, requestId, undefined, frame => {
     seen.push(frame);
     if (frame.type === 'event' && frame.event.type === 'text.delta') checkpoints.push(lab.turnState(id, requestId));
@@ -149,7 +149,7 @@ it('distinguishes approval from a failed operation in an active checkpoint after
   const {id} = await lab.createSession();
   const requestId = randomUUID();
   const run = lab.start(id, '执行', {}, undefined, undefined, undefined, {requestId, claim: () => {}});
-  const states: TurnCheckpoint[] = [];
+  const states: FullTurnCheckpoint[] = [];
   lab.observeTurn(id, requestId, undefined, frame => {
     if (frame.type === 'event' && frame.event.type === 'tool.evidence') states.push(lab.turnState(id, requestId));
   });
@@ -161,4 +161,42 @@ it('distinguishes approval from a failed operation in an active checkpoint after
   expect(states).toHaveLength(1);
   expect(states[0].status).toBe('active');
   expect(states[0].snapshot.interactions).toMatchObject([{status:'approved', execution:'failed'}]);
+});
+
+it('serves scoped active and settled checkpoints without summary or branch scans, and falls back on ambiguous anchors', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'turn-range-'));
+  cleanup.push(() => rm(dir,{recursive:true, force:true}));
+  const config = testConfig(dir);
+  const fake = await fakeRuntime(config, () => ({text:'完成'}));
+  const lab = await PiLab.create(config, fake.runtime);
+  cleanup.push(() => lab.close());
+  const {id} = await lab.createSession();
+  const leaf = lab.get(id).historyLeaf!;
+  const start = () => lab.start(id, '测试', {}, undefined, undefined, undefined, {requestId:randomUUID(), claim() {}});
+  const first = start();
+  const record = lab['record'](id);
+  const prove = () => {
+    const branch = vi.spyOn(record.manager, 'getBranch');
+    const summary = vi.spyOn(lab as unknown as {summary():unknown}, 'summary');
+    try {
+      const state = lab.turnState(id,first.requestId,undefined,true,leaf);
+      expect(state.scope).toBe('turn');
+      expect(branch).not.toHaveBeenCalled();
+      expect(summary).not.toHaveBeenCalled();
+      return state;
+    } finally { branch.mockRestore(); summary.mockRestore(); }
+  };
+  prove();
+  expect(lab.turnState(id,first.requestId,undefined,true,'stale').scope).toBe('full');
+  record.prefix!.hasExternalAuthItems = true;
+  expect(lab.turnState(id,first.requestId,undefined,true,leaf).scope).toBe('full');
+  record.active!.liveTurn!.historyCompacted = true;
+  expect(lab.turnState(id,first.requestId,undefined,true,leaf).scope).toBe('full');
+  record.active!.liveTurn!.historyCompacted = false;
+  await first.run();
+  const terminal = prove();
+  expect(terminal.scope === 'turn' && terminal.turn.messages.at(-1)?.text).toBe('完成');
+  const next = start();
+  expect(lab.turnState(id,first.requestId,undefined,true,leaf).scope).toBe('full');
+  await next.run();
 });

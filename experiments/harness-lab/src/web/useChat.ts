@@ -950,12 +950,17 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
       }, 3500);
     };
     const observer = observeTurn({ sessionId: id, requestId, request, path: url('/api/sessions/' + encodeURIComponent(id) + '/requests/' + encodeURIComponent(requestId)),
+      historyLeaf: () => {
+        const local = snapshotsRef.current[id];
+        return local?.active && local.active.requestId !== requestId ? undefined : local?.historyLeaf;
+      },
       event: receive,
       checkpoint(state) {
         if (sessionsWithStreams.get(id) !== stream || stream.terminal) return;
         const current = snapshotsRef.current[id];
         const workspace = current?.workspaceId ?? activitiesRef.current.find(item => item.id === id)?.workspaceId;
-        if (workspace && state.snapshot.workspaceId !== workspace) throw new Error('本轮状态归属不一致。');
+        const view = state.scope === 'turn' ? state.turn : state.snapshot;
+        if (workspace && view.workspaceId !== workspace) throw new Error('本轮状态归属不一致。');
         const snapshot = mergeTurnCheckpoint(current, state);
         put(snapshot);
         if (!snapshot.active || snapshot.active.requestId === requestId)
@@ -969,7 +974,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
               const labels = { succeeded: '已完成', failed: '执行失败', cancelled: '已停止', interrupted: '已中断，执行结果无法确认' };
               setPriorOutcome({ id, message: '较早发送的那一轮' + labels[state.status] + '。' });
             }
-            settleSubmitted(id, { requestId, status: state.status }, state.snapshot.messages);
+            settleSubmitted(id, { requestId, status: state.status }, view.messages);
             submissions.finish(id, submissionId);
           }
           setPending(previous => previous[id] ? { ...previous, [id]: false } : previous);

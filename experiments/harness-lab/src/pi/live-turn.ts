@@ -1,7 +1,7 @@
 import { RequestError } from '../contracts/errors.js';
 import { randomUUID } from 'node:crypto';
 import type { CommandPolicyRecord, CompactionSummary, FileOutput, InputQueueState, InstructionUpdate, Interaction, PublicMessage, RequestResult, RequestState, SessionSnapshot, StreamEvent, SubagentSummary } from '../contracts/index.js';
-import type { TurnCheckpoint, TurnFrame, TurnVersion } from '../contracts/live-turn.js';
+import type { FullTurnCheckpoint, TurnFrame, TurnVersion } from '../contracts/live-turn.js';
 import { appendBlockText, updateToolMessages } from '../contracts/turn-messages.js';
 
 type PublicEvent = Exclude<StreamEvent, {snapshot: SessionSnapshot}>;
@@ -11,6 +11,7 @@ export type TurnListener = (frame: TurnFrame) => void;
 export class LiveTurn {
   private readonly epoch = randomUUID();
   private seq = 0;
+  historyCompacted = false;
   private readonly listeners = new Set<TurnListener>();
   private messages: PublicMessage[];
   private active: RequestState;
@@ -22,7 +23,7 @@ export class LiveTurn {
   private readonly interactions = new Map<string, Interaction>();
   private readonly policies = new Map<string, CommandPolicyRecord>();
 
-  constructor(readonly sessionId: string, readonly requestId: string, text: string, readonly historyLeaf: string | null, latestCompaction?: CompactionSummary, queue?: InputQueueState) {
+  constructor(readonly sessionId: string, readonly requestId: string, text: string, readonly historyLeaf: string | null, latestCompaction?: CompactionSummary, queue?: InputQueueState, readonly priorTitle?: string) {
     this.messages = [{id: requestId + ':user', requestId, role: 'user', text}];
     this.active = {requestId, status: 'responding', phase: 'preparing'};
     this.compaction = latestCompaction;
@@ -37,7 +38,7 @@ export class LiveTurn {
     if (this.listeners.size >= 32) throw new RequestError('TOO_MANY_OBSERVERS', '本轮观察连接过多，请稍后重试。', 429);
     const deliver: TurnListener = frame => listener(frame);
     this.listeners.add(deliver);
-    return {ready: {type: 'ready', ...this.version()} as TurnFrame, close: () => { this.listeners.delete(deliver); }};
+    return {ready: {type: 'ready', historyLeaf: this.historyLeaf, ...this.version()} as TurnFrame, close: () => { this.listeners.delete(deliver); }};
   }
 
   private send(frame: TurnFrame) {
@@ -47,7 +48,7 @@ export class LiveTurn {
     }
   }
 
-  checkpoint(history: SessionSnapshot): TurnCheckpoint {
+  checkpoint(history: SessionSnapshot): FullTurnCheckpoint {
     const messages = [...history.messages, ...this.messages];
     const snapshot: SessionSnapshot = {...history, title: messages.find(message => message.role === 'user')?.text.slice(0, 40) || history.title,
       messages, active: this.active, inputQueue: this.queue, lastResult: null, latestCompaction: this.compaction,
@@ -55,7 +56,7 @@ export class LiveTurn {
       fileOutputs: [...(history.fileOutputs ?? []), ...this.files.values()],
       commandPolicies: [...(history.commandPolicies ?? []), ...this.policies.values()],
       interactions: [...(history.interactions ?? []), ...this.interactions.values()]};
-    return {...this.version(), snapshot, status: 'active', instructionChanges: this.changes};
+    return {...this.version(), scope: 'full', snapshot, status: 'active', instructionChanges: this.changes};
   }
 
   hasConfirmation(toolCallId: string) {
@@ -94,7 +95,8 @@ export class LiveTurn {
         if (event.interaction) this.interactions.set(event.interaction.interactionId, event.interaction);
         break;
       case 'interaction.updated': this.interactions.set(event.interaction.interactionId, event.interaction); break;
-      case 'context.compaction_completed': this.compaction = event.compaction; break;
+      case 'context.compaction_started': this.historyCompacted = true; break;
+      case 'context.compaction_completed': this.historyCompacted = true; this.compaction = event.compaction; break;
       case 'instructions.updated': this.changes = [...this.changes, event.change]; break;
     }
     this.seq++;

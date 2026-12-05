@@ -1,12 +1,13 @@
 import type { StreamEvent } from '../contracts';
 import type { TurnCheckpoint, TurnFrame } from '../contracts/live-turn';
+import { turnBufferBytes, turnBufferFrames } from '../contracts/turn-buffer';
 import { ApiFailure, checkResponse, readEventStream } from './api';
 
 type LiveFrame = Exclude<TurnFrame, { type: 'ready' }>;
 
 const handshakeMs = 5_000;
 const silenceMs = 45_000;
-const pendingBytesLimit = 256 * 1024;
+const encoder = new TextEncoder();
 
 export function needsLegacyTurnDetail(error: unknown): boolean {
   return error instanceof ApiFailure && (error.status === 404 || error.status === 409 && error.code === 'STREAM_UNAVAILABLE');
@@ -17,6 +18,7 @@ interface TurnObserver {
   path: string;
   sessionId: string;
   requestId: string;
+  historyLeaf?: () => string | null | undefined;
   checkpoint: (state: TurnCheckpoint) => void;
   event: (event: StreamEvent) => void;
   aligned: (healthy: boolean) => void;
@@ -27,6 +29,7 @@ interface TurnObserver {
  * contiguous events after the captured seq can advance that checkpoint. */
 export function observeTurn(options: TurnObserver) {
   const { sessionId, requestId, request, path } = options;
+  let startLeaf: string | null | undefined;
   let stopped = false;
   let connected = false;
   let failures = 0;
@@ -42,12 +45,37 @@ export function observeTurn(options: TurnObserver) {
     return value.sessionId === sessionId && value.requestId === requestId && value.epoch && Number.isSafeInteger(value.seq) && value.seq >= 0;
   }
 
-  async function readState(signal: AbortSignal) {
-    const response = await checkResponse(await request(path + '/state', { signal, cache: 'no-store' }));
-    const state: TurnCheckpoint = await response.json();
+  async function readState(signal: AbortSignal, validate?: (state: TurnCheckpoint) => void) {
+    const optionsForGet = { signal, cache: 'no-store' } as const;
+    const url = path + '/state';
+    const leaf = startLeaf;
+    const scoped = leaf !== undefined && options.historyLeaf?.() === leaf;
+    const read = async (target: string) => {
+      const response = await checkResponse(await request(target, optionsForGet));
+      const state: TurnCheckpoint = await response.json();
+      signal.throwIfAborted();
+      const view = state.scope === 'turn' ? state.turn : state.snapshot;
+      if (!owns(state) || view.id !== sessionId || (state.status === 'active' && view.active?.requestId !== requestId))
+        throw new Error('本轮状态与订阅不一致。');
+      validate?.(state);
+      return state;
+    };
+    if (scoped) {
+      let state: TurnCheckpoint | undefined;
+      try { state = await read(url + '?scope=turn&baseLeaf=' + encodeURIComponent(leaf ?? '')); }
+      catch (error) { if (!(error instanceof ApiFailure) || error.status !== 400) throw error; }
+      signal.throwIfAborted();
+      if (state && (state.scope !== 'turn' || state.baseLeaf === leaf && options.historyLeaf?.() === leaf)) {
+        accept(state);
+        return state;
+      }
+      // Older hosts reject query parameters. A newer local snapshot can also
+      // invalidate the prefix while this GET is in flight. Re-read in full once.
+    }
+    const state = await read(url);
     signal.throwIfAborted();
-    if (!owns(state) || state.snapshot.id !== sessionId ||
-      (state.status === 'active' && state.snapshot.active?.requestId !== requestId)) throw new Error('本轮状态与订阅不一致。');
+    if (state.scope === 'turn') throw new Error('服务端未返回完整会话状态。');
+    accept(state);
     return state;
   }
 
@@ -66,8 +94,7 @@ export function observeTurn(options: TurnObserver) {
     const controller = new AbortController();
     polling = controller;
     try {
-      const state = await readState(AbortSignal.any([controller.signal, AbortSignal.timeout(handshakeMs)]));
-      if (!stopped && !controller.signal.aborted) accept(state);
+      await readState(AbortSignal.any([controller.signal, AbortSignal.timeout(handshakeMs)]));
     } catch (error) {
       if (!controller.signal.aborted && permanent(error)) { stop(); options.unavailable(error); }
     } finally {
@@ -109,10 +136,9 @@ export function observeTurn(options: TurnObserver) {
       // Never allow a degraded read to overwrite an aligned checkpoint.
       stopPolling();
       stateRead = (async () => {
-        const state = await readState(AbortSignal.any([signal, AbortSignal.timeout(handshakeMs)]));
-        signal.throwIfAborted();
-        if (state.status === 'active' && (state.epoch !== epoch || state.seq < handshakeSeq)) throw new Error('本轮状态代次已变化。');
-        accept(state);
+        const state = await readState(AbortSignal.any([signal, AbortSignal.timeout(handshakeMs)]), value => {
+          if (value.status === 'active' && (value.epoch !== epoch || value.seq < handshakeSeq)) throw new Error('本轮状态代次已变化。');
+        });
         if (stopped) return;
         seq = state.seq;
         for (const frame of pending) apply(frame);
@@ -134,6 +160,7 @@ export function observeTurn(options: TurnObserver) {
         if (!epoch) {
           if (frame.type !== 'ready' && frame.type !== 'settled') throw new Error('订阅缺少握手。');
           epoch = frame.epoch;
+          startLeaf = frame.historyLeaf;
           handshakeSeq = frame.seq;
           sawTerminal = frame.type === 'settled';
           synchronize();
@@ -145,8 +172,8 @@ export function observeTurn(options: TurnObserver) {
           if (connected) { stateRead = undefined; synchronize(); }
         } else if (seq !== undefined) apply(frame);
         else {
-          pendingBytes += new TextEncoder().encode(json).length;
-          if (pending.length >= 4096 || pendingBytes > pendingBytesLimit) throw new Error('等待核对的事件超过容量。');
+          pendingBytes += encoder.encode(json).byteLength + 8; // 'data: ' and two newlines
+          if (pending.length >= turnBufferFrames || pendingBytes > turnBufferBytes) throw new Error('等待核对的事件超过容量。');
           pending.push(frame);
         }
         lastSignal = Date.now();
