@@ -1,0 +1,4 @@
+{"file": ".trellis/tasks/12-05-fix-chat-stream-deltas/results.md", "reason": "第一阶段实测基准与边界"}
+{"file": ".trellis/spec/frontend/harness-lab.md", "reason": "桌面会话读取、身份及恢复"}
+{"file": ".trellis/spec/backend/harness-lab.md", "reason": "Pi 执行与投影边界"}
+{"file": ".trellis/spec/frontend/chat-result-ui.md", "reason": "预览及终态结果约束"}
