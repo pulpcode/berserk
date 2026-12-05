@@ -12,7 +12,7 @@
   "assignee": "bobot",
   "createdAt": "2026-12-05",
   "completedAt": null,
-  "branch": "codex/beta-versioning",
+  "branch": "codex/product-version-management",
   "base_branch": "main",
   "worktree_path": null,
   "commit": null,
