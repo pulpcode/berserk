@@ -200,3 +200,22 @@ it('serves scoped active and settled checkpoints without summary or branch scans
   expect(lab.turnState(id,first.requestId,undefined,true,leaf).scope).toBe('full');
   await next.run();
 });
+
+it('keeps the first title when the history prefix is calibrated after a successor starts', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'turn-title-'));
+  cleanup.push(() => rm(dir, {recursive: true, force: true}));
+  const config = testConfig(dir);
+  const fake = await fakeRuntime(config, () => ({text: '完成'}));
+  const lab = await PiLab.create(config, fake.runtime);
+  cleanup.push(() => lab.close());
+  const {id} = await lab.createSession();
+  const start = (text: string) => lab.start(id, text, {}, undefined, undefined, undefined, {requestId: randomUUID(), claim() {}});
+  await start('首轮标题').run();
+  const second = start('后继轮输入');
+  const full = lab.turnState(id, second.requestId);
+  const read = () => lab.turnState(id, second.requestId, undefined, true, full.snapshot.historyLeaf);
+  expect(full.snapshot.title).toBe('首轮标题');
+  expect(read()).toMatchObject({scope: 'turn', turn: {title: '首轮标题'}});
+  await second.run();
+  expect(read()).toMatchObject({scope: 'turn', turn: {title: '首轮标题'}});
+});

@@ -1016,13 +1016,13 @@ export class PiLab {
     if (live?.requestId === requestId) {
       if (baseLeaf !== undefined && baseLeaf === live.historyLeaf && record.prefix?.leafId === baseLeaf
         && !record.prefix.hasExternalAuthItems && !record.warning && !live.historyCompacted) {
-        const empty = {...this.turnMetadata(record), title: live.priorTitle || '新会话', messages: [], active:null, lastResult:null};
+        const empty = {...this.turnMetadata(record), title: record.prefixTitle || '新会话', messages: [], active:null, lastResult:null};
         const state = live.checkpoint(empty);
         const view = state.snapshot;
         // Some result types need full native provenance for their access checks.
         if (!view.messages.some(message => message.spatialResult || message.resourceResult || message.taskDiscovery)) {
           return {...live.version(), scope: 'turn', baseLeaf, historyLeaf: baseLeaf, status: 'active',
-            turn: {...view, title: live.priorTitle || view.title, turns: [],
+            turn: {...view, title: record.prefixTitle || view.title, turns: [],
               latestCompaction: view.latestCompaction?.requestId === requestId ? view.latestCompaction : undefined},
             instructionChanges: state.instructionChanges};
         }
@@ -2291,7 +2291,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     if (!internal?.background) this.bindLegacy(record, actorUserId);
     active.expert = record.expert;
     if (admission) {
-      active.liveTurn = new LiveTurn(id, active.id, text, record.manager.getLeafId(), this.latestCompaction(record), record.intake?.state(), record.prefixTitle);
+      active.liveTurn = new LiveTurn(id, active.id, text, record.manager.getLeafId(), this.latestCompaction(record), record.intake?.state());
       active.onPhase = () => {
         const base = {sessionId: id, requestId: active.id};
         active.liveTurn?.publish({...base, type: 'request.updated', active: requestState(active)!});
@@ -2700,7 +2700,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         const start = active.liveTurn.historyLeaf;
         const end = record.manager.getLeafId();
         record.settledRange = end && !record.warning && !active.liveTurn.historyCompacted && record.prefix?.leafId === start && !record.prefix.hasExternalAuthItems
-          ? {base:start, end, requestId:active.id, priorTitle: active.liveTurn.priorTitle} : undefined;
+          ? {base:start, end, requestId:active.id, priorTitle: record.prefixTitle} : undefined;
         active.liveTurn.finish(record.result.status, version => { record.lastTurnVersion = version; });
         active.liveTurn = undefined;
       }

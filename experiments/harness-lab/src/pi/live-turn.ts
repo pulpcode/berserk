@@ -24,7 +24,7 @@ export class LiveTurn {
   private readonly interactions = new Map<string, Interaction>();
   private readonly policies = new Map<string, CommandPolicyRecord>();
 
-  constructor(readonly sessionId: string, readonly requestId: string, text: string, readonly historyLeaf: string | null, latestCompaction?: CompactionSummary, queue?: InputQueueState, readonly priorTitle?: string) {
+  constructor(readonly sessionId: string, readonly requestId: string, text: string, readonly historyLeaf: string | null, latestCompaction?: CompactionSummary, queue?: InputQueueState) {
     this.messages = [{id: requestId + ':user', requestId, role: 'user', text}];
     this.active = {requestId, status: 'responding', phase: 'preparing'};
     this.compaction = latestCompaction;
