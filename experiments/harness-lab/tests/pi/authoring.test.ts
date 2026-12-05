@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+import { loadManagementSkills } from '../../src/authoring/management-skills.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -131,3 +133,43 @@ test('management report reads only the matching skill trial owned by the current
   new SystemRoles(state.lab.access!.db).revoke('admin');
   await expect(state.lab.authoring!.report(context,{kind:'skill',targetId:draft.skill.skillId,reportId:trialId})).rejects.toMatchObject({code:'FORBIDDEN'});
 },30000);
+
+test.each(['expert', 'skill'] as const)('selected %s management method reads the attached file and exports the candidate without saving', async kind => {
+  const referenceTool = 'capability_authoring_reference';
+  const exportTool = 'capability_authoring_export';
+  const state = await setup((context, index) => {
+    if (index === 0) return {tools: [{name: referenceTool, arguments: {path: 'other.txt'}}]};
+    if (index === 1) return {tools: [{name: referenceTool, arguments: {path: '/workspace/guide.md'}}]};
+    if (index === 2) return {tools: [{
+      name: 'capability_authoring_propose',
+      arguments: kind === 'expert' ? {kind, content, summary: '创建专家候选'} : {
+        kind, summary: '创建技能候选', files: [{path: 'SKILL.md', content: '---\nname: summarize-guide\ndescription: 按材料整理摘要。\n---\n保留事实与来源。\n'}],
+      },
+    }]};
+    if (index === 3) return {tools: [{name: exportTool, arguments: {proposalId: proposed(context).proposalId}}]};
+    return {text: '已提供候选下载。'};
+  });
+  const {lab, identity, session} = state;
+  const methodId = kind === 'expert' ? 'expert-manager' : 'skill-creator';
+  const [method] = await loadManagementSkills([methodId]);
+  const bytes = Buffer.from('根据唯一参考资料整理方法。');
+  const upload = await lab.files.createUpload(session.workspaceId, {name: 'guide.md', size: bytes.length}, identity.seatId);
+  await lab.files.receiveUpload(session.workspaceId, upload.uploadId, Readable.from([bytes]), undefined, identity.seatId);
+  const request = lab.start(session.id, '请根据附件起草并提供 ZIP 下载。', {
+    uploadIds: [upload.uploadId], skill: {id: method.id, hash: method.hash},
+  }, identity.seatId, undefined, state.adminId);
+  await request.run(() => {});
+  const snapshot = await lab.readSavedSession(session.id, identity.seatId);
+  expect(snapshot.lastResult?.status).toBe('succeeded');
+  const reads = snapshot.messages.filter(message => message.toolName === referenceTool);
+  expect(reads[0]?.isError).toBe(true);
+  expect(reads[1]?.text).toContain(bytes.toString());
+  expect(snapshot.fileOutputs).toHaveLength(1);
+  expect(snapshot.interactions ?? []).toHaveLength(0);
+  const output = snapshot.fileOutputs![0];
+  const download = await lab.files.openDownload(session.workspaceId, output.downloadId, identity.seatId);
+  const chunks: Buffer[] = [];
+  for await (const chunk of download.stream) chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).subarray(0, 2).toString()).toBe('PK');
+  expect(state.fake.calls[0].context.tools?.map(tool => tool.name)).not.toContain('bash');
+}, 30000);

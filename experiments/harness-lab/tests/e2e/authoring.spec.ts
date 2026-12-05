@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { strToU8, unzipSync, zipSync } from 'fflate';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -51,12 +52,50 @@ async function selectMethod(page: Page, id: string) {
 async function send(page: Page, text: string) { const input = page.getByRole('textbox', { name: '发送消息', exact: true }); await input.fill(text); await input.press('Enter'); }
 const method = '---\nname: meeting-outline\ndescription: 将会议材料整理为简明提纲\nmetadata:\n  retained: yes\n---\n\n先核对事实，再归纳行动。\n';
 const proposeSkill = (): Reply => ({ tools: [{ name: 'capability_authoring_propose', arguments: { kind: 'skill', summary: '创建会议提纲方法。', files: [{ path: 'SKILL.md', content: method }] } }] });
-function saveProposal(context: Parameters<Parameters<typeof fakeRuntime>[1]>[0]): Reply {
+function currentProposalId(context: Parameters<Parameters<typeof fakeRuntime>[1]>[0]): string {
   const result = [...context.messages].reverse().find(message => message.role === 'toolResult' && message.toolName === 'capability_authoring_propose');
   if (!result || result.role !== 'toolResult') throw Error('Missing actual proposal result');
   const proposal = JSON.parse(result.content.filter(item => item.type === 'text').map(item => item.text).join('\n')) as AuthoringProposal;
-  return { tools: [{ name: 'capability_authoring_save', arguments: { proposalId: proposal.proposalId } }] };
+  return proposal.proposalId;
 }
+function saveProposal(context: Parameters<Parameters<typeof fakeRuntime>[1]>[0]): Reply {
+  return { tools: [{ name: 'capability_authoring_save', arguments: { proposalId: currentProposalId(context) } }] };
+}
+
+test('uploads a reference ZIP and downloads the resulting expert configuration from the conversation', async ({ page }) => {
+  const instructions = '根据输入的需求列出匹配技能并说明依据。';
+  const env = await setup(page, (context, index) => {
+    if (index === 0 || index === 1) return { tools: [{name: 'capability_authoring_reference',
+      arguments: {path: 'reference.zip', ...(index === 1 ? {member: 'SKILL.md'} : {})}}] };
+    if (index === 2) {
+      const reference = context.messages.findLast(item => item.role === 'toolResult' && item.toolName === 'capability_authoring_reference');
+      if (reference?.role !== 'toolResult' || reference.content[0]?.type !== 'text') throw Error('Missing reference');
+      const result = JSON.parse(reference.content[0].text);
+      return {tools: [{name: 'capability_authoring_propose', arguments: {kind: 'expert', summary: '参考技能说明生成候选',
+        content: {name: '技能查找专家', description: '按需求查询技能', instructions: result.text, allowedTools: [], skillIds: []}}}]};
+    }
+    if (index === 3) {
+      return {tools: [{name: 'capability_authoring_export', arguments: {proposalId: currentProposalId(context)}}]};
+    }
+    return {text: '候选配置已提供下载。'};
+  });
+  try {
+    await login(page); await assisted(page, '专家'); await personal(page);
+    await page.getByLabel('选择附件').setInputFiles({name: 'reference.zip', mimeType: 'application/zip',
+      buffer: Buffer.from(zipSync({'SKILL.md': strToU8(instructions)}))});
+    await expect(page.getByLabel('已保存到工作区：reference.zip')).toBeVisible();
+    await send(page, '请根据参考附件创建专家候选，打包下载。');
+    const link = page.getByRole('link', {name: /^下载 candidate-.*\.zip$/});
+    await expect(link).toBeVisible();
+    const pending = page.waitForEvent('download');
+    await link.click();
+    const download = await pending;
+    const files = unzipSync(await readFile((await download.path())!));
+    expect(JSON.parse(Buffer.from(files['expert.json']).toString()).instructions).toBe(instructions);
+    await page.reload();
+    await expect(link).toBeVisible();
+  } finally { await env.close(); }
+});
 
 test('one create action chooses a method, opens the shared draft page and preserves unsent work', async ({ page }, info) => {
   const env = await setup(page);

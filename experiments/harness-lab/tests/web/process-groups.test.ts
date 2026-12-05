@@ -62,8 +62,8 @@ describe('conversation presentation boundaries', () => {
     if (variant === 'active') snapshot.active = { requestId: 'r1', status: 'responding' };
     expect(chatBlocks(snapshot).filter(item => item.kind === 'process').every(item => !item.collapsible)).toBe(true);
   });
-  it('keeps interactions, errors, unknown effects and file downloads at their original boundaries', () => {
-    const snapshot = base([msg('read', 'tool', { toolName: 'read' }), msg('ask', 'tool', { toolName: 'ask_user', toolCallId: 'question' }), msg('edit', 'tool', { toolName: 'edit' }), msg('error', 'tool', { toolName: 'bash', isError: true }), msg('unknown', 'tool', { toolName: 'write', resultMissing: true }), msg('output', 'tool', { toolName: 'file_output', toolCallId: 'output' }), msg('final', 'assistant')]);
+  it.each(['file_output', 'capability_authoring_export'])('keeps interactions, errors, unknown effects and %s downloads at their original boundaries', toolName => {
+    const snapshot = base([msg('read', 'tool', { toolName: 'read' }), msg('ask', 'tool', { toolName: 'ask_user', toolCallId: 'question' }), msg('edit', 'tool', { toolName: 'edit' }), msg('error', 'tool', { toolName: 'bash', isError: true }), msg('unknown', 'tool', { toolName: 'write', resultMissing: true }), msg('output', 'tool', { toolName, toolCallId: 'output' }), msg('final', 'assistant')]);
     snapshot.interactions = [interaction]; snapshot.fileOutputs = [file, file];
     const blocks = chatBlocks(snapshot);
     expect(blocks.map(item => item.kind)).toEqual(['process', 'interaction', 'process', 'message', 'message', 'files', 'message']);

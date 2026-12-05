@@ -12,9 +12,11 @@ export type FileGroup = { kind: 'files'; key: string; requestId: string; files: 
 type UiRenderBlock = { kind: 'ui-render'; key: string; requestId: string; message: PublicMessage; artifact: UiRenderArtifact };
 export type ChatBlock = DisplayItem | ProcessGroup | FileGroup | UiRenderBlock;
 export const requestOf = (item: ChatBlock) => item.kind === 'process' || item.kind === 'files' || item.kind === 'ui-render' ? item.requestId : item.kind === 'thinking' || item.kind === 'subagent-group' ? item.requestId : item.kind === 'message' ? item.message.requestId : item.kind === 'subagent' ? item.child.parentRequestId : item.kind === 'interaction' ? item.interaction.requestId : item.file.requestId;
-const matchesOutput = (message: PublicMessage, file: FileOutput) => message.role === 'tool' && message.toolName === 'file_output' && message.requestId === file.requestId && message.toolCallId === file.toolCallId;
+const downloadTool = (name?: string) => name === 'file_output' || name === 'capability_authoring_export';
+const matchesOutput = (message: PublicMessage, file: FileOutput) => message.role === 'tool' && downloadTool(message.toolName) && message.requestId === file.requestId && message.toolCallId === file.toolCallId;
 
 const toolActions: Record<string, string> = {
+  capability_authoring_reference: '读取创作附件', capability_authoring_export: '导出候选 ZIP',
   capability_authoring_catalog: '查看能力目录', capability_authoring_read: '读取草稿或回执', capability_authoring_propose: '准备草稿候选', capability_authoring_save: '保存能力草稿', capability_authoring_report: '读取已有报告', capability_authoring_method: '读取创作方法',
   read: '读取文件', write: '写入文件', edit: '修改文件', bash: '执行命令', ls: '列出文件', find: '查找文件',
   file_output: '提供文件', ui_render: '展示结果', task_resource_query: '查询资源', spatial_analyze: '空间分析',
@@ -117,7 +119,7 @@ export function chatBlocks(snapshot: SessionSnapshot): ChatBlock[] {
       if (message.toolStatus === 'running' && message.id === `ui-preview:${message.toolCallId}`) continue;
     }
     // Every ordinary assistant reply stays visible; only tool results and eligible Agent records fold.
-    const process = requestId && (item.kind === 'thinking' ? true : item.kind === 'subagent' ? ['running', 'stopping', 'succeeded'].includes(item.child.status) : item.kind === 'message' && item.message.role === 'tool' && (!item.message.isError || item.message.toolName === 'ui_render') && !item.message.resultMissing && item.message.toolName !== 'file_output' && item.message.toolName !== 'subagent');
+    const process = requestId && (item.kind === 'thinking' ? true : item.kind === 'subagent' ? ['running', 'stopping', 'succeeded'].includes(item.child.status) : item.kind === 'message' && item.message.role === 'tool' && (!item.message.isError || item.message.toolName === 'ui_render') && !item.message.resultMissing && !downloadTool(item.message.toolName) && item.message.toolName !== 'subagent');
     if (!process || !requestId) {
       if (item.kind === 'file') {
         // Only adjacent files with the same known request merge; legacy files keep a single-file wrapper.

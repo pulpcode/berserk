@@ -52,7 +52,8 @@ export function unfinishedRequests(entries: SessionEntry[]) {
       if (entry.message.role === 'assistant') for (const block of entry.message.content) {
         if (block.type !== 'toolCall') continue;
         current.pendingTools.set(block.id, block.name);
-        if (['read', 'ls', 'find', 'grep', 'write', 'edit', 'bash'].includes(block.name)) current.usedSandbox = true;
+        const reference = block.name === 'capability_authoring_reference' ? block.arguments.member ?? block.arguments.path : undefined;
+        if ((typeof reference === 'string' && /\.(?:pdf|docx|xlsx)$/i.test(reference)) || ['read', 'ls', 'find', 'grep', 'write', 'edit', 'bash'].includes(block.name)) current.usedSandbox = true;
       }
       if (entry.message.role === 'toolResult') current.pendingTools.delete(entry.message.toolCallId);
     }
@@ -110,7 +111,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
   const composerInputs = new Set<string>();
   const fileOutputs = new Map<string, ReturnType<typeof decodeFileOutput>>();
   const outputDownloads = new Set<string>();
-  const fileCalls = new Map<string, { requestId: string | undefined; path: unknown; artifactId?: unknown; promote?: boolean; deliver?: boolean }>();
+  const fileCalls = new Map<string, { requestId: string | undefined; path: unknown; toolName: string; artifactId?: unknown; promote?: boolean; deliver?: boolean }>();
   const candidates = new Map<string, SubagentArtifactRef>();
   const childCalls = new Map<string, string>();
   const childReturns = new Set<string>();
@@ -133,11 +134,14 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
         if (childCalls.has(block.id)) throw stateError();
         childCalls.set(block.id, block.name);
       }
-      if (block.type === 'toolCall' && (block.name === 'file_output' || block.name === 'subagent_artifact_promote')) {
+      if (block.type === 'toolCall' && (block.name === 'capability_authoring_export' || block.name === 'file_output' || block.name === 'subagent_artifact_promote')) {
         const key = `${currentRequest}:${block.id}`;
         if (fileCalls.has(key)) throw stateError();
-        if (block.name === 'file_output') fileCalls.set(key, {requestId: currentRequest, path: block.arguments.path});
-        else fileCalls.set(key, {requestId: currentRequest, promote: true, path: block.arguments.targetPath,
+        if (block.name === 'capability_authoring_export') {
+          const id = block.arguments.proposalId;
+          fileCalls.set(key, { requestId: currentRequest, toolName: block.name, path: typeof id === 'string' && UUID.test(id) ? `candidate-${id}.zip` : undefined });
+        } else if (block.name === 'file_output') fileCalls.set(key, {requestId: currentRequest, toolName: block.name, path: block.arguments.path});
+        else fileCalls.set(key, {requestId: currentRequest, toolName: block.name, promote: true, path: block.arguments.targetPath,
           artifactId: block.arguments.artifactId, deliver: block.arguments.deliverToUser === true});
       }
     }
@@ -162,10 +166,10 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       if (fileReturned.has(key)) throw stateError();
       fileReturned.add(key);
     }
-    if (entry.type === 'message' && entry.message.role === 'toolResult' && entry.message.toolName === 'file_output') {
+    if (entry.type === 'message' && entry.message.role === 'toolResult' && ['file_output', 'capability_authoring_export'].includes(entry.message.toolName)) {
       const message = entry.message; const key = `${currentRequest}:${message.toolCallId}`; const saved = fileOutputs.get(key);
       if (saved) {
-        if (fileReturned.has(key)) throw stateError();
+        if (fileReturned.has(key) || fileCalls.get(key)?.toolName !== message.toolName) throw stateError();
         if (!message.isError && (message.content.length !== 1 || message.content[0].type !== 'text' || message.content[0].text !== `文件已提供下载：${saved.name}（${saved.size} 字节）。` || !object(message.details) || !keys(message.details, ['file']) || JSON.stringify(message.details.file) !== JSON.stringify(saved))) throw stateError();
         fileReturned.add(key);
       } else if (currentRequest && !message.isError) throw stateError();

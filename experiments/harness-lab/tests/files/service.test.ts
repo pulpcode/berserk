@@ -1,3 +1,7 @@
+import { readAttachedReference } from '../../src/authoring/reference-input.js';
+import { unzipSync } from 'fflate';
+import type { AuthoringProposal } from '../../src/contracts/authoring.js';
+import { exportAuthoringProposal } from '../../src/authoring/export.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile, readFile, symlink, mkdir, unlink, rename, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -28,6 +32,17 @@ describe('ordinary workspace file storage', () => {
     await unlink(join(root,saved[0].path!));
     await expect(files.resolveInputs(workspaceId,{uploadIds:[a.uploadId]})).rejects.toMatchObject({code:'FILE_NOT_FOUND'});
   });
+  it('rejects a changed attachment even when its path and size still match', async () => {
+    const {files, workspaceId, root, workspaces} = await setup();
+    const seatId = workspaces.getAny(workspaceId).seatId!;
+    const path = 'reference.txt';
+    await writeFile(join(root, path), 'first');
+    const refs = await files.resolveInputs(workspaceId, {fileRefs: [{path}]}, seatId);
+    await writeFile(join(root, path), 'other');
+    await expect(readAttachedReference(files, workspaceId, seatId, refs, {path}, undefined, new AbortController().signal))
+      .rejects.toMatchObject({code: 'FILE_HASH_MISMATCH'});
+  });
+
   it('rejects traversal, symlink ancestors/leaves and special files while listing ordinary files', async () => {
     const {files, workspaceId, dir,root} = await setup();
     await mkdir(join(root,'nested')); await writeFile(join(root,'nested','ok.txt'),'ok');
@@ -94,6 +109,47 @@ describe('ordinary workspace file storage', () => {
     expect(await files.publish(workspaceId, { ...input, expectedHash })).toEqual(output);
     await expect(files.publish(workspaceId, { ...input, expectedHash, path: 'other' })).rejects.toMatchObject({ code: 'FILE_HASH_MISMATCH' });
   });
+  it('exports exact expert and nested Skill files, including concurrent retries, without workspace writes', async () => {
+    const { files, workspaceId, workspaces, root } = await setup();
+    const sessionId = randomUUID();
+    await workspaces.bind(sessionId, workspaceId);
+    const seatId = workspaces.get(workspaceId).seatId;
+    const base = {
+      schemaVersion: 1 as const, ownerUserId: 'author', sessionId, requestId: randomUUID(),
+      proposalDigest: 'a'.repeat(64), summary: '候选测试', createdAt: new Date().toISOString(),
+    };
+    const original = { 'SKILL.md': '---\r\nname: guide\r\n---\r\n正文', 'references/中文.md': '原文\n' };
+    const content = { name: '分析专家', description: '简介', instructions: '流程', skillIds: [], allowedTools: ['ask_user'] };
+    const skill: AuthoringProposal = { ...base, proposalId: randomUUID(), candidate: {
+      kind: 'skill', requirements: {}, files: Object.entries(original).map(([path, text]) => ({path, contentBase64: Buffer.from(text).toString('base64')})),
+    }};
+    const expert: AuthoringProposal = { ...base, proposalId: randomUUID(), candidate: {kind: 'expert', content} };
+    const signal = new AbortController().signal;
+    const deliver = (proposal: AuthoringProposal, check = () => {}) =>
+      exportAuthoringProposal(files, workspaceId, proposal, proposal.proposalId, seatId, signal, check);
+    for (const proposal of [expert, skill]) {
+      const [first, retry] = await Promise.all([deliver(proposal), deliver(proposal)]);
+      expect(first).toEqual(retry);
+      const { stream } = await files.openDownload(workspaceId, first.downloadId, seatId);
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+      const entries = unzipSync(Buffer.concat(chunks));
+      if (proposal === expert) {
+        expect(Object.keys(entries)).toEqual(['expert.json']);
+        expect(JSON.parse(Buffer.from(entries['expert.json']).toString())).toEqual(content);
+      } else {
+        expect(Object.fromEntries(Object.entries(entries).map(([path, bytes]) => [path, Buffer.from(bytes).toString()]))).toEqual(original);
+      }
+    }
+    expect(await readdir(root)).toEqual([]);
+    const downloads = join(files.storageDirectory(workspaceId), 'downloads');
+    let checks = 0;
+    await expect(deliver({ ...expert, proposalId: randomUUID() }, () => {
+      if (++checks >= 3) throw Error('授权已撤销');
+    })).rejects.toThrow('授权已撤销');
+    expect(await readdir(downloads)).toHaveLength(2);
+  });
+
   it('does not leave oversized/partial upload files or repeat completed writes', async () => {
     const {files, workspaceId, root}= await setup(8);
     const upload= await files.createUpload(workspaceId,{name:'input.csv',size:3});

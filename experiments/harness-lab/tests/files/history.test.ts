@@ -21,6 +21,20 @@ describe('strict file history ownership and ordering',()=>{
     expect(check([resource(),input,call,saved,returned,terminal])?.status).toBe('succeeded');
     expect(check([resource(),call,saved,{...terminal,data:{requestId,status:'cancelled'}}])?.status).toBe('cancelled');
   });
+  it('requires an export receipt to match the proposal id, tool name and recorded download', () => {
+    const proposalId = randomUUID();
+    const name = `candidate-${proposalId}.zip`;
+    const zip = { ...output, path: name, name };
+    const exportCall = { ...call, message: { ...call.message, content: [{ ...call.message.content[0],
+      name: 'capability_authoring_export', arguments: {proposalId},
+    }] }};
+    const exportReturn = { ...returned, message: { ...returned.message, toolName: 'capability_authoring_export',
+      content: [{type: 'text', text: `文件已提供下载：${name}（3 字节）。`}], details: {file: zip},
+    }};
+    expect(check([resource(), exportCall, {...saved, data: zip}, exportReturn, terminal])?.status).toBe('succeeded');
+    expect(() => check([resource(), exportCall, saved, returned, terminal])).toThrow();
+    expect(() => check([resource(), exportCall, {...saved, data: zip}, {...exportReturn, message: {...exportReturn.message, toolName: 'file_output'}}, terminal])).toThrow();
+  });
   it('rejects future/cross-request tool calls, mismatched paths and altered native success results',()=>{
     expect(()=>check([resource(),saved,call,returned,terminal])).toThrow();
     expect(()=>check([resource(randomUUID()),call,resource(),saved,returned,terminal])).toThrow();

@@ -35,7 +35,7 @@ it('uses real user boundaries and authorized text only, bounded to recent contex
 
 it('keeps completion facts without copying file, shell or method bodies into predictions', () => {
   for (const toolName of ['read', 'bash', 'edit', 'write', 'grep', 'source_read', 'instructions_read', 'skill_read',
-    'capability_authoring_read', 'capability_authoring_method', 'capability_authoring_propose']) {
+    'capability_authoring_read', 'capability_authoring_reference', 'capability_authoring_method', 'capability_authoring_propose']) {
     const value = snapshot();
     value.messages.splice(-1, 0, { id: 'body', requestId: 'turn', role: 'tool', toolName, toolStatus: 'completed', text: 'PRIVATE_BODY' });
     const text = String(suggestionContext(value, input, testConfig('/unused'))!.messages[0].content);
