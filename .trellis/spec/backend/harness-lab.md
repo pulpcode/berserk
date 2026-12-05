@@ -6,6 +6,12 @@ Read before changing `experiments/harness-lab` Pi integration, workspace/resourc
 
 By default the service uses a fixed LAB_SEAT_ID. Optional LAB_TEST_SEATS enables two scoped test identities in the same process; workspace/session/resource/file APIs enforce the captured seat. This is not real login or personnel handover. A workspace is unique by taskSpaceId × seatId, and sessions share its files while retaining independent histories. One service process owns a data directory. Do not run multiple processes against the same `LAB_DATA_DIR`.
 
+## Reconnectable foreground turns
+
+The new submission route records the actor, session, submission ID, canonical payload digest and host-assigned request ID durably before starting work. Resolve duplicates before checking a busy session. A matching receipt identifies one original run across client retries and service restarts. A receipt without a live owner or confirmed terminal evidence projects an interrupted outcome. Only an explicit new user submission may start another run.
+
+Subscribe using the request-specific `events` GET. Register the observer before issuing its ready frame. Pair `state` with the same request, epoch and publication sequence. Active checkpoints cover the already-published public Pi projection, including text blocks and tool state. Each observer has an independent HTTP buffer with the existing 256 KiB guard. Disconnecting an observer releases only that subscription. Terminal frames carry a marker and the authoritative state is separately readable. Closing new admission via `LAB_CHAT_STREAM_RECONNECT=0` keeps existing receipts and read endpoints available.
+
 ## 2. Signatures
 
 - `PiLab.create(config, runtime?, execution?)`: construct the concrete Pi integration; optional model and Docker execution services support deterministic integration tests.

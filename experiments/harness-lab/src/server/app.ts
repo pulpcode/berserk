@@ -35,6 +35,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { PiLab } from '../pi/lab.js';
 import { RequestError } from '../contracts/errors.js';
+import { chatHeartbeatMs, chatSseWriteLimit, registerTurnRoutes } from './turn-routes.js';
 import { blockDeltaStream, modelProfileIdPattern, type ComposerSelection, type ModelSettingsUpdate, type ModelPlatformUpdate, type PlatformModelImport, type UserModelPreferenceUpdate } from '../contracts/index.js';
 import { fileRoutes } from './file-routes.js';
 import { apiScope } from './seat-scope.js';
@@ -100,7 +101,7 @@ export async function createApp(lab: PiLab, serveWeb = false, backgroundOptions?
   if (lab.access) { await backgroundRoutes(app,background,legacyEnv,(sourceId,receiptOnly)=>lab.connectors!.resolveLegacy({sourceId,receiptOnly}).token); await continuousRoutes(app,background); await workbenchRoutes(app,new WorkbenchService(lab.access,lab.collaboration,background)); }
   if (background) await taskInformationRoutes(app,background);
   app.get('/api/health',async()=>({ok:true}));
-  app.get('/api/info', async () => lab.info());
+  app.get('/api/info', async () => ({ ...lab.info(), chatStreamReconnect: lab.config.chatStreamReconnect !== false }));
   if (lab.access && !lab.config.testSeats) {
     const settingsQuery = {type:'object',additionalProperties:false};
     const adminAccess = (request: FastifyRequest) => ({administrator:new SystemRoles(lab.access!.db).has(accountIdentityOf(request).userId)});
@@ -387,8 +388,7 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
     }},
   }}, async request => lab.actOnInput(request.params.id, request.params.submissionId, request.body, scope.seat(request)));
   const composerAgent = { type: 'object', additionalProperties: false, required: ['name', 'hash'], properties: { name: { type: 'string', pattern: '^[a-z][a-z0-9_-]*$', maxLength: 256 }, hash: { type: 'string', pattern: '^[0-9a-f]{64}$' } } };
-  app.post<{ Params: { id: string }; Body: ComposerSelection & { text: string; uploadIds?: string[]; fileRefs?: { path: string }[] } }>(`${scope.base}/sessions/:id/messages`, {
-    schema: { params, body: { type: 'object', properties: { text: { type: 'string', minLength: 1, maxLength: 16000 },
+  const messageProperties = { text: { type: 'string', minLength: 1, maxLength: 16000 },
       authoring: { type: 'object', additionalProperties: false, required: ['kind'], properties: { kind: { enum: ['expert','skill'] }, targetId: { type: 'string', minLength: 1, maxLength: 160 }, baseline: { type:'object', additionalProperties:false, required:['draftRevision','digest'], properties:{draftRevision:{type:'integer',minimum:1},digest:{type:'string',pattern:'^[0-9a-f]{64}$'}} } } },
       connectorIds: {type:'array',maxItems:8,uniqueItems:true,items:{type:'string',minLength:1,maxLength:160}},
       annotationRefs: { type: 'array', maxItems: 20, items: annotationSelectionSchema },
@@ -398,7 +398,10 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
       skill: { type: 'object', additionalProperties: false, required: ['id', 'hash'], dependencies: { revisionId: ['packageDigest'], packageDigest: ['revisionId'] }, properties: { id: { type: 'string', minLength: 1, maxLength: 128 }, hash: { type: 'string', pattern: '^[0-9a-f]{64}$' }, revisionId: { type: 'string', minLength: 1, maxLength: 160, pattern: '^[a-zA-Z0-9_-]+$' }, packageDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' } } },
       agent: composerAgent,
       agents: { type: 'array', maxItems: 32, items: composerAgent },
-    }, required: ['text'], additionalProperties: false } },
+  };
+  registerTurnRoutes(app, lab, scope, messageProperties);
+  app.post<{ Params: { id: string }; Body: ComposerSelection & { text: string; uploadIds?: string[]; fileRefs?: { path: string }[] } }>(`${scope.base}/sessions/:id/messages`, {
+    schema: { params, body: { type: 'object', properties: messageProperties, required: ['text'], additionalProperties: false } },
   }, async (request, reply) => {
     const text = request.body.text.trim();
     if (!text) throw new RequestError('EMPTY_MESSAGE', '请输入消息。');
@@ -408,11 +411,11 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
     stream.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
     const authTimer = request.authValid ? setInterval(() => { if (!request.authValid!()) stream.destroy(); },1000) : undefined;
     stream.once('close',()=>{if(authTimer)clearInterval(authTimer);});
-    const heartbeat = setInterval(() => { if (!stream.destroyed) stream.write(': keepalive\n\n'); }, 15000);
+    const heartbeat = setInterval(() => { if (!stream.destroyed) stream.write(': keepalive\n\n'); }, chatHeartbeatMs);
     const work = execution.run(event => {
       if (stream.destroyed || stream.writableEnded) return;
       if (request.authValid && !request.authValid()) { stream.destroy(); return; }
-      if (stream.writableLength > 256 * 1024) { stream.destroy(); return; }
+      if (stream.writableLength > chatSseWriteLimit) { stream.destroy(); return; }
       stream.write(`data: ${JSON.stringify(event)}\n\n`);
     }, { blockDeltas: request.headers[blockDeltaStream.header] === blockDeltaStream.value });
     void work.finally(() => { clearInterval(heartbeat); if(authTimer)clearInterval(authTimer); if (!stream.destroyed) stream.end(); });

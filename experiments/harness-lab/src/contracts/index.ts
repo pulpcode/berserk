@@ -148,6 +148,7 @@ export interface SessionSnapshot extends SessionSummary {
   recoveryWarning?: string;
 }
 export interface AppInfo {
+  chatStreamReconnect?: boolean;
   testSeats?: Array<{ id: string; name: string }>;
   defaultSeatId?: string;
   files?: { enabled: boolean; maxFileBytes: number; maxAttachments: number; executionAvailable: boolean };
@@ -307,7 +308,9 @@ export type StreamEvent = {
   requestId: string;
 } & (
   | { type: 'response.started' }
+  | { type: 'request.updated'; active: RequestState }
   | { type: 'input.queue'; queue: InputQueueState }
+  | { type: 'input.connectors'; connectorRefs: ConnectorReference[] }
   | { type: 'input.consumed'; submissionId: string; text: string }
   | { type: 'context.compaction_started'; reason: CompactionReason }
   | { type: 'context.compaction_completed'; compaction: CompactionSummary }
@@ -320,6 +323,7 @@ export type StreamEvent = {
   | { type: 'tool.updated'; toolCallId: string; toolName: string; text: string; toolDetails?: PublicToolDetails }
   | { type: 'tool.completed'; toolCallId: string; toolName: string; text: string; isError: boolean; toolInput?: PublicToolInput; toolDetails?: PublicToolDetails; annotationResult?: AnnotationResult | null; spatialResult?: SpatialResult | null; resourceResult?: ResourceResult | null; resultDataset?: ResultDatasetReceipt; uiRender?: UiRenderArtifact; taskDiscovery?: TaskDiscovery | null }
   | { type: 'interaction.updated'; interaction: Interaction }
+  | { type: 'tool.evidence'; toolCallId: string; interaction?: Interaction; commandPolicy?: CommandPolicyRecord }
   | { type: 'subagent.updated'; subagent: SubagentSummary }
   | { type: 'files.output'; file: FileOutput }
   | { type: 'response.completed' | 'response.failed' | 'response.cancelled'; snapshot: SessionSnapshot }

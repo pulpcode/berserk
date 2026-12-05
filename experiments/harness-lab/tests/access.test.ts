@@ -16,7 +16,7 @@ import type { AuthSession, TaskSpace } from '../src/contracts/access.js';
 
 const cleanups:Array<()=>Promise<unknown>>=[];
 afterEach(async()=>{for(const fn of cleanups.splice(0).reverse())await fn();});
-async function setup(managers = ['a'], publicOrigin?: string, withAdministrator = false) {
+async function setup(managers = ['a'], publicOrigin?: string, withAdministrator = false, reply?: Parameters<typeof fakeRuntime>[1]) {
   const dir=await mkdtemp(join(tmpdir(),'axon-access-'));cleanups.push(()=>rm(dir,{recursive:true,force:true}));
   const db=await openDatabase(dir);const store=new AccessStore(db);
   for(const name of ['a','b','c'])await store.saveAccount({username:name,displayName:name,seatId:name,seatName:`席位 ${name}`,password:'test-password-123',createPublicTask:managers.includes(name),manageModelSettings:name==='a'});
@@ -25,8 +25,8 @@ async function setup(managers = ['a'], publicOrigin?: string, withAdministrator 
     await store.saveAdministratorAccount({username:'system-admin',displayName:'管理员席',password:'test-password-123'});
   }
   db.close();
-  const config=testConfig(dir,{seatId:'a',publicOrigin,auth:{secret:'test-only-signing-key-at-least-32-characters',sessionMs:28800000}});
-  const fake=await fakeRuntime(config,()=>({text:'任务处理完成'})); const lab=await PiLab.create(config,fake.runtime);const app=await createApp(lab);cleanups.push(()=>app.close());
+  const config=testConfig(dir,{chatStreamReconnect:!!reply,seatId:'a',publicOrigin,auth:{secret:'test-only-signing-key-at-least-32-characters',sessionMs:28800000}});
+  const fake=await fakeRuntime(config,reply ?? (()=>({text:'任务处理完成'}))); const lab=await PiLab.create(config,fake.runtime);const app=await createApp(lab);cleanups.push(()=>app.close());
   return {app,lab,dir,config,fake};
 }
 async function login(app:FastifyInstance,name:string) {
@@ -365,6 +365,45 @@ describe('authenticated task scopes',()=>{
     expect((await a.call(`/api/tasks/${privateTask.id}`,{revision:1,title:'自己的个人空间',goal:''},'PUT')).statusCode).toBe(200);
     expect((await a.call(`/api/tasks/${privateTask.id}/archive`,{revision:2})).statusCode).toBe(200);
     expect((await a.call(`/api/tasks/${privateTask.id}/reopen`,{revision:3})).statusCode).toBe(200);
+  });
+  it('rechecks live stream access after logout while a second authorized observer keeps receiving the same turn', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    async function* chunks() { await gate; yield '撤销后生成的正文'; }
+    const { app, fake } = await setup(['a'], undefined, false, () => ({textChunks:chunks()}));
+    const address = await app.listen({ host:'127.0.0.1', port:0 });
+    const [first, second] = await Promise.all([login(app,'a'), login(app,'a')]);
+    const task = (await first.call('/api/tasks', input())).json<TaskSpace>();
+    const workspace = (await first.call(`/api/tasks/${task.id}/workspace`, {})).json();
+    const session = (await first.call('/api/sessions', {workspaceId:workspace.id})).json();
+    const base = `/api/sessions/${session.id}`;
+    const send = await first.call(base + '/submissions', {text:'开始', submissionId:randomUUID()});
+    expect(send.statusCode).toBe(202);
+    const path = `${base}/requests/${send.json().requestId}`;
+    const observe = async (headers: typeof first.headers) => {
+      const response = await fetch(address + path + '/events', { headers, signal:AbortSignal.timeout(8000) });
+      expect(response.status).toBe(200);
+      const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+      expect((await reader.read()).value).toContain('"type":"ready"');
+      return reader;
+    };
+    try {
+      const [revoked, authorized] = await Promise.all([observe(first.headers), observe(second.headers)]);
+      expect((await first.call('/api/auth/logout', {})).statusCode).toBe(200);
+      release();
+      let disclosed = '';
+      try {
+        for (;;) { const read = await revoked.read(); if (read.done) break; disclosed += read.value; }
+      } catch (error) { expect(error).toBeInstanceOf(TypeError); }
+      expect(disclosed).not.toContain('撤销后生成的正文');
+      let retained = '';
+      for (;;) { const read = await authorized.read(); if (read.done) break; retained += read.value; }
+      expect(retained).toContain('撤销后生成的正文');
+      expect(retained).toContain('"type":"settled"');
+      expect((await first.call(path + '/state')).statusCode).toBe(401);
+      expect((await second.call(path + '/state')).json().status).toBe('succeeded');
+      expect(fake.calls).toHaveLength(1);
+    } finally { release(); }
   });
   it('holds archive admission across execution and uploads, with history readable after archiving',async()=>{
     const {app,lab}=await setup();const a=await login(app,'a');const task=(await a.call('/api/tasks',input())).json<TaskSpace>();const w=(await a.call(`/api/tasks/${task.id}/workspace`,{})).json();

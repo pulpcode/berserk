@@ -1,3 +1,5 @@
+import { LiveTurn, type TurnListener } from './live-turn.js';
+import type { TurnCheckpoint, TurnFrame, TurnVersion } from '../contracts/live-turn.js';
 import { openSubagentArtifact } from './subagent-artifacts.js';
 import { childPrompt, inlineSubagentText, SubagentRuntime, type DelegationInput } from './subagent-runtime.js';
 import { enrichDiscoveredModels, lookupBuiltinModelSpec } from './model-specs.js';
@@ -136,6 +138,7 @@ export interface PreprocessInput {
 export interface PreprocessReference { jobId: string; sessionId: string; directory: string; streamEpochId?: string; requestId?: string; contextPrincipal?: Extract<ContextPrincipal,{kind:'service'}> }
 interface RequestModel { id: string; config: LabConfig; runtime: ModelRuntime; version: string }
 export interface Active {
+  liveTurn?: LiveTurn;
   uiRender?: RequestUiRender;
   subagentRuntime?: SubagentRuntime;
   delegation?: {depth: number; ancestorExpertIds: string[]};
@@ -202,6 +205,7 @@ export interface Active {
   preparedCommands?: Set<string>;
 }
 export interface RecordState {
+  lastTurnVersion?: TurnVersion;
   workAnalysis?: { owner: string; version: string; modelId: string; controller: AbortController; done: Promise<WorkActivityResponse> };
   prediction?: { sourceRequestId: string; controller?: AbortController; done?: Promise<PromptSuggestionResponse> };
   expert?: ExpertRevision;
@@ -851,7 +855,9 @@ export class PiLab {
   private stop(record: RecordState, active: Active, reason: NonNullable<Active['reason']>, message?: string): void {
     active.reason ||= reason;
     active.failure ||= message;
+    const wasStopping = active.status === 'stopping';
     active.status = 'stopping';
+    if (!wasStopping && active.liveTurn) active.onPhase?.();
     record.intake?.stop();
     record.statusUpdatedAt = new Date().toISOString();
     active.controller.abort();
@@ -949,6 +955,65 @@ export class PiLab {
 
   get(id: string, seatId?: string): SessionSnapshot {
     return this.snapshot(this.record(id, seatId));
+  }
+
+  assertTurnAccess(id: string, seatId?: string): void {
+    const record = this.record(id, seatId);
+    this.access?.assertCanUseWorkspace(record.seatId);
+  }
+
+  private historicalTurn(record: RecordState, requestId: string, knownReceipt: boolean) {
+    const id = record.manager.getSessionId();
+    if (record.active?.id === requestId) throw new RequestError('STREAM_UNAVAILABLE', '本轮使用旧版推送，请通过会话详情查看。', 409);
+    const entries = record.manager.getBranch();
+    const result = entries.findLast(entry => entry.type === 'custom' && entry.customType === RESULT_ENTRY && (entry.data as RequestResult).requestId === requestId);
+    const status = record.result?.requestId === requestId ? record.result.status : result?.type === 'custom' ? (result.data as RequestResult).status
+      : knownReceipt || unfinishedRequests(entries).some(item => item.requestId === requestId) ? 'interrupted' : undefined;
+    if (!status) throw new RequestError('REQUEST_NOT_FOUND', '该会话中没有此请求。', 404);
+    const version = record.lastTurnVersion?.requestId === requestId ? record.lastTurnVersion
+      : {sessionId: id, requestId, epoch: 'history:' + requestId, seq: 0};
+    return {...version, status};
+  }
+
+  private activeCheckpoint(record: RecordState, turn: LiveTurn): TurnCheckpoint {
+    // Never assign a cursor to Pi's mutable partial. Only older persisted turns and the
+    // prefix already published by this observer can contribute to the versioned read.
+    const state = turn.checkpoint(this.snapshot(record, turn.historyLeaf));
+    state.snapshot.messages = state.snapshot.messages.map(message => {
+      if (message.requestId !== turn.requestId) return message;
+      if (message.spatialResult) {
+        try { this.authorizeSpatialHistory(record, message.spatialResult); }
+        catch { return {...message, spatialResult: null, text: '当前身份无法读取此历史空间分析的来源；原记录保留，未替换为新数据。'}; }
+      }
+      if (message.resourceResult) {
+        try { this.authorizeResourceHistory(record, message.resourceResult); }
+        catch { return {...message, resourceResult: null, text: '当前身份无法读取此历史资源结果或其原始依据；原记录保留，未替换为新数据。'}; }
+      }
+      return message;
+    });
+    return state;
+  }
+
+  turnState(id: string, requestId: string, seatId?: string, knownReceipt = false): TurnCheckpoint {
+    this.assertTurnAccess(id, seatId);
+    const record = this.record(id, seatId);
+    const live = record.active?.liveTurn;
+    if (live?.requestId === requestId) return this.activeCheckpoint(record, live);
+    const terminal = this.historicalTurn(record, requestId, knownReceipt);
+    const snapshot = live ? this.activeCheckpoint(record, live).snapshot : this.snapshot(record);
+    if (terminal.status === 'interrupted' && !snapshot.turns?.some(turn => turn.requestId === requestId)) {
+      snapshot.turns = [...(snapshot.turns ?? []), {requestId, status: 'interrupted'}];
+      if (!snapshot.active && !snapshot.lastResult) snapshot.lastResult = {requestId, status: 'interrupted', message: '服务中断，无法确认本轮执行结果。'};
+    }
+    return {...terminal, snapshot};
+  }
+
+  observeTurn(id: string, requestId: string, seatId: string | undefined, listener: TurnListener, knownReceipt = false): {ready: TurnFrame; close: () => void} {
+    this.assertTurnAccess(id, seatId);
+    const record = this.record(id, seatId);
+    const live = record.active?.liveTurn;
+    if (live?.requestId === requestId) return live.observe(listener);
+    return {ready: {type: 'settled', ...this.historicalTurn(record, requestId, knownReceipt)}, close: () => {}};
   }
 
   private workActivityState(id: string, seatId?: string, userId?: string) {
@@ -1226,10 +1291,10 @@ export class PiLab {
       if (resources) this.authorizeResourceHistory(record, resources, actor);
     }
   }
-  private snapshot(record: RecordState): SessionSnapshot {
+  private snapshot(record: RecordState, historyLeaf?: string | null): SessionSnapshot {
     const id = record.manager.getSessionId();
     const backgroundJob = record.service ? undefined : this.backgroundHooks?.getReservation?.(id);
-    const entries = record.manager.getBranch();
+    const entries = historyLeaf === null ? [] : record.manager.getBranch(historyLeaf);
     const messages: PublicMessage[] = [];
     const history = fileHistory(entries, record.workspaceId, id);
     const selections = composerHistory(entries, record.workspaceId, id);
@@ -1292,7 +1357,7 @@ export class PiLab {
       }
     }
     // The active partial is ephemeral; persisted entries remain the history authority.
-    const partial = record.session?.agent.state.streamingMessage;
+    const partial = historyLeaf === undefined ? record.session?.agent.state.streamingMessage : undefined;
     if (partial?.role === 'assistant' && record.active) {
       const projected = assistantProjection(partial.content, `${record.active.id}:assistant:${assistantOrdinal}`);
       if (projected.content?.length || projected.subagentToolCallIds) messages.push({ id: projected.presentationId!, requestId: record.active.id, role: 'assistant', ...projected });
@@ -1304,7 +1369,7 @@ export class PiLab {
         role: child.role, description: child.description, task: child.task, startedAt: child.startedAt,
         status: 'interrupted', error: '子任务历史缺失或损坏，结果无法核实；父会话原文已保留，请新建会话继续。' });
     }
-    for (const [childId, child] of record.active?.subagents ?? []) subagents.set(childId, { ...child });
+    if (historyLeaf === undefined) for (const [childId, child] of record.active?.subagents ?? []) subagents.set(childId, { ...child });
     const interactions = interactionEvidence(entries, record.workspaceId, id, record.active?.id, record.seatId);
     return {
       ...this.summary(record),
@@ -1318,7 +1383,7 @@ export class PiLab {
       ...(interactions.commandPolicies.length ? { commandPolicies: interactions.commandPolicies } : {}),
       ...(history.outputs.length ? { fileOutputs: history.outputs } : {}),
       ...(subagents.size ? { subagents: [...subagents.values()] } : {}),
-      lastResult: record.result, ...(this.latestCompaction(record) ? { latestCompaction: this.latestCompaction(record) } : {}), ...(record.warning ? { recoveryWarning: record.warning } : {}),
+      lastResult: record.result, ...(historyLeaf === undefined && this.latestCompaction(record) ? { latestCompaction: this.latestCompaction(record) } : {}), ...(record.warning ? { recoveryWarning: record.warning } : {}),
     };
   }
 
@@ -2109,10 +2174,9 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     authorize(); const methods = await loadManagementSkills(); authorize(); return methods;
   }
 
-  start(id: string, text: string, input: ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] } = {}, seatId?: string, internal?: BackgroundRequestOptions, actorUserId?: string): { requestId: string; run: (listener: Listener, options?: { blockDeltas: boolean }) => Promise<void> } {
+  start(id: string, text: string, input: ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] } = {}, seatId?: string, internal?: BackgroundRequestOptions, actorUserId?: string, admission?: {requestId: string; claim: () => void}): { requestId: string; run: (listener: Listener, options?: { blockDeltas: boolean }) => Promise<void> } {
     if (this.settingsUpdating) throw settingsBusy();
     const record = this.record(id, seatId);
-    record.prediction?.controller?.abort();
     this.access?.assertCanUseWorkspace(record.seatId);
     const personalOnly = !!this.access?.isPersonalScope(record.seatId);
     if (personalOnly && (internal || input.contextRefs?.length || input.annotationRefs?.length)) throw new RequestError('FORBIDDEN', '个人空间不能引用业务任务或地图资料。', 403);
@@ -2124,7 +2188,6 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
       && (entry.data as { requestId?: string })?.requestId === internal.requestId)) throw new RequestError('SESSION_BUSY', '该后台请求已有执行记录，不会自动重新运行。', 409);
     if (record.warning) throw new RequestError('RECOVERY_REQUIRED', record.warning, 409);
     const model = this.requestModel(internal?.background ? this.settings.defaultModelId() : selectedModelId(record.manager.getBranch(), record.workspaceId, id));
-    if (!internal?.background) this.bindLegacy(record, actorUserId);
     if (input.authoring !== undefined && !validAuthoringIntent(input.authoring)) throw new RequestError('INVALID_INPUT', '能力创作意图格式无效。');
     const methodKind = input.skill && managementSkillKind(input.skill.id);
     if (methodKind && (input.skill!.revisionId !== undefined || input.skill!.packageDigest !== undefined || input.agent || input.agents?.length)) throw new RequestError('INVALID_INPUT', '管理 Skill 不能与技能包修订或子 Agent 混用。');
@@ -2133,7 +2196,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     if (input.connectorIds !== undefined && (!Array.isArray(input.connectorIds) || input.connectorIds.length > 8 || new Set(input.connectorIds).size !== input.connectorIds.length || input.connectorIds.some(id => typeof id !== 'string' || id.length > 160 || !id.trim()))) throw new RequestError('INVALID_INPUT','连接器选择无效。');
     if (input.connectorIds?.length && (authoring || internal || this.executionMode === 'trial')) throw new RequestError('CONNECTOR_MODE_UNSUPPORTED','连接器仅用于普通前台对话。',403);
     if (authoring && (!personalOnly || internal || !actorUserId || this.access?.accountIdentity(actorUserId)?.role !== 'administrator' || !this.authoring)) throw new RequestError('FORBIDDEN', '能力创作仅限当前管理员本人的个人对话。', 403);
-    const active: Active = { model, actorUserId, authoring, expert: record.expert, id: internal?.requestId ?? randomUUID(), background: internal?.background, status: 'responding', phase: 'preparing', acceptedAt: Date.now(),
+    const active: Active = { model, actorUserId, authoring, expert: record.expert, id: admission?.requestId ?? internal?.requestId ?? randomUUID(), background: internal?.background, status: 'responding', phase: 'preparing', acceptedAt: Date.now(),
       input: structuredClone(input), work: personalOnly ? undefined : this.collaboration?.workForSession({ seatId: record.seatId }, id),
       compacting: false, compactions: [], compactionStartIds: new Set(), usage: emptyUsage(), controller: new AbortController(), changes: [] };
     if (!personalOnly && !active.background && this.annotations) {
@@ -2145,16 +2208,42 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
       const annotationContext = this.annotations.automaticContext(active.annotationActor, id);
       if (annotationContext) active.selections = {annotationContext};
     }
+    // No await between the durable claim and occupying the session. A failed claim
+    // must not cancel other work, bind legacy history, or acquire execution resources.
+    if (admission) {
+      const workspace = this.workspaces.get(record.workspaceId, record.seatId);
+      this.access?.get(workspace.taskSpaceId, record.seatId, true);
+      const principalId = actorUserId ?? record.binding?.userId ?? `seat:${record.seatId}`;
+      const expert = record.expert ?? this.generalExpert;
+      this.capabilities.assertAdmission(expert, principalId, record.seatId);
+      if (!this.capabilities.sessionExpert(expert, principalId, record.seatId).availability.available) throw new RequestError('EXPERT_UNAVAILABLE', '专家依赖当前不可用。', 409);
+      admission.claim();
+    }
+    record.prediction?.controller?.abort();
+    if (!internal?.background) this.bindLegacy(record, actorUserId);
+    active.expert = record.expert;
+    if (admission) {
+      active.liveTurn = new LiveTurn(id, active.id, text, record.manager.getLeafId(), this.latestCompaction(record), record.intake?.state());
+      active.onPhase = () => {
+        const base = {sessionId: id, requestId: active.id};
+        active.liveTurn?.publish({...base, type: 'request.updated', active: requestState(active)!});
+        if (record.intake) active.liveTurn?.publish({...base, type: 'input.queue', queue: record.intake.state()});
+      };
+    }
     active.releaseTask = this.workspaces.acquireWrite(record.workspaceId, record.seatId);
-    if (!active.background && record.binding && record.expert) {
-      try {
+    try {
+      if (!active.background && record.binding && record.expert) {
         active.capabilityRequestId = active.id;
         active.releaseCapability = this.capabilities.acceptRequest({ requestId: active.id, ref: record.binding.expertRef,
           principalId: actorUserId ?? record.binding.userId ?? `seat:${record.seatId}`, seatId: record.seatId, skills: record.expert.skills,
           cancel: () => this.stop(record, active, 'failure', '当前能力已封禁或授权已撤销，已停止后续调用；已发生的操作请核对原回执。') });
-      } catch (error) { active.releaseTask(); throw error; }
+      }
+      if (!personalOnly) this.collaboration?.beginRequest(id, active.id);
+    } catch (error) {
+      active.releaseCapability?.();
+      active.releaseTask();
+      throw error;
     }
-    if (!personalOnly) this.collaboration?.beginRequest(id, active.id);
     // Auxiliary work analysis yields to an admitted foreground run, including after chat navigation.
     if (!internal?.background) for (const other of this.records.values()) { other.workAnalysis?.controller.abort(); other.prediction?.controller?.abort(); }
     else record.workAnalysis?.controller.abort();
@@ -2165,22 +2254,56 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     return { requestId: active.id, run: (listener, options) => {
       if (started) throw new Error('Request already started');
       started = true;
-      active.done = this.execute(id, record, active, text, listener, options);
+      const work = this.execute(id, record, active, text, listener, active.liveTurn ? { blockDeltas: true } : options);
+      active.done = active.liveTurn ? work.catch(async error => {
+        // Ordinary failures settle inside execute. A host exception during setup or
+        // teardown must not leave the accepted receipt attached to a phantom runner.
+        if (record.active === active) await this.interruptLiveTurn(record, active);
+        throw error;
+      }) : work;
       return active.done;
     } };
+  }
+
+  private async interruptLiveTurn(record: RecordState, active: Active): Promise<void> {
+    active.controller.abort();
+    try {
+      await record.session?.abort();
+      await active.subagentRuntime?.drain();
+      await active.mcp?.close();
+      await active.sandbox?.close();
+      record.intake?.finish();
+      record.session?.dispose();
+    } catch {
+      record.warning = '无法确认本次执行环境已清理，请核对原请求并重启服务。';
+    } finally {
+      record.session = undefined;
+      active.releaseAuthoring?.();
+      active.releaseCapability?.();
+      active.releaseTask?.();
+      this.collaboration?.endRequest(record.manager.getSessionId(), active.id);
+      if (record.result?.requestId !== active.id) record.result = {requestId: active.id, status: 'interrupted', message: '执行中断，无法确认本轮结果。'};
+      record.active = undefined;
+      record.statusUpdatedAt = new Date().toISOString();
+      active.liveTurn?.finish(record.result.status, version => { record.lastTurnVersion = version; });
+      active.liveTurn = undefined;
+    }
   }
 
   private async execute(id: string, record: RecordState, active: Active, text: string, listener: Listener, options: {
     child?: { snapshot: ResourceSnapshot; role: AgentRole; retry: () => void }; blockDeltas?: boolean;
   } = {}): Promise<void> {
     const { child, blockDeltas } = options;
-    const emit = (event: StreamEvent) => { try { listener(event); } catch { /* Client disconnect never aborts server work. */ } };
+    const emit = (event: StreamEvent) => {
+      if (active.liveTurn && !('snapshot' in event)) active.liveTurn.publish(event);
+      try { listener(event); } catch { /* Client disconnect never aborts server work. */ }
+    };
     const base = { sessionId: id, requestId: active.id };
-    const timeoutRemaining = this.config.agentRunTimeoutMs - (Date.now() - active.acceptedAt);
-    const timer = !child && this.config.agentRunTimeoutMs ? setTimeout(() => this.stop(record, active, 'timeout'), Math.max(1, timeoutRemaining)) : undefined;
-    if (this.config.agentRunTimeoutMs && timeoutRemaining <= 0) this.stop(record, active, 'timeout');
     const originalEntryIds = new Set(record.manager.getEntries().map(entry => entry.id));
     const diskFallback = SessionManager.inMemory(this.config.dataDir, undefined, structuredClone([record.manager.getHeader()!, ...record.manager.getEntries()]));
+    const timeoutRemaining = this.config.agentRunTimeoutMs - (Date.now() - active.acceptedAt);
+    const timer = !child && this.config.agentRunTimeoutMs ? setTimeout(() => { if (record.active === active) this.stop(record, active, 'timeout'); }, Math.max(1, timeoutRemaining)) : undefined;
+    if (this.config.agentRunTimeoutMs && timeoutRemaining <= 0) this.stop(record, active, 'timeout');
     let unsubscribe: (() => void) | undefined;
     let failure: string | undefined;
     emit({ ...base, type: 'response.started' });
@@ -2284,7 +2407,8 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
           identity: { seatId: record.seatId, ...(active.actorUserId ? { userId: active.actorUserId } : {}) }, mode: child ? 'delegated' : active.background ? 'background' : this.executionMode ?? 'interactive',
           tools: session.getActiveToolNames(), model: { id: active.model.id, version: active.model.version }, runtime: 'axon/pi-0.85.1' };
         record.manager.appendCustomEntry(EXECUTION_MANIFEST, manifest);
-        active.mcp?.record(active.input?.connectorIds);
+        const connectorRefs = active.mcp?.record(active.input?.connectorIds);
+        if (active.liveTurn && connectorRefs) emit({...base, type: 'input.connectors', connectorRefs});
       }
       active.timings = { assemblyMs: performance.now() - assemblyStart, toolsMs: [] };
       if (active.files?.length) await session.sendCustomMessage({ customType: FILE_INPUT, display: false,
@@ -2296,6 +2420,9 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         // Track opened native blocks and the number of text code units sent from each.
         const deliveredBlocks = blockDeltas ? new Map<number, number>() : undefined;
         let announcedResultUi = false;
+        // Pi emits tool_execution_end before it persists the native result. At
+        // turn_end that evidence can safely update the confirmed operation's status.
+        const evidenceCalls = new Set<string>();
         const liveToolInputs = new Map<string, ReturnType<typeof publicToolInput>>();
         const uiInputs = new Map<string, unknown>();
         const publishPreview = (toolCallId: string, uiRender: UiRenderArtifact | null) =>
@@ -2341,6 +2468,14 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
             }
             const projected = assistantProjection(event.message.content, presentationId, event.type === 'message_update' ? deliveredBlocks : undefined);
             emit({ ...base, type: 'assistant.updated', preparingResultUi, message: { id: projected.presentationId!, requestId: active.id, role: 'assistant', ...projected } });
+          } else if (event.type === 'turn_end' && evidenceCalls.size) {
+            const evidence = interactionEvidence(record.manager.getBranch(), record.workspaceId, id, active.id, record.seatId);
+            for (const toolCallId of evidenceCalls) {
+              const commandPolicy = evidence.commandPolicies.find(item => item.requestId === active.id && item.toolCallId === toolCallId);
+              const interaction = evidence.interactions.find(item => item.requestId === active.id && item.toolCallId === toolCallId);
+              if (commandPolicy || interaction) emit({...base, type: 'tool.evidence', toolCallId, commandPolicy, interaction});
+            }
+            evidenceCalls.clear();
           } else if (event.type === 'compaction_start') {
             active.annotationState?.pause();
             active.compacting = true;
@@ -2415,6 +2550,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
               active.uiRender?.forget(event.toolCallId);
               uiInputs.delete(event.toolCallId);
             }
+            if (active.liveTurn && (event.toolName === 'bash' || active.liveTurn.hasConfirmation(event.toolCallId))) evidenceCalls.add(event.toolCallId);
             emit({ ...base, type: 'tool.completed', toolCallId: event.toolCallId, toolName: publicToolName(event.toolName), text, isError: event.isError, toolInput, toolDetails: publicToolDetails(event.toolName, result.details, event.isError),
               taskDiscovery: extractTaskDiscovery(result.details, event.toolName, event.isError, text), annotationResult: extractAnnotationResult(result.details, event.toolName, event.isError, text), resourceResult, resultDataset, uiRender,
               spatialResult: extractSpatialResult(result.details, event.toolName, event.isError, text) });
@@ -2492,6 +2628,10 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
       active.releaseCapability?.();
       if (!child && active.timings) this.capabilityTimings.push(active.timings);
       if (this.capabilityTimings.length > 1024) this.capabilityTimings.shift();
+      if (active.liveTurn) {
+        active.liveTurn.finish(record.result.status, version => { record.lastTurnVersion = version; });
+        active.liveTurn = undefined;
+      }
       emit({ ...base, type: record.result.status === 'succeeded' ? 'response.completed' : record.result.status === 'cancelled' ? 'response.cancelled' : 'response.failed', snapshot: this.snapshot(record) });
     }
   }
