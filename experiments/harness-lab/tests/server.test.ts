@@ -67,6 +67,9 @@ describe('local API with real Pi sessions', () => {
     expect(reply.statusCode).toBe(200);
     expect(reply.headers['content-type']).toContain('text/event-stream');
     const stream = events(reply.payload);
+    const deltaIndex = stream.findIndex(event => event.type === 'text.delta');
+    expect(stream[deltaIndex]).not.toHaveProperty('blockId');
+    expect(stream[deltaIndex + 1]?.type).toBe('assistant.updated');
     expect(stream.filter(event => event.type !== 'input.queue' && event.type !== 'assistant.updated').map(event => event.type)).toEqual(['response.started', 'resources.loaded', 'text.delta', 'response.completed']);
     expect(stream.every(event => event.sessionId === a.id && event.requestId === stream[0].requestId)).toBe(true);
     const history = (await app.inject(`/api/sessions/${a.id}`)).json<SessionSnapshot>();
@@ -85,6 +88,47 @@ describe('local API with real Pi sessions', () => {
     expect(info.payload).not.toContain(config.apiKey);
     expect(info.payload).not.toContain(config.dataDir);
     expect(reply.payload).not.toContain(config.apiKey);
+  });
+
+  it('negotiates located text deltas and publishes authoritative block boundaries without repeating each prefix', async () => {
+    const { app } = await setup(() => ({
+      textChunks: (async function* () { yield '甲'; yield '乙'; yield '丙'; })(),
+      blocks: [
+        { type: 'thinking', thinking: 'PRIVATE_REASONING', redacted: true, thinkingSignature: 'PRIVATE_SIGNATURE' },
+        { type: 'thinking', thinking: 'visible reasoning' },
+        { type: 'text', text: '丁' },
+      ],
+    }));
+    const session = (await app.inject({ method: 'POST', url: '/api/sessions' })).json<SessionSnapshot>();
+    const reply = await app.inject({ method: 'POST', url: `/api/sessions/${session.id}/messages`,
+      headers: { 'x-axon-chat-stream': 'block-deltas' }, payload: { text: '流式正文' } });
+    expect(reply.statusCode).toBe(200);
+    expect(reply.payload).not.toMatch(/PRIVATE_REASONING|PRIVATE_SIGNATURE/);
+    const stream = events(reply.payload);
+    const pid = `${stream[0].requestId}:assistant:0`;
+    const chunks = stream.filter(e => e.type === 'text.delta');
+    expect(chunks.map(e => [e.presentationId, e.blockId, e.delta])).toEqual([
+      [pid, `${pid}:content:0`, '甲'], [pid, `${pid}:content:0`, '乙'],
+      [pid, `${pid}:content:0`, '丙'], [pid, `${pid}:content:3`, '丁'],
+    ]);
+    const first = stream.indexOf(chunks[0]);
+    expect(stream.slice(first, first + 3)).toEqual(chunks.slice(0, 3));
+    const thinking = stream.findIndex(event => event.type === 'assistant.updated' && event.message.content?.some(block => block.type === 'thinking'));
+    expect(thinking).toBeGreaterThan(first + 2);
+    // Even in a burst the provider's mutable partial must not publish queued text before its delta.
+    const received = new Map<string, string>();
+    for (const event of stream) {
+      if (event.type === 'text.delta' && event.blockId) received.set(event.blockId, (received.get(event.blockId) ?? '') + event.delta);
+      if (event.type === 'assistant.updated') {
+        for (const block of event.message.content ?? []) {
+          if (block.type === 'text') expect(block.text).toBe(received.get(block.id));
+        }
+      }
+    }
+    const final = stream.at(-1);
+    expect(final?.type).toBe('response.completed');
+    if (final?.type !== 'response.completed') throw new Error('Missing terminal snapshot');
+    expect(final.snapshot.messages.at(-1)).toMatchObject({ presentationId: pid, text: '甲乙丙\n丁' });
   });
 
   it('enforces busy and precise cancellation while a stream is active', async () => {

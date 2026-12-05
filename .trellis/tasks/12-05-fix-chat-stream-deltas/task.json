@@ -3,7 +3,7 @@
   "name": "fix-chat-stream-deltas",
   "title": "减少聊天增量推送积压并校正断联提示",
   "description": "在 main 基线上验证普通文本的增量传输和真实断流后的提示，复测后评估独立订阅与背压设计。",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

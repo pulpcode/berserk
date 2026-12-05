@@ -1,6 +1,8 @@
-# 聊天推送减量与断联提示修复 · 待审
+# 聊天推送减量与断联提示修复
 
 基线 `main@f697cd7`，分支 `codex/fix-chat-stream-deltas`。[技术设计](design.md) · [实施与复测](implement.md)
+
+第一阶段已批准并完成验证。[前后对照与回归结果](results.md)
 
 ## 问题与证据
 

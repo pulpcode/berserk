@@ -300,6 +300,8 @@ export interface ModelSettingsUpdate extends Omit<ModelCapabilities, 'defaultThi
   expectedVersion: string;
   apiKey?: string;
 }
+export const blockDeltaStream = { header: 'x-axon-chat-stream', value: 'block-deltas' } as const;
+
 export type StreamEvent = {
   sessionId: string;
   requestId: string;
@@ -311,7 +313,7 @@ export type StreamEvent = {
   | { type: 'context.compaction_completed'; compaction: CompactionSummary }
   | { type: 'resources.loaded'; resources: WorkspaceResources; selections?: LoadedComposerSelection; attachments?: FileRef[] }
   | { type: 'instructions.updated'; change: InstructionUpdate }
-  | { type: 'text.delta'; delta: string }
+  | ({ type: 'text.delta'; delta: string } & ({ presentationId: string; blockId: string } | { presentationId?: never; blockId?: never }))
   | { type: 'assistant.updated'; message: PublicMessage; preparingResultUi?: true }
   | { type: 'ui.preview'; toolCallId: string; uiRender: UiRenderArtifact | null }
   | { type: 'tool.started'; toolCallId: string; toolName: string; toolInput?: PublicToolInput }

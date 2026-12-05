@@ -20,7 +20,7 @@ import type { ExpertBinding, ExpertRevision, ExpertSessionSelection, ExecutionMa
 import { SystemRoles } from '../access/system-roles.js';
 import { assertCapabilityMigrationReady } from './capability-migration.js';
 import { EXPERT_BINDING, EXECUTION_MANIFEST, expertBinding, decodeExecutionManifest } from './capability-history.js';
-import { assistantProjection, publicToolInput, publicToolDetails, publicResultText } from './chat-projection.js';
+import { assistantBlockId, assistantProjection, publicToolInput, publicToolDetails, publicResultText } from './chat-projection.js';
 import { commandTools, type ApprovedCommand } from './command-tools.js';
 import type { CommandRecord } from '../contracts/commands.js';
 import type { CommandService } from '../commands/service.js';
@@ -1989,7 +1989,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         cancel: () => this.stop(child, active, 'failure', '子专家已封禁或授权撤销，后续调用停止。') }),
       tools: (role, expert) => this.effectiveChildTools(parent, owner, expert, role),
       stop: (child, active, reason, message) => this.stop(child, active, reason, message),
-      execute: (child, active, text, role, retry) => this.execute(child.manager.getSessionId(), child, active, text, () => {}, { snapshot, role, retry }),
+      execute: (child, active, text, role, retry) => this.execute(child.manager.getSessionId(), child, active, text, () => {}, { child: { snapshot, role, retry } }),
     }, parent, owner, snapshot, toolCallId, input, signal, update);
   }
 
@@ -2109,7 +2109,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     authorize(); const methods = await loadManagementSkills(); authorize(); return methods;
   }
 
-  start(id: string, text: string, input: ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] } = {}, seatId?: string, internal?: BackgroundRequestOptions, actorUserId?: string): { requestId: string; run: (listener: Listener) => Promise<void> } {
+  start(id: string, text: string, input: ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] } = {}, seatId?: string, internal?: BackgroundRequestOptions, actorUserId?: string): { requestId: string; run: (listener: Listener, options?: { blockDeltas: boolean }) => Promise<void> } {
     if (this.settingsUpdating) throw settingsBusy();
     const record = this.record(id, seatId);
     record.prediction?.controller?.abort();
@@ -2162,15 +2162,18 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     record.active = active; record.result = null;
     record.statusUpdatedAt = new Date().toISOString();
     let started = false;
-    return { requestId: active.id, run: listener => {
+    return { requestId: active.id, run: (listener, options) => {
       if (started) throw new Error('Request already started');
       started = true;
-      active.done = this.execute(id, record, active, text, listener);
+      active.done = this.execute(id, record, active, text, listener, options);
       return active.done;
     } };
   }
 
-  private async execute(id: string, record: RecordState, active: Active, text: string, listener: Listener, child?: { snapshot: ResourceSnapshot; role: AgentRole; retry: () => void }): Promise<void> {
+  private async execute(id: string, record: RecordState, active: Active, text: string, listener: Listener, options: {
+    child?: { snapshot: ResourceSnapshot; role: AgentRole; retry: () => void }; blockDeltas?: boolean;
+  } = {}): Promise<void> {
+    const { child, blockDeltas } = options;
     const emit = (event: StreamEvent) => { try { listener(event); } catch { /* Client disconnect never aborts server work. */ } };
     const base = { sessionId: id, requestId: active.id };
     const timeoutRemaining = this.config.agentRunTimeoutMs - (Date.now() - active.acceptedAt);
@@ -2290,6 +2293,8 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         content: recordedComposerText({...active.selections,requestId:active.id}), details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, ...active.selections } });
       if (!active.reason) {
         let streamAssistantOrdinal = -1;
+        // Track opened native blocks and the number of text code units sent from each.
+        const deliveredBlocks = blockDeltas ? new Map<number, number>() : undefined;
         let announcedResultUi = false;
         const liveToolInputs = new Map<string, ReturnType<typeof publicToolInput>>();
         const uiInputs = new Map<string, unknown>();
@@ -2299,8 +2304,14 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
           if (record.active !== active || active.reason) return;
           if (event.type === 'message_start' && event.message.role === 'assistant') {
             streamAssistantOrdinal++;
+            deliveredBlocks?.clear();
             active.uiRender?.reset(publishPreview);
           } else if ((event.type === 'message_update' || event.type === 'message_end') && event.message.role === 'assistant') {
+            const presentationId = `${active.id}:assistant:${streamAssistantOrdinal}`;
+            if (deliveredBlocks && event.type === 'message_update' && 'contentIndex' in event.assistantMessageEvent) {
+              const index = event.assistantMessageEvent.contentIndex;
+              if (!deliveredBlocks.has(index)) deliveredBlocks.set(index, 0);
+            }
             let preparingResultUi: true | undefined;
             if (active.uiRender && event.type === 'message_update' &&
               (event.assistantMessageEvent.type === 'toolcall_start' || event.assistantMessageEvent.type === 'toolcall_delta' || event.assistantMessageEvent.type === 'toolcall_end')) {
@@ -2316,9 +2327,19 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
             }
             if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') {
               if (active.timings && active.timings.firstTextMs === undefined) active.timings.firstTextMs = Date.now() - active.acceptedAt;
-              emit({ ...base, type: 'text.delta', delta: event.assistantMessageEvent.delta });
+              const { contentIndex, delta } = event.assistantMessageEvent;
+              if (deliveredBlocks) {
+                deliveredBlocks.set(contentIndex, (deliveredBlocks.get(contentIndex) ?? 0) + delta.length);
+                emit({ ...base, type: 'text.delta', delta, presentationId, blockId: assistantBlockId(presentationId, contentIndex) });
+                return;
+              }
+              emit({ ...base, type: 'text.delta', delta });
             }
-            const projected = assistantProjection(event.message.content, `${active.id}:assistant:${streamAssistantOrdinal}`);
+            if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_end') {
+              const { contentIndex, content } = event.assistantMessageEvent;
+              deliveredBlocks?.set(contentIndex, content.length);
+            }
+            const projected = assistantProjection(event.message.content, presentationId, event.type === 'message_update' ? deliveredBlocks : undefined);
             emit({ ...base, type: 'assistant.updated', preparingResultUi, message: { id: projected.presentationId!, requestId: active.id, role: 'assistant', ...projected } });
           } else if (event.type === 'compaction_start') {
             active.annotationState?.pause();

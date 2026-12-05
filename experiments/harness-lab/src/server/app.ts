@@ -35,7 +35,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { PiLab } from '../pi/lab.js';
 import { RequestError } from '../contracts/errors.js';
-import { modelProfileIdPattern, type ComposerSelection, type ModelSettingsUpdate, type ModelPlatformUpdate, type PlatformModelImport, type UserModelPreferenceUpdate } from '../contracts/index.js';
+import { blockDeltaStream, modelProfileIdPattern, type ComposerSelection, type ModelSettingsUpdate, type ModelPlatformUpdate, type PlatformModelImport, type UserModelPreferenceUpdate } from '../contracts/index.js';
 import { fileRoutes } from './file-routes.js';
 import { apiScope } from './seat-scope.js';
 import { collaborationRoutes } from './collaboration-routes.js';
@@ -414,7 +414,7 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
       if (request.authValid && !request.authValid()) { stream.destroy(); return; }
       if (stream.writableLength > 256 * 1024) { stream.destroy(); return; }
       stream.write(`data: ${JSON.stringify(event)}\n\n`);
-    });
+    }, { blockDeltas: request.headers[blockDeltaStream.header] === blockDeltaStream.value });
     void work.finally(() => { clearInterval(heartbeat); if(authTimer)clearInterval(authTimer); if (!stream.destroyed) stream.end(); });
     return reply;
   });

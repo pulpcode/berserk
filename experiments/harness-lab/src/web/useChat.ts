@@ -51,8 +51,24 @@ function settled(snapshot: SessionSnapshot, requestId: string) {
     && (snapshot.lastResult?.requestId === requestId || snapshot.turns?.some(turn => turn.requestId === requestId));
 }
 
-type ChatError = string | { recoveryRequestId: string };
-const errorText = (error: ChatError | undefined) => typeof error === 'object' ? replyConnectionNotice : error;
+function appendBlockText(messages: PublicMessage[], requestId: string, presentationId: string, blockId: string, delta: string): PublicMessage[] {
+  if (!delta) return messages;
+  const position = messages.findLastIndex(message =>
+    message.role === 'assistant' && message.requestId === requestId && message.presentationId === presentationId);
+  const message: PublicMessage = messages[position] ?? { id: presentationId, presentationId, requestId, role: 'assistant', text: '' };
+  const content = [...(message.content ?? [])];
+  const index = content.findIndex(block => block.id === blockId);
+  if (index === -1) content.push({ id: blockId, type: 'text', text: delta });
+  else {
+    if (content[index].type !== 'text') return messages;
+    content[index] = { ...content[index], text: content[index].text + delta };
+  }
+  const updated = { ...message, content, text: content.filter(block => block.type === 'text').map(block => block.text).join('\n') };
+  if (position === -1) return [...messages, updated];
+  const next = [...messages];
+  next[position] = updated;
+  return next;
+}
 
 // Keep navigation order stable while status and streamed content change.
 function mergeById<T extends { id: string }>(previous: T[], incoming: T[]): T[] {
@@ -155,7 +171,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   const [interactionSubmissions, setInteractionSubmissions] = useState<Record<string, InteractionSubmission>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [completedForeground, setCompletedForeground] = useState<{ sessionId: string; requestId: string }>();
-  const [errors, setErrors] = useState<Record<string, ChatError>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [readErrors, setReadErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(enabled);
   const [creating, setCreating] = useState(false);
@@ -336,8 +352,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
         }
         setErrors(previous => {
           const error = previous[id];
-          const clear = typeof error === 'object' ? settled(result, error.recoveryRequestId)
-            : error === replyConnectionNotice && !result.active && (result.lastResult || notAccepted);
+          const clear = error === replyConnectionNotice && !result.active && (result.lastResult || notAccepted);
           return clear ? { ...previous, [id]: '' } : previous;
         });
         setPending(previous => previous[id] ? { ...previous, [id]: false } : previous);
@@ -755,7 +770,9 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
         const position = messages.findIndex(message => message.id === incoming.id || Boolean(incoming.presentationId && message.presentationId === incoming.presentationId));
         messages = position < 0 ? [...messages, incoming] : messages.map((message, index) => index === position ? incoming : message);
       }
-      if (event.type === 'text.delta' && !structuredAssistant) {
+      if (event.type === 'text.delta' && event.presentationId && event.blockId) {
+        messages = appendBlockText(messages, event.requestId, event.presentationId, event.blockId, event.delta);
+      } else if (event.type === 'text.delta' && !structuredAssistant) {
         const last = messages.at(-1);
         if (last?.role === 'assistant') messages = [...messages.slice(0, -1), { ...last, text: last.text + event.delta }];
         else messages = [...messages, { id: `stream-assistant-${assistantNumber++}`, role: 'assistant', requestId: event.requestId, text: event.delta }];
@@ -796,12 +813,12 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     };
     try {
       await sendMessage(id, text, receive, { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) }, { onKeepalive: pulse, signal: stream.controller.signal });
-      if (!stream.terminal) setErrors(previous => ({ ...previous, [id]: stream.requestId ? { recoveryRequestId: stream.requestId } : replyConnectionNotice }));
+      if (!stream.terminal && !stream.requestId) setErrors(previous => ({ ...previous, [id]: replyConnectionNotice }));
     } catch (error) {
       // After admission, a reload/disconnection can interrupt the stream while the
       // server still owns this request. Only its terminal snapshot may restore it.
       const unknown = hasConnectorRefs && (!(error instanceof ApiFailure) || isConnectionFailure(error));
-      if (!stream.terminal) setErrors(previous => ({ ...previous, [id]: stream.requestId ? { recoveryRequestId: stream.requestId } : unknown ? replyConnectionNotice : reason(error) }));
+      if (!stream.terminal && !stream.requestId) setErrors(previous => ({ ...previous, [id]: unknown ? replyConnectionNotice : reason(error) }));
       if (!stream.requestId && !unknown) {
         if (hasConnectorRefs) markConnectorSend(id, baseline);
         recover(id);
@@ -844,10 +861,9 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     return Object.hasOwn(draftsRef.current, id) || attachments.current(id).length > 0 || hasSelections(selection);
   }
 
-  const sendError = errorText(errors[selected]);
+  const sendError = errors[selected];
   const readError = detailView.current?.id === selected ? readErrors[selected] : undefined;
-  // A user asking for status needs the concrete lookup failure. Keep the
-  // request's recovery marker so it can reappear when the lookup succeeds.
+  // If admission is unknown, a manual lookup may return a more actionable error.
   const selectedError = sendError === replyConnectionNotice && readError && readError !== detailRetryNotice
     ? readError : sendError || readError;
   return { info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
@@ -871,5 +887,5 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     submitted: connectorSends.current[selected]?.startsWith('pending:') ? '' : submitted[selected] || '', restoreSubmitted: () => { draft(draftKey, submittedRef.current[selected] || ''); composerSelections.restore(draftKey); },
     instructionChanges: snapshots[selected]?.lastResult?.instructionChanges || instructionChanges[selected] || [],
     pending: pending[selected] || connectorSends.current[selected]?.startsWith('pending:') || false, error: selectedError
-      || errorText(errors[`workspace:${workspaceId}`]) || errorText(errors['']) || '', refresh, bootstrap };
+      || errors[`workspace:${workspaceId}`] || errors[''] || '', refresh, bootstrap };
 }

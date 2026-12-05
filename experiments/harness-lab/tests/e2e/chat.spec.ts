@@ -1301,8 +1301,8 @@ test('子事件不抢阅读位置或输入焦点，断线后查询恢复且不�
     const beforeReads = mock.counts.sessionReads.length;
     mock.disconnect('A');
     const reconnect = page.getByText('连接已断开，正在查询会话状态；消息不会重复发送。', { exact: true });
-    await expect(reconnect).toBeVisible();
     await expect.poll(() => mock.counts.sessionReads.length).toBeGreaterThan(beforeReads);
+    await expect(reconnect).toHaveCount(0);
     const priorResult: SessionSnapshot = {
       ...session,
       active: null,
@@ -1317,7 +1317,7 @@ test('子事件不抢阅读位置或输入焦点，断线后查询恢复且不�
     await expect.poll(() => oldReadServed).toBe(true);
     await expect(page.getByText('前一轮的终态快照', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '停止回复', exact: true })).toBeEnabled();
-    await expect(reconnect).toBeVisible();
+    await expect(reconnect).toHaveCount(0);
     await expect(page.locator('[data-subagent-id="reconnect-child"]')).toHaveCount(1);
     mock.updateChild('A', { ...child, status: 'succeeded', result: '断线后由查询获取的结果。' });
     mock.finish('A');

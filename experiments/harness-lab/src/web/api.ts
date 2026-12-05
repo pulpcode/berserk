@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AuthSession } from '../contracts/access';
-import type { ApiError, StreamEvent, ComposerSelection } from '../contracts/index';
+import { blockDeltaStream, type ApiError, type StreamEvent, type ComposerSelection } from '../contracts/index';
 
 export const delegatableAgentsPath = (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/delegatable-agents`;
 
@@ -41,7 +41,7 @@ export async function sendMessage(
   apiRoot = '/api', transport: typeof fetch = fetch, { onKeepalive, signal }: StreamOptions = {},
 ): Promise<void> {
   const response = await checkResponse(await transport(`${apiRoot}/sessions/${encodeURIComponent(sessionId)}/messages`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...attachments }), signal,
+    method: 'POST', headers: { 'Content-Type': 'application/json', [blockDeltaStream.header]: blockDeltaStream.value }, body: JSON.stringify({ text, ...attachments }), signal,
   }));
   if (!response.body) throw new Error('连接未返回消息流，请查询会话状态。');
   const reader = response.body.getReader();
