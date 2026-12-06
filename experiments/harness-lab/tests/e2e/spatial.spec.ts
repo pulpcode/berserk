@@ -19,14 +19,26 @@ async function setup(page:Page,coordinates:Position,options:{extra?:AnnotationFe
   const userId=await access.saveAccount({username:'a',displayName:'空间验证',seatId:'a',seatName:'总体席',password:'test-password-123',createPublicTask:true,manageModelSettings:true});const actor=access.identity(userId)!;
   const task=access.create(actor,{title:'空间分析验证',goal:'核对固定分析结果',visibility:'public',clientActionId:randomUUID()});db.close();
   const config=testConfig(dir,{seatId:'a',auth:{secret:'spatial-browser-secret-at-least-thirty-two-characters',sessionMs:28800000}});
-  let resultRef='';
-  const fake=await fakeRuntime(config,(context,index)=>{
-    for(const message of context.messages)if(message.role==='toolResult'&&message.toolName==='spatial_analyze')for(const part of message.content)if(part.type==='text'){const value=JSON.parse(part.text);if(value.format==='spatial.model-result.v1'||value.format==='spatial.model-result.v2'||value.format==='spatial.model-result.v3')resultRef=value.data.resultRef;}
-    if(index===0)return {tools:[{name:'spatial_analyze',arguments:options.request?options.request(input):{operation:'buffer',input:{kind:'annotation',ref:input,objectIds:['harbor']},distanceM:500}}]};
-    if(index===2)return {tools:[{name:'annotation_read',arguments:{mode:'draft'}}]};
-    if(index===3)return {tools:[{name:'annotation_from_analysis',arguments:{resultRef,layerId:'harbors',objectId:'saved-buffer',name:'保存的500米范围'}}]};
-    if(index===5)return {tools:[{name:'spatial_analyze',arguments:{operation:'read',resultRef}}]};
-    return {text:index===4?'已保存同一范围，未发布。':options.request?'已完成空间测量，可在地图核对两个对象。':'已生成固定缓冲范围，可在地图核对。'};
+  let resultRef = '';
+  const fake = await fakeRuntime(config, context => {
+    if (!context.tools?.length) return { text: 'NONE' };
+    const last = context.messages.at(-1);
+    if (last?.role === 'toolResult') {
+      if (last.isError) throw new Error(`Spatial fixture tool failed: ${last.toolName}`);
+      if (last.toolName === 'annotation_read') {
+        return { tools: [{ name: 'annotation_from_analysis', arguments: { resultRef, layerId: 'harbors', objectId: 'saved-buffer', name: '保存的500米范围' } }] };
+      }
+      if (last.toolName === 'annotation_from_analysis') return { text: '已保存同一范围，未发布。' };
+      const result = last.content.find(part => part.type === 'text');
+      if (last.toolName !== 'spatial_analyze' || !result) throw new Error('Expected a successful spatial analysis');
+      resultRef = JSON.parse(result.text).data.resultRef;
+      return { text: options.request ? '已完成空间测量，可在地图核对两个对象。' : '已取得固定缓冲范围，可在地图核对。' };
+    }
+    if (last?.role !== 'user') throw new Error('Expected a spatial request');
+    const prompt = typeof last.content === 'string' ? last.content : last.content.filter(part => part.type === 'text').map(part => part.text).join('');
+    if (prompt.includes('保存到港口位置图层')) return { tools: [{ name: 'annotation_read', arguments: { mode: 'draft' } }] };
+    if (prompt.includes('读取刚才分析的固定结果')) return { tools: [{ name: 'spatial_analyze', arguments: { operation: 'read', resultRef } }] };
+    return { tools: [{ name: 'spatial_analyze', arguments: options.request ? options.request(input) : { operation: 'buffer', input: { kind: 'annotation', ref: input, objectIds: ['harbor'] }, distanceM: 500 } }] };
   });
   const lab=await PiLab.create(config,fake.runtime);const app=await createApp(lab,false);
   const workspace=await lab.workspaces.ensureWorkspace(task.id,'a',task.title);const session=await lab.createSession(workspace.id,'a');const second=await lab.createSession(workspace.id,'a');
@@ -83,6 +95,10 @@ test('native save preserves preview geometry and read delivery reopens the origi
     await send('生成港口观测点周边 500 米范围，不保存。');await expect(page.getByRole('button',{name:/缓冲范围 ·/}).last()).toBeVisible();
     const original=env.lab.get(env.session.id,'a').messages.find(message=>message.spatialResult)?.spatialResult;if(!original)throw new Error('Missing verified spatial result');expect(original.geometry?.type).toBe('Polygon');
     await send('把刚才的同一范围保存到港口位置图层，不发布。');await expect(page.getByRole('button',{name:/查看本次标注/}).last()).toBeVisible();
+    const write = env.lab.get(env.session.id, 'a').messages.find(message => message.toolName === 'annotation_from_analysis');
+    expect(write?.annotationResult).toMatchObject({
+      origin: 'write', receipt: { action: 'apply', ref: { revision: 2 }, objectIds: ['saved-buffer'], fromAnalysis: { resultRef: original.resultRef } },
+    });
     const binding=env.lab.annotations!.binding(env.actor,env.session.id);const saved=env.lab.annotations!.privateVersion(env.actor,binding.draft!.setId,binding.draft!.headRevision).document.layers[0]!.features.find(feature=>feature.objectId==='saved-buffer');expect(saved?.geometry).toEqual(original.geometry);expect(binding.draft!.headRevision).toBe(2);
     await page.getByRole('button',{name:/查看本次标注/}).last().click();await expect(page.getByRole('region',{name:'标注对象操作'})).toContainText('保存的500米范围');await expect(page.getByRole('region',{name:'标注对象操作'})).toContainText('只读参考');
     await page.getByRole('button',{name:'关闭态势地图',exact:true}).click();await page.reload();await expect(page.getByRole('button',{name:/缓冲范围 ·/}).last()).toBeVisible();

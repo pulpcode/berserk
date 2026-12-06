@@ -50,11 +50,20 @@ async function login(page: Page) {
 test('task context saves generic references, open time ranges and explicit clearing without creating a workspace', async ({ page }) => {
   const env = await setup(); await env.attach(page);
   try {
-    await login(page); await page.getByRole('button', { name: '进入项目：上下文验证任务', exact: true }).click();await page.getByRole('button', { name: '任务说明', exact: true }).click();await page.getByRole('button', { name: '编辑说明', exact: true }).click();
+    const taskReads: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === `/api/tasks/${env.task.id}/information`) taskReads.push(request.url());
+    });
+    await login(page);
+    await page.getByRole('button', { name: '进入项目：上下文验证任务', exact: true }).click();
+    await page.getByRole('button', { name: '任务说明', exact: true }).click();
+    await expect(page.getByRole('region', { name: '最近来报分析' })).toContainText('未启用后台信息服务');
+    expect(taskReads).toHaveLength(0);
+    await page.getByRole('button', { name: '编辑说明', exact: true }).click();
     await expect(page.getByLabel('对象编号', { exact: true })).toHaveValue('001');
     await page.getByLabel('对象编号', { exact: true }).fill('');
     await page.getByRole('button', { name: '保存说明', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('请填写完整');
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText('请填写完整');
     expect(env.lab.access!.get(env.task.id, 'a').revision).toBe(env.task.revision);
     await page.getByLabel('对象编号', { exact: true }).fill('00042');
     await page.getByLabel('任务中的用途', { exact: true }).selectOption('reference');
@@ -67,7 +76,7 @@ test('task context saves generic references, open time ranges and explicit clear
     expect(env.lab.access!.get(env.task.id, 'a').revision).toBe(env.task.revision);
     await page.getByLabel('开始时间（含时区）').fill('2026-10-01T09:00:00+08:00');
     await page.getByLabel('结束时间（含时区）').fill('2026-10-01T08:00:00+08:00');
-    await page.getByRole('button', { name: '保存说明', exact: true }).click(); await expect(page.getByRole('alert')).toContainText('结束时间必须晚于开始时间');
+    await page.getByRole('button', { name: '保存说明', exact: true }).click(); await expect(page.getByRole('dialog').getByRole('alert')).toContainText('结束时间必须晚于开始时间');
     await page.getByLabel('结束时间（含时区）').fill('');
     await page.screenshot({ path: 'test-results/context-task-desktop.png', fullPage: true });
     await page.getByRole('button', { name: '保存说明', exact: true }).click(); await expect(page.getByRole('dialog')).toBeHidden();

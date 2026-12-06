@@ -76,6 +76,14 @@ test('task home shows saved related analysis and real work without running a new
     await expect(page.locator('.task-home')).toContainText('组织支援');
     await expect(page.locator('.task-home')).toContainText('最近来报分析');
     await expect(page.locator('.task-home')).toContainText('单条来报分析：桥梁封闭');
+    const analysis = page.getByRole('region', { name: '最近来报分析' });
+    await page.route(`**/api/tasks/${f.task.id}/information?*`, route => route.fulfill({
+      status: 404, json: { error: { code: 'NOT_FOUND', message: '关联信息不存在' } },
+    }), { times: 1 });
+    await analysis.getByRole('button', { name: '刷新来报分析' }).click();
+    await expect(analysis.getByRole('alert')).toHaveText('关联信息不存在');
+    await analysis.getByRole('button', { name: '刷新来报分析' }).click();
+    await expect(analysis).toContainText('单条来报分析：桥梁封闭');
     await expect(page.locator('.task-home')).toContainText('修订支援安排');
     const input = page.getByLabel('问题或工作要求', { exact: true });
     await input.fill('我的独立首页草稿');

@@ -86,6 +86,7 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
       { id: 'plan', title: '协作方案参考', description: '方案结构与编制要点' },
     ], limits: { agentRunTimeoutMs: null, httpIdleTimeoutMs: 300000, llmRequestTimeoutMs: null, maxOutputTokens: modelSettings.maxOutputTokens } });
     if (path === '/api/models') return json({ defaultModelId: 'default', models: [{ id: 'default', provider: modelSettings.provider, model: modelSettings.model, configured: modelSettings.configured, contextReady: modelSettings.contextReady, contextWindow: modelSettings.contextWindow, maxOutputTokens: modelSettings.maxOutputTokens }] });
+    if (path === '/api/settings/models' && request.method === 'GET' && modelFaults.read) return json({ error: { code: 'SERVER_ERROR', message: '暂时无法读取模型配置' } }, 503);
     if (path === '/api/settings/models' && request.method === 'GET') return json({ version: modelSettings.version, defaultModelId: 'default', models: [{ ...modelSettings, id: 'default' }], platforms: [{ id: 'default', name: 'DeepSeek', provider: modelSettings.provider, baseUrl: modelSettings.baseUrl, api: 'openai-completions', configured: modelSettings.configured, enabled: true, version: modelSettings.version }] });
     let body = '';
     if (request.method !== 'GET') for await (const chunk of request) body += chunk;
@@ -104,7 +105,7 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
       const compactionKeepRecentTokens = update.compactionKeepRecentTokens ?? (changed ? null : modelSettings.compactionKeepRecentTokens) ?? (contextWindow && compactionReserveTokens ? Math.min(20000, Math.floor((contextWindow - compactionReserveTokens) / 2)) : null);
       if (contextWindow && maxOutputTokens && (maxOutputTokens > contextWindow || (compactionReserveTokens! + compactionKeepRecentTokens!) >= contextWindow)) return json({ error: { code: 'INVALID_MODEL_PARAMETERS', message: '输出能力不能超过上下文容量，压缩预留量与保留量之和须小于上下文容量。' } }, 400);
       modelSettings = { ...modelSettings, contextWindow, maxOutputTokens, compactionReserveTokens, compactionKeepRecentTokens, contextReady: Boolean(contextWindow && maxOutputTokens && compactionReserveTokens && compactionKeepRecentTokens), contextSource: update.contextWindow ? 'explicit' : changed ? 'unknown' : modelSettings.contextSource, outputSource: update.maxOutputTokens ? 'explicit' : changed ? 'unknown' : modelSettings.outputSource, model: update.model, version: `model-v${modelWrites.length + 1}`, source: 'local' };
-      return json(modelSettings);
+      return json({ ...modelSettings, id: 'default' });
     }
     const input = JSON.parse(body || '{}') as { text?: string; requestId?: string; workspaceId?: string; modelId?: string; name?: string; content?: string; expectedHash?: string | null };
     if (path === '/api/activity') {

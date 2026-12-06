@@ -12,9 +12,9 @@ import { HandoffFiles } from './HandoffFiles';
 import { InformationPagination, InformationText, informationTime, useInformationQuery } from './information-ui';
 import { workStateLabel } from './WorkInbox';
 
-export function TaskRecentAnalysis({ taskId, visible, openInformation }: { taskId: string; visible: boolean; openInformation: (eventId: string, jobId: string) => void }) {
+export function TaskRecentAnalysis({ taskId, visible, enabled, accessError, openInformation }: { taskId: string; enabled?: boolean; accessError: string; visible: boolean; openInformation: (eventId: string, jobId: string) => void }) {
   const base = `/api/tasks/${encodeURIComponent(taskId)}/information`;
-  const list = useInformationQuery<TaskInformationPage>(`${base}?offset=0&limit=1`, visible, 10000);
+  const list = useInformationQuery<TaskInformationPage>(enabled ? `${base}?offset=0&limit=1` : undefined, visible, 10000);
   const item = list.data?.items[0];
   const detail = useInformationQuery<TaskInformationDetail>(item ? `${base}/${encodeURIComponent(item.eventId)}?jobId=${encodeURIComponent(item.jobId)}` : undefined, visible, 10000);
   const denied = list.denied || detail.denied;
@@ -22,9 +22,11 @@ export function TaskRecentAnalysis({ taskId, visible, openInformation }: { taskI
   const [expanded, setExpanded] = useState(false);
   const text = value?.resultText || '';
   return <section className="task-home-analysis" aria-label="最近来报分析">
-    <header className="task-progress-heading"><h2>最近来报分析</h2><button className="icon-button" aria-label="刷新来报分析" onClick={() => { list.refresh(); detail.refresh(); }}><RefreshCw size={15} aria-hidden="true" /></button></header>
+    <header className="task-progress-heading"><h2>最近来报分析</h2>{enabled && <button className="icon-button" aria-label="刷新来报分析" onClick={() => { list.refresh(); detail.refresh(); }}><RefreshCw size={15} aria-hidden="true" /></button>}</header>
+    {accessError && <p className="resource-error" role="alert">{accessError}</p>}
+    {enabled === false && <p className="resource-help">未启用后台信息服务。</p>}
     {(list.error || detail.error) && <p className="resource-error" role="alert">{list.error || detail.error}</p>}
-    {!list.data && !list.error && <LoadingIndicator label="正在读取来报分析…" />}
+    {enabled !== false && !accessError && !list.data && !list.error && <LoadingIndicator label="正在读取来报分析…" />}
     {!denied && list.data?.items.length === 0 && <p className="resource-help">暂无获准的关联分析。</p>}
     {!denied && item && <><p className="task-progress-meta">{item.title} · {item.sourceName || item.sourceId}</p><p className="task-progress-meta">接收 {informationTime(item.receivedAt)} · 分析 {informationTime(item.analysisAt)}</p>{item.taskChanged && <p className="resource-help">任务说明已更新，关联依据为旧版本。</p>}
       {value ? <><InformationText evidence={value.queryMessages}>{text ? expanded || text.length <= 320 ? text : `${text.slice(0, 320)}…` : '此次处理没有文字答复。'}</InformationText><div className="task-progress-actions">{text.length > 320 && <button onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>{expanded ? '收起分析' : '展开分析'}</button>}<button onClick={() => openInformation(item.eventId, item.jobId)}>查看来报与依据<ArrowUpRight size={14} aria-hidden="true" /></button></div></> : !detail.error && <LoadingIndicator label="正在读取分析正文…" />}

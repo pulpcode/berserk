@@ -54,7 +54,9 @@ async function setup(rule = true, reply?: Parameters<typeof fakeRuntime>[1], ext
     const result = await app.inject({ method: 'POST', url: `/api/integrations/${sourceId}/events`, headers: { host: '127.0.0.1', authorization: `Bearer ${sourceToken}` }, payload: { sourceMessageId: randomUUID(), title, text: '道路因施工中断，恢复时间待核实。', ...(uploadIds ? { uploadIds } : {}) } });
     expect(result.statusCode, result.body).toBe(202); return result.json<{ eventId: string }>().eventId;
   }
-  return { loseNextCreateResponse:()=>{loseCreateResponse=true;}, lab, store, fake, task, second, actor, ruleInput, attach, receive, close: async () => { for (const page of pages) if (!page.isClosed()) { await page.goto('about:blank').catch(() => {}); await page.unrouteAll({ behavior: 'wait' }); } await app.close(); await rm(dir, { recursive: true, force: true }); } };
+  // Foreground conversations in this fixture have tools; next-input suggestions do not.
+  const chatCallCount = (since = 0) => fake.calls.slice(since).filter(call => call.context.tools?.length).length;
+  return { chatCallCount, loseNextCreateResponse:()=>{loseCreateResponse=true;}, lab, store, fake, task, second, actor, ruleInput, attach, receive, close: async () => { for (const page of pages) if (!page.isClosed()) { await page.goto('about:blank').catch(() => {}); await page.unrouteAll({ behavior: 'wait' }); } await app.close(); await rm(dir, { recursive: true, force: true }); } };
 }
 async function login(page: Page, name: string) {
   await page.goto('/'); await page.getByLabel('席位', { exact: true }).selectOption(name); await page.getByLabel('密码', { exact: true }).fill('test-password-123'); await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('button', { name: '登录', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible();
@@ -107,7 +109,7 @@ test('multi-task information is visible without workspace creation; task continu
     await detail.getByLabel('问题或工作要求').fill('针对联合分析任务继续核实');
     await detail.getByRole('button',{name:'发送并进入对话',exact:true}).click();
     await expect(page.getByRole('textbox',{name:'发送消息',exact:true})).toHaveValue('');
-    await expect.poll(() => env.fake.calls.length).toBe(calls + 1);
+    await expect.poll(() => env.chatCallCount(calls)).toBe(1);
     const action=env.store.listActions().find(item=>item.kind==='analysis')!;
     expect(action.taskSpaceId).toBe(env.task.id);expect(action.origin?.kind).toBe('task_information');
     expect(env.lab.get(action.sessionId!, 'a').messages.filter(message => message.role === 'user')).toHaveLength(1);
@@ -151,7 +153,7 @@ test('one information item can start conversations in both related tasks without
     expect(actions).toHaveLength(2); expect(new Set(actions.map(action => action.taskSpaceId))).toEqual(new Set([env.task.id, env.second.id]));
     expect(new Set(actions.map(action => action.sessionId))).toEqual(new Set(messageSessions));
     expect(new Set(actions.map(action => action.workspaceId)).size).toBe(2);
-    await expect.poll(() => env.fake.calls.length).toBe(calls + 2);
+    await expect.poll(() => env.chatCallCount(calls)).toBe(2);
     await page.reload(); await expect(continuation.getByLabel('问题或工作要求')).toBeEnabled();
     expect(messageSessions).toHaveLength(2); expect(env.store.listActions().filter(action => action.kind === 'analysis')).toHaveLength(2);
     await expect(page.locator('.information-timeline').getByRole('button', { name: '进入关联对话', exact: true })).toHaveCount(2);
@@ -419,7 +421,7 @@ test('task home describes before provisioning, remembers disclosure, sends a rea
     await page.screenshot({ path: '/tmp/axon-task-home-desktop.png', fullPage: true });
     await home.getByRole('button', { name: '发送并开始对话' }).click();
     await expect(page).toHaveURL(/\?session=/);
-    await expect.poll(() => env.fake.calls.length).toBe(1);
+    await expect.poll(() => env.chatCallCount()).toBe(1);
     const firstUrl = page.url();
     await expect(page.getByRole('button', { name: '查看任务说明', exact: true })).toHaveCount(0);
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('原对话下一条草稿');
@@ -427,7 +429,7 @@ test('task home describes before provisioning, remembers disclosure, sends a rea
     await expect(home.getByLabel('问题或工作要求')).toHaveValue('');
     await home.getByLabel('问题或工作要求').fill('开启另一条独立讨论');
     await home.getByRole('button', { name: '发送并开始对话' }).click();
-    await expect.poll(() => env.fake.calls.length).toBe(2);
+    await expect.poll(() => env.chatCallCount()).toBe(2);
     expect(page.url()).not.toBe(firstUrl);
     await page.goto(firstUrl);
     await expect(page.getByRole('textbox', { name: '发送消息', exact: true })).toHaveValue('原对话下一条草稿');
