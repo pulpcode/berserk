@@ -1,52 +1,104 @@
-.resource-panel.capability-management-panel { width: min(1180px, calc(100vw - 64px)); max-width: none; }
-.capability-management-panel .panel-body { min-height: 0; }
-.management-topline, .management-expert-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
-.management-topline > p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
-.management-topline button, .management-expert-heading button, .management-sidebar > button { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
-.management-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.management-tabs button { border-color: transparent; background: transparent; }
-.management-tabs button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
-.management-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; }
-.management-sidebar { min-width: 0; border-right: 1px solid var(--line); padding-right: 18px; }
-.management-sidebar > button { width: 100%; justify-content: center; }
-.management-sidebar nav { display: grid; gap: 8px; margin-top: 16px; }
-.management-sidebar nav button { display: grid; text-align: left; gap: 6px; width: 100%; padding: 12px; }
-.management-sidebar nav button[aria-current="page"] { background: var(--accent-soft); border-color: var(--accent); }
-.management-sidebar nav strong { font-size: 13px; overflow-wrap: anywhere; }
-.management-sidebar nav span { font-size: 12px; color: var(--muted); }
+.resource-panel.capability-management-panel { width: min(1040px, calc(100vw - 64px)); max-width: none; }
+.resource-panel.capability-management-panel[open] { display: flex; flex-direction: column; height: min(88vh, 900px); overflow: hidden; }
+.capability-management-panel > .panel-header { flex-shrink: 0; }
+.capability-management-panel > .panel-body { overflow: auto; min-height: 0; }
+
+.resource-panel.expert-create-panel { width: min(740px, calc(100vw - 64px)); max-width: none; }
+.resource-panel.seat-default-panel { width: min(640px, calc(100vw - 64px)); max-width: none; }
+
+.expert-create-form { padding-top: 14px; }
+.expert-create-form > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.expert-create-form fieldset fieldset { border: 1px solid var(--line); padding: 12px; margin: 16px 0; border-radius: 8px; min-width: 0; }
+.expert-create-form legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.expert-create-form label:not(.management-check) { display: grid; gap: 7px; margin: 0 0 16px; font-size: 13px; }
+.expert-create-form :is(input:not([type="checkbox"]), textarea, select) { width: 100%; min-width: 0; min-height: var(--control-height); box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.expert-create-form textarea { resize: vertical; line-height: 1.7; }
+
 .management-detail { min-width: 0; }
-.management-expert-heading h3 { margin: 0 0 6px; font-size: 19px; }
-.management-expert-heading p { margin: 0; color: var(--muted); font-size: 12px; }
-.management-detail h4, .management-seat-default h3 { margin: 20px 0 10px; }
+.management-expert-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 12px 0 4px; }
+.management-expert-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; font-size: 12px; color: var(--muted); }
+.management-expert-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.management-expert-actions button { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
+
+.expert-state-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--faint); color: var(--muted); }
+.expert-state-pill.state-published { background: var(--accent-soft); color: var(--accent); }
+.expert-state-pill.state-disabled, .expert-state-pill.state-banned { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.management-meta-tag, .management-meta-version { font-size: 12px; color: var(--muted); }
+
+.management-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.management-tabs button { border-color: transparent; background: transparent; }
+.management-tabs button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.management-detail h4, .management-seat-default h3 { margin: 18px 0 10px; }
+.management-detail h5 { margin: 0; font-size: 14px; }
 .management-detail p, .expert-default-settings p { font-size: 13px; line-height: 1.8; }
 .management-info { padding: 12px 14px; border-radius: 8px; background: var(--faint); font-size: 13px; line-height: 1.8; }
 .management-detail label:not(.management-check), .expert-default-settings label, .management-seat-default > label { display: grid; gap: 8px; margin: 14px 0; font-size: 13px; }
-.management-detail :is(input:not([type="checkbox"]), textarea, select), .expert-default-settings select, .management-seat-default select { width: 100%; min-width: 0; min-height: var(--control-height); padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.management-detail :is(input:not([type="checkbox"]), textarea, select), .expert-default-settings select, .management-seat-default select { width: 100%; min-width: 0; min-height: var(--control-height); box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 .management-detail textarea { resize: vertical; line-height: 1.7; }
+
 .expert-editor > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.expert-editor fieldset fieldset, .expert-policy fieldset { border: 1px solid var(--line); padding: 12px; margin: 18px 0; border-radius: 8px; min-width: 0; }
-.management-detail legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.expert-form-section { margin-bottom: 20px; }
+.expert-form-section > h4 { margin: 4px 0 12px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.expert-editor fieldset fieldset, .expert-policy fieldset { border: 1px solid var(--line); padding: 12px 14px; margin: 16px 0; border-radius: 8px; min-width: 0; }
+.management-detail legend { display: inline-flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 13px; font-weight: 600; }
+.legend-count { padding: 1px 7px; border-radius: 999px; background: var(--faint); color: var(--muted); font-size: 11px; font-weight: 500; }
+
 .management-check { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0; font-size: 13px; line-height: 1.7; }
 .management-check input { flex-shrink: 0; margin-top: 5px; accent-color: var(--accent); }
 .management-check strong { display: block; font-weight: 500; }
 .management-check small { display: block; color: var(--muted); font-size: 12px; }
-.management-tool-group { margin-top: 18px; }
+.management-tool-group { margin-top: 16px; }
 .management-tool-group h4 { margin: 0 0 8px; font-size: 13px; }
-.management-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; }
+.management-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
 .management-actions > span { color: var(--muted); font-size: 12px; }
-.management-compare { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
+
+.management-sticky-footer { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 20px; padding: 12px 0 4px; border-top: 1px solid var(--line); background: var(--surface); }
+.management-dirty-status { font-size: 12px; color: var(--muted); }
+.management-footer-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.publish-readiness { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; padding: 12px 14px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--faint); font-size: 13px; line-height: 1.6; }
+.publish-readiness.is-ready { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-soft); color: var(--accent); }
+.publish-readiness button { flex-shrink: 0; }
+
+.expert-trial-callout { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 12px; margin: 12px 0; border-radius: 8px; background: var(--faint); }
+.expert-trial-callout p { margin: 0; }
+.expert-trial-callout button { flex-shrink: 0; }
+
+.management-section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px; }
+.management-section-header h4 { margin: 0; }
+
+.expert-history-list { display: grid; gap: 10px; margin-bottom: 16px; }
+.expert-history-list article { padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.expert-history-list article.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface)); }
+.expert-history-item-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+.expert-history-item-head > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.expert-history-item-head small { color: var(--muted); font-size: 12px; }
+.expert-history-list article p { margin: 4px 0 0; }
+.expert-history-compare { margin: 18px 0 24px; }
+
+.management-compare { margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
 .management-compare pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.8; margin: 10px 0; }
 .management-diff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .management-diff > div { min-width: 0; }
 .management-diff strong { font-size: 12px; color: var(--muted); }
-.expert-history article { padding: 0 0 16px; border-bottom: 1px solid var(--line); }
-.expert-history article button { display: block; margin-top: 10px; }
-.expert-history small { color: var(--muted); }
-.management-audit { list-style: none; padding: 0; }
-.management-audit li { display: flex; gap: 14px; justify-content: space-between; padding: 10px 0; font-size: 12px; border-bottom: 1px solid var(--line); }
+
+.management-audit { list-style: none; padding: 0; margin: 0; }
+.management-audit li { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: space-between; padding: 10px 0; font-size: 12px; border-bottom: 1px solid var(--line); }
 .management-audit span { color: var(--muted); }
-.expert-publish, .expert-trial, .expert-lifecycle { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--line); }
-.management-impact { margin-top: 14px; background: var(--faint); border-radius: 8px; padding: 12px 14px; }
+.management-audit .audit-reason { flex-basis: 100%; color: var(--text); }
+
+.expert-publish, .expert-trial { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--line); }
+.expert-trial-tab .expert-trial { margin-top: 0; padding-top: 0; border-top: 0; }
+
+.lifecycle-action-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
+.lifecycle-confirm-card { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.management-impact { margin: 12px 0; background: var(--faint); border-radius: 8px; padding: 12px 14px; }
+.management-impact p { margin: 6px 0 0; }
+.lifecycle-ban-impact { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+.lifecycle-ban-impact > summary { cursor: pointer; font-size: 13px; color: var(--muted); width: fit-content; }
+.lifecycle-ban-body { margin-top: 10px; }
+
 .trial-synthetic-file { margin: 16px 0; }
 .trial-synthetic-file > summary { cursor: pointer; font-size: 13px; }
 .trial-report { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
@@ -55,25 +107,16 @@
 .trial-report dl { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 9px; font-size: 12px; }
 .trial-report dt { color: var(--muted); }
 .trial-report dd { margin: 0; overflow-wrap: anywhere; }
+
 .expert-default-settings { max-width: 640px; }
 .expert-default-settings h3 { margin: 0 0 10px; font-size: 17px; }
 .expert-default-latest { padding: 12px; border: 1px solid var(--line); border-radius: 8px; margin-top: 14px; }
 .management-seat-default { max-width: 680px; }
-@media (max-width: 1100px) { .management-layout { grid-template-columns: 190px minmax(0, 1fr); gap: 16px; } .management-sidebar { padding-right: 12px; } .management-expert-heading { flex-wrap: wrap; } }
-
 .expert-default-origin { flex-shrink: 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
-
-.management-audit li { flex-wrap: wrap; }
-.management-audit .audit-reason { flex-basis: 100%; color: var(--text); }
-
-.resource-panel.capability-management-panel[open] { display: flex; flex-direction: column; height: min(88vh, 900px); overflow: hidden; }
-.capability-management-panel > .panel-header { flex-shrink: 0; }
-.capability-management-panel > .panel-body { overflow: auto; min-height: 0; }
-.management-sidebar { position: sticky; top: 0; align-self: start; max-height: calc(88vh - 180px); overflow: auto; }
 
 .expert-mode-options, .expert-team-member { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
 .expert-mode-options .management-check { margin: 4px 0; }
-.management-detail .expert-turn-limit { max-width: 20em; }
+.management-detail .expert-turn-limit, .expert-create-form .expert-turn-limit { max-width: 20em; }
 .expert-turn-limit small { color: var(--muted); }
 .expert-team-member { border-top: 1px solid var(--line); }
 .expert-team-member .management-check { min-width: 0; overflow-wrap: anywhere; }

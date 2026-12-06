@@ -143,9 +143,12 @@ export class CapabilityManagement {
     const state=storedStates.some(row=>row.state==='banned')?'banned':managed?.archived||storedStates.some(row=>row.state==='disabled')?'disabled':'enabled';
     return {expert:{expertId:id,name:draft?.content.name??current!.name,description:draft?.content.description??current!.description,modes:draft ? draft.content.modes ?? ['interactive'] : current!.modes,source:organization?'organization':'builtin',stateRevision:Number(managed?.state_revision??0),archived:!!managed?.archived,currentRevisionId:current?.revisionId??null,releaseVersion:current?.releaseVersion??null,draftRevision:draft?.draftRevision??null,state,policy:this.policy(id)},draft,current,validations:all<ExpertValidation>('r2_validations'),trials:all<ExpertTrialRecord>('r2_trials'),publications:all<ExpertPublication>('r2_publications'),audit:all<ExpertAudit>('r2_audit')};
   }
-  async create(actor:ManagementActor,input:{clientActionId:string;copyFrom?:{expertId:string;revisionId?:string}}):Promise<ManagedExpertDetail> {
-    this.auth(actor);return this.lock.run(async()=>{this.auth(actor);const key={action:'create',...input};const prior=this.prior<{expertId:string}>(actor,input.clientActionId,key);if(prior)return this.get(prior.expertId);
-      let content:ExpertDraftContent={name:'未命名专家',description:'请描述专家的职责与适用场景。',instructions:'请填写专家的工作方法及交付要求。',skillIds:[],allowedTools:[]};
+  async create(actor:ManagementActor,input:{clientActionId:string;copyFrom?:{expertId:string;revisionId?:string};content?:ExpertDraftContent}):Promise<ManagedExpertDetail> {
+    this.auth(actor);
+    if (input.copyFrom && input.content) throw invalid('复制已有专家时不能同时提交自定义初始配置。');
+    const initial = input.content ? this.content(input.content) : undefined;
+    return this.lock.run(async()=>{this.auth(actor);const key={action:'create',...input};const prior=this.prior<{expertId:string}>(actor,input.clientActionId,key);if(prior)return this.get(prior.expertId);
+      let content:ExpertDraftContent=initial??{name:'未命名专家',description:'请描述专家的职责与适用场景。',instructions:'请填写专家的工作方法及交付要求。',skillIds:[],allowedTools:[]};
       if(input.copyFrom){const source=input.copyFrom.revisionId?await this.capabilities.resolve(input.copyFrom as ExpertRef):await this.capabilities.current(input.copyFrom.expertId);if(!source.modes.some(mode=>mode==='interactive'||mode==='delegated'))throw invalid('仅可复制交互专家或子专家。');
         content={...draftContentFromRevision(source),name:`${source.name}（副本）`.slice(0,120),
           instructions:source.instructions||'请填写专家的工作方法及交付要求。',

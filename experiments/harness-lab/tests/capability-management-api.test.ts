@@ -164,3 +164,57 @@ test('an installation with only an independent administrator starts without inve
     expect((await app.inject({url:'/api/admin/access',headers})).statusCode).toBe(401);
   } finally {await app.close();await rm(dataDir,{recursive:true,force:true});}
 },30000);
+
+test('creating an expert with initial content validates atomically, enforces idempotency, and rejects mixing copyFrom', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'axon-r2-create-content-'));
+  const db = await openDatabase(dataDir);
+  const access = new AccessStore(db);
+  migrateAdministratorAccounts(db);
+  await access.saveAdministratorAccount({ username: 'admin', displayName: '系统管理员', password: 'test-password-123' });
+  db.close();
+  const config = testConfig(dataDir, { auth: { secret: 'test-only-signing-key-at-least-32-characters', sessionMs: 28800000 } });
+  const fake = await fakeRuntime(config, () => ({ text: '不应调用模型' }));
+  const lab = await PiLab.create(config, fake.runtime);
+  const app = await createApp(lab, false, undefined, undefined, { runtimeFactory: async () => fake.runtime });
+  try {
+    const first = await app.inject('/api/auth/session');
+    const anon = first.json<AuthSession>();
+    const loginRes = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { cookie: first.cookies.map(c => `${c.name}=${c.value}`).join('; '), origin: 'http://localhost:4310', 'x-csrf-token': anon.csrf! }, payload: { username: 'admin', password: 'test-password-123' } });
+    expect(loginRes.statusCode, loginRes.body).toBe(200);
+    const auth = loginRes.json<AuthSession>();
+    const headers = { cookie: loginRes.cookies.map(c => `${c.name}=${c.value}`).join('; '), origin: 'http://localhost:4310', 'x-csrf-token': auth.csrf!, 'x-axon-view': auth.viewId! };
+    const root = '/api/admin/capabilities/experts';
+    const initialContent: ExpertDraftContent = { name: '直接建草稿专家', description: '提交即落库，不产生未命名占位记录', instructions: '按事实归纳要点。', skillIds: [], allowedTools: [], modes: ['interactive', 'delegated'], maxTurns: 12 };
+
+    // Rejects mixing copyFrom and content
+    const mixed = await app.inject({ method: 'POST', url: root, headers, payload: { clientActionId: randomUUID(), copyFrom: { expertId: 'role-reviewer' }, content: initialContent } });
+    expect(mixed.statusCode).toBe(400);
+
+    // Rejects blank trimmed fields without creating a draft
+    const invalid = await app.inject({ method: 'POST', url: root, headers, payload: { clientActionId: randomUUID(), content: { ...initialContent, name: '   ' } } });
+    expect(invalid.statusCode).toBe(400);
+    const beforeCount = (await app.inject({ url: root, headers })).json<ManagedExpertSummary[]>().length;
+
+    // Creates atomically with validated initial content
+    const actionId = randomUUID();
+    const createdRes = await app.inject({ method: 'POST', url: root, headers, payload: { clientActionId: actionId, content: initialContent } });
+    expect(createdRes.statusCode, createdRes.body).toBe(200);
+    const created = createdRes.json<ManagedExpertDetail>();
+    expect(created.expert).toMatchObject({ name: '直接建草稿专家', description: '提交即落库，不产生未命名占位记录', modes: ['delegated', 'interactive'], source: 'organization', policy: { mode: 'none', seatIds: [] } });
+    expect(created.draft?.draftRevision).toBe(1);
+    expect(created.draft?.content).toMatchObject({ name: '直接建草稿专家', maxTurns: 12, modes: ['delegated', 'interactive'] });
+
+    // Idempotent retry returns the same expert
+    const retryRes = await app.inject({ method: 'POST', url: root, headers, payload: { clientActionId: actionId, content: initialContent } });
+    expect(retryRes.statusCode, retryRes.body).toBe(200);
+    expect(retryRes.json<ManagedExpertDetail>().expert.expertId).toBe(created.expert.expertId);
+    expect((await app.inject({ url: root, headers })).json<ManagedExpertSummary[]>().length).toBe(beforeCount + 1);
+
+    // Same actionId with changed content conflicts
+    const conflictRes = await app.inject({ method: 'POST', url: root, headers, payload: { clientActionId: actionId, content: { ...initialContent, name: '修改后的名字' } } });
+    expect(conflictRes.statusCode).toBe(409);
+  } finally {
+    await app.close();
+    await rm(dataDir, { recursive: true, force: true });
+  }
+}, 30000);

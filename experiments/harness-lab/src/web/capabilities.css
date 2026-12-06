@@ -91,4 +91,8 @@
 .creation-method-options > button:hover:not(:disabled) { background: #f3f7f4; border-color: #719181; }
 
 .expert-card-meta { display: inline-flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.expert-card-actions { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .expert-mode-badge { display: inline-block; width: max-content; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: var(--surface); font-size: 11px; font-weight: 500; line-height: 1.6; }
+.capability-archive { margin-top: 24px; }
+.capability-archive > summary { width: fit-content; padding: 10px 0; cursor: pointer; color: var(--muted); font-size: 13px; }
+.capability-archived-list { margin-top: 12px; }
