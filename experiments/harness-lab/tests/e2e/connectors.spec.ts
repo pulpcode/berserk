@@ -226,12 +226,13 @@ test('expert form preserves explicit connection action contracts through save, r
   const env = await setup(); await env.attach(page);
   try {
     await login(page, '管理员席'); await page.getByRole('button', { name: '创建专家', exact: true }).click(); await page.getByRole('dialog', { name: '创建专家', exact: true }).getByRole('button', { name: '手动创建', exact: true }).click();
-    const manager = page.locator('dialog.capability-management-panel'); await manager.getByLabel('专家名称', { exact: true }).fill('连接依赖专家'); await manager.getByLabel('简介', { exact: true }).fill('保留固定连接动作契约'); await manager.getByLabel('专业指令', { exact: true }).fill('按明确来源查询资料。');
+    const createDialog = page.locator('dialog.expert-create-panel'); await createDialog.getByLabel('专家名称', { exact: true }).fill('连接依赖专家'); await createDialog.getByLabel('简介', { exact: true }).fill('保留固定连接动作契约'); await createDialog.getByLabel('专业指令', { exact: true }).fill('按明确来源查询资料。'); await createDialog.getByRole('button', { name: '创建草稿', exact: true }).click();
+    const manager = page.locator('dialog.capability-management-panel');
     const group = manager.getByRole('group', { name: '连接器依赖', exact: true }); const connection = group.locator('.management-tool-group').filter({ has: page.getByRole('heading', { name: '资料连接甲', exact: true }) }); await connection.getByRole('checkbox', { name: /lookup/ }).check();
     const savedResponse = page.waitForResponse(response => response.request().method() === 'PUT' && /experts\/[^/]+\/draft$/.test(new URL(response.url()).pathname)); await manager.getByRole('button', { name: '保存草稿', exact: true }).click(); expect((await savedResponse).status()).toBe(200); await expect(connection.getByRole('checkbox', { name: /lookup/ })).toBeChecked();
     const save = env.writes.find(item => /experts\/[^/]+\/draft$/.test(item.path))!; expect(save.body.content).toMatchObject({ connectorRequirements: [{ connectorId: env.first.connection.connectorId, actions: [{ name: 'lookup', contractDigest: env.first.revision.exposedTools[0].contractDigest }] }] });
     const copy = manager.getByRole('button', { name: '复制为新专家', exact: true });
-    await expect(copy).toBeDisabled();
+    await expect(copy).toHaveCount(0);
     const service = env.lab.management!;
     const source = (await service.list()).find(expert => expert.name === '连接依赖专家')!;
     service.setPolicy(env.actor, source.expertId, { expectedRevision: source.policy.revision, mode: 'seats', seatIds: ['one'], clientActionId: randomUUID() });

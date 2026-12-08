@@ -136,16 +136,25 @@ export class CapabilityManagement {
   policy(id:string):ExpertUsePolicy {return parse<ExpertUsePolicy>(this.db.prepare('SELECT data FROM r2_policies WHERE expert_id=?').get(id))??{mode:'all',seatIds:[],revision:0};}
   async list():Promise<ManagedExpertSummary[]> {const ids=new Set([...this.db.prepare('SELECT expert_id FROM experts').all(),...this.db.prepare('SELECT expert_id FROM r2_experts').all()].map(row=>String(row.expert_id)));return Promise.all([...ids].sort().map(async id=>(await this.get(id)).expert));}
   async get(id:string):Promise<ManagedExpertDetail> {
-    const managed=this.db.prepare('SELECT archived,state_revision FROM r2_experts WHERE expert_id=?').get(id);const row=this.db.prepare('SELECT current_revision FROM experts WHERE expert_id=?').get(id);if(!managed&&!row)throw missing();
+    const managed=this.db.prepare('SELECT archived,state_revision,created_at FROM r2_experts WHERE expert_id=?').get(id);const row=this.db.prepare('SELECT current_revision FROM experts WHERE expert_id=?').get(id);if(!managed&&!row)throw missing();
     const current=row?await this.capabilities.resolve({expertId:id,revisionId:String(row.current_revision)}):null;const organization=!!managed&&!current?.system;const draft=organization?this.draft(id):null;
     const all=<T>(table:string)=>this.db.prepare(`SELECT data FROM ${table} WHERE expert_id=? ORDER BY rowid DESC`).all(id).map(item=>JSON.parse(String(item.data)) as T);
     const storedStates=current?this.db.prepare("SELECT state FROM states WHERE asset_id=? AND (revision_id='' OR revision_id=?)").all(id,current.revisionId):[];
     const state=storedStates.some(row=>row.state==='banned')?'banned':managed?.archived||storedStates.some(row=>row.state==='disabled')?'disabled':'enabled';
-    return {expert:{expertId:id,name:draft?.content.name??current!.name,description:draft?.content.description??current!.description,modes:draft ? draft.content.modes ?? ['interactive'] : current!.modes,source:organization?'organization':'builtin',stateRevision:Number(managed?.state_revision??0),archived:!!managed?.archived,currentRevisionId:current?.revisionId??null,releaseVersion:current?.releaseVersion??null,draftRevision:draft?.draftRevision??null,state,policy:this.policy(id)},draft,current,validations:all<ExpertValidation>('r2_validations'),trials:all<ExpertTrialRecord>('r2_trials'),publications:all<ExpertPublication>('r2_publications'),audit:all<ExpertAudit>('r2_audit')};
+    const publications = all<ExpertPublication>('r2_publications');
+    const audit = all<ExpertAudit>('r2_audit');
+    const createdAt = organization && typeof managed?.created_at === 'string' ? managed.created_at : null;
+    const publishedAt = organization ? publications[0]?.publishedAt ?? null : null;
+    const timestamps = organization ? [createdAt, draft?.updatedAt, publishedAt, audit[0]?.createdAt].filter((value): value is string => typeof value === 'string' && value.length > 0) : [];
+    const updatedAt = timestamps.length ? timestamps.reduce((latest, item) => (item > latest ? item : latest)) : null;
+    return {expert:{expertId:id,name:draft?.content.name??current!.name,description:draft?.content.description??current!.description,modes:draft ? draft.content.modes ?? ['interactive'] : current!.modes,source:organization?'organization':'builtin',stateRevision:Number(managed?.state_revision??0),archived:!!managed?.archived,currentRevisionId:current?.revisionId??null,releaseVersion:current?.releaseVersion??null,draftRevision:draft?.draftRevision??null,state,policy:this.policy(id),createdAt,updatedAt,publishedAt},draft,current,validations:all<ExpertValidation>('r2_validations'),trials:all<ExpertTrialRecord>('r2_trials'),publications,audit};
   }
-  async create(actor:ManagementActor,input:{clientActionId:string;copyFrom?:{expertId:string;revisionId?:string}}):Promise<ManagedExpertDetail> {
-    this.auth(actor);return this.lock.run(async()=>{this.auth(actor);const key={action:'create',...input};const prior=this.prior<{expertId:string}>(actor,input.clientActionId,key);if(prior)return this.get(prior.expertId);
-      let content:ExpertDraftContent={name:'未命名专家',description:'请描述专家的职责与适用场景。',instructions:'请填写专家的工作方法及交付要求。',skillIds:[],allowedTools:[]};
+  async create(actor:ManagementActor,input:{clientActionId:string;copyFrom?:{expertId:string;revisionId?:string};content?:ExpertDraftContent}):Promise<ManagedExpertDetail> {
+    this.auth(actor);
+    if (input.copyFrom && input.content) throw invalid('复制已有专家时不能同时提交自定义初始配置。');
+    const initial = input.content ? this.content(input.content) : undefined;
+    return this.lock.run(async()=>{this.auth(actor);const key={action:'create',...input};const prior=this.prior<{expertId:string}>(actor,input.clientActionId,key);if(prior)return this.get(prior.expertId);
+      let content:ExpertDraftContent=initial??{name:'未命名专家',description:'请描述专家的职责与适用场景。',instructions:'请填写专家的工作方法及交付要求。',skillIds:[],allowedTools:[]};
       if(input.copyFrom){const source=input.copyFrom.revisionId?await this.capabilities.resolve(input.copyFrom as ExpertRef):await this.capabilities.current(input.copyFrom.expertId);if(!source.modes.some(mode=>mode==='interactive'||mode==='delegated'))throw invalid('仅可复制交互专家或子专家。');
         content={...draftContentFromRevision(source),name:`${source.name}（副本）`.slice(0,120),
           instructions:source.instructions||'请填写专家的工作方法及交付要求。',

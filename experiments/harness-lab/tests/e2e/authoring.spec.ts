@@ -269,7 +269,7 @@ test('one personal conversation modifies two exact targets without changing unre
     const firstContent = { name: '甲专家', description: '甲保留简介', instructions: '甲保留指令', skillIds: [], allowedTools: [] }, secondContent = { name: '乙专家', description: '乙原简介', instructions: '乙保留指令', skillIds: [], allowedTools: [] };
     await env.lab.management!.save(actor, firstId, { expectedDraftRevision: 1, content: firstContent }); await env.lab.management!.save(actor, secondId, { expectedDraftRevision: 1, content: secondContent });
     await login(page); await page.getByRole('button', { name: '配置甲专家', exact: true }).click();
-    const management = page.getByRole('dialog', { name: '专家管理', exact: true }); await expect(management.getByLabel('专家名称', { exact: true })).toHaveValue('甲专家');
+    const management = page.getByRole('dialog', { name: '甲专家', exact: true }); await expect(management.getByLabel('专家名称', { exact: true })).toHaveValue('甲专家');
     await management.getByLabel('简介', { exact: true }).fill('未保存的本地简介'); page.once('dialog', dialog => dialog.dismiss()); await management.getByRole('button', { name: '对话修改当前草稿', exact: true }).click(); await expect(management.getByLabel('简介', { exact: true })).toHaveValue('未保存的本地简介'); await expect(page.getByRole('dialog', { name: '新建个人空间', exact: true })).toHaveCount(0);
     page.once('dialog', dialog => dialog.accept()); await management.getByRole('button', { name: '对话修改当前草稿', exact: true }).click(); await personal(page); let url = page.url();
     await expect(page.getByText('修改专家：甲专家', { exact: false })).toBeVisible();
