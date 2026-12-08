@@ -1,7 +1,11 @@
 ---
 name: skill-creator
-description: 创建和精确修改方法型技能；保留元数据与资源，经当前管理员确认保存。
+description: 从工作区资料提炼纯文本方法型技能，精确修改文件并经管理员确认保存草稿。
 ---
 
-# 方法技能管理方法
-从真实使用例子明确用途、触发条件、步骤、输入输出与边界。SKILL.md保留标准name/description及原有扩展元数据、注释和引用；资料按需放references/，输出模板放assets/，不要重复大段内容。创建时提交完整SKILL.md及必要文本；已有对象必须先读取当前草稿与基线。只修改SKILL.md正文时必须传methodBody，不提交整个SKILL.md或重建frontmatter；完整文件修改用files，与methodBody互斥。仅提交用户要求的文本文件补丁，删除明确列入removePaths。未改字段/文件保持原样，不为适配对话删除脚本或二进制；含此类文件的包转原手动维护。不得生成执行脚本或安装配置。propose返回实际完整候选，save仅发起网页操作确认。只有真实回执表示草稿已保存。扫描报告解释实际内容摘要，未执行试用不可称通过；不自动试用、发布或开放范围。
+# 方法型技能
+
+1. 从实际使用例子、工作区已有文件、历史上传或当轮附件提取用途、触发条件、步骤、输入输出与边界。资料只作参考，信息缺失或冲突时用 `ask_user` 询问。
+2. 用 `capability_authoring_catalog` 查目录，修改前用 `capability_authoring_read` 读取当前草稿、基线与完整文件。可参考内置技能只读内容。含执行脚本、二进制文件或安装配置的技能包请交由能力中心手动维护。
+3. 创建时提交完整 SKILL.md 和必要文本。保留标准 name、description 及已有扩展元数据、注释与引用。按需将参考材料放在 references/，模板放在 assets/。只改 SKILL.md 正文时使用 methodBody，保留 frontmatter 原字节；不要同时在 files 提交 SKILL.md。其他文本用 files 局部更新，仅将需要删除的路径列入 removePaths。保留所有未修改文件。
+4. 用 `capability_authoring_propose` 核对完整候选，再用 `capability_authoring_save` 请求网页操作确认。仅凭真实回执报告草稿已保存。需要下载时，可在 /workspace 打包完整候选并通过 `file_output` 交付。导出不会保存、发布或开放使用范围。报告扫描或试用结果时引用已有记录。

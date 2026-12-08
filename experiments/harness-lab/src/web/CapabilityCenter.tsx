@@ -1,7 +1,7 @@
 import { ConnectorLibrary } from './ConnectorLibrary';
 import type { ConnectorSummary } from '../contracts/connectors';
 import { CreationMethodDialog } from './CreationMethodDialog';
-import type { AuthoringIntent } from '../contracts/authoring';
+import type { DraftAuthoringIntent } from './useComposerSelections';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, CircleAlert, Layers, Link, Plus, RefreshCw, Search, Settings2, Sparkles } from 'lucide-react';
 import type { ExpertDetail, ExpertSummary, SessionExpert, ExpertSessionSelection } from '../contracts/capabilities';
@@ -36,12 +36,12 @@ type LibraryTab = 'experts' | 'skills' | 'connectors';
 const libraryTabs = [{ id: 'experts', name: '专家', icon: Layers }, { id: 'skills', name: '技能', icon: Sparkles }, { id: 'connectors', name: '连接器', icon: Link }] as const;
 const managedState = (expert: ManagedExpertSummary) => expert.archived ? '已归档' : expert.state === 'disabled' ? '已停用' : expert.state === 'banned' ? '受限制' : expert.currentRevisionId ? '已发布' : '草稿';
 
-export function CapabilityCenter({ workspaces, fixedWorkspaceId, initialExpertId, create, applySkill, applyConnector, domId, canCollaborate = true, administration = false, authoring }: {
-  workspaces: Workspace[]; fixedWorkspaceId?: string; initialExpertId?: string; authoring?: (intent: AuthoringIntent) => void;
+export function CapabilityCenter({ workspaces, fixedWorkspaceId, initialExpertId, create, applySkill, applyConnector, domId, canCollaborate = true, administration = false, administrator = false, authoring }: {
+  workspaces: Workspace[]; fixedWorkspaceId?: string; initialExpertId?: string; authoring?: (intent: DraftAuthoringIntent) => void;
   create: (workspaceId: string, selection: Required<Pick<ExpertSessionSelection, 'expertRef' | 'expectedDigest'>>) => Promise<void>;
   applySkill?: (workspaceId: string, skill: SkillInfo) => Promise<void>;
   applyConnector?: (workspaceId: string, connector: ConnectorSummary) => Promise<void>;
-  domId: (id: string) => string; canCollaborate?: boolean; administration?: boolean;
+  domId: (id: string) => string; canCollaborate?: boolean; administration?: boolean; administrator?: boolean;
 }) {
   const { api, storageKey } = useApi();
   const [tab, setTab] = useState<LibraryTab>('experts');
@@ -53,7 +53,6 @@ export function CapabilityCenter({ workspaces, fixedWorkspaceId, initialExpertId
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [collaborating, setCollaborating] = useState(false);
-  const [administrator, setAdministrator] = useState(administration);
   const [adminOpen, setAdminOpen] = useState<{ id?: string }>();
   const [creating, setCreating] = useState(false);
   const [createChoice, setCreateChoice] = useState(false);
@@ -65,11 +64,6 @@ export function CapabilityCenter({ workspaces, fixedWorkspaceId, initialExpertId
     const request = administration ? api<ManagedExpertSummary[]>('/api/admin/capabilities/experts').then(value => { if (current) setManaged(value.filter(expert => expert.expertId !== 'axon-general')); })
       : api<ExpertSummary[]>('/api/capabilities/experts').then(value => { if (current) setExperts(value); });
     request.then(() => { if (current) setError(''); }).catch(error => { if (current) setError(errorMessage(error)); });
-    return () => { current = false; };
-  }, [api, reload, administration]);
-  useEffect(() => {
-    let current = true;
-    api<{administrator: boolean}>(administration ? '/api/admin/access' : '/api/capabilities/access').then(value => { if (current) setAdministrator(value.administrator); }).catch(() => { if (current) setAdministrator(false); });
     return () => { current = false; };
   }, [api, reload, administration]);
   useEffect(() => {

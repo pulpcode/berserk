@@ -1,6 +1,6 @@
 import { MCP_ADMISSION, MCP_ADMISSION_V2, MCP_POLICY, MCP_REQUESTED, MCP_RESOLVED, readMcpAdmission, decodeMcpPolicy, decodeMcpInteraction, mcpArgumentsDigest, type McpAdmission } from './mcp-history.js';
 import { isMcpCallEvidence } from '../contracts/mcp.js';
-import { authoringConfirmationSchema, authoringConfirmationSchemaV2, validAuthoringConfirmation } from './authoring-history.js';
+import { authoringConfirmationSchema, authoringConfirmationSchemaV2, authoringConfirmationSchemaV3, validAuthoringConfirmation } from './authoring-history.js';
 import { isAuthoringReceipt } from '../contracts/authoring.js';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
@@ -17,7 +17,9 @@ export const INTERACTION_REQUESTED = 'berserk.interaction.requested.v1';
 export const INTERACTION_RESOLVED = 'berserk.interaction.resolved.v1';
 export const AUTHORING_REQUESTED = 'berserk.interaction.requested.v3';
 export const AUTHORING_RESOLVED = 'berserk.interaction.resolved.v3';
-export const interactionRecordType = (item:Interaction,resolved=false) => item.schemaVersion===2 ? (resolved?MCP_RESOLVED:MCP_REQUESTED) : item.schemaVersion===3 ? (resolved?AUTHORING_RESOLVED:AUTHORING_REQUESTED) : (resolved?INTERACTION_RESOLVED:INTERACTION_REQUESTED);
+export const AUTHORING_REQUESTED_V4 = 'berserk.interaction.requested.v4';
+export const AUTHORING_RESOLVED_V4 = 'berserk.interaction.resolved.v4';
+export const interactionRecordType = (item:Interaction,resolved=false) => item.schemaVersion===4 ? (resolved ? AUTHORING_RESOLVED_V4 : AUTHORING_REQUESTED_V4) : item.schemaVersion===2 ? (resolved?MCP_RESOLVED:MCP_REQUESTED) : item.schemaVersion===3 ? (resolved?AUTHORING_RESOLVED:AUTHORING_REQUESTED) : (resolved?INTERACTION_RESOLVED:INTERACTION_REQUESTED);
 const strict = { additionalProperties: false };
 const id = Type.String({ minLength: 1, maxLength: 80 });
 const uuid = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
@@ -57,6 +59,9 @@ const authoringInteractionSchema = Type.Object({...base,schemaVersion:Type.Liter
   status:Type.Union(['pending','approved','rejected','cancelled','expired'].map(value=>Type.Literal(value))),
   action:Type.Object({title:text,description:text,parameters:Type.Record(Type.String(),Type.Unknown()),authoring:authoringConfirmationSchemaV2},strict),
   rule:Type.Object({ruleId:text,reason:text,version:text},strict)},strict);
+const authoringInteractionSchemaV4 = Type.Object({...authoringInteractionSchema.properties, schemaVersion:Type.Literal(4),
+  action:Type.Object({...authoringInteractionSchema.properties.action.properties, authoring:authoringConfirmationSchemaV3}, strict),
+},strict);
 function invalid(): never { throw new RequestError('INVALID_INPUT', '交互回答格式不正确，请检查问题和选项。', 400); }
 export function validateQuestions(value: unknown): asserts value is { questions: QuestionInteraction['questions'] } {
   if (!Check(questionSchema, value)) invalid();
@@ -115,7 +120,8 @@ export function interactionExtension(ask: (toolCallId: string, questions: Questi
   };
 }
 function decodeInteraction(value: unknown, version=1): Interaction {
-  if (version===1 ? !Check(interactionSchema,value) : !Check(authoringInteractionSchema,value)) throw stateError();
+  const schema = version === 4 ? authoringInteractionSchemaV4 : version === 3 ? authoringInteractionSchema : interactionSchema;
+  if (!Check(schema,value)) throw stateError();
   const item = structuredClone(value) as Interaction;
   if (!Number.isFinite(Date.parse(item.createdAt)) || (item.status === 'pending' ? item.resolvedAt !== undefined || item.reason !== undefined : !item.resolvedAt || !Number.isFinite(Date.parse(item.resolvedAt)))) throw stateError();
   if (item.kind === 'question') {
@@ -133,7 +139,7 @@ function decodeInteraction(value: unknown, version=1): Interaction {
         || item.action.description !== item.action.handoff.description) throw stateError();
     } else if (item.action.handoff !== undefined) throw stateError();
     if (item.toolName === 'capability_authoring_save') {
-      if (!validAuthoringConfirmation(item.action.authoring, item.sessionId, item.requestId,version===3?2:1) || !isDeepStrictEqual(item.action.parameters, {proposalId:item.action.authoring.proposal.proposalId}) || item.action.title !== (item.action.authoring.proposal.candidate.kind === 'expert' ? '保存专家草稿' : '保存技能草稿') || item.action.description !== item.action.authoring.proposal.summary || item.action.command !== undefined || item.action.cwd !== undefined) throw stateError();
+      if (!validAuthoringConfirmation(item.action.authoring, item.sessionId, item.requestId,version===4?3:version===3?2:1) || !isDeepStrictEqual(item.action.parameters, {proposalId:item.action.authoring.proposal.proposalId}) || item.action.title !== (item.action.authoring.proposal.candidate.kind === 'expert' ? '保存专家草稿' : '保存技能草稿') || item.action.description !== item.action.authoring.proposal.summary || item.action.command !== undefined || item.action.cwd !== undefined) throw stateError();
     } else if (item.action.authoring !== undefined) throw stateError();
     if ((item.toolName === 'simulation_command_send') !== (item.action.commandReference !== undefined)) throw stateError();
   }
@@ -244,10 +250,12 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
       }
       continue;
     }
-    if (![INTERACTION_REQUESTED,INTERACTION_RESOLVED,MCP_REQUESTED,MCP_RESOLVED,AUTHORING_REQUESTED,AUTHORING_RESOLVED].includes(entry.customType)) continue;
+    if (![INTERACTION_REQUESTED,INTERACTION_RESOLVED,MCP_REQUESTED,MCP_RESOLVED,AUTHORING_REQUESTED,AUTHORING_RESOLVED,AUTHORING_REQUESTED_V4,AUTHORING_RESOLVED_V4].includes(entry.customType)) continue;
     const data = entry.data as { requestId?: string; seatId?: string; interaction?: unknown };
     if (!data || typeof data !== 'object' || Object.keys(data).some(key => !['requestId', 'seatId', 'interaction'].includes(key)) || typeof data.seatId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(data.seatId) || (seatId && data.seatId !== seatId)) throw stateError();
-    const item = entry.customType === MCP_REQUESTED || entry.customType === MCP_RESOLVED ? decodeMcpInteraction(data.interaction) : decodeInteraction(data.interaction,entry.customType===AUTHORING_REQUESTED||entry.customType===AUTHORING_RESOLVED?3:1);
+    const authoringVersion = entry.customType === AUTHORING_REQUESTED_V4 || entry.customType === AUTHORING_RESOLVED_V4 ? 4
+      : entry.customType === AUTHORING_REQUESTED || entry.customType === AUTHORING_RESOLVED ? 3 : 1;
+    const item = entry.customType === MCP_REQUESTED || entry.customType === MCP_RESOLVED ? decodeMcpInteraction(data.interaction) : decodeInteraction(data.interaction,authoringVersion);
     if (item.kind === 'confirmation' && item.action.mcp) {
       const {argumentsDigest,...source} = item.action.mcp;
       if (argumentsDigest !== mcpArgumentsDigest(item.action.parameters) || !mcpAdmissions.get(String(requestId))?.tools.some(tool => tool.name === item.toolName && isDeepStrictEqual(tool.source,source))) throw stateError();
@@ -256,7 +264,7 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
     const call = calls.get(`${requestId}:${item.toolCallId}`);
     if (!call || call.name !== item.toolName) throw stateError();
     const previous = items.get(item.interactionId);
-    if (entry.customType === INTERACTION_REQUESTED || entry.customType === MCP_REQUESTED || entry.customType === AUTHORING_REQUESTED) {
+    if (entry.customType === INTERACTION_REQUESTED || entry.customType === MCP_REQUESTED || entry.customType === AUTHORING_REQUESTED || entry.customType === AUTHORING_REQUESTED_V4) {
       // An unresolved interaction from an earlier request is expired, not a live wait.
       if (previous || item.status !== 'pending' || [...items.values()].some(old => old.requestId === requestId && (old.status === 'pending' || old.toolCallId === item.toolCallId))) throw stateError();
       if (item.kind === 'question' ? !isDeepStrictEqual(call.arguments, { questions: item.questions }) : !isDeepStrictEqual(item.action.mcp ? mcpParameters.get(`${requestId}:${item.toolCallId}`) : call.arguments, item.action.parameters)) throw stateError();

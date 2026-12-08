@@ -11,7 +11,7 @@ import { randomUUID } from './random-uuid';
 import { sessionAction } from './session-action';
 import { useInputQueue } from './useInputQueue';
 import { useAttachments } from './useAttachments';
-import { useComposerSelections, selectionInput, hasSelections } from './useComposerSelections';
+import { isManagementSkill, useComposerSelections, selectionInput, hasSelections } from './useComposerSelections';
 import { isUsableModel, resolveBaseDefaultModel, resolveNewSessionModel } from './model-default';
 import { useModelPreference } from './useModelPreference';
 import { updateToolMessages, withdrawUiPreviews } from './chat-tool-stream';
@@ -676,7 +676,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     }
   }, [CREATION_ACTION_KEY, resolveDefaultModelId, api, put]);
 
-  const create = useCallback(async (targetWorkspaceId = workspaceId, workItemId?: string, options?: { draftKey?: string; navigate?: boolean; useDraft?: boolean; entry?: string }): Promise<string | null> => {
+  const create = useCallback(async (targetWorkspaceId = workspaceId, workItemId?: string, options?: { draftKey?: string; navigate?: boolean; useDraft?: boolean; entry?: string; generalAssistant?: boolean }): Promise<string | null> => {
     if (creatingRef.current || !targetWorkspaceId) return null;
     const navigation = navigationRevision.current;
     const useDraft = options?.useDraft !== false;
@@ -684,7 +684,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     const key = options?.draftKey ?? `workspace:${targetWorkspaceId}`;
     creatingRef.current = targetWorkspaceId; setCreating(true);
     try {
-      const input = { workspaceId: targetWorkspaceId, ...(workItemId ? { workItemId } : {}) };
+      const input = { workspaceId: targetWorkspaceId, ...(options?.generalAssistant ? { generalAssistant: true } : {}), ...(workItemId ? { workItemId } : {}) };
       const snapshot = await submitSession(input, useDraft ? key : options?.entry ?? 'direct', useDraft ? draftModelsRef.current[key] : undefined);
       // A delayed creation may populate its project, but must not undo later navigation.
       if (navigate && navigationRevision.current === navigation) {
@@ -826,7 +826,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     const files = attachments.current(key);
     const picks = composerSelections.current(key);
     if (!info || !text || files.some(file => file.status !== 'ready') || !isUsableModel(model) || modelsError || modelErrors[key] || modelLocks.current.has(key)) return;
-    const id = targetSessionId || selected || await create();
+    const id = targetSessionId || selected || await create(undefined, undefined, { generalAssistant: isManagementSkill(picks.skill?.id) || Boolean(picks.authoring) });
     if (!id || submissions.get(id) || streams.current.has(id) || snapshotsRef.current[id]?.expert?.availability.available === false) return;
     const before = snapshotsRef.current[id];
     const activity = activitiesRef.current.find(item => item.id === id);

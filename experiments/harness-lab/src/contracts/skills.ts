@@ -1,8 +1,22 @@
 /** R3 package contracts; legacy SkillRevision and native records retain schema1. */
 export interface SkillRef { skillId:string; revisionId:string; packageDigest:string }
 export interface SkillPrincipal { userId:string; seatId?:string; canCollaborate?:boolean }
-export interface SkillActor { userId:string; assertAdministrator:()=>void }
+export interface SkillActor { userId:string; seatId?:string; assertAdministrator:()=>void }
 export interface SkillFileInput { path:string; contentBase64:string }
+const dependencyManifest = /(^|\/)(package(?:-lock)?\.json|npm-shrinkwrap\.json|pnpm-workspace\.ya?ml|composer\.json|bower\.json|deno\.json|jsr\.json|environment(?:[.-][^/]*)?\.ya?ml|conda-lock\.ya?ml|pyproject\.toml|requirements[^/]*|[a-z]*lock\.[^/]+)$/i;
+
+export function isMethodOnlyPackage(files: SkillFileInput[], requirements: Record<string, string>): boolean {
+  return Object.keys(requirements).length === 0 && files.every(file => {
+    if (!/\.(md|txt|csv|tsv|json|yaml|yml|xml|j2|jinja|template)$/i.test(file.path)
+      || /(^|\/)(scripts|bin|node_modules|\.github)(\/|$)/i.test(file.path) || dependencyManifest.test(file.path)) return false;
+    try {
+      const bytes = Uint8Array.from(atob(file.contentBase64), ch => ch.charCodeAt(0));
+      new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      return !bytes.includes(0);
+    } catch { return false; }
+  });
+}
+
 export interface SkillPackageFile extends SkillFileInput { size:number; mediaType:string; hash:string }
 export interface SkillPackageContent { schemaVersion:2; name:string; description:string; files:SkillPackageFile[]; requirements:Record<string,string>; autoInvocationEligible?:boolean }
 export interface SkillPackageRevision extends SkillPackageContent,SkillRef { releaseVersion:string; createdAt:string; methodHash?:string }

@@ -207,3 +207,81 @@ it('reauthorizes an administrator after waiting for the shared model permit', as
   expect(fake.calls).toHaveLength(1);
   expect(lab.get(queued.session.id, identity.personalScopeId).lastResult?.status).toBe('failed');
 });
+
+it.each(['admin', 'business'])('%s uses a previous upload and native methods to save expert and skill drafts in one turn', async username => {
+  const instructions = '逐条列出材料中明确的截止日期。';
+  let uploadedPath = '';
+  const tool = (name: string, args: Record<string, unknown>) => ({ tools: [{ name, arguments: args }] });
+  const state = await setup((context, index) => {
+    switch (index) {
+      case 0: return { text: '已收到参考材料。' };
+      case 1: return tool('capability_authoring_save', { proposalId: randomUUID() });
+      case 2: return tool('read', { path: uploadedPath });
+      case 3: return tool('skill_read', { id: 'expert-manager' });
+      case 4: return tool('capability_authoring_propose', {
+        kind: 'expert', summary: '从上传材料提取日期核对步骤',
+        content: { name: '日期核对专家', description: '检查材料中的日期', instructions, skillIds: [], allowedTools: [] },
+      });
+      case 5: case 8: {
+        const result = context.messages.findLast(message => message.role === 'toolResult' && message.toolName === 'capability_authoring_propose');
+        if (result?.role !== 'toolResult' || result.content[0]?.type !== 'text') throw Error('缺少草稿提案');
+        return tool('capability_authoring_save', { proposalId: JSON.parse(result.content[0].text).proposalId });
+      }
+      case 6: return tool('skill_read', { id: 'skill-creator' });
+      case 7: return tool('capability_authoring_propose', {
+        kind: 'skill', summary: '保存日期核对方法',
+        files: [{ path: 'SKILL.md', content: '---\nname: check-dates\ndescription: 检查日期\n---\n' + instructions }],
+      });
+      default: return { text: '已核对保存回执。' };
+    }
+  });
+  if (username === 'business') new SystemRoles(state.lab.access!.db).grant(username);
+  const who = await state.login(username);
+  const { session, workspace } = await state.personal(who);
+  const { userId } = who.identity;
+  const { seatId } = state.lab.access!.workspaceIdentity(userId)!;
+  const bytes = Buffer.from(instructions);
+  const upload = await state.lab.files.createUpload(workspace.id, { name: '核对要求.md', size: bytes.length }, seatId);
+  const received = await state.lab.files.receiveUpload(workspace.id, upload.uploadId, (async function* () { yield bytes; })(), undefined, seatId);
+  uploadedPath = received.path!;
+  await state.lab.start(session.id, '帮我创建一个分析脚本，稍后再处理这份材料。', { uploadIds: [upload.uploadId] }, seatId, undefined, userId).run();
+  const turn = state.lab.start(session.id, '用上一轮的材料起草日期核对专家及配套技能。', {}, seatId, undefined, userId);
+  await turn.run(event => {
+    if (event.type === 'interaction.updated' && event.interaction.kind === 'confirmation' && event.interaction.status === 'pending') {
+      state.lab.respondInteraction(session.id, event.interaction.interactionId, { requestId: turn.requestId, kind: 'confirmation', decision: 'approve' }, seatId);
+    }
+  });
+
+  const names = state.fake.calls[0]?.context.tools?.map(item => item.name);
+  expect(names).toEqual(expect.arrayContaining(['read', 'ls', 'find', 'grep', 'write', 'edit', 'bash', 'file_output', 'ask_user',
+    'skill_read', 'capability_authoring_catalog', 'capability_authoring_read', 'capability_authoring_propose', 'capability_authoring_save', 'capability_authoring_report']));
+  expect(names).not.toContain('capability_authoring_method');
+  const history = await state.lab.readSavedSession(session.id, seatId);
+  expect(history.lastResult?.status).toBe('succeeded');
+  expect(history.messages.filter(message => message.role === 'user').at(-1)?.attachments ?? []).toEqual([]);
+  expect(history.messages.find(message => message.toolName === 'read')?.text).toContain(instructions);
+  expect(history.messages.find(message => message.toolName === 'capability_authoring_save' && message.isError)?.text).toContain('AUTHORING_NOT_FOUND');
+  const receipts = history.messages.flatMap(message => message.toolDetails?.authoringReceipt ?? []);
+  expect(receipts.map(item => item.kind)).toEqual(['expert', 'skill']);
+  expect((await state.lab.management!.get(receipts[0].targetId)).draft?.content.instructions).toBe(instructions);
+  expect(state.lab.skills.detail(receipts[1].targetId).draft?.files[0].contentBase64).toBe(Buffer.from('---\nname: check-dates\ndescription: 检查日期\n---\n' + instructions).toString('base64'));
+  const resources = state.lab.getRequestResources(session.id, turn.requestId, seatId);
+  expect(resources.status === 'available' && resources.readSkills.map(item => item.id)).toEqual(['expert-manager', 'skill-creator']);
+});
+
+it('binds assisted creation to general even when a private workspace has an unavailable default', async () => {
+  const state = await setup();
+  const admin = await state.login('admin');
+  const { workspace } = await state.personal(admin);
+  const defaults = vi.spyOn(state.lab.management!, 'resolveDefault').mockRejectedValue(new Error('unavailable default'));
+  const input = { workspaceId: workspace.id, generalAssistant: true, clientActionId: randomUUID() };
+  const created = await state.ok<SessionSnapshot>(admin, '/api/sessions', input);
+  expect(created.expert?.expertId).toBe('axon-general');
+  expect((await state.ok<SessionSnapshot>(admin, '/api/sessions', input)).id).toBe(created.id);
+  expect(defaults).not.toHaveBeenCalled();
+  expect((await state.call(admin, '/api/sessions', { workspaceId: workspace.id, clientActionId: input.clientActionId })).statusCode).toBe(409);
+  const business = await state.login('business');
+  defaults.mockRestore();
+  const regular = await state.personal(business);
+  expect((await state.call(business, '/api/sessions', {workspaceId: regular.workspace.id, generalAssistant: true})).statusCode).toBe(403);
+});

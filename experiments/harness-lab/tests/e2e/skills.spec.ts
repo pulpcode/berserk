@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { openDatabase } from '../../src/access/database';
+import { SystemRoles } from '../../src/access/system-roles';
 import { AccessStore } from '../../src/access/store';
 import { migrateAdministratorAccounts } from '../../src/access/administrator-schema';
 import { createApp } from '../../src/server/app';
@@ -11,10 +12,10 @@ import { PiLab } from '../../src/pi/lab';
 import { fakeRuntime, testConfig } from '../pi/fake-runtime';
 import type { SkillImportPreview } from '../../src/contracts/skills';
 
-async function setup(page: Page) {
+async function setup(page: Page, createPublicTask = false) {
   const dir = await mkdtemp(join(tmpdir(), 'axon-skills-web-'));
   const db = await openDatabase(dir); const access = new AccessStore(db);
-  await access.saveAccount({ username: 'business', displayName: '业务用户', seatId: 'business', seatName: '业务席', password: 'test-password-123', createPublicTask: false, manageModelSettings: false });
+  await access.saveAccount({ username: 'business', displayName: '业务用户', seatId: 'business', seatName: '业务席', password: 'test-password-123', createPublicTask, manageModelSettings: false });
   migrateAdministratorAccounts(db); const adminId = await access.saveAdministratorAccount({ username: 'admin', displayName: '系统管理员', password: 'test-password-123' }); db.close();
   const config = testConfig(dir, { auth: { secret: 'test-only-signing-key-at-least-32-characters', sessionMs: 28800000 } });
   const fake = await fakeRuntime(config, () => ({ text: '合成结果。' })); const lab = await PiLab.create(config, fake.runtime); const app = await createApp(lab, false, undefined, undefined, { runtimeFactory: async () => fake.runtime });
@@ -326,3 +327,58 @@ test('a retried creation reviews content changed after the original receipt befo
     await manager.getByRole('button', { name: '下一步：使用范围', exact: true }).click(); await expect(manager.getByRole('button', { name: '使用范围', exact: true })).toHaveAttribute('aria-current', 'page'); expect(env.lab.skills.detail(created.skillId).policy.revision).toBe(0);
   } finally { await env.close(); }
 });
+
+for (const width of [1060, 1440]) {
+  test(`business administrator authoring stays private and script drafts explain manual maintenance at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    const env = await setup(page, true);
+    try {
+      const roles = new SystemRoles(env.lab.access!.db);
+      const { userId } = roles.grant('business');
+      const identity = env.lab.access!.workspaceIdentity(userId)!;
+      const task = env.lab.access!.create(identity, { visibility: 'public', title: '协作任务', goal: '公开协作任务', clientActionId: randomUUID() });
+      const shared = await env.lab.workspaces.ensureWorkspace(task.id, identity.seatId, task.title);
+      const session = await env.lab.createSession(shared.id, identity.seatId, undefined, undefined, undefined, { userId });
+      await env.lab.skills.create({ userId, seatId: identity.seatId, assertAdministrator: () => roles.requireAdministrator(userId) }, {
+        clientActionId: randomUUID(),
+        files: [
+          { path: 'SKILL.md', contentBase64: Buffer.from('---\nname: script-method\ndescription: 带脚本的技能\n---\n核对合计。').toString('base64') },
+          { path: 'scripts/check.py', contentBase64: Buffer.from('print(1)').toString('base64') },
+        ],
+      });
+
+      await login(page, '业务席');
+      await page.goto('/?session=' + session.id);
+      await page.getByRole('button', { name: '添加文件或能力', exact: true }).click();
+      await page.getByRole('button', { name: '使用 Skill', exact: true }).click();
+      await expect(page.getByRole('listbox', { name: '可选引用' })).toBeVisible();
+      await expect(page.getByRole('option').filter({ hasText: /expert-manager|skill-creator/ })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: '能力中心', exact: true }).click();
+      await page.getByRole('tab', { name: '技能', exact: true }).click();
+      await page.getByRole('button', { name: '查看技能script-method', exact: true }).click();
+      const detail = page.locator('dialog.skill-management-panel');
+      await expect(detail.getByRole('button', { name: '对话修改当前草稿' })).toBeDisabled();
+      await expect(detail.getByText(/含脚本、二进制或安装配置/)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: '创建技能', exact: true }).click();
+      await page.getByRole('dialog', { name: '创建技能' }).getByRole('button', { name: '辅助创建' }).click();
+      await page.getByLabel('对话保存位置', { exact: true }).click();
+      const menu = page.getByRole('menu', { name: '选择空间' });
+      await expect(menu.getByRole('menuitemradio')).toHaveCount(0);
+      await menu.getByRole('menuitem', { name: '新建个人空间', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: '新建个人空间' });
+      await dialog.getByLabel('空间名称').fill('管理员私密草稿');
+      await dialog.getByRole('button', { name: '创建并开始对话' }).click();
+      await expect(page.locator('.new-chat-space-name')).toHaveText('管理员私密草稿');
+      await expect(page.getByRole('button', { name: '查看 Skill：skill-creator' })).toBeVisible();
+      await page.getByRole('button', { name: '添加文件或能力', exact: true }).click();
+      await page.getByRole('button', { name: '使用 Skill', exact: true }).click();
+      for (const method of ['skill-creator', 'expert-manager']) {
+        await expect(page.getByRole('option').filter({ hasText: method })).toContainText('管理');
+      }
+      expect(env.fake.calls).toHaveLength(0);
+    } finally { await env.close(); }
+  });
+}

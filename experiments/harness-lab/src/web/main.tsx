@@ -2,7 +2,8 @@ import { usePromptSuggestion, usePromptSuggestionPreference } from './usePromptS
 import { PromptSuggestion } from './PromptSuggestion';
 import { useWorkActivity, useWorkActivityPreference } from './useWorkActivity';
 import { WorkActivityPanel } from './WorkActivityPanel';
-import type { AuthoringIntent, AuthoringReceipt } from '../contracts/authoring';
+import { isManagementSkill, type DraftAuthoringIntent } from './useComposerSelections';
+import type { AuthoringReceipt } from '../contracts/authoring';
 import { CapabilityManagement } from './CapabilityManagement';
 import { SkillManagement } from './SkillLibrary';
 import { LoadingIndicator } from './LoadingIndicator';
@@ -99,6 +100,8 @@ function App(view: SeatView) {
 function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, logout, logoutError, personalOnly = false, administratorAccount }: Omit<SeatView, 'identity'> & { identity?: Identity; personalOnly?: boolean; administratorAccount?: AdministratorIdentity }) {
   const { api, domId, storageKey } = useApi();
   const canCollaborate=identity?.canCollaborate!==false;
+  const capabilityAccess = useInformationQuery<{ administrator: boolean }>('/api/capabilities/access', seatActive && Boolean(identity) && !personalOnly, 10000);
+  const isAdministrator = Boolean(administratorAccount) || capabilityAccess.data?.administrator === true;
   const modelSettingsAvailable = !identity || Boolean(administratorAccount);
   const [view, setView] = useState(() => routeView(!!identity,canCollaborate,personalOnly));
   const chat = useChat(canCollaborate, Boolean(identity), seatActive && view === 'chat');
@@ -118,6 +121,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const navigationWorkspaces:Workspace[]=identity ? directory.tasks.filter(task=>task.state==='active'&&!task.readOnly).map(task=>({id:chat.workspaces.find(w=>w.taskSpaceId===task.id)?.id || `task:${task.id}`,name:task.title,createdAt:task.createdAt,taskSpaceId:task.id,seatId})) : chat.workspaces;
   const taskFor=(id:string)=>directory.tasks.find(task=>task.id===(id.startsWith('task:') ? id.slice(5) : chat.workspaces.find(w=>w.id===id)?.taskSpaceId));
   const currentTask=taskFor(chat.workspaceId);
+  const ownsPrivateSpace = (task?: TaskSpace) => task?.visibility === 'private' && task.state === 'active' && !task.readOnly && task.ownerSeatId === seatId && (!personalOnly || task.ownerUserId === identity?.userId);
   const taskMeta=identity ? Object.fromEntries(navigationWorkspaces.map(w=>[w.id,{visibility:taskFor(w.id)!.visibility,state:taskFor(w.id)!.state}])) : undefined;
   const refreshModelInfo = chat.refreshInfo;
   useEffect(() => { if (seatActive) void refreshModelInfo().catch(() => {}); }, [seatActive, refreshModelInfo]);
@@ -182,7 +186,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const [compactionDetail, setCompactionDetail] = useState<{ sessionId: string; entryId: string }>();
   const [workspaceForm, setWorkspaceForm] = useState(false);
   const [managementSkills, setManagementSkills] = useState<SkillInfo[]>([]);
-  useEffect(() => { let live = true; if (administratorAccount) void api<SkillInfo[]>('/api/admin/capabilities/authoring-skills').then(items => { if (live) setManagementSkills(items); }).catch(() => {}); return () => { live = false; }; }, [api, administratorAccount]);
+  useEffect(() => { let live = true; if (isAdministrator) void api<SkillInfo[]>('/api/admin/capabilities/authoring-skills').then(items => { if (live) setManagementSkills(items); }).catch(() => {}); return () => { live = false; }; }, [api, isAdministrator]);
   const [authoringManagement, setAuthoringManagement] = useState<Pick<AuthoringReceipt, 'kind' | 'targetId' | 'created' | 'draftDigest'>>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creationError, setCreationError] = useState('');
@@ -240,14 +244,23 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const lastMessage = messages.at(-1);
   const error = chat.error || (snapshot?.lastResult?.status === 'failed' ? snapshot.lastResult.message || '本次回复未完成，请调整后重试。' : '');
   const picks = chat.composerSelections.all[chat.draftKey];
+  const authoringDraft = isManagementSkill(picks?.skill?.id) || Boolean(picks?.authoring);
+  const canSelectManagement = isAdministrator && ownsPrivateSpace(currentTask)
+    && !loadingSession && !snapshot?.workItemId && !backgroundJob && (!snapshot?.expert || snapshot.expert.expertId === 'axon-general');
+  const managementUnavailable = capabilityAccess.denied || capabilityAccess.data?.administrator === false
+    || Boolean(currentTask && !ownsPrivateSpace(currentTask) || snapshot?.workItemId || backgroundJob || snapshot?.expert && snapshot.expert.expertId !== 'axon-general');
   useEffect(() => {
+    if (authoringDraft && managementUnavailable) {
+      chat.composerSelections.setSkill(chat.draftKey);
+      return;
+    }
     // Upgrade only the user's unsent legacy mode selection into a visible real Skill.
-    if (!administratorAccount || !picks?.authoring || picks.skill || !managementSkills.length) return;
+    if (!canSelectManagement || !picks?.authoring || picks.skill || !managementSkills.length) return;
     const intent = picks.authoring, method = managementSkills.find(item => item.id === (intent.kind === 'expert' ? 'expert-manager' : 'skill-creator'));
     if (!method) return;
     chat.composerSelections.setSkill(chat.draftKey, method);
     if (intent.targetId) chat.composerSelections.setAuthoring(chat.draftKey, intent);
-  }, [administratorAccount, picks, managementSkills, chat.composerSelections, chat.draftKey]);
+  }, [authoringDraft, managementUnavailable, canSelectManagement, picks, managementSkills, chat.composerSelections, chat.draftKey]);
   const richDraft = Boolean(attachmentItems.length || picks?.authoring || picks?.skill || picks?.agents?.length || picks?.contextRefs?.length || picks?.annotationRefs?.length || picks?.connectorRefs?.length);
   const queue = snapshot?.inputQueue;
   const intakeWorking = chat.inputQueue.working[chat.selected];
@@ -257,7 +270,8 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
   const intakeNotice = richDraft && active ? '回复期间只支持追加文字；附件和引用已保留，请等待本次回复结束后发送。' : '';
   const legacyAuthoringPending = Boolean(picks?.authoring && picks.skill?.id !== (picks.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator'));
   const modelReady = Boolean(chat.selected || chat.modelPreference.preference || chat.defaultModelResolution?.source === 'draft');
-  const canSend = !legacyAuthoringPending && composerReady && snapshot?.expert?.availability.available !== false && !busy && !intakeWorking && !intakeUncertain && !loadingSession && !chat.loading && Boolean(chat.info) && modelReady && isUsableModel(chat.selectedModel) && !chat.modelSaving && !chat.modelsError && !chat.modelError && !snapshot?.recoveryWarning && Boolean(chat.draft.trim()) && !blockedAttachments;
+  const methodSelectionConflict = isManagementSkill(picks?.skill?.id) && Boolean(picks?.agents?.length || picks?.contextRefs?.length || picks?.annotationRefs?.length);
+  const canSend = !methodSelectionConflict && (!authoringDraft || canSelectManagement) && !legacyAuthoringPending && composerReady && snapshot?.expert?.availability.available !== false && !busy && !intakeWorking && !intakeUncertain && !loadingSession && !chat.loading && Boolean(chat.info) && modelReady && isUsableModel(chat.selectedModel) && !chat.modelSaving && !chat.modelsError && !chat.modelError && !snapshot?.recoveryWarning && Boolean(chat.draft.trim()) && !blockedAttachments;
   let modelUnavailableNotice = '';
   if (!chat.loading && !loadingSession && chat.models && !chat.modelsError && !isUsableModel(chat.selectedModel)) {
     const model = chat.selectedModel;
@@ -508,14 +522,14 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     if (sendNow && freshDraft) void chat.send(session.id);
     return freshDraft;
   }
-  async function newChat(intent?: AuthoringIntent, preferredWorkspaceId?: string) {
-    if (!canCollaborate || intent && !administratorAccount || chat.creating || choosingNewSpace) return;
-    const eligible = navigationWorkspaces.filter(item => !item.id.startsWith('task:') && taskMeta?.[item.id]?.state !== 'archived');
+  async function newChat(intent?: DraftAuthoringIntent, preferredWorkspaceId?: string) {
+    if (!canCollaborate || intent && !isAdministrator || chat.creating || choosingNewSpace) return;
+    const eligible = navigationWorkspaces.filter(item => intent ? ownsPrivateSpace(taskFor(item.id)) : !item.id.startsWith('task:') && taskMeta?.[item.id]?.state !== 'archived');
     const target = preferredWorkspaceId || (eligible.some(item => item.id === chat.workspaceId) ? chat.workspaceId : eligible[0]?.id || '');
     const owner = `workspace:${target.startsWith('task:') ? '' : target}`;
     const existing = chat.composerSelections.current(owner);
     if (intent && (chat.drafts[owner]?.trim() || chat.attachments.current(owner).length || existing.skill || existing.agents?.length || existing.authoring || existing.connectorRefs?.length)
-      && !confirm('这个空间有未发送的草稿。保留正文和附件，并将本条消息改用创建 Skill？')) return;
+      && !confirm(`这个空间有未发送的草稿。保留正文和附件，并将本条消息用于${intent.targetId ? '修改' : '创建'}${intent.kind === 'expert' ? '专家' : '技能'}${intent.targetName ? '「' + intent.targetName + '」' : ''}？`)) return;
     rememberPosition(); let navigation = ++navigationRequest.current;
     chat.beginNew(target.startsWith('task:') ? '' : target); setView('chat'); setSidebarOpen(false); setCreationError('');
     const url = `/?new&workspace=${encodeURIComponent(target.startsWith('task:') ? '' : target)}`;
@@ -529,7 +543,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
         const available = managementSkills.length ? managementSkills : await api<SkillInfo[]>('/api/admin/capabilities/authoring-skills');
         if (navigation !== navigationRequest.current) return;
         const method = available.find(item => item.id === (intent.kind === 'expert' ? 'expert-manager' : 'skill-creator'));
-        if (!method) throw new Error('创建 Skill 暂不可用，请重新读取能力中心后重试。');
+        if (!method) throw new Error('管理 Skill 暂不可用，请重新读取能力中心后重试。');
         setManagementSkills(available); const destination = `workspace:${selectedWorkspace}`;
         chat.composerSelections.setSkill(destination, method);
         if (intent.targetId) chat.composerSelections.setAuthoring(destination, intent);
@@ -538,7 +552,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     }
     requestAnimationFrame(() => { if (!document.querySelector('dialog[open]')) textarea.current?.focus(); });
   }
-  async function chooseDraftSpace(target: string, protect = true) {
+  async function chooseDraftSpace(target: string, protect = true, createdPrivate = false) {
     if (choosingNewSpace) return;
     if (target === chat.workspaceId) return target;
     const source = chat.composerSelections.current(chat.draftKey);
@@ -551,7 +565,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
       const destination = `workspace:${id}`;
       const current = chat.composerSelections.current(destination);
       const emptyDestination = !chat.drafts[destination]?.trim() && !chat.attachments.current(destination).length && !current.skill && !current.agents?.length && !current.authoring && !current.contextRefs?.length && !current.annotationRefs?.length && !current.connectorRefs?.length;
-      if (emptyDestination && source.skill && managementSkills.some(item => item.id === source.skill!.id)) {
+      if (emptyDestination && source.skill && isAdministrator && isManagementSkill(source.skill.id) && (ownsPrivateSpace(taskFor(target)) || createdPrivate)) {
         chat.composerSelections.setSkill(destination, source.skill);
         if (source.authoring?.targetId) chat.composerSelections.setAuthoring(destination, source.authoring);
       }
@@ -729,7 +743,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
       {!personalOnly&&seatActive && view === 'situation' && <Suspense fallback={<LoadingIndicator label="正在加载态势地图…"/>}>{canCollaborate&&annotationMapTaskId?<AnnotationWorkspace key={`${annotationMapTaskId}:${annotationMapSessionId || ''}`} initial={annotationInitial} taskId={annotationMapTaskId} taskTitle={directory.tasks.find(task=>task.id===annotationMapTaskId)?.title} openTask={()=>showTaskInformation(annotationMapTaskId)} sessionId={annotationMapSessionId} taskContext={directory.tasks.find(task=>task.id===annotationMapTaskId)?.context} archived={Boolean(directory.tasks.find(task=>task.id===annotationMapTaskId)?.readOnly||directory.tasks.find(task=>task.id===annotationMapTaskId)?.state==='archived')} reference={referenceAnnotation} sourceReference={referenceMapObject} derive={deriveAnnotations} openSession={selectSession}/>:<SituationView readOnly={!canCollaborate} toolbarTarget={mapToolbarTarget} key={`${routeRevision}:${location.search}`} initial={parseMapHref(location.pathname+location.search)} reference={referenceMapObject}/>}</Suspense>}
       {view === 'not_found' && <section className="information-empty"><h1>页面不存在</h1><p>该页面地址已移除。</p></section>}
       {!personalOnly&&seatActive && view === 'scenario_director' && <Suspense fallback={<LoadingIndicator label="正在加载导演台…"/>}><ScenarioDirector identity={identity} allowed={Boolean(identity && mapConfig.data?.scenarioControlEnabled)} checking={!mapConfig.data && !mapConfig.error} permissionError={mapConfig.error} retryPermission={mapConfig.refresh} returnToWork={returnToWork} openTask={id=>showTaskInformation(id,'description')}/></Suspense>}
-      {seatActive && view === 'capabilities' && <CapabilityCenter authoring={administratorAccount ? newChat : undefined} administration={Boolean(administratorAccount)} canCollaborate={canCollaborate} key={`${capabilityWorkspaceId || 'global'}:${capabilityExpertId || ''}`} workspaces={navigationWorkspaces.filter(workspace => taskMeta?.[workspace.id]?.state !== 'archived')} fixedWorkspaceId={capabilityWorkspaceId} initialExpertId={capabilityExpertId} create={createExpertChat} applySkill={applyLibrarySkill} applyConnector={applyLibraryConnector} domId={domId} />}
+      {seatActive && view === 'capabilities' && <CapabilityCenter authoring={isAdministrator ? newChat : undefined} administration={Boolean(administratorAccount)} administrator={isAdministrator} canCollaborate={canCollaborate} key={`${capabilityWorkspaceId || 'global'}:${capabilityExpertId || ''}`} workspaces={navigationWorkspaces.filter(workspace => taskMeta?.[workspace.id]?.state !== 'archived')} fixedWorkspaceId={capabilityWorkspaceId} initialExpertId={capabilityExpertId} create={createExpertChat} applySkill={applyLibrarySkill} applyConnector={applyLibraryConnector} domId={domId} />}
       {seatActive && view === 'models' && (modelSettingsAvailable
         ? <ModelCatalogSettings domId={domId} saved={chat.refreshInfo} registerLeaveGuard={registerModelLeaveGuard} />
         : <section id={domId('model-management')} className="information-empty" tabIndex={-1}><CircleAlert size={26} aria-hidden="true" /><h1>无权访问模型管理</h1><p>模型管理仅限系统管理员操作。</p><button type="button" onClick={() => canCollaborate ? returnToWork() : showScenarioDirector()}>{canCollaborate ? '返回首页' : '返回导演台'}</button></section>)}
@@ -756,7 +770,7 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
           artifactSessionId={snapshot.id} experts={delegatable.agents} onReadSubagent={onReadSubagent} active={active} busy={busy}
           showActivity={busy && !waiting && backgroundJob?.status !== 'queued'} choices={processChoices} canAutoCollapse={canAutoCollapse}
           submissions={chat.interactionSubmissions} respond={chat.respondInteraction} query={chat.queryInteraction}
-          openAuthoring={administratorAccount ? openAuthoringReceipt : undefined} />}
+          openAuthoring={isAdministrator ? openAuthoringReceipt : undefined} />}
       </div>
 
       <div className="composer-dock" onFocusCapture={() => { dockFocus.current = true; }} onBlurCapture={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) dockFocus.current = false; }}>
@@ -781,12 +795,13 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
           <InputQueue key={chat.draftKey} items={pendingInputs} disabled={!queue?.available || Boolean(intakeWorking || intakeUncertain) || active?.status === 'stopping'} act={(item, action) => { void chat.inputQueue.act(chat.selected, item, action)?.then(() => { if (action === 'takeback') textarea.current?.focus(); }); }} />
           {chat.inputQueue.deleted[chat.selected] && <div className="queue-notice" role="status">已删除排队消息<button type="button" disabled={Boolean(intakeWorking || intakeUncertain)} onClick={() => void chat.inputQueue.act(chat.selected, chat.inputQueue.deleted[chat.selected]!, 'undo')}>撤销</button></div>}
           {(intakeUncertain || chat.inputQueue.errors[chat.selected]) && <div className="queue-notice" role="status"><span>{chat.inputQueue.errors[chat.selected] || (intakeWorking ? '正在提交…' : '上次操作结果需核对，草稿已保留。')}</span>{intakeUncertain && !intakeWorking && <><button type="button" onClick={() => void chat.inputQueue.query(chat.selected)}>查询状态</button><button type="button" onClick={() => chat.inputQueue.dismiss(chat.selected)}>已核对，关闭提示</button></>}</div>}
-          {!chat.selected && <NewSession workspaces={navigationWorkspaces.filter(w => taskMeta?.[w.id]?.state !== 'archived')} taskMeta={taskMeta} workspaceId={chat.workspaceId} choosing={choosingNewSpace || chat.creating} choose={id => void chooseDraftSpace(id)} createPersonal={() => { if (identity) setTaskPanel({visibility:'private',startConversation:true}); else { setWorkspaceForm(true); setWorkspaceError(''); } }} createTask={!personalOnly && identity?.createPublicTask ? () => setTaskPanel({visibility:'public',startConversation:true}) : undefined} />}
+          {!chat.selected && authoringDraft && !chat.workspaceId && <p role="status">请选择或新建本人私密空间以继续创作。</p>}
+          {!chat.selected && <NewSession workspaces={navigationWorkspaces.filter(w => authoringDraft ? ownsPrivateSpace(taskFor(w.id)) : taskMeta?.[w.id]?.state !== 'archived')} taskMeta={taskMeta} workspaceId={chat.workspaceId} choosing={choosingNewSpace || chat.creating} choose={id => void chooseDraftSpace(id)} createPersonal={() => { if (identity) setTaskPanel({visibility:'private',startConversation:true}); else { setWorkspaceForm(true); setWorkspaceError(''); } }} createTask={!authoringDraft && !personalOnly && identity?.createPublicTask ? () => setTaskPanel({visibility:'public',startConversation:true}) : undefined} />}
           {currentCard ? <>
             <ComposerInteractionCard key={currentCard.interactionId} interaction={currentCard} submission={chat.interactionSubmissions[currentCard.interactionId]} respond={chat.respondInteraction} query={chat.queryInteraction} composerInput={textarea} dockFocus={dockFocus} focusScope={interactionFocusScope} />
           </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); if (canQueue) void chat.inputQueue.submit(chat.selected, 'followUp'); else if (canSend) void chat.send(); }}>
             {!personalOnly && <MapReferenceChips key={chat.draftKey} sources={picks?.contextRefs || []} annotations={picks?.annotationRefs || []} removeSource={ref=>{if(!choosingNewSpace)chat.composerSelections.setContextRefs(chat.resolveDraftOwner(),(chat.composerSelections.current(chat.resolveDraftOwner()).contextRefs || []).filter(item=>refKey(item)!==refKey(ref)));}} removeAnnotation={index=>{if(!choosingNewSpace)chat.composerSelections.setAnnotationRefs(chat.resolveDraftOwner(),(chat.composerSelections.current(chat.resolveDraftOwner()).annotationRefs || []).filter((_,i)=>i!==index));}}/>}
-            <ComposerReferences key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
+            <ComposerReferences key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} allowManagement={canSelectManagement} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
             {attachmentList}
             {draggingFiles && <p className="attachment-notice">松开文件，上传到当前项目</p>}
             <textarea id={domId('message-input')} aria-label="发送消息" ref={textarea} disabled={!composerReady} rows={1} value={chat.draft} placeholder={prediction.text || "描述你的问题，或继续补充想法…"} title={prediction.text} className={prediction.text ? "has-prompt-suggestion" : undefined} onChange={event => { prediction.edit(); chat.setDraft(event.target.value); const input = event.nativeEvent as InputEvent; if (composing.current || input.isComposing) return; referenceControl.current?.input(event.target.value, event.target.selectionStart, !composing.current && !input.isComposing && input.inputType !== 'insertFromPaste'); }} onPaste={() => referenceControl.current?.close()} onCompositionStart={() => { composing.current = true; prediction.startComposition(); }} onCompositionEnd={event => { composing.current = false; prediction.endComposition(); referenceControl.current?.input(event.currentTarget.value, event.currentTarget.selectionStart, true); }} onClick={event => referenceControl.current?.caret(event.currentTarget.selectionStart, event.currentTarget.selectionEnd)} onKeyDown={event => {
@@ -802,8 +817,9 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
                 else if (canSend) void chat.send();
               }
             }} />
-            <div className="composer-toolbar"><PromptSuggestion announcement={prediction.announcement} />{fileLimits?.enabled && <><input ref={attachmentInput} className="visually-hidden" tabIndex={-1} type="file" multiple aria-label="选择附件" disabled={!composerReady} onChange={event => { uploadFiles(Array.from(event.target.files || [])); event.target.value = ''; }} /></> }<button type="button" className="icon-button attach-button" aria-label="添加文件或能力" title="添加文件或能力" disabled={!canCollaborate || choosingNewSpace || chat.loading || busy} onClick={() => referenceControl.current?.open()}><Plus size={19} /></button>{snapshot?.expert && <SessionExpertIdentity expert={snapshot.expert} source={snapshot.expertDefaultSource} />}{picks?.authoring?.targetId && <span className="authoring-target" title={picks.authoring.targetId}>修改已选{picks.authoring.kind === 'expert' ? '专家' : '技能'}</span>}<ModelPicker key={`${chat.draftKey}:${seatActive}:${view}`} models={chat.models} preference={chat.modelPreference} value={chat.selectedModelId} disabled={!composerReady || busy || loadingSession || chat.modelSaving} saving={chat.modelSaving} choose={id => { void chat.chooseModel(id); }} />{composerControl}</div>
+            <div className="composer-toolbar"><PromptSuggestion announcement={prediction.announcement} />{fileLimits?.enabled && <><input ref={attachmentInput} className="visually-hidden" tabIndex={-1} type="file" multiple aria-label="选择附件" disabled={!composerReady} onChange={event => { uploadFiles(Array.from(event.target.files || [])); event.target.value = ''; }} /></> }<button type="button" className="icon-button attach-button" aria-label="添加文件或能力" title="添加文件或能力" disabled={!canCollaborate || choosingNewSpace || chat.loading || busy} onClick={() => referenceControl.current?.open()}><Plus size={19} /></button>{snapshot?.expert && <SessionExpertIdentity expert={snapshot.expert} source={snapshot.expertDefaultSource} />}{picks?.authoring?.targetId && <span className="selection-chip authoring-target" title={picks.authoring.targetId}><span>修改{picks.authoring.kind === 'expert' ? '专家' : '技能'}：{picks.authoring.targetName || picks.authoring.targetId}</span><button type="button" disabled={busy || choosingNewSpace} aria-label="移除修改目标" onClick={() => chat.composerSelections.setAuthoring(chat.resolveDraftOwner())}>×</button></span>}<ModelPicker key={`${chat.draftKey}:${seatActive}:${view}`} models={chat.models} preference={chat.modelPreference} value={chat.selectedModelId} disabled={!composerReady || busy || loadingSession || chat.modelSaving} saving={chat.modelSaving} choose={id => { void chat.chooseModel(id); }} />{composerControl}</div>
           </form>}
+          {!currentCard && methodSelectionConflict && <p className="attachment-notice" role="alert">管理 Skill 与指定子专家、态势资料或标注需要分轮发送。请先移除其中一项。</p>}
           {!currentCard && legacyAuthoringPending && <p className="attachment-notice" role="status">这份草稿使用旧创作方式，请重新选择本条消息的 Skill。<button type="button" onClick={() => referenceControl.current?.open('skills')}>选择 Skill</button></p>}
           {!currentCard && intakeNotice && <p className="attachment-notice" role="status">{intakeNotice}</p>}
           {!currentCard && blockedAttachments && <p className="attachment-notice" role="status">请等待上传完成，或重试／移除未完成的附件后发送。</p>}
@@ -820,12 +836,12 @@ function BusinessApp({ active: seatActive, seatId, seats, switchSeat, identity, 
     </SituationWorkspace>
     </div>
     {filesOpen && <FilesPanel key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} close={() => setFilesOpen(false)} upload={uploadFiles} executionAvailable={Boolean(fileLimits?.executionAvailable)} attachments={attachmentList} refreshKey={attachmentItems.filter(item => item.status === 'ready').map(item => item.id).join(',')} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 20)} />}
-    {authoringManagement?.kind === 'expert' && <CapabilityManagement key={authoringManagement.targetId} initialExpertId={authoringManagement.targetId} close={() => setAuthoringManagement(undefined)} changed={() => {}} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
-    {authoringManagement?.kind === 'skill' && <SkillManagement key={authoringManagement.targetId} skillId={authoringManagement.targetId} initialTab={authoringManagement.created ? 'policy' : 'files'} expectedDraftDigest={authoringManagement.created ? authoringManagement.draftDigest : undefined} close={() => setAuthoringManagement(undefined)} changed={() => {}} copy={id => { void copyManagedSkill(id); }} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
+    {isAdministrator && authoringManagement?.kind === 'expert' && <CapabilityManagement key={authoringManagement.targetId} initialExpertId={authoringManagement.targetId} close={() => setAuthoringManagement(undefined)} changed={() => {}} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
+    {isAdministrator && authoringManagement?.kind === 'skill' && <SkillManagement key={authoringManagement.targetId} skillId={authoringManagement.targetId} initialTab={authoringManagement.created ? 'policy' : 'files'} expectedDraftDigest={authoringManagement.created ? authoringManagement.draftDigest : undefined} close={() => setAuthoringManagement(undefined)} changed={() => {}} copy={id => { void copyManagedSkill(id); }} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
     {settingsOpen && <SettingsPanel models={chat.models} modelPreference={canCollaborate ? chat.modelPreference : undefined} workActivity={canCollaborate ? workActivityPreference : undefined} suggestions={canCollaborate ? suggestionPreference : undefined} identity={administratorAccount || identity} logout={logout} logoutError={logoutError} close={() => setSettingsOpen(false)} />}
-    {resourceOpen && <Resources key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} resources={currentResources} resourceError={resourceErrors[chat.workspaceId]} reloadResources={() => setResourceReload(value => value + 1)} instructions={instructions} close={() => setResourceOpen(false)} />}
+    {resourceOpen && <Resources key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} resources={currentResources && !canSelectManagement ? { ...currentResources, skills: currentResources.skills.filter(skill => !isManagementSkill(skill.id)) } : currentResources} resourceError={resourceErrors[chat.workspaceId]} reloadResources={() => setResourceReload(value => value + 1)} instructions={instructions} close={() => setResourceOpen(false)} />}
     {compactionDetail && <CompactionPanel key={`${compactionDetail.sessionId}:${compactionDetail.entryId}`} {...compactionDetail} close={() => setCompactionDetail(undefined)} />}
-    {canCollaborate&&taskPanel && identity && <TaskPanel personalOnly={personalOnly} key={taskPanel.task?.id || taskPanel.visibility} identity={identity} showInformation={showTaskInformation} {...taskPanel} close={()=>setTaskPanel(undefined)} saved={task=>{directory.saved(task);void chat.refreshActivity();if(taskPanel.startConversation)void chooseDraftSpace(`task:${task.id}`, false);}}/>}
+    {canCollaborate&&taskPanel && identity && <TaskPanel personalOnly={personalOnly} key={taskPanel.task?.id || taskPanel.visibility} identity={identity} showInformation={showTaskInformation} {...taskPanel} close={()=>setTaskPanel(undefined)} saved={task=>{directory.saved(task);void chat.refreshActivity();if(taskPanel.startConversation)void chooseDraftSpace(`task:${task.id}`, false, ownsPrivateSpace(task));}}/>}
     {workspaceForm && <Panel title="新建项目" close={() => setWorkspaceForm(false)}><form className="workspace-form" onSubmit={event => { event.preventDefault(); void createWorkspace(); }}><label htmlFor="workspace-name">项目名称</label><input id="workspace-name" value={workspaceName} maxLength={60} required onChange={event => setWorkspaceName(event.target.value)} placeholder="例如：方案讨论" /><p className="resource-help">每个项目拥有独立的指令、资料和会话。</p>{workspaceError && <p className="resource-error" role="alert">{workspaceError}</p>}<button className="primary-action" disabled={workspaceCreating || !workspaceName.trim()} type="submit">{workspaceCreating ? '创建中…' : '创建项目'}</button></form></Panel>}
     {mapObject && <Panel title="引用并提问" close={()=>{ navigationRequest.current++; setMapObject(undefined); }}><p>{mapObject.name} · 发送问题时读取最新状态</p><label>会话保存位置<select value={mapWorkspace} disabled={mapCreating} onChange={event=>setMapWorkspace(event.target.value)}><option value="">选择任务空间或个人空间</option>{navigationWorkspaces.map(workspace=><option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}</select></label>{mapCreationError && <p className="resource-error" role="alert">{mapCreationError}</p>}<button className="primary-action" disabled={!mapWorkspace || chat.creating || mapCreating} onClick={()=>void prepareMapConversation()}>{mapCreating ? "正在准备对话…" : "创建对话草稿"}</button></Panel>}
   </div>;

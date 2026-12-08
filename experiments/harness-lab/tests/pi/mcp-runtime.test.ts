@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentSession, SessionManager } from '@earendil-works/pi-coding-agent';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadManagementSkills } from '../../src/authoring/management-skills.js';
+import { SystemRoles } from '../../src/access/system-roles.js';
 import { AccessStore } from '../../src/access/store.js';
 import { openDatabase } from '../../src/access/database.js';
 import { ConnectorService } from '../../src/connectors/service.js';
@@ -174,12 +176,24 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     const confirmation=await pending(state);expect(confirmation).toMatchObject({kind:'confirmation',action:{mcp:{connectorId:uncached.id}}});respond(state,confirmation,'approve');await done;
     expect(cached.endpoint.httpRecords).toHaveLength(before[0]);expect(uncached.endpoint.records.filter(record=>record.method==='tools/call')).toHaveLength(1);
   });
-  it('keeps MCP out of delegated child providers and rejects trial/authoring selection before network', async () => {
+  it('keeps MCP out of children and allows explicit connectors alongside an authorized management method', async () => {
     const state = await setup((_context, index) => index === 0 ? {tools: [{name: 'subagent', arguments: {agent: 'reviewer', task: 'Controlled read'}}]} : {text: 'done'}, {roles: true});
     const {id, endpoint} = await seed(state.service); await state.lab.start(state.session.id, 'Delegate read', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId).run(() => {});
     expect(state.fake.calls.length).toBeGreaterThan(1); const child = state.fake.calls.find(call => JSON.stringify(call.context.messages.at(-1)).includes('Controlled read'))!;
     expect(child.context.tools?.some(tool => tool.name.startsWith('mcp_'))).not.toBe(true); expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
-    expect(() => state.lab.start(state.session.id, 'Create expert', {connectorIds: [id], authoring: {kind: 'expert'}}, state.identity.seatId, undefined, state.identity.userId)).toThrow('前台');
+    const method = (await loadManagementSkills(['expert-manager']))[0];
+    const input = {connectorIds: [id], skill: {id: method.id, hash: method.hash}};
+    expect(() => state.lab.start(state.session.id, 'Create expert', input, state.identity.seatId, undefined, state.identity.userId)).toThrow(expect.objectContaining({statusCode:403}));
+    new SystemRoles(state.lab.access!.db).grant('mcp-user');
+    const turn = state.lab.start(state.session.id, 'Create expert', input, state.identity.seatId, undefined, state.identity.userId);
+    await turn.run();
+    const saved = await state.lab.readSavedSession(state.session.id, state.identity.seatId);
+    expect(saved.lastResult?.status).toBe('succeeded');
+    expect(saved.messages.filter(message => message.role === 'user').at(-1)?.selections?.skill).toEqual(method);
+    expect(state.fake.calls.at(-1)?.context.tools?.map(tool => tool.name)).toEqual(expect.arrayContaining([
+      'capability_authoring_save', mcpToolName(id, 'lookup'),
+    ]));
+    expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
   });
   it('keeps MCP out of background native provider context and blocks explicit trial selection', async () => {
     const state = await setup(() => ({text: 'Background complete'}), {publicTask: true}); const {id, endpoint} = await seed(state.service);

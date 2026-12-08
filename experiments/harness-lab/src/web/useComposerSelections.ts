@@ -8,9 +8,11 @@ import type { ContextRef } from '../contracts/context';
 import type { ConnectorReference } from '../contracts/connectors';
 import { isRef, refKey } from './situation/evidence';
 
+export type DraftAuthoringIntent = AuthoringIntent & { targetName?: string };
+export const isManagementSkill = (id?: string) => id === 'expert-manager' || id === 'skill-creator';
 export type DraftAgent = AgentInfo & { displayName?: string };
 export const maxComposerAgents = 32;
-export interface DraftSelection { connectorRefs?: ConnectorReference[]; authoring?: AuthoringIntent; skill?: SkillInfo; agents?: DraftAgent[]; contextRefs?: ContextRef[]; annotationRefs?: AnnotationSelection[] }
+export interface DraftSelection { connectorRefs?: ConnectorReference[]; authoring?: DraftAuthoringIntent; skill?: SkillInfo; agents?: DraftAgent[]; contextRefs?: ContextRef[]; annotationRefs?: AnnotationSelection[] }
 type SelectionMap = Record<string, DraftSelection>;
 function cleanConnectorRefs(refs: unknown[]): ConnectorReference[] {
   const validId = (id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(id);
@@ -49,7 +51,7 @@ function loadComposerSelections(key: string): SelectionMap {
       return [id, {
         // Legacy connectorIds were session preferences and do not opt in the next draft.
         ...(Array.isArray(connectorRefs) ? { connectorRefs: cleanConnectorRefs(connectorRefs) } : {}),
-        ...(authoring && ['expert', 'skill'].includes(authoring.kind) && (authoring.targetId === undefined || typeof authoring.targetId === 'string') ? { authoring } : {}),
+        ...(authoring && ['expert', 'skill'].includes(authoring.kind) && (authoring.targetId === undefined || typeof authoring.targetId === 'string') ? { authoring: { ...authoring, targetName: typeof authoring.targetName === 'string' ? authoring.targetName : undefined } } : {}),
         ...(Array.isArray(annotationRefs) ? {annotationRefs:annotationRefs.filter(isAnnotationSelection).slice(0,20)} : {}),
         ...(Array.isArray(contextRefs) ? {contextRefs: contextRefs.filter(isRef).slice(0,20)} : {}),
         ...(skill && ['id', 'name', 'description', 'version', 'hash'].every(key => typeof skill[key as keyof SkillInfo] === 'string') ? { skill } : {}),
@@ -60,7 +62,7 @@ function loadComposerSelections(key: string): SelectionMap {
 }
 function save(key: string, value: SelectionMap) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Keep in-memory editing usable. */ } }
 export function selectionInput(value: DraftSelection): ComposerSelection {
-  return { ...(value.connectorRefs?.length ? { connectorIds: value.connectorRefs.map(ref => ref.connectorId) } : {}), ...(value.authoring?.targetId && value.skill?.id === (value.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator') ? { authoring: value.authoring } : {}), ...(value.annotationRefs?.length ? {annotationRefs:value.annotationRefs} : {}), ...(value.contextRefs?.length ? {contextRefs:value.contextRefs} : {}), ...(value.skill ? { skill: { id: value.skill.id, hash: value.skill.hash, ...(value.skill.revisionId ? { revisionId: value.skill.revisionId, packageDigest: value.skill.packageDigest } : {}) } } : {}), ...(value.agents?.length ? { agents: value.agents.map(({ name, hash }) => ({ name, hash })) } : {}) };
+  return { ...(value.connectorRefs?.length ? { connectorIds: value.connectorRefs.map(ref => ref.connectorId) } : {}), ...(value.authoring?.targetId && value.skill?.id === (value.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator') ? { authoring: { kind: value.authoring.kind, targetId: value.authoring.targetId, baseline: value.authoring.baseline } } : {}), ...(value.annotationRefs?.length ? {annotationRefs:value.annotationRefs} : {}), ...(value.contextRefs?.length ? {contextRefs:value.contextRefs} : {}), ...(value.skill ? { skill: { id: value.skill.id, hash: value.skill.hash, ...(value.skill.revisionId ? { revisionId: value.skill.revisionId, packageDigest: value.skill.packageDigest } : {}) } } : {}), ...(value.agents?.length ? { agents: value.agents.map(({ name, hash }) => ({ name, hash })) } : {}) };
 }
 export function useComposerSelections() {
   const { storageKey } = useApi();
@@ -81,7 +83,7 @@ export function useComposerSelections() {
   const setAgents = useCallback((owner: string, agents: DraftAgent[]) => {
     update(old => ({ ...old, [owner]: { ...old[owner], agents: cleanAgents(agents) } }));
   }, [update]);
-  const setAuthoring = useCallback((owner: string, authoring?: AuthoringIntent) => update(old => ({ ...old, [owner]: { ...old[owner], authoring } })), [update]);
+  const setAuthoring = useCallback((owner: string, authoring?: DraftAuthoringIntent) => update(old => ({ ...old, [owner]: { ...old[owner], authoring } })), [update]);
   const setContextRefs = useCallback((owner: string, refs: ContextRef[]) => update(old => ({...old,[owner]:{...old[owner],contextRefs:[...new Map(refs.map(ref=>[refKey(ref),ref])).values()].slice(0,20)}})),[update]);
   const setAnnotationRefs = useCallback((owner:string,refs:AnnotationSelection[])=>update(old=>({...old,[owner]:{...old[owner],annotationRefs:[...new Map(refs.map(ref=>[JSON.stringify(ref),ref])).values()]}})),[update]);
   const setConnectorRefs = useCallback((owner: string, refs: ConnectorReference[]) => update(old => ({ ...old, [owner]: { ...old[owner], connectorRefs: refs.length ? cleanConnectorRefs(refs) : undefined } })), [update]);

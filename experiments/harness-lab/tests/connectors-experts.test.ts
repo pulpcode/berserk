@@ -69,3 +69,20 @@ test('old definitions remain v1; malformed/duplicate connector action references
   expect(()=>expertRevision({...definition,connectorRequirements:[...refs,...refs]})).toThrow();
   expect(()=>expertRevision({...definition,connectorRequirements:[{...refs[0],actions:[refs[0].actions[0],refs[0].actions[0]]}]})).toThrow();
 });
+
+test('clearing only connector requirements uses v3 without changing any other field or extending v2', async () => {
+  const env = await setup();
+  const service = new AuthoringService(env.management, env.skills);
+  const context = {actor:{...env.actor, assertAdministrator:()=>{}}, sessionId:randomUUID(), requestId:randomUUID(), assertActive:()=>{}};
+  const created = await service.propose(context, {kind:'expert', content, summary:'连接器专家'});
+  const {targetId} = await service.commit(context, created.proposalId, {interactionId:randomUUID(),toolCallId:'create'});
+  const {baseline} = await service.read(context, {kind:'expert', targetId});
+  const cleared = await service.propose(context, {kind:'expert', targetId, baseline, content:{connectorRequirements:null}, summary:'移除连接器'});
+  expect(cleared.schemaVersion).toBe(3);
+  expect(validAuthoringConfirmation({proposal:cleared}, context.sessionId, context.requestId, 3)).toBe(true);
+  expect(validAuthoringConfirmation({proposal:cleared}, context.sessionId, context.requestId, 2)).toBe(false);
+  await service.commit(context, cleared.proposalId, {interactionId:randomUUID(),toolCallId:'clear'});
+  const {connectorRequirements:_removed, ...rest} = content;
+  void _removed;
+  expect((await env.management.get(targetId)).draft?.content).toEqual(rest);
+});

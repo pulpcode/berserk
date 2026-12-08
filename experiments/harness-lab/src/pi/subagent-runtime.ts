@@ -1,3 +1,4 @@
+import { managementSkillKind } from '../authoring/management-skills.js';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -142,6 +143,9 @@ export class SubagentRuntime {
   private async delegate(host: Host, parent: RecordState, owner: Active, snapshot: ResourceSnapshot, toolCallId: string,
     request: DelegationInput, signal: AbortSignal | undefined, update: (summary: SubagentSummary) => void) {
     host.check();
+    if (request.skillId && managementSkillKind(request.skillId)) {
+      throw new RequestError('FORBIDDEN', '管理 Skill 仅限前台通用助手使用。', 403);
+    }
     const role = owner.roles?.find(item => item.name === request.agent);
     const expert = owner.roleExperts?.get(request.agent);
     if (!role || !request.task.trim() || (!owner.background && !expert)) throw new Error('角色不存在或任务为空，请从本轮角色目录选择。');

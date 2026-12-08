@@ -22,9 +22,9 @@ it('applies verified preset only to the official model and endpoint, independent
     compactionReserveTokens: 2048, compactionKeepRecentTokens: 3072, contextReady: true, contextSource: 'explicit', outputSource: 'explicit' });
 });
 it('validates small-window parameters without requiring output <= reserve', () => {
-  expect(resolveModelParameters(identity, { contextWindow: 8192, maxOutputTokens: 8192 })).toMatchObject({ contextReady: true, compactionReserveTokens: 2048, compactionKeepRecentTokens: 3072 });
+  expect(resolveModelParameters(identity, { contextWindow: 8192, maxOutputTokens: 8191 })).toMatchObject({ contextReady: true, compactionReserveTokens: 2048, compactionKeepRecentTokens: 3072 });
   for (const fields of [{ contextWindow: 8191 }, { contextWindow: 2000001 }, { maxOutputTokens: 1.5 },
-    { contextWindow: 8192, maxOutputTokens: 8193 }, { contextWindow: 8192, compactionReserveTokens: 4096, compactionKeepRecentTokens: 4096 }]) expect(() => resolveModelParameters(identity, fields)).toThrow();
+    { contextWindow: 8192, maxOutputTokens: 8192 }, { contextWindow: 8192, maxOutputTokens: 8193 }, { contextWindow: 8192, compactionReserveTokens: 4096, compactionKeepRecentTokens: 4096 }]) expect(() => resolveModelParameters(identity, fields)).toThrow();
   expect(() => loadConfig({LAB_AUTH_MODE:'test', LLM_CONTEXT_WINDOW: 'invalid' })).toThrow('LLM_CONTEXT_WINDOW');
   expect(() => loadConfig({LAB_AUTH_MODE:'test', LLM_MAX_OUTPUT_TOKENS: '0' })).toThrow('LLM_MAX_OUTPUT_TOKENS');
 });

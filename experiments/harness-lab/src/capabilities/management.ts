@@ -159,16 +159,19 @@ export class CapabilityManagement {
   async save(actor:ManagementActor,id:string,input:{expectedDraftRevision:number;content:ExpertDraftContent}):Promise<ExpertDraft> {
     this.auth(actor);this.managed(id);const content=this.content(input.content);return this.lock.run(async()=>{this.auth(actor);this.managed(id);const prior=this.draft(id,input.expectedDraftRevision);const next={...prior,draftRevision:prior.draftRevision+1,draftDigest:capabilityDigest(content),content,updatedAt:now(),updatedBy:actor.userId};this.tx(()=>{this.saveDraft(next);this.audit(actor,id,'draft_saved',{from:prior.draftRevision,to:next.draftRevision});});return next;});
   }
-  async prepareAuthoringContent(actor:ManagementActor,value:ExpertDraftContent):Promise<ExpertDraftContent> {
+  async prepareAuthoringContent(actor:ManagementActor,value:ExpertDraftContent,targetId?:string) {
     this.auth(actor);
-    if (value.modes !== undefined || value.delegateExperts !== undefined || value.maxTurns !== undefined)
-      throw invalid('请通过能力中心专家草稿表单或管理接口保存委派配置。');
     const content=this.content(value);const catalog=this.catalog(actor);
     if(content.allowedTools.some(id=>!catalog.tools.some(tool=>tool.id===id))||content.skillIds.some(id=>!this.options.skills().some(skill=>skill.id===id)))throw invalid('请只引用真实目录中的工具与技能。');
     for(const ref of content.skillRefs??[]){if(!this.options.resolvePackage)throw invalid('当前技能引用不可用。');await this.options.resolvePackage(ref,actor);this.auth(actor);}
     for(const id of content.skillIds){const skill=this.options.skills().find(value=>value.id===id)!;if(!this.capabilities.assetAvailability(id,skillRevision(skill).revisionId).available)throw invalid('技能不可用。');}
     if (content.connectorRequirements !== undefined) this.options.assertConnectorRequirements?.(content.connectorRequirements);
-    this.auth(actor);return content;
+    const issues: ExpertValidation['issues'] = [];
+    await this.validateDelegation({expertId:targetId ?? '', content}, issues, true);
+    this.auth(actor);
+    const error = issues.find(issue => issue.severity === 'error');
+    if (error) throw invalid(error.message);
+    return {content, warnings: issues.map(issue => issue.message)};
   }
   authoringReceipt(actor:ManagementActor,proposalId:string):AuthoringReceipt|undefined {
     this.auth(actor);if(!uuid.test(proposalId))throw invalid();const row=this.db.prepare('SELECT data FROM r2_actions WHERE actor_id=? AND action_id=?').get(actor.userId,proposalId);if(!row)return;const receipt=JSON.parse(String(row.data)) as AuthoringReceipt;
@@ -177,7 +180,7 @@ export class CapabilityManagement {
   async saveAuthoring(actor:ManagementActor,value:AuthoringProposal,grant:AuthoringGrant):Promise<AuthoringReceipt> {
     const proposal=structuredClone(value);assertProposal(proposal,actor.userId,'expert');
     return this.lock.run(async()=>{grant.assertAuthorized?.();this.auth(actor);const key={action:'authoring',proposal};const old=this.prior<AuthoringReceipt>(actor,proposal.proposalId,key);if(old)return old;
-      const candidate=proposal.candidate;if(candidate.kind!=='expert')throw invalid();const content=await this.prepareAuthoringContent(actor,candidate.content);
+      const candidate=proposal.candidate;if(candidate.kind!=='expert')throw invalid();const {content}=await this.prepareAuthoringContent(actor,candidate.content,proposal.targetId);
       if(capabilityDigest(content)!==capabilityDigest(candidate.content))throw invalid('候选尚未规范化，请重新提出保存。');
       grant.assertAuthorized?.();this.auth(actor);let prior:ExpertDraft|undefined;
       if(proposal.targetId){this.managed(proposal.targetId);prior=this.draft(proposal.targetId,proposal.baseline!.draftRevision);if(prior.draftDigest!==proposal.baseline!.digest)throw conflict();}
@@ -202,7 +205,7 @@ export class CapabilityManagement {
       .get(selection.revisionId ?? null, selection.expertId);
     return row ? {expertId: selection.expertId, revisionId: String(row.revision_id)} : undefined;
   }
-  private async validateDelegation(draft: ExpertDraft, issues: ExpertValidation['issues']): Promise<ExpertRef[] | undefined> {
+  private async validateDelegation(draft: Pick<ExpertDraft, 'expertId' | 'content'>, issues: ExpertValidation['issues'], allowUnpublished = false): Promise<ExpertRef[] | undefined> {
     const {modes, allowedTools, delegateExperts} = draft.content;
     if (modes?.includes('delegated')) {
       const dual = modes.includes('interactive');
@@ -234,6 +237,15 @@ export class CapabilityManagement {
       }
       const ref = this.availableDelegateRef(selection);
       if (!ref || !(await this.capabilities.resolve(ref)).modes.includes('delegated')) {
+        if (allowUnpublished) {
+          // Only an existing member may be kept in an unpublished team draft.
+          const member = await this.get(selection.expertId);
+          if (selection.revisionId && !(await this.capabilities.resolve({expertId: selection.expertId, revisionId: selection.revisionId})).modes.includes('delegated')) {
+            throw invalid('所选子专家修订不支持委派。');
+          }
+          issues.push({code:'DELEGATE_UNAVAILABLE',severity:'warning',message:`子专家「${member.expert.name}」尚未发布或暂不可委派，请先检查并发布子专家，再发布主专家。`});
+          continue;
+        }
         issues.push({code:'DELEGATE_UNAVAILABLE',severity:'error',message:`子专家未发布、不可用或不支持委派：${selection.expertId}`});
         continue;
       }

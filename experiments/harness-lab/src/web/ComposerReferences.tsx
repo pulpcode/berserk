@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { ArrowLeft, BookOpen, Bot, Check, ChevronRight, FileText, Folder, Link, Upload, X } from 'lucide-react';
 import type { DelegatableAgent, LoadedComposerSelection, SkillFile, SkillInfo, WorkspaceResources } from '../contracts/index';
 import type { FileEntry, FileList } from '../contracts/files';
-import { maxComposerAgents, type DraftAgent, type DraftSelection } from './useComposerSelections';
+import { isManagementSkill, maxComposerAgents, type DraftAgent, type DraftSelection } from './useComposerSelections';
 import type { useDelegatableAgents } from './useDelegatableAgents';
 import './composer-experts.css';
 import { useApi } from './api';
@@ -52,8 +52,8 @@ export function SelectionHistory({ selections, connectorRefs, experts = [] }: { 
   </div>{open && selections?.skill && <Panel title={`本次使用的 Skill · ${selections.skill.name}`} close={() => setOpen(false)}><p>{selections.skill.description}</p><pre className="skill-content">{selections.skill.content}</pre></Panel>}</>;
 }
 
-export function ComposerReferences({ control, scope, workspaceId, enabled, fileEnabled, text, textarea, selection, setText, delegatable, selectSkill, selectAgents, reference, upload, selectConnectors, managementSkills = [], onOpenChange }: {
-  onOpenChange?: (open: boolean) => void; managementSkills?: SkillInfo[]; control: Ref<ComposerReferenceHandle>; scope: string; workspaceId: string; enabled: boolean; fileEnabled: boolean;
+export function ComposerReferences({ control, scope, workspaceId, enabled, fileEnabled, text, textarea, selection, setText, delegatable, selectSkill, selectAgents, reference, upload, selectConnectors, managementSkills = [], allowManagement = false, onOpenChange }: {
+  onOpenChange?: (open: boolean) => void; managementSkills?: SkillInfo[]; allowManagement?: boolean; control: Ref<ComposerReferenceHandle>; scope: string; workspaceId: string; enabled: boolean; fileEnabled: boolean;
   text: string; textarea: RefObject<HTMLTextAreaElement | null>; selection: DraftSelection;
   setText: (value: string) => void; delegatable: ReturnType<typeof useDelegatableAgents>;
   selectSkill: (skill?: SkillInfo) => void; selectAgents: (agents: DraftAgent[]) => void;
@@ -83,7 +83,7 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
   const detailRequest = useRef({ value: 0 });
   useEffect(() => { const request = detailRequest.current; request.value++; return () => { request.value++; }; }, [scope, enabled]);
   const pathQuery = splitPath(picker?.query || '', picker?.directory || '');
-  const queryKey = picker && (picker.mode === 'files' || picker.mode === 'skills') ? JSON.stringify([scope, workspaceId, picker.mode, pathQuery.path, pathQuery.search, picker.query, picker.offset, retry]) : '';
+  const queryKey = picker && (picker.mode === 'files' || picker.mode === 'skills') ? JSON.stringify([scope, workspaceId, picker.mode, pathQuery.path, pathQuery.search, picker.query, picker.offset, retry, allowManagement]) : '';
   const options: Option[] = picker?.mode === 'agents'
     ? filterDelegatableAgents(delegatable.agents, picker.query).map(expert => ({ kind: 'agent', expert }))
     : result?.key === queryKey ? result.options : [];
@@ -104,12 +104,12 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
       if (!live) return;
       const items: Option[] = [
         ...(fileList?.entries || []).map(file => ({ kind: 'file' as const, file })),
-        ...(mode === 'skills' ? [...new Map([...(resources?.skills || []), ...managementSkills].map(skill => [skill.id, skill])).values()] : []).filter(skill => `${skill.id} ${skill.name} ${skill.description}`.toLocaleLowerCase().includes(query)).map(skill => ({ kind: 'skill' as const, skill })),
+        ...(mode === 'skills' ? [...new Map([...(resources?.skills || []).filter(skill => allowManagement || !isManagementSkill(skill.id)), ...(allowManagement ? managementSkills : [])].map(skill => [skill.id, skill])).values()] : []).filter(skill => `${skill.id} ${skill.name} ${skill.description}`.toLocaleLowerCase().includes(query)).map(skill => ({ kind: 'skill' as const, skill })),
       ];
       setResult({ key: queryKey, options: items, files: fileList });
     }).catch((error: unknown) => { if (live) setResult({ key: queryKey, options: [], error: failure(error) }); });
     return () => { live = false; };
-  }, [api, fileEnabled, managementSkills, queryKey, workspaceId]);
+  }, [api, fileEnabled, managementSkills, allowManagement, queryKey, workspaceId]);
   // Close on outside pointer/focus without changing the unselected trigger text.
   useEffect(() => {
     if (!picker) return;
@@ -157,6 +157,11 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
   }
   function choose(option: Option) {
     if (!picker || loading) return;
+    if (option.kind === 'agent' && isManagementSkill(selection.skill?.id) || option.kind === 'skill' && isManagementSkill(option.skill.id) && agents.length) {
+      setDetailError({ scope, message: '本条消息不能同时指定管理 Skill 和子专家。请先移除已有选择。' });
+      return;
+    }
+    setDetailError(undefined);
     if (option.kind === 'agent') {
       const { agent, name } = option.expert;
       const existing = agents.find(item => item.name === agent.name);
@@ -246,7 +251,7 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
               disabled={option.kind === 'agent' && !selected && agents.length >= maxComposerAgents}
               onPointerDown={event => event.preventDefault()} onClick={() => choose(option)}>
               {option.kind === 'file' ? option.file.kind === 'directory' ? <Folder size={17} /> : <FileText size={17} /> : option.kind === 'skill' ? <BookOpen size={17} /> : <Bot size={17} />}
-              <span><strong>{name}</strong><small>{description}</small></span>
+              <span><strong>{name} {option.kind === 'skill' && isManagementSkill(option.skill.id) && <small className="management-skill-label">管理</small>}</strong><small>{description}</small></span>
               {selected && !checked && <small>版本已更新</small>}
               {checked && <Check size={16} className="reference-next" aria-hidden="true" />}
               {option.kind === 'file' && option.file.kind === 'directory' && <ChevronRight className="reference-next" size={15} aria-hidden="true" />}

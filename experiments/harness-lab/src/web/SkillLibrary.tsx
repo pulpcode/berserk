@@ -1,6 +1,7 @@
 import { CreationMethodDialog } from './CreationMethodDialog';
-import type { AuthoringIntent } from '../contracts/authoring';
-import { useEffect, useRef, useState } from 'react';
+import { isMethodOnlyPackage } from '../contracts/skills';
+import type { DraftAuthoringIntent } from './useComposerSelections';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Copy, FilePlus, Plus, Sparkles, Upload } from 'lucide-react';
 import type { ManagedSkillDetail, SkillDraft, SkillFileInput, SkillImportPreview, SkillPackageRevision, SkillPublication, SkillPolicy, SkillScanReport, SkillSummary, SkillUseDetail, SkillValidation } from '../contracts/skills';
 import type { SkillInfo, Workspace } from '../contracts/index';
@@ -22,7 +23,7 @@ const editableFiles = (files: readonly SkillFileInput[]) => files.map(({ path, c
 const scanLabel: Record<SkillScanReport['state'], string> = { pending: '待扫描', running: '扫描中', completed: '已完成', partial: '部分完成', failed: '失败', not_applicable: '不适用' };
 const stateLabel = (skill: SkillSummary) => skill.system ? '内置技能' : skill.archived ? '已归档' : skill.state === 'disabled' ? '已停用' : skill.state === 'banned' ? '受限制' : skill.releaseVersion ? '已发布' : '草稿';
 
-export function SkillLibrary({ administrator, query, refresh, workspaces, applySkill, authoring }: { authoring?: (intent: AuthoringIntent) => void; administrator: boolean; query: string; refresh: number; workspaces: Workspace[]; applySkill?: (workspaceId: string, skill: SkillInfo) => Promise<void> }) {
+export function SkillLibrary({ administrator, query, refresh, workspaces, applySkill, authoring }: { authoring?: (intent: DraftAuthoringIntent) => void; administrator: boolean; query: string; refresh: number; workspaces: Workspace[]; applySkill?: (workspaceId: string, skill: SkillInfo) => Promise<void> }) {
   const { api, request, url, storageKey } = useApi();
   const [skills, setSkills] = useState<SkillSummary[]>();
   const [selected, setSelected] = useState<{ id: string; initialTab: SkillTab; expectedDraftDigest?: string }>();
@@ -85,7 +86,7 @@ function SkillCreation({ close, created }: { close: () => void; created: (value:
   const [error, setError] = useState('');
   const pending = useRef(false);
   const name = useRef<HTMLInputElement>(null);
-  useEffect(() => { const frame = requestAnimationFrame(() => name.current?.focus()); return () => cancelAnimationFrame(frame); }, []);
+  useEffect(() => { name.current?.focus(); }, []);
   async function submit() {
     if (pending.current) return;
     pending.current = true; setWorking(true); setError('');
@@ -119,7 +120,7 @@ function SkillUsePanel({ skill, workspaces, applySkill, close }: { skill: SkillS
   return <Panel title={skill.name} close={close} className="skill-detail-panel"><p>{skill.description}</p>{error && <p className="resource-error" role="alert">{error}</p>}{!value && !error && <LoadingIndicator label="正在读取技能…" />}{value && <><p>发布版本：{value.releaseVersion}</p><p>本修订试用状态：{publicTrialLabel[value.trialSummary.status]}。</p><details><summary>查看方法正文</summary><pre className="skill-method">{value.content}</pre></details><h4>包内文件</h4><ul>{value.files.map(file => <li key={file.path}>{file.path} <small>{file.size}字节</small></li>)}</ul>{Object.entries(value.requirements).map(([key, text]) => <p key={key}><strong>{key}：</strong>{text}</p>)}</>}{applySkill && <form className="workspace-form" onSubmit={event => { event.preventDefault(); void choose(); }}><label>使用空间<select aria-label="使用空间" value={workspaceId} disabled={busy} required onChange={event => setWorkspaceId(event.target.value)}><option value="">选择已有空间</option>{workspaces.map(workspace => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}</select></label><button className="primary-action" type="submit" disabled={!workspaceId || busy || !skill.available}>用于对话</button></form>}</Panel>;
 }
 
-export function SkillManagement({ skillId, initialTab = 'files', expectedDraftDigest, close, changed, copy, authoring }: { authoring?: (intent: AuthoringIntent) => void; skillId: string; initialTab?: SkillTab; expectedDraftDigest?: string; close: () => void; changed: () => void; copy: (id: string) => void }) {
+export function SkillManagement({ skillId, initialTab = 'files', expectedDraftDigest, close, changed, copy, authoring }: { authoring?: (intent: DraftAuthoringIntent) => void; skillId: string; initialTab?: SkillTab; expectedDraftDigest?: string; close: () => void; changed: () => void; copy: (id: string) => void }) {
   const { api } = useApi();
   const [detail, setDetail] = useState<ManagedSkillDetail>();
   const [error, setError] = useState('');
@@ -129,7 +130,9 @@ export function SkillManagement({ skillId, initialTab = 'files', expectedDraftDi
   useEffect(() => { let live = true; api<ManagedSkillDetail>(`${root}/${encodeURIComponent(skillId)}`).then(value => { if (live) { setDetail(value); setError(''); } }).catch(error => { if (live) setError(failure(error)); }); return () => { live = false; }; }, [api, skillId, reload]);
   const scanning = detail?.scans.some(scan => scan.state === 'pending' || scan.state === 'running');
   useEffect(() => { if (!scanning) return; let live = true; let pending = false; const timer = setInterval(() => { if (pending) return; pending = true; api<ManagedSkillDetail>(`${root}/${encodeURIComponent(skillId)}`).then(value => { if (live) setDetail(value); }).catch(error => { if (live) setError(failure(error)); }).finally(() => { pending = false; }); }, 1600); return () => { live = false; clearInterval(timer); }; }, [api, scanning, skillId]);
-  return <Panel title={detail?.skill.name || '技能管理'} close={leave} className="skill-management-panel">{error && <p className="resource-error" role="alert">{error}</p>}{!detail && !error && <LoadingIndicator label="正在读取技能…" />}{detail && <><div className="skill-management-heading"><span>{stateLabel(detail.skill)}</span>{authoring && !detail.skill.system && !detail.skill.archived && <button type="button" onClick={() => { if (dirty && !confirm('有未保存的文件修改，放弃这些修改并进入对话？')) return; close(); authoring({ kind: 'skill', targetId: skillId, ...(detail.draft ? { baseline: { draftRevision: detail.draft.draftRevision, digest: detail.draft.packageDigest } } : {}) }); }}>对话修改当前草稿</button>}<button type="button" disabled={dirty || detail.skill.archived} onClick={() => copy(skillId)}><Copy size={16} aria-hidden="true" />复制为新技能</button></div>{detail.skill.system ? <BuiltinSkill detail={detail} /> : <SkillEditor key={skillId} detail={detail} initialTab={initialTab} expectedDraftDigest={expectedDraftDigest} done={leave} changed={() => { setReload(n => n + 1); changed(); }} dirtyChanged={setDirty} />}</>}</Panel>;
+  const draft = detail?.draft;
+  const methodOnly = useMemo(() => draft && isMethodOnlyPackage(draft.files, draft.requirements), [draft]);
+  return <Panel title={detail?.skill.name || '技能管理'} close={leave} className="skill-management-panel">{error && <p className="resource-error" role="alert">{error}</p>}{!detail && !error && <LoadingIndicator label="正在读取技能…" />}{detail && <><div className="skill-management-heading"><span>{stateLabel(detail.skill)}</span>{authoring && !detail.skill.system && !detail.skill.archived && <><button type="button" disabled={!methodOnly} onClick={() => { if (dirty && !confirm('有未保存的文件修改，放弃这些修改并进入对话？')) return; close(); authoring({ kind: 'skill', targetId: skillId, targetName: detail.skill.name, ...(detail.draft ? { baseline: { draftRevision: detail.draft.draftRevision, digest: detail.draft.packageDigest } } : {}) }); }}>对话修改当前草稿</button>{!methodOnly && <small>含脚本、二进制或安装配置的技能包请在当前页面手动维护。</small>}</>}<button type="button" disabled={dirty || detail.skill.archived} onClick={() => copy(skillId)}><Copy size={16} aria-hidden="true" />复制为新技能</button></div>{detail.skill.system ? <BuiltinSkill detail={detail} /> : <SkillEditor key={skillId} detail={detail} initialTab={initialTab} expectedDraftDigest={expectedDraftDigest} done={leave} changed={() => { setReload(n => n + 1); changed(); }} dirtyChanged={setDirty} />}</>}</Panel>;
 }
 
 function BuiltinSkill({ detail }: { detail: ManagedSkillDetail }) { const { api } = useApi(); const [value, setValue] = useState<SkillPackageRevision>(); const [error, setError] = useState(''); useEffect(() => { let live = true; api<SkillPackageRevision>(`${root}/${detail.skill.skillId}/revisions/${detail.skill.revisionId}`).then(value => { if (live) setValue(value); }).catch(error => { if (live) setError(failure(error)); }); return () => { live = false; }; }, [api, detail.skill.skillId, detail.skill.revisionId]); return <>{error && <p role="alert" className="resource-error">{error}</p>}{value && <pre className="skill-method">{decode(value.files.find(file => file.path === 'SKILL.md')?.contentBase64 || '')}</pre>}<SkillTrial skillId={detail.skill.skillId} packageDigest={detail.skill.packageDigest} revisions={[{ revisionId: detail.skill.revisionId, releaseVersion: detail.skill.releaseVersion }]} disabled={false} /></>; }

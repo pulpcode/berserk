@@ -11,8 +11,11 @@ const chunk = (value: unknown) => encoder.encode(`data: ${JSON.stringify(value)}
 
 it.each([true, false])('uses actual HTTP byte progress for idle timeout (heartbeats=%s)', async heartbeats => {
   let calls = 0;
+  let signalFirstFetch!: () => void;
+  const firstFetch = new Promise<void>(resolve => { signalFirstFetch = resolve; });
   vi.stubGlobal('fetch', async (input: Request | string | URL, init?: RequestInit) => {
     calls++;
+    signalFirstFetch();
     const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -38,7 +41,8 @@ it.each([true, false])('uses actual HTTP byte progress for idle timeout (heartbe
   const session = await lab.createSession();
   vi.useFakeTimers();
   const work = lab.start(session.id, '持续流或停滞').run(() => {});
-  await vi.waitFor(() => expect(calls).toBe(1));
+  // Start simulated time at the first HTTP request. Polling with fake timers can expire the idle timer during provider initialization.
+  await firstFetch;
   for (let index = 0; index < 4; index++) await vi.advanceTimersByTimeAsync(8001);
   await work;
   expect(lab.get(session.id).lastResult?.status).toBe(heartbeats ? 'succeeded' : 'failed');

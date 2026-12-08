@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { CapabilityService } from '../src/capabilities/service.js';
+import { capabilityTools } from '../src/capabilities/catalog.js';
 import { CapabilityManagement } from '../src/capabilities/management.js';
+import type { AuthoringProposeInput } from '../src/contracts/authoring.js';
 import { SkillService } from '../src/skills/service.js';
 import { AuthoringService, type AuthoringContext } from '../src/authoring/service.js';
 import { proposalDigest } from '../src/authoring/integrity.js';
@@ -20,7 +22,7 @@ async function setup() {
   const dir = await mkdtemp(join(tmpdir(), 'axon-authoring-storage-'));
   const cap = await CapabilityService.open(dir); const controlled = await loadControlledSkills(['synthesis', 'review']); await cap.registerBuiltins({ skills: controlled, roles: [] });
   let authorized = true, active = true;
-  const management = await CapabilityManagement.open(cap, { skills: () => controlled, tools: () => [{ id: 'read', name: '读取', group: 'read' }], seats: () => [], reauthorize: () => { if (!authorized) throw Error('revoked'); } });
+  const management = await CapabilityManagement.open(cap, { skills: () => controlled, tools: () => capabilityTools, seats: () => [], reauthorize: () => { if (!authorized) throw Error('revoked'); } });
   const skills = await SkillService.open(dir, { createdNew: true, scanner: async (_content, report) => ({ ...report, state: 'completed', completedAt: new Date().toISOString() }) });
   cleanup.push(async () => { skills.close(); cap.close(); await rm(dir, { recursive: true, force: true }); });
   const service = new AuthoringService(management, skills);
@@ -159,4 +161,99 @@ test('methodBody preserves frontmatter comments, extensions, CRLF and other file
   read=await env.service.read(env.context,{kind:'skill',targetId:created.skill.skillId});
   const noop=await env.service.propose(env.context,{kind:'skill',targetId:created.skill.skillId,baseline:read.baseline!,methodBody:'新正文\n',summary:'无变更'});
   expect((await env.service.commit(env.context,noop.proposalId,grant())).draftRevision).toBe(2);
+});
+
+test('author unpublished child and parent drafts, preserve omitted fields, clear optional fields and retain publication gates', async () => {
+  const {service, context, management} = await setup();
+  const child = await service.propose(context, {kind:'expert', summary:'子专家', content:{...content, modes:['delegated'], maxTurns:4}});
+  expect(child.schemaVersion).toBe(3);
+  const childReceipt = await service.commit(context, child.proposalId, grant());
+  expect((await service.catalog(context)).experts.find(item => item.expertId === childReceipt.targetId)).toMatchObject({
+    modes:['delegated'], state:'enabled', currentRevisionId:null, releaseVersion:null, draftRevision:1,
+  });
+  const delegateExperts = [{expertId:childReceipt.targetId}];
+  const connectorRequirements = [{connectorId:randomUUID(), actions:[{name:'lookup', contractDigest:'a'.repeat(64)}]}];
+  const parentContent = {...content, allowedTools:['subagent'], delegateExperts, connectorRequirements, maxTurns:10};
+  const parent = await service.propose(context, {kind:'expert', summary:'组建专家团', content:parentContent});
+  expect(parent.warnings).toEqual([expect.stringContaining(content.name)]);
+  expect(service.getProposal(context, parent.proposalId)).not.toHaveProperty('warnings');
+  const {targetId} = await service.commit(context, parent.proposalId, grant());
+  const validation = await management.validate(context.actor, targetId, {expectedDraftRevision:1});
+  expect(validation.valid).toBe(false);
+  expect(validation.issues).toContainEqual(expect.objectContaining({code:'DELEGATE_UNAVAILABLE', severity:'error'}));
+  let {baseline} = await service.read(context, {kind:'expert', targetId});
+  const rename = await service.propose(context, {kind:'expert', targetId, baseline, summary:'更名', content:{name:'新主专家'}});
+  expect(rename.candidate).toMatchObject({content:{...parentContent, name:'新主专家'}});
+  await service.commit(context, rename.proposalId, grant());
+  baseline = (await service.read(context, {kind:'expert', targetId})).baseline;
+  await expect(service.propose(context, {kind:'expert', targetId, baseline, summary:'循环', content:{delegateExperts:[{expertId:targetId}]}})).rejects.toThrow('自身');
+  const empty = await service.propose(context, {kind:'expert', targetId, baseline, summary:'显式空团', content:{delegateExperts:[]}});
+  expect(empty.candidate).toMatchObject({content:{delegateExperts:[]}});
+  const clear = await service.propose(context, {kind:'expert', targetId, baseline, summary:'清除', content:{delegateExperts:null, connectorRequirements:null, maxTurns:null}});
+  expect(clear.schemaVersion).toBe(3);
+  await service.commit(context, clear.proposalId, grant());
+  expect((await management.get(targetId)).draft?.content).toEqual({...content, name:'新主专家', allowedTools:['subagent']});
+});
+
+test('reject unknown members, invalid revision pins, unsafe delegated tools and invalid turn limits', async () => {
+  const {service, context} = await setup();
+  const parent = {...content, allowedTools:['subagent']};
+  const invalidPatches: AuthoringProposeInput['content'][] = [
+    {delegateExperts:[{expertId:'missing'}]}, {delegateExperts:[{expertId:'axon-general', revisionId:'rev-' + 'f'.repeat(64)}]},
+    {maxTurns:0}, {maxTurns:51}, {modes:['delegated','delegated']},
+    {modes:['delegated'], allowedTools:['ask_user']},
+    {modes:['delegated'], connectorRequirements:[{connectorId:randomUUID(),actions:[{name:'lookup',contractDigest:'b'.repeat(64)}]}]},
+  ];
+  for (const patch of invalidPatches) {
+    await expect(service.propose(context, {kind:'expert', summary:'非法配置', content:{...parent, ...patch}})).rejects.toThrow();
+  }
+});
+
+test('read a system Skill publication as reference and reject draft updates', async () => {
+  const {skills, service, context} = await setup();
+  const controlled = await loadControlledSkills(['review']);
+  await skills.registerBuiltins(controlled);
+  const result = await service.read(context, {kind:'skill', targetId:'review'});
+  expect(result).toMatchObject({readonly:true, candidate:{kind:'skill', requirements:{}, files:[file('SKILL.md', controlled[0].content)]}});
+  expect(result.baseline).toBeUndefined();
+  await expect(service.propose(context, {kind:'skill', targetId:'review', baseline:{draftRevision:1, digest:'a'.repeat(64)}, methodBody:'改写', summary:'改写'})).rejects.toMatchObject({code:'AUTHORING_CONFLICT'});
+});
+
+test('revocation while a save holds the expert lock and resolves members prevents every effect', async () => {
+  const {management, service, context, cap, revoke} = await setup();
+  const child = await management.create(context.actor, {clientActionId:randomUUID()});
+  const parent = await service.propose(context, {kind:'expert', summary:'草稿专家团', content:{
+    ...content, allowedTools:['subagent'], delegateExperts:[{expertId:child.expert.expertId}],
+  }});
+  const get = management.get.bind(management);
+  vi.spyOn(management, 'get').mockImplementationOnce(async id => {
+    const member = await get(id);
+    revoke();
+    return member;
+  });
+  await expect(service.commit(context, parent.proposalId, grant())).rejects.toThrow('revoked');
+  expect(cap.db.prepare('SELECT COUNT(*) n FROM r2_experts').get()?.n).toBe(1);
+  expect(cap.db.prepare('SELECT COUNT(*) n FROM r2_actions WHERE action_id=?').get(parent.proposalId)?.n).toBe(0);
+});
+
+test('fixed available member is accepted and archived member remains a draft warning with publication blocked', async () => {
+  const {service, context, management} = await setup();
+  const child = await service.propose(context, {kind:'expert', summary:'子专家', content:{...content, modes:['delegated']}});
+  const {targetId} = await service.commit(context, child.proposalId, grant());
+  const validated = await management.validate(context.actor, targetId, {expectedDraftRevision:1});
+  management.setPolicy(context.actor, targetId, {mode:'all', expectedRevision:0, seatIds:[], clientActionId:randomUUID()});
+  const publication = await management.publish(context.actor, targetId, {expectedCurrentRevisionId:null, expectedDraftRevision:1,
+    validationId:validated.validationId, releaseNotes:'发布子专家', acceptedRiskCodes:[], clientActionId:randomUUID()});
+  const parent = {kind:'expert' as const, summary:'组建固定专家团', content:{
+    ...content, allowedTools:['subagent'], delegateExperts:[{expertId:targetId, revisionId:publication.revisionId}],
+  }};
+  expect((await service.propose(context, parent)).warnings).toBeUndefined();
+  await management.setLifecycle(context.actor, targetId, {action:'archive', expectedCurrentRevisionId:publication.revisionId,
+    expectedStateRevision:0, reason:'成员退役', clientActionId:randomUUID()});
+  const retired = await service.propose(context, parent);
+  expect(retired.warnings).toEqual([expect.stringContaining(content.name)]);
+  const saved = await service.commit(context, retired.proposalId, grant());
+  expect(await management.validate(context.actor, saved.targetId, {expectedDraftRevision:1})).toMatchObject({
+    valid:false, issues:expect.arrayContaining([expect.objectContaining({code:'DELEGATE_UNAVAILABLE', severity:'error'})]),
+  });
 });

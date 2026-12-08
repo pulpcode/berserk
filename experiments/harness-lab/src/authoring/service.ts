@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CapabilityManagement } from '../capabilities/management.js';
+import { draftContentFromRevision, type CapabilityManagement } from '../capabilities/management.js';
 import type { SkillService } from '../skills/service.js';
 import type { SkillActor, SkillFileInput } from '../contracts/skills.js';
 import type { ExpertDraftContent } from '../contracts/capability-management.js';
@@ -8,7 +8,7 @@ import type { AuthoringIntent, AuthoringProposal, AuthoringProposeInput, Authori
 import { RequestError } from '../contracts/errors.js';
 import { methodFiles } from './method-files.js';
 import { replaceMethodBody } from './method-body.js';
-import { proposalDigest, type AuthoringGrant } from './integrity.js';
+import { usesProposalV3, proposalDigest, type AuthoringGrant } from './integrity.js';
 
 export interface AuthoringContext {
   actor: SkillActor;
@@ -45,7 +45,9 @@ export class AuthoringService {
   }
   async catalog(context: AuthoringContext) {
     this.auth(context);
-    const experts = (await this.management.list()).map(item => ({ expertId: item.expertId, name: item.name, description: item.description, source: item.source, archived: item.archived }));
+    const experts = (await this.management.list())
+      .map(({expertId, name, description, source, archived, modes, state, currentRevisionId, releaseVersion, draftRevision}) =>
+        ({expertId, name, description, source, archived, modes, state, currentRevisionId, releaseVersion, draftRevision}));
     this.auth(context);
     return { ...this.management.catalog(context.actor), experts, skillAssets: this.skills.list() };
   }
@@ -55,7 +57,7 @@ export class AuthoringService {
     this.select(context, input);
     if (input.kind === 'expert') {
       const detail = await this.management.get(input.targetId); this.auth(context);
-      const content = detail.draft?.content ?? (detail.current ? { name: detail.current.name, description: detail.current.description, instructions: detail.current.instructions, ...(detail.current.connectorRequirements === undefined ? {} : {schemaVersion:2 as const,connectorRequirements:detail.current.connectorRequirements}),allowedTools: detail.current.allowedTools ?? [], skillIds: detail.current.skills.filter(s => s.schemaVersion !== 2).map(s => s.id), skillRefs: detail.current.skills.filter(s => s.schemaVersion === 2).map(s => ({ skillId: s.id, revisionId: s.revisionId, packageDigest: s.packageDigest! })) } : undefined);
+      const content = detail.draft?.content ?? (detail.current && draftContentFromRevision(detail.current));
       return { kind: input.kind, targetId: input.targetId, readonly: !detail.draft || detail.expert.archived,
         ...(detail.draft ? { baseline: { draftRevision: detail.draft.draftRevision, digest: detail.draft.draftDigest } } : {}),
         candidate: content ? { kind: 'expert' as const, content } : undefined,
@@ -63,11 +65,15 @@ export class AuthoringService {
     }
     const detail = this.skills.detail(input.targetId); this.auth(context);
     const draft = detail.draft;
+    const published = !draft && detail.skill.system && detail.skill.revisionId
+      ? await this.skills.resolveForManagement(detail.skill, context.actor) : undefined;
+    this.auth(context);
     return { kind: input.kind, targetId: input.targetId, readonly: detail.skill.system || detail.skill.archived,
       ...(draft ? { baseline: { draftRevision: draft.draftRevision, digest: draft.packageDigest }, candidate: { kind: 'skill' as const, files: draft.files, requirements: draft.requirements } } : {}),
+      ...(published ? {candidate: {kind:'skill' as const, files:published.files.map(({path, contentBase64}) => ({path, contentBase64})), requirements:published.requirements}} : {}),
       reports: { validation: detail.validation, scans: detail.scans, publications: detail.publications } };
   }
-  async propose(context: AuthoringContext, input: AuthoringProposeInput): Promise<AuthoringProposal> {
+  async propose(context: AuthoringContext, input: AuthoringProposeInput): Promise<AuthoringProposal & {warnings?: string[]}> {
     this.auth(context); input = structuredClone(input);
     if (!strict(input, ['kind', 'targetId', 'baseline', 'content', 'files', 'methodBody', 'removePaths', 'summary']) || !['expert', 'skill'].includes(input.kind)
       || typeof input.summary !== 'string' || !input.summary.trim() || input.summary.length > 4000
@@ -80,10 +86,17 @@ export class AuthoringService {
     this.select(context, input);
     const before = saved?.candidate as AuthoringCandidate | undefined;
     let candidate: AuthoringCandidate;
+    let warnings: string[] = [];
     if (input.kind === 'expert') {
-      if (input.files !== undefined || input.methodBody !== undefined || input.removePaths !== undefined || !strict(input.content, ['schemaVersion','connectorRequirements','name', 'description', 'instructions', 'skillIds', 'skillRefs', 'allowedTools'])) throw invalid();
-      const content = await this.management.prepareAuthoringContent(context.actor, { ...(before?.kind === 'expert' ? before.content : {}), ...input.content } as ExpertDraftContent);
-      candidate = { kind: 'expert', content };
+      if (input.files !== undefined || input.methodBody !== undefined || input.removePaths !== undefined || !strict(input.content, ['modes','maxTurns','delegateExperts','schemaVersion','connectorRequirements','name', 'description', 'instructions', 'skillIds', 'skillRefs', 'allowedTools'])) throw invalid();
+      const merged = { ...(before?.kind === 'expert' ? before.content : {}), ...input.content };
+      if (merged.connectorRequirements === null) delete merged.schemaVersion;
+      for (const field of ['connectorRequirements', 'maxTurns', 'delegateExperts'] as const) {
+        if (merged[field] === null) delete merged[field];
+      }
+      const prepared = await this.management.prepareAuthoringContent(context.actor, merged as ExpertDraftContent, input.targetId);
+      warnings = prepared.warnings;
+      candidate = { kind: 'expert', content: prepared.content };
     } else {
       const patches = input.files ?? [];
       if (input.content !== undefined || input.files === undefined && input.methodBody === undefined || input.files !== undefined && !Array.isArray(input.files) || !Array.isArray(patches) || patches.some(file => !strict(file, ['path', 'contentBase64'])) || new Set(patches.map(f => f.path)).size !== patches.length
@@ -103,11 +116,11 @@ export class AuthoringService {
       candidate = { kind: 'skill', files: fullFiles, requirements };
     }
     this.auth(context);
-    const value: Omit<AuthoringProposal, 'proposalDigest'> = { schemaVersion: candidate.kind === 'expert' && candidate.content.schemaVersion === 2 || before?.kind === 'expert' && before.content.schemaVersion === 2 ? 2 : 1, proposalId: randomUUID(), ownerUserId: context.actor.userId, sessionId: context.sessionId, requestId: context.requestId,
+    const value: Omit<AuthoringProposal, 'proposalDigest'> = { schemaVersion: usesProposalV3(candidate, before) ? 3 : candidate.kind === 'expert' && candidate.content.schemaVersion === 2 || before?.kind === 'expert' && before.content.schemaVersion === 2 ? 2 : 1, proposalId: randomUUID(), ownerUserId: context.actor.userId, sessionId: context.sessionId, requestId: context.requestId,
       ...(input.targetId ? { targetId: input.targetId, baseline: structuredClone(input.baseline!) } : {}), candidate, ...(before ? { before: structuredClone(before) } : {}), summary: input.summary, createdAt: new Date().toISOString() };
     const proposal = { ...value, proposalDigest: proposalDigest(value) };
     this.proposals.set(proposal.proposalId, proposal); this.latest.set(scope(context), proposal.proposalId);
-    return structuredClone(proposal);
+    return {...structuredClone(proposal), ...(warnings.length ? {warnings} : {})};
   }
   getProposal(context: AuthoringContext, proposalId: string): AuthoringProposal {
     this.auth(context); const value = this.proposals.get(proposalId);

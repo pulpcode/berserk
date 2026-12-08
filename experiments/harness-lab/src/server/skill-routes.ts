@@ -28,14 +28,14 @@ export async function skillRoutes(app: FastifyInstance, lab: PiLab, options: Pic
   if (!skills || !lab.access) return;
   const actor = (request: FastifyRequest): SkillActor => {
     const identity = accountIdentityOf(request);
-    const value = { userId: identity.userId, assertAdministrator: () => requireCapabilityAdministrator(lab, { userId: identity.userId, seatId: identity.seatId }) };
+    const value = { userId: identity.userId, seatId: identity.seatId, assertAdministrator: () => requireCapabilityAdministrator(lab, { userId: identity.userId, seatId: identity.seatId }) };
     value.assertAdministrator(); return value;
   };
   const principal = (request: FastifyRequest): SkillPrincipal => {
     const identity = accountIdentityOf(request);
     return { userId: identity.userId, seatId: identity.seatId, canCollaborate: identity.canCollaborate };
   };
-  const trials = await SkillTrials.open({ ...options, assertTrialAllowed:skillId=>skills.assertTrialAllowed(skillId), dataDir: lab.config.dataDir, modelConfig: () => ({ ...lab.config }), authorize: userId => requireCapabilityAdministrator(lab, { userId }) });
+  const trials = await SkillTrials.open({ ...options, assertTrialAllowed:skillId=>skills.assertTrialAllowed(skillId), dataDir: lab.config.dataDir, modelConfig: () => ({ ...lab.config }), authorize: (userId,seatId) => requireCapabilityAdministrator(lab,{userId,seatId}) });
   if (lab.authoring) lab.authoring.readSkillTrial = async (context, input) => {
     context.assertActive(); context.actor.assertAdministrator();
     const value = await trials.get(context.actor, input.reportId);

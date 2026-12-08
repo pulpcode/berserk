@@ -9,7 +9,7 @@ export interface InteractionQuestion {
 }
 export type InteractionAnswer = { questionId: string; skipped: true } | { questionId: string; optionIds: string[] } | { questionId: string; text: string };
 interface InteractionBase {
-  schemaVersion: 1 | 2 | 3;
+  schemaVersion: 1 | 2 | 3 | 4;
   interactionId: string;
   workspaceId: string;
   sessionId: string;
