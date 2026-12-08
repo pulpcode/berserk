@@ -408,7 +408,7 @@ test('capability center unifies header rows across tabs and supports expert stat
     const skillSearchBox = await page.locator('.capability-search').boundingBox();
     const createSkillBox = await page.getByRole('button', { name: '创建技能', exact: true }).boundingBox();
     expect(expertSearchBox && skillSearchBox && Math.abs(expertSearchBox.x - skillSearchBox.x) <= 2 && Math.abs(expertSearchBox.y - skillSearchBox.y) <= 2).toBe(true);
-    expect(createExpertBox && createSkillBox && Math.abs(createExpertBox.y - createSkillBox.y) <= 4).toBe(true);
+    expect(createExpertBox && createSkillBox && Math.abs(createExpertBox.y - createSkillBox.y) <= 4 && Math.abs((createExpertBox.x + createExpertBox.width) - (createSkillBox.x + createSkillBox.width)) <= 4).toBe(true);
     await page.getByRole('tab', { name: '专家', exact: true }).click();
 
     const list = page.getByRole('navigation', { name: '专业专家列表' });
