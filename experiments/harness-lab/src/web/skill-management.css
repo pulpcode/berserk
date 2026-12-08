@@ -41,9 +41,7 @@
 .skill-publish-readiness { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 13px; }
 .skill-publish-readiness:empty { display: none; }
 
-.skill-library-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.skill-library-heading h2 { margin: 0; font-size: 17px; font-weight: 650; }
-.skill-library-heading .skill-library-actions { margin: 0; flex-wrap: nowrap; }
+.skill-library-heading .skill-library-actions { margin: 0; flex-wrap: nowrap; gap: 8px; }
 .skill-archive { margin-top: 24px; }
 .skill-archive > summary { width: fit-content; padding: 10px 0; cursor: pointer; color: var(--muted); font-size: 13px; }
 .skill-archived-list { margin-top: 12px; }

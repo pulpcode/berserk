@@ -370,3 +370,82 @@ test('team editor distinguishes defaults and empty teams, pins the published chi
     expect((await service.get(id)).expert.state).toBe('enabled');
   } finally { await env.close(); }
 });
+
+test('capability center unifies header rows across tabs and supports expert status/source filtering, sorting, and timestamps', async ({ page }) => {
+  const env = await setup(); await env.attach(page);
+  try {
+    const service = env.lab.management!;
+    const actor = { userId: env.lab.access!.identityForSeat('admin')!.userId, seatId: 'admin' };
+    const mk = async (name: string) => {
+      const created = await service.create(actor, {
+        clientActionId: crypto.randomUUID(),
+        content: { name, description: `${name}说明`, instructions: `${name}指令`, skillIds: [], allowedTools: [] },
+      });
+      await new Promise(resolve => setTimeout(resolve, 25));
+      return created;
+    };
+    const alpha = await mk('甲发布专家');
+    const beta = await mk('乙草稿专家');
+    const gamma = await mk('丙归档专家');
+    // Publish alpha so it is published and also update its updatedAt later
+    service.setPolicy(actor, alpha.expert.expertId, { expectedRevision: 0, mode: 'all', seatIds: [], clientActionId: crypto.randomUUID() });
+    const vAlpha = await service.validate(actor, alpha.expert.expertId, { expectedDraftRevision: 1 });
+    await service.publish(actor, alpha.expert.expertId, { expectedDraftRevision: 1, expectedCurrentRevisionId: null, validationId: vAlpha.validationId, releaseNotes: '发布甲', acceptedRiskCodes: [], clientActionId: crypto.randomUUID() });
+    await new Promise(resolve => setTimeout(resolve, 25));
+    // Archive gamma
+    service.setLifecycle(actor, gamma.expert.expertId, { action: 'archive', reason: '测试归档筛选', expectedCurrentRevisionId: null, expectedStateRevision: 0, clientActionId: crypto.randomUUID() });
+    // Update beta last so beta is most recently updated
+    await new Promise(resolve => setTimeout(resolve, 25));
+    await service.save(actor, beta.expert.expertId, { expectedDraftRevision: 1, content: { name: '乙草稿专家', description: '乙草稿已更新说明', instructions: '乙指令', skillIds: [], allowedTools: [] } });
+
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await login(page);
+
+    // Row 1 search box stays in the exact same position across Experts / Skills / Connectors tabs
+    const expertSearchBox = await page.locator('.capability-search').boundingBox();
+    const createExpertBox = await page.getByRole('button', { name: '创建专家', exact: true }).boundingBox();
+    await page.getByRole('tab', { name: '技能', exact: true }).click();
+    const skillSearchBox = await page.locator('.capability-search').boundingBox();
+    const createSkillBox = await page.getByRole('button', { name: '创建技能', exact: true }).boundingBox();
+    expect(expertSearchBox && skillSearchBox && Math.abs(expertSearchBox.x - skillSearchBox.x) <= 2 && Math.abs(expertSearchBox.y - skillSearchBox.y) <= 2).toBe(true);
+    expect(createExpertBox && createSkillBox && Math.abs(createExpertBox.y - createSkillBox.y) <= 4).toBe(true);
+    await page.getByRole('tab', { name: '专家', exact: true }).click();
+
+    const list = page.getByRole('navigation', { name: '专业专家列表' });
+    const filters = page.getByRole('group', { name: '专家状态筛选', exact: true });
+
+    // Default '全部' excludes archived gamma; beta is first under default '最近更新优先'
+    await expect(filters.getByRole('button', { name: /^全部/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(list).toContainText('乙草稿专家');
+    await expect(list).toContainText('甲发布专家');
+    await expect(list).not.toContainText('丙归档专家');
+    const firstHeadingUpdated = await list.locator('.expert-card h3').first().textContent();
+    expect(firstHeadingUpdated).toBe('乙草稿专家');
+    await expect(list.locator('.expert-card').first().locator('.expert-card-time')).toContainText('更新于');
+    await page.screenshot({ path: test.info().outputPath('expert-list-filtered-1440.png') });
+
+    // Switch sort to created_asc -> alpha (created earliest) precedes beta, showing 创建于
+    await page.getByLabel('排序方式', { exact: true }).selectOption('created_asc');
+    expect(await list.locator('.expert-card h3').first().textContent()).toBe('甲发布专家');
+    await expect(list.locator('.expert-card').first().locator('.expert-card-time')).toContainText('创建于');
+
+    // Status filters: 草稿 / 已发布 / 已归档
+    await filters.getByRole('button', { name: /^草稿/ }).click();
+    await expect(list).toContainText('乙草稿专家');
+    await expect(list).not.toContainText('甲发布专家');
+    await filters.getByRole('button', { name: /^已归档/ }).click();
+    await expect(list).toContainText('丙归档专家');
+    await expect(list).not.toContainText('乙草稿专家');
+
+    // Source filter: 系统内置 + 已归档 -> empty state with 重置筛选
+    await page.getByLabel('来源筛选', { exact: true }).selectOption('builtin');
+    await expect(page.getByRole('button', { name: '重置筛选', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '重置筛选', exact: true }).click();
+    await expect(filters.getByRole('button', { name: /^全部/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('来源筛选', { exact: true })).toHaveValue('all');
+
+    await page.setViewportSize({ width: 1060, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('expert-list-filtered-1060.png') });
+  } finally { await env.close(); }
+});

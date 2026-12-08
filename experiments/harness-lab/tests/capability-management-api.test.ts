@@ -200,9 +200,20 @@ test('creating an expert with initial content validates atomically, enforces ide
     const createdRes = await app.inject({ method: 'POST', url: root, headers, payload: { clientActionId: actionId, content: initialContent } });
     expect(createdRes.statusCode, createdRes.body).toBe(200);
     const created = createdRes.json<ManagedExpertDetail>();
-    expect(created.expert).toMatchObject({ name: '直接建草稿专家', description: '提交即落库，不产生未命名占位记录', modes: ['delegated', 'interactive'], source: 'organization', policy: { mode: 'none', seatIds: [] } });
+    expect(created.expert).toMatchObject({ name: '直接建草稿专家', description: '提交即落库，不产生未命名占位记录', modes: ['delegated', 'interactive'], source: 'organization', policy: { mode: 'none', seatIds: [] }, publishedAt: null });
+    expect(typeof created.expert.createdAt).toBe('string');
+    expect(typeof created.expert.updatedAt).toBe('string');
+    expect(created.expert.updatedAt! >= created.expert.createdAt!).toBe(true);
     expect(created.draft?.draftRevision).toBe(1);
     expect(created.draft?.content).toMatchObject({ name: '直接建草稿专家', maxTurns: 12, modes: ['delegated', 'interactive'] });
+
+    // Builtin experts expose null timestamps while list() exposes organization timestamps
+    const allManaged = (await app.inject({ url: root, headers })).json<ManagedExpertSummary[]>();
+    const builtinRole = allManaged.find(item => item.expertId === 'role-reviewer')!;
+    expect(builtinRole).toMatchObject({ source: 'builtin', createdAt: null, updatedAt: null, publishedAt: null });
+    const listedCreated = allManaged.find(item => item.expertId === created.expert.expertId)!;
+    expect(listedCreated.createdAt).toBe(created.expert.createdAt);
+    expect(listedCreated.updatedAt).toBe(created.expert.updatedAt);
 
     // Idempotent retry returns the same expert
     const retryRes = await app.inject({ method: 'POST', url: root, headers, payload: { clientActionId: actionId, content: initialContent } });
