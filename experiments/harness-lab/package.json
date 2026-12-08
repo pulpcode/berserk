@@ -77,6 +77,7 @@
     "@turf/kinks": "7.2.0",
     "@turf/length": "7.2.0",
     "@turf/point-to-line-distance": "7.2.0",
+    "diff": "8.0.4",
     "echarts": "6.1.0",
     "fastify": "5.12.5",
     "lucide-react": "1.46.0",

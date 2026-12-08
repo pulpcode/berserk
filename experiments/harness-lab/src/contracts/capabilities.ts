@@ -38,6 +38,7 @@ export interface SessionExpert extends ExpertSummary {
   currentRevisionId: string; updateAvailable: boolean; legacy?: true;
 }
 export interface ExpertSessionSelection {
+  generalAssistant?: true;
   expertRef?: ExpertRef; expectedDigest?: string; clientActionId?: string;
 }
 export interface ExecutionManifest {

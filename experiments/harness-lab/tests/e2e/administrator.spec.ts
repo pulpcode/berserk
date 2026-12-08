@@ -207,8 +207,8 @@ test('an administrator creates personal spaces and resumes ordinary two-turn cha
     const sessionUrl = page.url();
     expect(env.writes.filter(path => path === '/api/sessions')).toHaveLength(1);
     await page.reload();
-    await expect(page.getByText('请整理我的个人资料。', { exact: true })).toBeVisible();
-    await expect(page.getByText('继续概括为三个要点。', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('对话内容', { exact: true }).getByText('请整理我的个人资料。', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('对话内容', { exact: true }).getByText('继续概括为三个要点。', { exact: true })).toBeVisible();
     await expect(page.getByText('合成样例已核对。', { exact: true })).toHaveCount(2);
     await expect(page.getByRole('button', { name: '进入项目：管理员个人资料', exact: true })).toBeVisible();
     for (const name of ['新建任务空间', '工作待办', '工作总览', '态势地图', '场景导演台', '打开态势地图', '分派工作']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);

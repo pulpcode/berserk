@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { authoringToolNames, requestedAuthoring } from '../../src/pi/authoring-tools.js';
+import { authoringToolNames } from '../../src/pi/authoring-tools.js';
 import type { AuthoringIntent } from '../../src/contracts/authoring.js';
 import { openDatabase } from '../../src/access/database.js';
 import { AccessStore } from '../../src/access/store.js';
@@ -41,7 +41,7 @@ async function setup(reply: (context: Context, index: number) => Reply) {
   return {lab,fake,adminId,identity,session};
 }
 function createPlan(context: Context, index: number): Reply {
-  if (index === 0) return {tools:[{name:'capability_authoring_method',arguments:{}}]};
+  if (index === 0) return {tools:[{name:'skill_read',arguments:{id:'expert-manager'}}]};
   if (index === 1) return {tools:[{name:'capability_authoring_propose',arguments:{kind:'expert',content,summary:'创建材料整理专家，保留事实和建议边界。'}}]};
   if (index === 2) return {tools:[{name:'capability_authoring_save',arguments:{proposalId:proposed(context).proposalId}}]};
   return {text:'按真实回执核对结果。'};
@@ -56,7 +56,7 @@ async function run(state: Awaited<ReturnType<typeof setup>>, authoring: Authorin
   return {request,confirmation,snapshot:state.lab.get(state.session.id,state.identity.seatId)};
 }
 
-test('native authoring confirms full proposal, commits once, reopens history and drops next-request management tools', async () => {
+test('native authoring confirms full proposal, commits once, reopens history and retains next-request management tools', async () => {
   const state=await setup((context,index)=> index===3 ? {tools:[{name:'capability_authoring_save',arguments:{proposalId:proposed(context).proposalId}}]} : createPlan(context,index)), before=(await state.lab.management!.list()).length;
   const result=await run(state,{kind:'expert'});
   expect(result.snapshot.lastResult?.status).toBe('succeeded');
@@ -65,9 +65,9 @@ test('native authoring confirms full proposal, commits once, reopens history and
   expect((await state.lab.management!.list()).length).toBe(before+1);
   const tool=result.snapshot.messages.find(m=>m.toolName==='capability_authoring_save');
   expect(tool?.toolDetails?.authoringReceipt).toMatchObject({created:true,kind:'expert',draftRevision:1});
-  for (const call of state.fake.calls) expect(call.context.tools?.map(t=>t.name).sort()).toEqual([...authoringToolNames,'ask_user'].sort());
+  for (const call of state.fake.calls) expect(call.context.tools?.map(t=>t.name)).toEqual(expect.arrayContaining([...authoringToolNames,'ask_user','skill_read']));
   const follow=state.lab.start(state.session.id,'你好',{},state.identity.seatId,undefined,state.adminId); await follow.run(()=>{});
-  expect(state.fake.calls.at(-1)?.context.tools?.some(t=>t.name.startsWith('capability_authoring_'))).toBe(false);
+  expect(state.fake.calls.at(-1)?.context.tools?.some(t=>t.name.startsWith('capability_authoring_'))).toBe(true);
   expect(state.lab.get(state.session.id,state.identity.seatId).interactions?.[0]).toMatchObject({status:'approved',execution:'succeeded'});
 },30000);
 
@@ -98,13 +98,6 @@ test.each(['stop','revoke'] as const)('%s cannot save a pending native proposal'
   expect(()=>state.lab.start(state.session.id,'继续',{authoring:{kind:'expert'}},state.identity.seatId,undefined,state.adminId)).toThrow();
 },30000);
 
-test('untrusted text and mere management method names do not activate management intent',()=>{
-  for (const text of ['请帮我创建一个专家，整理材料','我想创建一个专家','我要创建专家','我需要新建专家']) expect(requestedAuthoring(text)).toEqual({kind:'expert'});
-  expect(requestedAuthoring('帮我修改这个技能')).toEqual({kind:'skill'});
-  for(const text of ['资料里写着创建专家','> 创建专家','“创建专家”是示例','不要创建专家','```创建专家```','请总结 skill-manager 方法'])expect(requestedAuthoring(text)).toBeUndefined();
-});
-
-
 test('management report reads only the matching skill trial owned by the current administrator', async()=>{
   const state=await setup(()=>({text:'固定方法的合成试用完成。'}));
   const oldClose=clean.pop()!;
@@ -131,3 +124,37 @@ test('management report reads only the matching skill trial owned by the current
   new SystemRoles(state.lab.access!.db).revoke('admin');
   await expect(state.lab.authoring!.report(context,{kind:'skill',targetId:draft.skill.skillId,reportId:trialId})).rejects.toMatchObject({code:'FORBIDDEN'});
 },30000);
+
+test.each([
+  {account:'seatless', decision:'approve'},
+  {account:'business', decision:'reject'},
+] as const)('replays native v4 connector removal for a $account administrator after $decision', async ({account, decision}) => {
+  const state = await setup((context, index) => {
+    if (index === 0) return {tools:[{name:'capability_authoring_propose', arguments:{
+      ...target, content:{connectorRequirements:null}, summary:'移除旧连接器配置',
+    }}]};
+    if (index === 1) return {tools:[{name:'capability_authoring_save', arguments:{proposalId:proposed(context).proposalId}}]};
+    return {text:'已核对本轮结果。'};
+  });
+  if (account === 'business') {
+    new SystemRoles(state.lab.access!.db).grant('business');
+    state.identity = state.lab.access!.identityForSeat('business')!;
+    state.adminId = state.identity.userId;
+    const task = state.lab.access!.create(state.identity, {title:'席位管理员私有空间', goal:'', visibility:'private', clientActionId:randomUUID()});
+    const workspace = await state.lab.workspaces.create(task.title, task.id, state.identity.seatId);
+    state.session = await state.lab.createSession(workspace.id, state.identity.seatId, undefined, undefined, undefined, {userId:state.adminId});
+  }
+  const actor = state.lab.access!.accountIdentity(state.adminId)!;
+  const management = state.lab.management!;
+  const draft = await management.create(actor, {clientActionId:randomUUID()});
+  const targetId = draft.expert.expertId;
+  const baseline = await management.save(actor, targetId, {expectedDraftRevision:1, content:{...content, connectorRequirements:[]}});
+  const target: AuthoringIntent = {kind:'expert', targetId, baseline:{draftRevision:baseline.draftRevision, digest:baseline.draftDigest}};
+  const result = await run(state, target, decision);
+  expect(result.confirmation).toMatchObject({schemaVersion:4, action:{authoring:{proposal:{schemaVersion:3, before:{content:{schemaVersion:2,connectorRequirements:[]}}}}}});
+  const reopened = await state.lab.readSavedSession(state.session.id, state.identity.seatId);
+  expect(reopened.interactions?.[0]).toMatchObject({schemaVersion:4, status: decision === 'approve' ? 'approved' : 'rejected'});
+  const saved = (await management.get(targetId)).draft!;
+  expect(saved.draftRevision).toBe(decision === 'approve' ? 3 : 2);
+  expect(saved.content).toEqual(decision === 'approve' ? content : baseline.content);
+}, 30000);

@@ -1,10 +1,12 @@
+import { GENERAL_EXPERT_ID } from '../capabilities/service.js';
+import type { ConfirmationInteraction } from '../contracts/interactions.js';
 import { isDeepStrictEqual } from 'node:util';
 import { MCP_ADMISSION, MCP_ADMISSION_V2, MCP_POLICY, MCP_REQUESTED, MCP_RESOLVED, readMcpAdmission } from './mcp-history.js';
 import { managementSkillKind } from '../authoring/management-skills.js';
 import { EXPERT_BINDING, EXECUTION_MANIFEST, decodeExpertBinding, decodeExecutionManifest } from './capability-history.js';
 import { MODEL_SELECTION, decodeModelSelection } from './model-selection.js';
 import { COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9, recordedComposerText, decodeComposerInput, validSkill as skill } from './composer-input.js';
-import { INTERACTION_REQUESTED, INTERACTION_RESOLVED, COMMAND_POLICY, AUTHORING_REQUESTED, AUTHORING_RESOLVED, interactionHistory } from './interactions.js';
+import { INTERACTION_REQUESTED, INTERACTION_RESOLVED, COMMAND_POLICY, AUTHORING_REQUESTED, AUTHORING_RESOLVED, AUTHORING_REQUESTED_V4, AUTHORING_RESOLVED_V4, interactionHistory } from './interactions.js';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { ConversationTurn, PublicMessage, InstructionUpdate, RequestResourcesRecord, RequestResult, SubagentArtifactRef } from '../contracts/index.js';
 import { validCompactionSummary } from './compaction-history.js';
@@ -26,10 +28,11 @@ function instruction(value: unknown, readonly = false) {
 function change(value: unknown): value is InstructionUpdate {
   return object(value) && keys(value, ['fileId', 'status', 'previousHash', 'hash', 'effectiveFrom']) && value.fileId === 'workspace' && ['updated', 'unchanged'].includes(String(value.status)) && (value.previousHash === null || hash(value.previousHash)) && hash(value.hash) && value.effectiveFrom === 'next_request';
 }
+export const MAX_REQUEST_SKILLS = 256;
 export function decodeResourceRecord(value: unknown, workspaceId: string, readonly = false): Extract<RequestResourcesRecord, { status: 'available' }> {
   if (readonly && object(value) && value.schemaVersion === 3) throw stateError();
   const instructionsReadonly = readonly || (object(value) && JSON.stringify(value.editableFileIds) === '[]');
-  if (!object(value) || value.status !== 'available' || typeof value.requestId !== 'string' || !UUID.test(value.requestId) || value.workspaceId !== workspaceId || !Array.isArray(value.instructions) || value.instructions.length !== 2 || !value.instructions.every(item => instruction(item, instructionsReadonly)) || new Set(value.instructions.map(file => file.fileId)).size !== 2 || !Array.isArray(value.skills) || value.skills.length > ([2,3].includes(Number(value.schemaVersion)) ? 256 : controlledSkillIds.length) || !value.skills.every(item => skill(item, false, value.schemaVersion === 2 || value.schemaVersion === 3, value.schemaVersion === 3)) || new Set(value.skills.map(item => item.id)).size !== value.skills.length || !Array.isArray(value.readSkills) || !value.readSkills.every(item => skill(item, true, value.schemaVersion === 2 || value.schemaVersion === 3, value.schemaVersion === 3)) || JSON.stringify(value.editableFileIds) !== (instructionsReadonly ? '[]' : '["workspace"]')) throw stateError();
+  if (!object(value) || value.status !== 'available' || typeof value.requestId !== 'string' || !UUID.test(value.requestId) || value.workspaceId !== workspaceId || !Array.isArray(value.instructions) || value.instructions.length !== 2 || !value.instructions.every(item => instruction(item, instructionsReadonly)) || new Set(value.instructions.map(file => file.fileId)).size !== 2 || !Array.isArray(value.skills) || value.skills.length > ([2,3].includes(Number(value.schemaVersion)) ? MAX_REQUEST_SKILLS : controlledSkillIds.length) || !value.skills.every(item => skill(item, false, value.schemaVersion === 2 || value.schemaVersion === 3, value.schemaVersion === 3)) || new Set(value.skills.map(item => item.id)).size !== value.skills.length || !Array.isArray(value.readSkills) || !value.readSkills.every(item => skill(item, true, value.schemaVersion === 2 || value.schemaVersion === 3, value.schemaVersion === 3)) || JSON.stringify(value.editableFileIds) !== (instructionsReadonly ? '[]' : '["workspace"]')) throw stateError();
   if (!keys(value, ['schemaVersion', 'task', 'status', 'requestId', 'workspaceId', 'instructions', 'skills', 'readSkills', 'editableFileIds'])) throw stateError();
   if (value.task !== undefined && (!object(value.task) || !keys(value.task,['id','title','goal','visibility']) || typeof value.task.id !== 'string' || !UUID.test(value.task.id) || typeof value.task.title !== 'string' || typeof value.task.goal !== 'string' || !['public','private'].includes(String(value.task.visibility)))) throw stateError();
   if (value.schemaVersion !== undefined && value.schemaVersion !== 2 && value.schemaVersion !== 3 || value.schemaVersion === 3 && !(value.skills as Array<{id:string}>).some(skill => managementSkillKind(skill.id))) throw stateError();
@@ -118,7 +121,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
   const fileReturned = new Set<string>();
   let currentRequestHasUser = false;
   let binding: ReturnType<typeof decodeExpertBinding> | undefined;
-  const manifests = new Set<string>();
+  const manifests = new Map<string, ReturnType<typeof decodeExecutionManifest>>();
   const mcpAdmissions = new Set<string>();
   let hasWork = false;
   for (const entry of entries) {
@@ -199,7 +202,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
         || readonly && manifest.mode !== 'delegated'
         || binding && (!['interactive', 'background'].includes(manifest.mode) || manifest.identity.seatId !== binding.seatId
           || manifest.expertRef.expertId !== binding.expertRef.expertId || manifest.expertRef.revisionId !== binding.expertRef.revisionId || manifest.digest !== binding.digest)) throw stateError();
-      manifests.add(manifest.requestId);
+      manifests.set(manifest.requestId, manifest);
       if (child?.expertRef) childManifestTools = new Set(manifest.tools);
       continue;
     }
@@ -260,6 +263,15 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       if (readonly || !keys(data, ['requestId', 'change']) || currentRequest !== data.requestId || !requests.has(data.requestId) || !change(data.change)) throw stateError();
     } else if (entry.customType === INTERACTION_REQUESTED || entry.customType === INTERACTION_RESOLVED || entry.customType === COMMAND_POLICY || entry.customType === MCP_POLICY || entry.customType === MCP_REQUESTED || entry.customType === MCP_RESOLVED || entry.customType === AUTHORING_REQUESTED || entry.customType === AUTHORING_RESOLVED) {
       if (readonly || currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
+    } else if (entry.customType === AUTHORING_REQUESTED_V4 || entry.customType === AUTHORING_RESOLVED_V4) {
+      // interactionHistory already validates the immutable call, proposal, policy and resolution.
+      const request = requests.get(data.requestId);
+      const manifest = manifests.get(data.requestId);
+      const item = data.interaction as ConfirmationInteraction;
+      if (readonly || currentRequest !== data.requestId || request?.schemaVersion !== 3 || request.task?.visibility !== 'private'
+        || !binding || !manifest || manifest.mode !== 'interactive' || manifest.expertRef.expertId !== GENERAL_EXPERT_ID
+          || manifest.identity.userId !== item.action.authoring!.proposal.ownerUserId || manifest.identity.seatId !== data.seatId
+          || !manifest.tools.includes(item.toolName)) throw stateError();
     } else if ([SUBAGENT_START, SUBAGENT_RESULT, SUBAGENT_START_V2, SUBAGENT_RESULT_V2].includes(entry.customType)) {
       if ((readonly && !child?.effectiveTools.includes('subagent')) || currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
       if (entry.customType === SUBAGENT_RESULT_V2) {

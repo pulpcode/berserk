@@ -311,21 +311,22 @@ async function registerApi(app: FastifyInstance, lab: PiLab, scope: ReturnType<t
   });
   app.get<{ Querystring: { workspaceId?: string } }>(`${scope.base}/sessions`, { schema: { querystring: workspaceBody } }, async request => lab.list(request.query.workspaceId, scope.seat(request)));
   app.post<{ Body: ExpertSessionSelection & { workspaceId?: string; workItemId?: string; modelId?: string } }>(`${scope.base}/sessions`, { schema: { body: {
-    ...workspaceBody, properties: { ...workspaceBody.properties, workItemId: uuid, modelId, clientActionId: uuid,
+    ...workspaceBody, properties: { ...workspaceBody.properties, workItemId: uuid, modelId, clientActionId: uuid, generalAssistant: {const:true},
       expertRef: { type: 'object', additionalProperties: false, required: ['expertId', 'revisionId'], properties: {
         expertId: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,127}$' }, revisionId: { type: 'string', pattern: '^rev-[0-9a-f]{64}$' },
       } }, expectedDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
     }, dependencies: { expertRef: ['expectedDigest'], expectedDigest: ['expertRef'] },
   } }, preValidation: async request => { request.body ??= {}; } }, async request => lab.createSession(request.body.workspaceId, scope.seat(request), request.body.workItemId, undefined, request.body.modelId,
-    { expertRef: request.body.expertRef, expectedDigest: request.body.expectedDigest, clientActionId: request.body.clientActionId,
+    { generalAssistant: request.body.generalAssistant, expertRef: request.body.expertRef, expectedDigest: request.body.expectedDigest, clientActionId: request.body.clientActionId,
       ...(lab.access ? { userId: workspaceIdentityOf(request).userId } : {}) }));
   app.get<{ Params: { id: string } }>(`${scope.base}/workspaces/:id/resources`, { schema: { params } }, async request => {
     const seatId = scope.seat(request), userId = lab.access ? workspaceIdentityOf(request).userId : undefined;
     const resources = await lab.resources.info(request.params.id, seatId, userId);
-    const current = userId ? lab.access?.accountIdentity(userId) : undefined;
-    if (current?.role === 'administrator' && current.personalScopeId === seatId) {
+    try {
       const methods = await lab.managementSkills(userId, request.params.id, seatId);
       resources.skills.push(...methods.map(({content: _content, ...metadata}) => { void _content; return metadata; }));
+    } catch (error) {
+      if (!(error instanceof RequestError && error.code === 'FORBIDDEN')) throw error;
     }
     return resources;
   });

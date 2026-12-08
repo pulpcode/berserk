@@ -1,4 +1,4 @@
-import type { AuthoringIntent } from '../contracts/authoring';
+import type { DraftAuthoringIntent } from './useComposerSelections';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, MessageSquare, RefreshCw } from 'lucide-react';
 import type { CapabilityManagementCatalog, ExpertDraft, ExpertDraftContent, ExpertImpact, ExpertPublication, ExpertUsePolicy, ExpertValidation, ManagedExpertDetail, ManagedExpertSummary } from '../contracts/capability-management';
@@ -139,7 +139,7 @@ export function SeatExpertDefaultPanel({ close }: { close: () => void }) {
 
 export function CapabilityManagement({ expertId, initialTab = 'edit', close, changed, openExpert, authoring }: {
   expertId: string; initialTab?: ExpertTab; close: () => void; changed: () => void;
-  openExpert?: (expertId: string) => void; authoring?: (intent: AuthoringIntent) => void;
+  openExpert?: (expertId: string) => void; authoring?: (intent: DraftAuthoringIntent) => void;
 }) {
   const { api, storageKey } = useApi();
   const [activeId, setActiveId] = useState(expertId);
@@ -211,7 +211,7 @@ export function CapabilityManagement({ expertId, initialTab = 'edit', close, cha
         </div>
         <div className="management-expert-actions">
           <button type="button" className="icon-button" aria-label="刷新专家配置" title="刷新专家配置" disabled={working} onClick={() => { if (discard()) { setDirty(false); refresh(); } }}><RefreshCw size={15} aria-hidden="true" /></button>
-          {authoring && ready.expert.source !== 'builtin' && !ready.expert.archived && <button type="button" disabled={working} onClick={() => { if (!discard()) return; close(); authoring({ kind: 'expert', targetId: ready.expert.expertId, ...(ready.draft ? { baseline: { draftRevision: ready.draft.draftRevision, digest: ready.draft.draftDigest } } : {}) }); }}><MessageSquare size={15} aria-hidden="true" />对话修改当前草稿</button>}
+          {authoring && ready.expert.source !== 'builtin' && !ready.expert.archived && <button type="button" disabled={working} onClick={() => { if (!discard()) return; close(); authoring({ kind: 'expert', targetId: ready.expert.expertId, targetName: ready.expert.name, ...(ready.draft ? { baseline: { draftRevision: ready.draft.draftRevision, digest: ready.draft.draftDigest } } : {}) }); }}><MessageSquare size={15} aria-hidden="true" />对话修改当前草稿</button>}
           {ready.expert.currentRevisionId && <button type="button" disabled={working} onClick={() => void copy(ready.expert.expertId, ready.expert.currentRevisionId!)}><Copy size={15} aria-hidden="true" />复制为新专家</button>}
         </div>
       </header>

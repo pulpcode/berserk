@@ -10,10 +10,10 @@ import { CapabilityTrials, type CapabilityTrialsOptions } from './capability-tri
 /** Skill trials have their own namespace but use the original Pi/confirmation/file loop. */
 export class SkillTrials {
   private constructor(private readonly runtime: CapabilityTrials) {}
-  static async open(options: Omit<CapabilityTrialsOptions,'authorize'|'onUpdate'> & {authorize:(userId:string)=>void;assertTrialAllowed:(skillId:string)=>void}) {
+  static async open(options: Omit<CapabilityTrialsOptions,'authorize'|'onUpdate'> & {authorize:(userId:string,seatId?:string)=>void;assertTrialAllowed:(skillId:string)=>void}) {
     return new SkillTrials(await CapabilityTrials.open({...options,requireDeclaredToolCoverage:false,optionalFileEnvironment:true,dataDir:join(options.dataDir,'skill-trial-runtime'),
       executionGuard:(actor,trial,expert)=>{for(const skill of expert.skills)if(skill.schemaVersion===2)options.assertTrialAllowed(skill.id);options.executionGuard?.(actor,trial,expert);},
-      authorize:(actor,trial)=>{options.authorize(actor.userId); if(trial.ownerId!==actor.userId)throw new RequestError('FORBIDDEN','试用不属于当前管理员。',403);}}));
+      authorize:(actor,trial)=>{options.authorize(actor.userId,actor.seatId); if(trial.ownerId!==actor.userId)throw new RequestError('FORBIDDEN','试用不属于当前管理员。',403);}}));
   }
   actionId(actor:SkillActor,clientActionId:string):string {
     actor.assertAdministrator();

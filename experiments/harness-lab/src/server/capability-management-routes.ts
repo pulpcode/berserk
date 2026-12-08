@@ -54,7 +54,7 @@ export async function capabilityManagementRoutes(app: FastifyInstance, lab: PiLa
       }
       return lab.capabilities.sessionExpert(revision, owner.userId, owner.seatId).availability;
     },
-    executionGuard:(_actor,_trial,expert)=>{for(const skill of expert.skills)if(skill.schemaVersion===2)lab.skills.assertTrialAllowed(skill.id);}, resolveSkillPackage: (who, skill) => lab.skills.resolveForManagement({skillId:skill.id,revisionId:skill.revisionId,packageDigest:skill.packageDigest!},{userId:who.userId,assertAdministrator:()=>requireCapabilityAdministrator(lab,who)}), dataDir: lab.config.dataDir, modelConfig: () => ({...lab.config}),
+    executionGuard:(_actor,_trial,expert)=>{for(const skill of expert.skills)if(skill.schemaVersion===2)lab.skills.assertTrialAllowed(skill.id);}, resolveSkillPackage: (who, skill) => lab.skills.resolveForManagement({skillId:skill.id,revisionId:skill.revisionId,packageDigest:skill.packageDigest!},{...who,assertAdministrator:()=>requireCapabilityAdministrator(lab,who)}), dataDir: lab.config.dataDir, modelConfig: () => ({...lab.config}),
     authorize: (owner, trial) => {
       requireCapabilityAdministrator(lab, owner);
       if (trial.ownerId !== owner.userId) throw new RequestError('EXPERT_TRIAL_NOT_FOUND','试用不存在或无权访问。',404);

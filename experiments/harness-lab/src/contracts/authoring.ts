@@ -5,7 +5,7 @@ export interface AuthoringIntent { kind: 'expert' | 'skill'; targetId?: string; 
 export interface AuthoringBaseline { draftRevision: number; digest: string }
 export type AuthoringCandidate = { kind: 'expert'; content: ExpertDraftContent } | { kind: 'skill'; files: SkillFileInput[]; requirements: Record<string, string> };
 export interface AuthoringProposal {
-  schemaVersion: 1 | 2;
+  schemaVersion: 1 | 2 | 3;
   proposalId: string;
   proposalDigest: string;
   ownerUserId: string;
@@ -41,7 +41,11 @@ export interface AuthoringProposeInput {
   targetId?: string;
   baseline?: AuthoringBaseline;
   /** Partial fields for an existing expert; all fields required for creation. */
-  content?: Partial<ExpertDraftContent>;
+  content?: Partial<Omit<ExpertDraftContent, 'maxTurns' | 'delegateExperts' | 'connectorRequirements'>> & {
+    maxTurns?: number | null;
+    delegateExperts?: ExpertDraftContent['delegateExperts'] | null;
+    connectorRequirements?: ExpertDraftContent['connectorRequirements'] | null;
+  };
   /** File patch: changed/new full text bytes, plus explicit removals. Unchanged files retained. */
   files?: SkillFileInput[];
   /** Existing method body only: the host preserves SKILL.md metadata bytes. */

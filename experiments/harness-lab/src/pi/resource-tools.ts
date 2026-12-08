@@ -71,6 +71,7 @@ export function resourceTools(snapshot: ResourceSnapshot, resources: ResourceSer
       execute: (_id, params, signal) => execute(async () => {
         if(snapshot.skills.find(skill=>skill.id===params.id)?.autoInvocationEligible===false)throw new RequestError('SKILL_MANUAL_ONLY','此技能的扩展调用条件尚未支持，仅可由用户显式选择。',403);
         const skill = await resolveSnapshotSkill(snapshot, params.id);
+        if (managementSkillKind(skill.id)) check();
         if(skill.autoInvocationEligible===false)throw new RequestError('SKILL_MANUAL_ONLY','此技能的扩展调用条件尚未支持，仅可由用户显式选择。',403);
         manager.appendCustomEntry(SKILL_ENTRY, { requestId, skill });
         return skill;
