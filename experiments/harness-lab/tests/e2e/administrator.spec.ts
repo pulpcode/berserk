@@ -120,14 +120,20 @@ test('independent administrator manages experts without mounting a seat workbenc
     await expect(page.getByText('任务空间', { exact: true })).toHaveCount(0);
     expect(env.writes.filter(path => path === '/api/admin/capabilities/experts')).toHaveLength(0);
     await page.getByRole('button', { name: '创建专家', exact: true }).click(); await page.getByRole('dialog', { name: '创建专家', exact: true }).getByRole('button', { name: '手动创建', exact: true }).click();
-    const management = page.getByRole('dialog', { name: '专家管理', exact: true });
-    await management.getByLabel('专家名称', { exact: true }).fill('独立管理员创建专家');
+    const createDialog = page.getByRole('dialog', { name: '创建专家', exact: true });
+    expect(env.writes.filter(path => path === '/api/admin/capabilities/experts')).toHaveLength(0);
+    await createDialog.getByLabel('专家名称', { exact: true }).fill('独立管理员创建专家');
+    await createDialog.getByLabel('简介', { exact: true }).fill('验证管理职责独立于总体业务席位。');
+    await createDialog.getByLabel('专业指令', { exact: true }).fill('仅依据明确提供的输入进行归纳。');
+    await createDialog.getByRole('button', { name: '创建草稿', exact: true }).click();
     expect(env.writes.filter(path => path === '/api/admin/capabilities/experts')).toHaveLength(1);
-    await management.getByLabel('简介', { exact: true }).fill('验证管理职责独立于总体业务席位。');
-    await management.getByLabel('专业指令', { exact: true }).fill('仅依据明确提供的输入进行归纳。');
-    await management.getByRole('button', { name: '保存草稿', exact: true }).click();
+    const management = page.getByRole('dialog', { name: '独立管理员创建专家', exact: true });
     await expect(management.getByRole('button', { name: '保存草稿', exact: true })).toBeDisabled();
-    await management.getByRole('button', { name: '检查与试用', exact: true }).click();
+    // Header actions must stay right-aligned instead of floating in the middle.
+    const actionsBox = await management.locator('.management-expert-actions').boundingBox();
+    const headingBox = await management.locator('.management-expert-heading').boundingBox();
+    expect(actionsBox && headingBox && actionsBox.x + actionsBox.width >= headingBox.x + headingBox.width - 4).toBe(true);
+    await management.getByRole('button', { name: '检查与发布', exact: true }).click();
     await management.getByRole('button', { name: '检查配置', exact: true }).click();
     await expect(management.getByRole('heading', { name: '检查通过', exact: true })).toBeVisible();
     expect(env.fake.calls).toHaveLength(0);
@@ -297,7 +303,7 @@ test('an administrator card opens the selected expert configuration without crea
       await expect(card.getByRole('button', { name: `配置${name}`, exact: true })).toBeVisible();
     }
     await page.getByRole('button', { name: '配置ZZZ 配置专家', exact: true }).click();
-    const management = page.getByRole('dialog', { name: '专家管理', exact: true });
+    const management = page.getByRole('dialog', { name: 'ZZZ 配置专家', exact: true });
     await expect(management.getByLabel('专家名称', { exact: true })).toHaveValue('ZZZ 配置专家');
     await expect(management.getByLabel('专业指令', { exact: true })).toHaveValue('只使用ZZZ 配置专家对应的合成输入。');
     expect(env.writes.filter(path => path === '/api/admin/capabilities/experts')).toHaveLength(0);
