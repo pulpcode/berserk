@@ -2,6 +2,14 @@
 
 ## 未发布
 
+## 0.1.0-beta.3 · 2026-12-08
+
+- 管理员私密空间的通用助手对话原生接入 `expert-manager` 与 `skill-creator`：取消句首正则硬编码路由与互斥模式切换，Agent 可按用户自然语言意图通过原生 `skill_read` 自主选用管理方法，并与工作区文件工具、沙箱文档解析、`file_output`、连接器和 `ask_user` 共存，支持先传文件后创建与跨轮连续创作。
+- 统一管理员准入口径：纯管理员账号与兼任管理员的业务席位账号在本人未归档私密空间的通用助手会话中均可使用创作能力；公共业务任务空间、受限业务专家会话、子 Agent、后台任务与隔离试用严格隔离。
+- `expert-manager` 原生支持 R2 单专家与固定修订专家团草稿（`modes`、`maxTurns`、`delegateExperts`、`connectorRequirements` 及显式 `null` 清除），目录补充模式/状态/发布修订信息；支持先建子专家草稿再绑定主专家草稿（返回先发子专家提示，保持 R2 发布门禁不变）；`skill-creator` 支持只读参考系统内置技能内容。
+- 优化桌面端创作体验与健壮性：保存确认卡展示可读目标名称、字段与文件行级 diff 以及专家团/连接器可读摘要，保存成功后外显“查看专家/技能详情”按钮；含脚本、二进制或安装配置的技能包前置禁用对话修改并说明原因；`capability_authoring_save` 遇到过期或冲突的 `proposalId` 返回可恢复工具错误，不再误中断整轮对话。
+- 升级兼容性：无数据库 Schema 变更；既有提案 v1/v2、交互 v1–v3、composer-input v1–v9 与 request-resources schema1–3 保持兼容；含委派字段或清除连接器依赖的专家提案使用提案 v3 与交互 v4（`berserk.interaction.requested/resolved.v4`），支线可按 [版本规范](docs/development/versioning.md) 引用 `axon-v0.1.0-beta.3` 标签同步。
+
 ## 0.1.0-beta.2 · 2026-12-08
 
 - 拆分新建专家弹窗与单专家管理弹窗。手动创建改为提交时原子落库，取消不再残留“未命名专家”草稿；全局“席位默认专家”拆为独立弹窗。
