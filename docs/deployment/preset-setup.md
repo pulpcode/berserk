@@ -2,7 +2,7 @@
 
 本手册面向在 Ubuntu 上首次部署 Axon 演练实例的运维人员，覆盖从 GitHub 拉取发布代码到登录验收的操作。部署完成后，登录页应提供六个席位和一个独立管理员入口。
 
-本流程适用于包含仓库根目录 `deploy.sh` 的发布版本。现有实例的常规升级和回退按 [Axon 部署规范](axon-deployment.md) 操作。
+本流程适用于包含仓库根目录 `deploy.sh` 的发布版本。现有实例的常规升级和回退按 [Axon 部署规范](standard.md) 操作。
 
 ## 1. 准备目标实例
 
@@ -52,7 +52,7 @@ git rev-parse HEAD
 
 ## 3. 准备实例私有配置
 
-从仓库的 [演练查询配置](../apps/axon/fixtures/scenario-demo/context.example.json) 和 [后台来源配置](../apps/axon/fixtures/scenario-demo/background.example.json) 复制两份模板到实例私有目录。按环境填写来源地址和凭据引用，保留导演 `seat-director` 和控制 `seat-control` 的绑定。
+从仓库的 [演练查询配置](../../apps/axon/fixtures/scenario-demo/context.example.json) 和 [后台来源配置](../../apps/axon/fixtures/scenario-demo/background.example.json) 复制两份模板到实例私有目录。按环境填写来源地址和凭据引用，保留导演 `seat-director` 和控制 `seat-control` 的绑定。
 
 在私有目录创建权限为 `0600` 的 `instance.env`。以下为非敏感字段示例：
 
@@ -107,7 +107,7 @@ ssh -N -L 4316:127.0.0.1:4316 ubuntu@SERVER
 | 服务启动失败 | 先确认演练来源已启动。执行 `journalctl -u axon-4316.service -n 100 --no-pager`，按日志核对启动配置、端口和数据目录。 |
 | 服务健康但登录选项不齐 | 在未登录状态检查 `/api/auth/session` 的 `loginSeats` 和 `loginUsers`，确认服务使用初始化时的同一数据目录。 |
 
-同一实例重复执行时跳过配置一致的账号，保留密码、会话和数据。启动或登录选项验证失败时，部署尝试恢复原 `current` 链接及原运行服务。数据目录保留供排查及重试。已有实例升级或回退按 [Axon 部署规范](axon-deployment.md) 处理版本、配置和数据库备份。
+同一实例重复执行时跳过配置一致的账号，保留密码、会话和数据。启动或登录选项验证失败时，部署尝试恢复原 `current` 链接及原运行服务。数据目录保留供排查及重试。已有实例升级或回退按 [Axon 部署规范](standard.md) 处理版本、配置和数据库备份。
 
 
 ## 发布方准备沙盒镜像

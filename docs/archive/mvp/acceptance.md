@@ -2,13 +2,13 @@
 
 版本：v0.8；状态：测试设计，所有用例尚未执行。需求见 [PRD](prd.md)，工作包见 [implement.md](implement.md)。先以 FG01～FG11 验证成熟 Harness 基础能力与作业框架，业务接入后按 AC01～AC24 验收完整能力及多源方案闭环；调度实现继续后延。
 
-W01-5 的文件作业先按 [E01～E15](../../.trellis/tasks/09-17-w01-5-artifact-versions/acceptance.md) 独立验证任务 × 席位工作区、上传即普通文件、最小沙盒与文件交付；成果上报、业务状态与完整运行记录不作为该增量通过条件，最终 MVP 仍需下列完整验收。
+W01-5 的文件作业先按 [E01～E15](../../../.trellis/tasks/09-17-w01-5-artifact-versions/acceptance.md) 独立验证任务 × 席位工作区、上传即普通文件、最小沙盒与文件交付；成果上报、业务状态与完整运行记录不作为该增量通过条件，最终 MVP 仍需下列完整验收。
 
-任务与访问首增量已实现并部署，按 [TA01～TA16](../../.trellis/tasks/09-21-task-scope-and-seat-access/acceptance.md) 记录开发验证与用户验收。当前 [第二增量 BG01～BG22](../../.trellis/tasks/09-21-background-execution/acceptance.md) 已完成开发验证并部署、待用户验收；不以本期完成 FG06 全部方向为前提。智能分流到下一增量再设计，原后台 BG 清单仅为讨论存档。
+任务与访问首增量已实现并部署，按 [TA01～TA16](../../../.trellis/tasks/09-21-task-scope-and-seat-access/acceptance.md) 记录开发验证与用户验收。当前 [第二增量 BG01～BG22](../../../.trellis/tasks/09-21-background-execution/acceptance.md) 已完成开发验证并部署、待用户验收；不以本期完成 FG06 全部方向为前提。智能分流到下一增量再设计，原后台 BG 清单仅为讨论存档。
 
 ## 0. 通用框架阶段验收（M0／M1）
 
-W01-1 先按 [C01～C06](../../.trellis/tasks/09-16-w01-harness-validation/prd.md#首增量验收c01c06) 独立交付 Pi 多轮对话、最小工具、基本停止与原生历史。下列 FG 是完整框架门槛，不要求首步完成 Run 状态机、确认恢复、成果版本或 FG11 导出检查。完整 W01 的 T01～T13 按 S2～S5 分阶段验证，不能反向阻塞首增量。
+W01-1 先按 [C01～C06](../../../.trellis/tasks/09-16-w01-harness-validation/prd.md#首增量验收c01c06) 独立交付 Pi 多轮对话、最小工具、基本停止与原生历史。下列 FG 是完整框架门槛，不要求首步完成 Run 状态机、确认恢复、成果版本或 FG11 导出检查。完整 W01 的 T01～T13 按 S2～S5 分阶段验证，不能反向阻塞首增量。
 
 前期只需两个测试任务、固定测试身份、少量文本／JSON 资料、一个测试成果类型、固定工具／Skill 配置和合成事件。无需样板灾种、特情服务、态势数据、地图、领域知识库或业务席位矩阵。至少一条主 Agent 与子 Agent 路径使用真实模型和宿主工具执行，故障路径可用确定性测试替身。
 

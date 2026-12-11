@@ -1,6 +1,6 @@
-# 多 Agent 并行子任务沙盒隔离设计与演进复盘
+# 多 Agent 并行子任务沙盒隔离设计
 
-> 本文记录 Axon（`apps/axon`）将单会话 Multi-Agent 从「单层串行只读委派」升级为「受控并行 + Tier 3 沙盒执行」过程中的核心架构设计、Linux 内核隔离机制（Landlock + seccomp）、真实踩坑复盘与业界方案对比，供后续技术复盘、系统演进与项目答辩/面试参考。
+> 本文记录 Axon（`apps/axon`）将单会话 Multi-Agent 从「单层串行只读委派」升级为「受控并行 + Tier 3 沙盒执行」过程中的核心架构设计、Linux 内核隔离机制（Landlock + seccomp）、线上 5.15 内核适配复盘与业界方案对比。
 
 ---
 
@@ -101,7 +101,7 @@ flowchart TD
 
 1. **发现问题**：
    - Phase B 初版实现为了封堵「无写权限时通过 `truncate` / `open(O_RDONLY | O_TRUNC)` 清空 `/workspace` 只读文件」的漏洞，将 [subagent-command.py](../../apps/axon/src/execution/subagent-command.py) 的内核门槛硬卡在 **Landlock ABI 3（Linux ≥ 6.2）**（因为 `LANDLOCK_ACCESS_FS_TRUNCATE` 是在 6.2 引入的）。
-   - Code Review 时识别到这是极高的线上部署风险，随即 SSH 核验腾讯云目标宿主机（`49.232.156.14`）：
+   - Code Review 时识别到这是极高的线上部署风险，随即 SSH 核验生产目标宿主机（Ubuntu 22.04）：
      - `uname -sr` 返回 **`Linux 5.15.0-106-generic`**（Ubuntu 22.04，仅支持 **Landlock ABI 1**）；
      - `cat /sys/kernel/security/lsm` 返回 **`lockdown,capability,landlock,yama,apparmor`**（确认宿主机**已开启 Landlock**）。
    - 若按初版直接上线，线上所有 Tier 3 子专家运行 `python`/`node` 脚本都会 100% 失败。
@@ -121,7 +121,7 @@ flowchart TD
 
 3. **透明记录 ABI 1 的客观行为边界与实机验收证据**：
    - Linux 5.15（ABI 1，5.19 ABI 2 之前缺少 `LANDLOCK_ACCESS_FS_REFER`）下，进程把文件从一个子目录跨目录 `os.rename('a/x', 'b/x')` 会收到 `EXDEV`（同目录改名正常，Python `shutil.move` 会自动退回 copy+unlink，属可接受边界）。
-   - **实机验证记录**：已在 `49.232.156.14`（`Linux 5.15.0-106-generic x86_64`，Landlock ABI 1，UID `1000`，锁定 `linux/amd64` 镜像）完成 7/7 冒烟验证：读 `/workspace/input`（26 字节）与 `child-a` 内 `open('w')` + `ftruncate` 通过；写/追加 `/workspace/input` 与读兄弟 `child-b/secret` 被 Landlock 返回 `EACCES`；`os.truncate('/workspace/input', 0)` 与 `open('/workspace/input', O_RDONLY | O_TRUNC)` 被 seccomp 返回 `ENOSYS`；全程核对 `/workspace/input` 长度与 SHA-256 零变化。
+   - **实机验证记录**：已在生产验证宿主机（`Linux 5.15.0-106-generic x86_64`，Landlock ABI 1，UID `1000`，锁定 `linux/amd64` 镜像）完成 7/7 冒烟验证：读 `/workspace/input`（26 字节）与 `child-a` 内 `open('w')` + `ftruncate` 通过；写/追加 `/workspace/input` 与读兄弟 `child-b/secret` 被 Landlock 返回 `EACCES`；`os.truncate('/workspace/input', 0)` 与 `open('/workspace/input', O_RDONLY | O_TRUNC)` 被 seccomp 返回 `ENOSYS`；全程核对 `/workspace/input` 长度与 SHA-256 零变化。
 
 ### 历程二：Code Review 阶段修复的 4 个关键工程缺陷
 
@@ -150,31 +150,7 @@ flowchart TD
 
 ---
 
-## 6. 面试 / 技术答辩高频追问速查（Q&A）
-
-### Q1：多 Agent 并行执行时，你们是怎么防止子 Agent 之间互相踩踏、又防止破坏主工作区文件的？
-- **答法要点**：先讲业务约束（父容器 `/workspace` 必须可读写 + 不重建锁定镜像 + 低延迟），再讲「共享容器 + 逻辑隔离 + 内核双锁」的四层防线：
-  1. 路径层：每个子任务独占 `/workspace/.axon-subagents/<req>/<child>`，公开文件 API 彻底隐藏，所有文件操作走 `O_NOFOLLOW + dirfd + st_nlink==1` 防软硬链接穿透；
-  2. 生命周期层：`call-supervisor.py` 用 `PR_SET_CHILD_SUBREAPER` 接管后代进程，以 stdin EOF + 随机确认标记解耦单次取消与容器销毁；
-  3. 命令执行层：AST 静态检查后分流——简单文本命令走 FD 绑定的便携通道，任意 Python/Node 脚本走 `Landlock + seccomp` 内核自锁；
-  4. 产物交付层：子任务产物只能写入宿主机受控候选区并计算 SHA-256，由主 Agent 显式复核后通过原子 `os.link` 晋升到正式区（O1 模型）。
-
-### Q2：你们在容器里已经用了 Docker，为什么还要在容器内部叠一层 Landlock 和 seccomp？
-- **答法要点**：Docker 隔离的是「容器与宿主机 / 不同用户请求之间」，但同一个请求内的父专家和多个并发子专家**共享同一个容器**，且 `/workspace` 必须可读写挂给父专家。要在**不增加特权、不嵌套 namespace** 的前提下，把容器内单个子进程的权限再收窄到「读 `/workspace`、只写自己的子目录、且不能干扰同容器兄弟进程」，Linux 原生非特权手段就是 **Landlock（管路径白名单）+ seccomp（管系统调用白名单）**。
-
-### Q3：如果线上服务器内核较老（比如 Ubuntu 22.04 的 Linux 5.15），Landlock 有什么坑？你们怎么解决的？
-- **答法要点**：这是一个非常加分的真实生产踩坑。Linux 5.15 只有 **Landlock ABI 1**，而 `LANDLOCK_ACCESS_FS_TRUNCATE` 是 Linux 6.2（ABI 3）才加入的——这意味着 ABI 1 拦得住 `write` 和 `unlink`，却拦不住 `truncate('/workspace/file', 0)` 和 `open(O_RDONLY | O_TRUNC)` 把只读文件清空。
-  我们的解法是做**按内核 ABI 自动分级降级**：6.2+ 走原生 ABI 3+；5.13~6.1（确认宿主机已启用 `landlock` LSM）自动按 ABI 收敛 Landlock 规则位宽与结构体大小，同时在 `seccomp` 中剔除 `truncate` 系统调用，并对 `open`/`openat` 的 `flags` 参数施加 3 条互斥的 `SCMP_CMP_MASKED_EQ` 规则精准封死 `O_RDONLY | O_TRUNC`（正常写打开仍由 Landlock `WRITE_FILE` 拦截）；如果宿主机连 Landlock 都没开，则 fail-closed 拒绝脚本执行。
-
-### Q4：为什么不直接像 Codex CLI 一样用 Bubblewrap（`bwrap`）？
-- **答法要点**：Codex CLI 跑在用户裸机宿主机上，可以直接利用非特权 user/mount namespace 跑 `bwrap`；而我们的服务端执行环境外层已经是去特权的 Docker 容器，容器内部禁掉了 `unshare`/`mount`，嵌套 `bwrap` 会被宿主机安全策略拦截（实际上 Codex CLI 自己为了兼容容器环境也保留了 `use_legacy_landlock`）。如果想彻底摆脱内核 ABI 差异，我们在宿主侧预留了 `SubagentSandboxScope` 接口，可以无缝切换为「宿主机 Docker 为子任务另起 `:ro` 挂载独立子容器」（方案 B），等价于由外层 Docker 承担 `bwrap` 的挂载隔离职责。
-
-### Q5：候选产物机制（`subagent_artifact_save` / `promote`）在权限模型上踩过什么坑？
-- **答法要点**：子专家工具权限默认取「父专家有效工具 ∩ 子专家配置工具 ∩ 席位/空间授权」三方交集，但 `subagent_artifact_save` 是**只注册在子专家侧的专属工具**，父专家没有它（父专家拿的是 `subagent_artifact_promote`）。如果机械做字面交集，子专家的保存工具会被父侧静默裁掉。我们在策略层区分了「父侧文件沙盒授权等价推导」与「子侧显式授权」，既避免了越权（只读父专家依然不能委派带产物的沙盒写子任务），又避免了工具配置错配。
-
----
-
-## 7. 关键源码索引
+## 6. 关键源码索引
 
 | 文件 | 职责 |
 | --- | --- |

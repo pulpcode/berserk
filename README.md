@@ -51,19 +51,26 @@ npm run build
 
 ## 文档导航
 
-### 部署与发布
-- [Axon 部署规范](docs/axon-deployment.md)
-- [Axon 预设部署操作手册](docs/axon-preset-deployment.md)
+完整目录见 [docs/README.md](docs/README.md)。
+
+### 架构与设计
+- [模块边界与目录结构](docs/architecture/module-boundaries.md)
+- [多 Agent 并行子任务沙盒隔离设计](docs/architecture/subagent-sandbox.md)
+- [桌面地图底图配置](apps/axon/docs/map-basemaps.md)
+
+### 部署与运维
+- [Axon 部署规范](docs/deployment/standard.md)
+- [Axon 预设部署操作手册](docs/deployment/preset-setup.md)
+- [运行维护、配置与数据迁移手册](docs/deployment/operations-and-migrations.md)
 - [主线与支线版本规范](docs/development/versioning.md)
 - [变更记录](CHANGELOG.md)
 
-### 开发与规范
-- [应用使用、配置与验证说明](apps/axon/README.md)
+### 开发与测试
+- [应用使用与本地启动](apps/axon/README.md)
+- [本地测试与真实探针验收指南](docs/development/testing-and-probes.md)
 - [开发工作流（Trellis）](.trellis/workflow.md)
 - [Issue 管理规范](docs/development/issue-management.md)
-- [模块边界调整方案](docs/development/module-boundaries-proposal.md)
-- [多 Agent 并行子任务沙盒隔离设计](docs/development/subagent-sandbox-isolation.md)
 
-### 阶段规划与历史记录
-- [能力中心阶段规划](docs/capability-center/README.md)
-- [MVP 早期规划与验收文档](docs/mvp/README.md)
+### 历史归档
+- [能力中心阶段规划（2026-11 归档）](docs/archive/capability-center/README.md)
+- [MVP 早期规划与专项设计（2026-09～2026-11 归档）](docs/archive/mvp/README.md)

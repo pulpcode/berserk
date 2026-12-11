@@ -30,7 +30,7 @@ A root `RequestSandbox` owns container lifetime. `call-supervisor.py` is the sub
 
 Child Bash requires an allow decision from `evaluateSubagentCommand`. Decisions requiring confirmation or denial return a tool error. Two portable helpers cover common reads across native and emulated hosts. `src/execution/subagent-inspect.py` executes recognized text inspection pipelines against checked file descriptors. `src/pi/subagent-discovery.py` implements constrained discovery for the Pi file tools, including stat, list, find and grep, excluding foreign scratch directories and unsafe links.
 
-General scripts use `src/execution/subagent-command.py`. On supported native architectures it combines Landlock's per-process access rules with a seccomp syscall allowlist. Missing or unusable enforcement rejects these scripts. The portable helpers remain available. Select the rule layout using the **reported ABI**. [Sandbox isolation design and recorded host checks](../../../docs/development/subagent-sandbox-isolation.md)
+General scripts use `src/execution/subagent-command.py`. On supported native architectures it combines Landlock's per-process access rules with a seccomp syscall allowlist. Missing or unusable enforcement rejects these scripts. The portable helpers remain available. Select the rule layout using the **reported ABI**. [Sandbox isolation design and recorded host checks](../../../docs/architecture/subagent-sandbox.md)
 
 | Landlock ABI | Enforcement |
 | --- | --- |
