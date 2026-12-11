@@ -2,7 +2,7 @@
 
 ## Scope / trigger and ownership
 
-`src/pi/prompt-suggestion.ts` performs a bounded, independent completion through the session's captured `ModelRuntime`. `PiLab.promptSuggestion` owns authorization, source freshness, deduplication and cancellation. This is input assistance, not an Agent run: no tools, native history entries, resource loading, workspace writes, business mutations or changes to the main request's activity/result/usage.
+`src/pi/prompt-suggestion.ts` performs a bounded, independent completion through the session's captured `ModelRuntime`. `SessionService.promptSuggestion` owns authorization, source freshness, deduplication and cancellation. This is input assistance, not an Agent run: no tools, native history entries, resource loading, workspace writes, business mutations or changes to the main request's activity/result/usage.
 
 The shared request/response lives in `contracts/prompt-suggestions.ts`. Web uses its decoder and the existing authenticated API client. Pi types and token estimation remain inside `src/pi`.
 
@@ -10,7 +10,7 @@ The shared request/response lives in `contracts/prompt-suggestions.ts`. Web uses
 
 `POST /api/sessions/:id/prompt-suggestion` accepts only `{sourceRequestId, finalMessageId, expectedModelId}` and returns those source identifiers, the selected `modelId` and `text: string | null`. The testing seat prefix is unchanged. Reject extra body/query authority, transcripts, endpoints and credentials. `expectedModelId` is a comparison, not a configuration override; native message IDs are not necessarily UUIDs.
 
-`PiLab.promptSuggestion(id: string, input: PromptSuggestionRequest, seatId?: string, options?: {signal: AbortSignal; userId?: string; assertIdentity?: () => void}): Promise<PromptSuggestionResponse>` captures the effective model internally. Request fields are required strings; `sourceRequestId` is a UUID, `finalMessageId` is 1–160 characters, and `expectedModelId` follows the existing model selector schema. Responses repeat the source IDs and use `modelId`, not `expectedModelId`. No new environment keys, database fields or persisted events are introduced.
+`SessionService.promptSuggestion(id: string, input: PromptSuggestionRequest, seatId?: string, options?: {signal: AbortSignal; userId?: string; assertIdentity?: () => void}): Promise<PromptSuggestionResponse>` captures the effective model internally. Request fields are required strings; `sourceRequestId` is a UUID, `finalMessageId` is 1–160 characters, and `expectedModelId` follows the existing model selector schema. Responses repeat the source IDs and use `modelId`, not `expectedModelId`. No new environment keys, database fields or persisted events are introduced.
 
 ## Admission and cancellation
 
@@ -65,7 +65,7 @@ The preference is enabled by default and stored only as a login/seat-scoped sess
 
 ## Tests required
 
-Use real public SDK serialization with fake HTTP for profile/thinking/limits/no-tools/reminder isolation. API tests cover source/owner/CSRF/revocation/archive guards, deduplication, cancellation, permit deadlines, settings changes and unchanged native history/files/activity/main usage. Browser tests cover the actual local PiLab/API with a deterministic provider, empty/hide/restore, acceptance/rejection, absence of redundant accept chrome, IME, picker priority, preferences, late responses, background/return restoration versus in-flight cancellation, per-session candidates across business views/models, access and newer-turn revalidation, user/seat reset, no browser storage, administrator scope and desktop layout.
+Use real public SDK serialization with fake HTTP for profile/thinking/limits/no-tools/reminder isolation. API tests cover source/owner/CSRF/revocation/archive guards, deduplication, cancellation, permit deadlines, settings changes and unchanged native history/files/activity/main usage. Browser tests cover the actual local SessionService/API with a deterministic provider, empty/hide/restore, acceptance/rejection, absence of redundant accept chrome, IME, picker priority, preferences, late responses, background/return restoration versus in-flight cancellation, per-session candidates across business views/models, access and newer-turn revalidation, user/seat reset, no browser storage, administrator scope and desktop layout.
 
 These tests do not establish live prediction quality, provider latency, cache benefits or billing. Do not claim native OS IME/browser zoom was exercised when automation only dispatched composition events or used CSS scaling.
 

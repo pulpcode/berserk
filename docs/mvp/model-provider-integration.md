@@ -4,7 +4,7 @@
 
 **基线说明：** 从 `main / d781b34e2fc9680e2c84f0eca599c5d9386f579d` 创建 `codex/model-provider-integration` 实施，Pi 保持 `0.85.1`。用户于 2026-11-19 批准附件修订方案与以下四项补充。原先 `feat/chat-rendering-c` 的未提交变更不带入本分支。
 
-**阅读说明：** 下文“现状”“拟”描述的是附件批准时的设计依据。实施中的实际接口、schema 和使用步骤见 `experiments/harness-lab/README.md` 的“模型设置”及任务验证记录。
+**阅读说明：** 下文“现状”“拟”描述的是附件批准时的设计依据。实施中的实际接口、schema 和使用步骤见 `apps/axon/README.md` 的“模型设置”及任务验证记录。
 
 ## 本轮调整
 

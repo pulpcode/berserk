@@ -18,7 +18,7 @@ v0.7 将第一步收敛为 **Pi 多轮对话与最小只读工具接入**：会�
 
 样板业务 W00 和信息模拟服务 W03 仍位于通用框架之后。前期以固定资料、测试工具和合成事件验证 Tool、Memory、Skill、Subagent、上下文管理与压缩，以及任务／会话／成果、确认和后台运行；不等待特情场景、业务席位、专业模板、领域 Skill 或地图就绪。固定资料是可复现测试输入，不能将自然语言目标、工具选择和处理步骤写成唯一固定脚本。
 
-当前 W01-1 已完成实现与 C01～C06 验收：[本地启动与验证](../../experiments/harness-lab/README.md) · [实施证据](../../.trellis/tasks/09-16-w01-harness-validation/research/validation-results.md)。[W01-2 方案](../../.trellis/tasks/archive/2026-09/09-16-w01-2-workspace-memory/review.md) 已实现并通过验收：先建立工作区与会话归属，再接入文件式 Memory 和 Skill；本阶段 [W01-3：上下文管理与压缩](../../.trellis/tasks/09-17-w01-3-context-compaction/review.md) 采用 Pi 默认压缩、既有 AGENTS.md 独立加载和原始历史保留，已实现并通过 B01～B13 组合验收；[W01-4：子 Agent 委派与协作](../../.trellis/tasks/09-17-w01-4-subagent/review.md) 已实现基础多角色配置与 single 只读委派，复用 Pi 公共 SDK；验收见该阶段记录。文件处理能力按 W01-5 扩展，业务闭环和调度后延保持。
+当前 W01-1 已完成实现与 C01～C06 验收：[本地启动与验证](../../apps/axon/README.md) · [实施证据](../../.trellis/tasks/09-16-w01-harness-validation/research/validation-results.md)。[W01-2 方案](../../.trellis/tasks/archive/2026-09/09-16-w01-2-workspace-memory/review.md) 已实现并通过验收：先建立工作区与会话归属，再接入文件式 Memory 和 Skill；本阶段 [W01-3：上下文管理与压缩](../../.trellis/tasks/09-17-w01-3-context-compaction/review.md) 采用 Pi 默认压缩、既有 AGENTS.md 独立加载和原始历史保留，已实现并通过 B01～B13 组合验收；[W01-4：子 Agent 委派与协作](../../.trellis/tasks/09-17-w01-4-subagent/review.md) 已实现基础多角色配置与 single 只读委派，复用 Pi 公共 SDK；验收见该阶段记录。文件处理能力按 W01-5 扩展，业务闭环和调度后延保持。
 
 ## 目标与建议规模
 

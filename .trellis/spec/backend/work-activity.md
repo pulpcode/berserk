@@ -4,7 +4,7 @@
 
 Read when changing the collapsible work panel, conversation activity analysis, its ephemeral cache or evidence projection. This is a read projection: WorkItem/action/submission records remain business authority, Pi owns history, and `session_links` remains unchanged. The feature does not resolve WORK-SESSION-001 or inject inferred work into foreground context.
 
-`src/pi/work-activity.ts` builds bounded input, extracts committed facts and validates semantic output. PiLab owns current scope, versions, captured model, deduplication and cancellation. `src/contracts/work-activity.ts` is the shared runtime-checked contract; browser code does not import Pi/server modules.
+`src/pi/work-activity.ts` builds bounded input, extracts committed facts and validates semantic output. SessionService owns current scope, versions, captured model, deduplication and cancellation. `src/contracts/work-activity.ts` is the shared runtime-checked contract; browser code does not import Pi/server modules.
 
 ## 2. Signatures
 

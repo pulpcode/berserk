@@ -1,0 +1,8 @@
+{
+  "systems": [
+    {"id":"intel","name":"特情系统","adapter":"mock-information-http","baseUrl":"http://127.0.0.1:4401/intel","tokenEnv":"MOCK_CONTEXT_API_TOKEN"}
+  ],
+  "scopes": [
+    {"id":"intel-reports","name":"特情来报","systemIds":["intel"],"seatIds":["seat-a","seat-b"]}
+  ]
+}

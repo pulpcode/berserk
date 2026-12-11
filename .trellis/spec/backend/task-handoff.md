@@ -7,8 +7,8 @@ Read when changing test seats, collaboration tools, work items, handoff files or
 ## 2. Signatures
 
 - `LAB_TEST_SEATS='[{"id":"test-seat","name":"席位 A"},{"id":"seat-b","name":"席位 B"}]'`: optional, exactly two distinct entries including `LAB_SEAT_ID`. Omission retains legacy single-seat APIs.
-- One PiLab, WorkspaceStore and data root per process. Scoped APIs use `/api/test-seats/:seatId/...`; `/api/info` bootstraps the selector. Test mode rejects unscoped business routes. This is selectable test identity, not authentication.
-- Public PiLab/workspace/resource/file methods accept the captured seat as an optional final argument. `createSession(workspaceId?, seatId?, workItemId?)` and `bindWorkItem(sessionId, workItemId, seatId?)` enforce the bound workspace. `WorkspaceStore.create(name, taskSpaceId?, seatId?)` preserves the legacy second argument.
+- One SessionService, WorkspaceStore and data root per process. Scoped APIs use `/api/test-seats/:seatId/...`; `/api/info` bootstraps the selector. Test mode rejects unscoped business routes. This is selectable test identity, not authentication.
+- Public SessionService/workspace/resource/file methods accept the captured seat as an optional final argument. `createSession(workspaceId?, seatId?, workItemId?)` and `bindWorkItem(sessionId, workItemId, seatId?)` enforce the bound workspace. `WorkspaceStore.create(name, taskSpaceId?, seatId?)` preserves the legacy second argument.
 - `GET /work-items`, `GET /work-items/:id`; `POST /work-items/prepare` takes strict `PageWorkPrepareInput` with `clientActionId`; `GET /work-actions?clientActionId=...` resolves uncertain preparation.
 - `GET /work-actions/:id`; `POST /work-actions/:id/commit` takes `{confirm:true}`; `POST /work-actions/:id/cancel` abandons only a page preparation.
 - `GET /handoff-files/:id?preview=1`, `POST /handoff-files/:id/import` takes `{workspaceId,path?}`; `POST /sessions/:id/work-item` takes `{workItemId}`. All are under the scoped prefix above.

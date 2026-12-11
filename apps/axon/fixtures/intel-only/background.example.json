@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "concurrency": 1,
+  "modelConcurrency": 1,
+  "sources": [
+    {
+      "sourceId": "mock-intel-source",
+      "systemId": "intel",
+      "name": "特情通知",
+      "credentialRef": "MOCK_INTEL_SOURCE_TOKEN",
+      "allowedProfileIds": ["report-review"],
+      "allowedRecipientSeatIds": ["seat-a", "seat-b"]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "report-review",
+      "name": "特情来报核对",
+      "goal": "读取通知对应的来报，摘要中保留报告标识和修订号。",
+      "contextScopeId": "intel-reports",
+      "tools": ["information_read", "information_search"]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ The confirmed-parent isolation extension is specified in [Scenario Run Isolation
 
 ## 2. Signatures
 
-- `MOCK_CONTEXT_SCENARIOS_ENABLED=true` enables `scripts/mock-context/scenarios` in the existing mock process; default off. It requires separate query/control tokens. Example context/background/notification files live in `experiments/harness-lab/fixtures/scenario-demo`.
+- `MOCK_CONTEXT_SCENARIOS_ENABLED=true` enables `scripts/mock-context/scenarios` in the existing mock process; default off. It requires separate query/control tokens. Example context/background/notification files live in `apps/axon/fixtures/scenario-demo`.
 - `ContextSystemConfig.scenarioClock?: boolean` explicitly trusts a scene clock. `simulation.directorSeatId?: string` binds the independent `Identity.controlScenarios` capability to the configured director seat. It cannot name any of the four business seats.
 - `/api/simulation/scenarios`, `/instances`, `/instances/:id`, `/instances/:id/preview|steps/:stepId|control|activate` and `/operations/:clientActionId` are director-only. Instance lists are paged. `/instances/:id/initialize` GET reads task mapping, POST initializes that saved version's opening public tasks using the existing task-management capability.
 - Public action reads/sends retain `/api/simulation/actions/:id[/send]`; authorized scene calls proxy to `/control/scenario-actions/:id[/send]`. Legacy `/control/actions` and `/control/state` never expose new scene actions or state.

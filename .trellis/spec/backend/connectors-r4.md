@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Read before editing `experiments/harness-lab/src/connectors`, original business connection consumers, foreground Pi MCP assembly, connector authoring references or the connector UI. R4 normalizes existing information/situation/control/ingress without adding business instances and adds named remote MCP connections. R5 background MCP, OAuth, stdio, Apps, sampling/roots/elicitation continuation, subscriptions and new task/default routing are outside this contract. User acceptance is tracked separately in the active task.
+Read before editing `apps/axon/src/connectors`, original business connection consumers, foreground Pi MCP assembly, connector authoring references or the connector UI. R4 normalizes existing information/situation/control/ingress without adding business instances and adds named remote MCP connections. R5 background MCP, OAuth, stdio, Apps, sampling/roots/elicitation continuation, subscriptions and new task/default routing are outside this contract. User acceptance is tracked separately in the active task.
 
 ## 2. Signatures
 

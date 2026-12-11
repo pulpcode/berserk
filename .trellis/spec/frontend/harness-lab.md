@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Read when changing `experiments/harness-lab/src/web`. The React conversation UI includes W01-1 chat behavior and W01-2/S2a workspace selection, instruction editing, fixed Skill viewing, plus W01-3 compaction status/readonly summary details, W01-4 role-aware child-task cards and W01-5 file uploads, browsing and download cards. Keep conversation central; persistent Runs and general file lifecycle states remain outside scope. W01-6 adds request-local interactions; W01-8 adds concrete work handoffs described below.
+Read when changing `apps/axon/src/web`. The React conversation UI includes W01-1 chat behavior and W01-2/S2a workspace selection, instruction editing, fixed Skill viewing, plus W01-3 compaction status/readonly summary details, W01-4 role-aware child-task cards and W01-5 file uploads, browsing and download cards. Keep conversation central; persistent Runs and general file lifecycle states remain outside scope. W01-6 adds request-local interactions; W01-8 adds concrete work handoffs described below.
 
 ## 2. Signatures
 
@@ -456,7 +456,7 @@ Good: submit identical text twice with different IDs, then delete only one. Base
 
 ### 6. Tests Required
 
-`tests/e2e/message-queue.spec.ts` uses real PiLab/API with a fake provider to verify duplicate text, row guide, deletion/undo, takeback/stop, reload, lost acknowledgements, retyped drafts, IME, removed Ctrl/Cmd+Enter actions and 960px desktop layout. It removes native `crypto.randomUUID` to exercise public HTTP fallback. `hitl.spec.ts` verifies waiting questions/confirmations retain their controls without redundant composer notices. `tests/web/process-groups.test.ts` keeps multiple replies visible within one host request and keeps every assistant note visible outside folded tool segments. Existing chat/reference E2E must remain green.
+`tests/e2e/message-queue.spec.ts` uses real SessionService/API with a fake provider to verify duplicate text, row guide, deletion/undo, takeback/stop, reload, lost acknowledgements, retyped drafts, IME, removed Ctrl/Cmd+Enter actions and 960px desktop layout. It removes native `crypto.randomUUID` to exercise public HTTP fallback. `hitl.spec.ts` verifies waiting questions/confirmations retain their controls without redundant composer notices. `tests/web/process-groups.test.ts` keeps multiple replies visible within one host request and keeps every assistant note visible outside folded tool segments. Existing chat/reference E2E must remain green.
 
 ### 7. Wrong vs Correct
 

@@ -52,7 +52,7 @@ git rev-parse HEAD
 
 ## 3. 准备实例私有配置
 
-从仓库的 [演练查询配置](../experiments/harness-lab/fixtures/scenario-demo/context.example.json) 和 [后台来源配置](../experiments/harness-lab/fixtures/scenario-demo/background.example.json) 复制两份模板到实例私有目录。按环境填写来源地址和凭据引用，保留导演 `seat-director` 和控制 `seat-control` 的绑定。
+从仓库的 [演练查询配置](../apps/axon/fixtures/scenario-demo/context.example.json) 和 [后台来源配置](../apps/axon/fixtures/scenario-demo/background.example.json) 复制两份模板到实例私有目录。按环境填写来源地址和凭据引用，保留导演 `seat-director` 和控制 `seat-control` 的绑定。
 
 在私有目录创建权限为 `0600` 的 `instance.env`。以下为非敏感字段示例：
 

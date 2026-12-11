@@ -17,7 +17,7 @@ jobs:
       IMAGE: ghcr.io/pulpcode/berserk-file-runtime
     defaults:
       run:
-        working-directory: experiments/harness-lab
+        working-directory: apps/axon
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -54,7 +54,7 @@ jobs:
       contents: read
     defaults:
       run:
-        working-directory: experiments/harness-lab
+        working-directory: apps/axon
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6

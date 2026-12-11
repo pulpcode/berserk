@@ -38,7 +38,7 @@ Read when changing the synthetic end-to-end probe joining source queries, conver
 
 ## 2. Signatures
 
-- In `experiments/harness-lab`, `npm run probe:agent-framework -- [--runs 1|2|3] [--port 4331] [--prepare-only]` uses `scripts/probe-agent-framework.ts`.
+- In `apps/axon`, `npm run probe:agent-framework -- [--runs 1|2|3] [--port 4331] [--prepare-only]` uses `scripts/probe-agent-framework.ts`.
 - `node --import tsx --env-file-if-exists=.env.local scripts/probe-agent-framework-observations.ts` observes ambiguous edits and unavailable sources; `AGENT_OBSERVATIONS_PORT` defaults to 4338.
 - `AGENT_FRAMEWORK_REVISION` optionally identifies an archived source baseline without `.git`; otherwise probe metadata attempts Git and explicitly falls back to `unknown`. The probe records its script and fixture hashes separately.
 - Existing model configuration and execution configuration remain unchanged. The full scenario requires the real configured Docker runtime. Every trial creates fresh formal identities and data through `startMapTrial`.
@@ -94,6 +94,9 @@ Correct: inspect the actual import receipt and saved bytes; compare source geome
 
 
 ## R3 task-local live diagnostics
+
+The task-local diagnostics below reproduce historical runs. Use the corresponding source revision and application directory recorded for each run.
+
 
 **Scope / trigger.** The spatial task's `r3-20261022` runner compares frozen Skill bodies, using the existing HTTP/Pi runtime. It is a diagnostic runner, not a new product loop or proof of the 90% acceptance threshold.
 

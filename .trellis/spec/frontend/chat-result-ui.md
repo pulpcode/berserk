@@ -5,7 +5,7 @@
 Foreground interactive experts have the native Pi tool `ui_render`, including experts without Bash or a resource query. Delegated agents, preprocessing, background jobs, authoring and isolated trials do not receive it. The existing startup warning for a residual `LAB_RESULT_UI_ENABLED` still applies. Ordinary conversation, plain-text resource requests and regular command output use their respective existing paths.
 
 - `src/presentation/ui-catalog.ts` declares the model-visible schema, generates the tool description from component signatures and validates the card.
-- `src/pi/ui-render-preview.ts` and `src/pi/ui-render-tool.ts` handle argument fragments, authorization and native receipts. `src/pi/lab.ts` connects them to Pi, the existing SSE stream and session snapshots.
+- `src/pi/ui-render-preview.ts` and `src/pi/ui-render-tool.ts` handle argument fragments, authorization and native receipts. `src/session/session-service.ts` connects them to Pi, the existing SSE stream and session snapshots.
 - `src/web/useChat.ts`, `processGroups.ts` and `result-ui/UiRenderCard.tsx` position cards in the conversation and render the existing React/ECharts components. Markdown code fences, including historical `berserk-ui-v1`, render as ordinary code.
 
 ## Signatures and contracts

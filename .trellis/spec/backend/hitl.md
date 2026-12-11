@@ -6,7 +6,7 @@ Read when changing W01-6 question tools, operation gates, command policy, intera
 
 ## 2. Signatures
 
-- `PiLab.respondInteraction(sessionId, interactionId, input: unknown): Interaction` resolves or acknowledges the exact interaction.
+- `SessionService.respondInteraction(sessionId, interactionId, input: unknown): Interaction` resolves or acknowledges the exact interaction.
 - `POST /api/sessions/:id/interactions/:interactionId/response` returns the authoritative `Interaction`; it does not await subsequent model/tool work.
 - `GET /api/sessions/:id` includes `interactions`; POST message SSE emits `interaction.updated {interaction}` with session/request IDs.
 - `evaluateCommand(command, cwd='/workspace'): CommandDecision` returns `{decision, ruleId, reason, version}`; parser/engine faults throw, never return allow.

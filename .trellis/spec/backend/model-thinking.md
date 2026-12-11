@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Read before changing model settings, provider registration, reasoning options, selection, request instructions or auxiliary calls in `experiments/harness-lab`. Extend the existing store and Pi 0.85.1 public SDK; Pi owns the agent loop, native history conversion and compaction. Do not introduce a parallel runtime/configuration system.
+Read before changing model settings, provider registration, reasoning options, selection, request instructions or auxiliary calls in `apps/axon`. Extend the existing store and Pi 0.85.1 public SDK; Pi owns the agent loop, native history conversion and compaction. Do not introduce a parallel runtime/configuration system.
 
 ## 2. Signatures
 
@@ -15,7 +15,7 @@ Read before changing model settings, provider registration, reasoning options, s
 - `POST /api/settings/models`, `PUT /api/settings/models/:id` use `ModelSettingsUpdate`. `DELETE /api/settings/models/:id` accepts `{expectedVersion}`, refuses the current `defaultModelId` (`409 DEFAULT_MODEL_DELETE_FORBIDDEN`), drops the profile runtime synchronously after commit, and returns the updated administrator catalog. The singular GET and PUT address the current system default profile.
 - `GET /api/models` returns credential-free `{ defaultModelId, models }`. Session model selection retains its existing profile ID and ownership/busy validation.
 - Formal login exposes `GET /api/me/preferences/model` and `PUT /api/me/preferences/model`. GET and successful PUT return `{ revision, choice }`. PUT accepts `{ expectedRevision, choice }`, where `choice` is `{ mode: 'system' }` or `{ mode: 'model', modelId }`.
-- `PiLab.updateModelProfile(input,id,create,authorize?)` and `updateModelPlatform(...)` construct affected runtimes before the CAS file commit and publish synchronously afterwards. The authorization callback is rechecked before commit, including `beforeRename`.
+- `SessionService.updateModelProfile(input,id,create,authorize?)` and `updateModelPlatform(...)` construct affected runtimes before the CAS file commit and publish synchronously afterwards. The authorization callback is rechecked before commit, including `beforeRename`.
 - `configuredRuntime(config)`, `modelReasoning(config)` and `nativeThinkingLevel(config)` are shared by all model callers. `isVerifiedDeepSeekModel(config)` defines the exact temporary instruction-reminder exception.
 
 ## 3. Contracts

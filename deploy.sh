@@ -63,7 +63,10 @@ trap cleanup EXIT
 
 # Build from the selected commit so configuration and code share one release.
 git -C "$source_root" archive "$revision" | tar -xf - -C "$release"
-app=$release/experiments/harness-lab
+app=$release/apps/axon
+# Existing systemd units enter this path through current, including after rollback.
+mkdir -p -- "$release/experiments"
+ln -sT -- ../apps/axon "$release/experiments/harness-lab"
 cd "$app"
 product_label=$("$node_bin" --input-type=module -e 'import { productVersionLabel } from "./src/product-version.ts"; console.log(productVersionLabel)')
 npm ci
