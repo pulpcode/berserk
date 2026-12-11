@@ -1,28 +1,69 @@
 # Axon
 
-产品名称为 Axon；仓库名、目录及内部技术标识继续沿用 `berserk`。
+面向消防救援等垂直场景的桌面端 Agent 作业与协同平台。以多轮对话为主要交互入口，基于统一 Harness（Tool、工作区指令文件、Skill、Subagent、上下文管理与压缩）连接多源信息与业务流程，支撑信息初析、任务分派、综合研判、成果交接与能力管理。
 
-面向消防救援等垂直场景的 Agent 作业与协同平台。以多轮对话为主要交互方式，依托具备 Tool、Memory、Skill、Subagent、上下文管理与压缩能力的统一 Harness，连接业务系统，完成信息处理、任务分派、协作与成果交付。MVP 以消防救援为样板，综合特情、态势等多源信息形成可追溯的简报与筹划方案，完成审核和归档。
+当前主线版本标识与发布记录见 [release/product.json](release/product.json) 与 [CHANGELOG.md](CHANGELOG.md)。
 
-Memory 在本项目中明确指 Agent 指令文件（如 AGENTS.md、CLAUDE.md），保存约定、偏好与工作规则，按工作区加载和受控编辑；不包含结构化长期记忆数据库、自动提取或召回服务。
+## 核心能力
 
-首步使用 Pi 验证多轮对话与最小工具接入，Pi 调用集中在独立模块，历史先复用原生机制。后续补齐平台接口、工作记录及可替换边界，保留未来完全自研并移除 Pi 依赖的路径；首轮使用不代表长期选型已通过。
+- **多轮对话与工作区隔离**：按「任务 × 席位」隔离工作区文件与指令文件（`AGENTS.md`），支持独立会话、流式回复、断线重连恢复、原生上下文自动压缩及 `@` 文件/专家、`/` Skill 引用。
+- **文件作业、执行沙盒与人工确认（HITL）**：支持普通文件上传/预览/下载、固定交付副本、无网络 Linux Docker 容器执行、并行子专家隔离沙盒，以及 `ask_user` 提问、操作确认与命令策略门禁。
+- **席位协作与工作台**：支持账号登录与席位授权、公共/私有任务空间、跨席位任务分派与成果提交/退回/验收，以及统一工作待办与工作总览。
+- **后台信息处理、多源上下文与态势地图**：支持外部信息可靠接入与后台预处理投递、特情与态势多源查询、持续研判、桌面地图交互与标绘，以及演练导调与控制席下达。
+- **能力中心与模型管理**：独立管理员可集中管理多平台模型配置、专家与专家团（草稿、试用、发布、生命周期）、组织技能包与连接器，并在管理员私密对话中原生创作专家与技能草稿。
 
-当前 W01-1 已完成实现与 C01～C06 验收，应用位于 [apps/axon](apps/axon/README.md)，本地检查与真实模型验收结果见 [验证记录](.trellis/tasks/09-16-w01-harness-validation/research/validation-results.md)。规划内容根据 [项目讨论](https://chatgpt.com/share/6aa9fb5b-1938-83e8-be06-54d1be680784) 及后续调整更新至 v0.8：先交付 Pi 多轮对话，再完善 Harness 能力、Web 文件与脚本作业、运行管理与作业框架，随后开展样板业务和信息模拟服务。完整 Run、确认恢复、平台快照和导出检查不作为第一步前置条件。业务工作分派、子 Agent 委派与外部调度分别管理，调度实现继续后延。
+## 快速开始
 
-- [W01-6：Web 人工交互](.trellis/tasks/09-18-w01-6-hitl/review.md)（S3b：AskUser、操作确认、Bash 命令规则；已实现并通过 F01～F18 组合验收）
-- [W01-4：子 Agent 委派与协作](.trellis/tasks/09-17-w01-4-subagent/review.md)（S2c：优先复用 Pi，基础多角色配置与单层只读委派；已实现，验收见阶段记录）
-- [W01-5：Web 通用文件作业](.trellis/tasks/09-17-w01-5-artifact-versions/review.md)（S3a：任务 × 席位工作区、普通文件上传、Pi 文件工具、最小执行沙盒与下载交付；已实现并通过 E01～E15 组合验收）
-- [W01-3：上下文管理与压缩](.trellis/tasks/09-17-w01-3-context-compaction/review.md)（S2b：Pi 默认压缩，已实现并通过 B01～B13 组合验收）
-- [已完成 W01-2：审阅与验收](.trellis/tasks/archive/2026-09/09-16-w01-2-workspace-memory/review.md)（工作区、文件式 Memory、Skill；已实现并通过 A01～A12 组合验收）
-- [MVP 文档入口](docs/mvp/README.md)
-- [MVP 范围与需求](docs/mvp/prd.md)
-- [设计边界](docs/mvp/design.md)
-- [阶段工作与依赖](docs/mvp/implement.md)
-- [验收场景](docs/mvp/acceptance.md)
-- [讨论依据与待决策项](docs/mvp/decisions.md)
-- [首个任务 W01：具体设计](.trellis/tasks/09-16-w01-harness-validation/design.md) · [需求与验收](.trellis/tasks/09-16-w01-harness-validation/prd.md) · [实施计划](.trellis/tasks/09-16-w01-harness-validation/implement.md)
-- [W01 开工前审阅清单](.trellis/tasks/09-16-w01-harness-validation/review.md)
-- [W01 后续设计：运行管理与可替换边界](.trellis/tasks/09-16-w01-harness-validation/design-later.md)
+应用位于 `apps/axon/`，运行环境需 Node.js 24（`>=24 <25`）、npm、Python 3；启用文件工具与脚本执行需本机或同机 Linux Docker。
 
-开发流程见 [.trellis/workflow.md](.trellis/workflow.md)。
+```bash
+cd apps/axon
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+默认开发界面为 `http://127.0.0.1:5173`，API 服务监听 `http://127.0.0.1:4310`。模型配置、登录账号初始化、执行镜像构建、迁移脚本与完整验证命令详见 [apps/axon/README.md](apps/axon/README.md)。
+
+常用本地校验（在 `apps/axon/` 下执行）：
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+## 仓库结构
+
+```text
+.
+├── apps/axon/       # Axon 主应用（Web 前端、HTTP 服务、Pi 接入、沙盒与验证脚本）
+├── docs/            # 部署规范、开发规范、架构方案与阶段规划文档
+├── release/         # 主线产品版本清单（product.json）与沙盒镜像摘要（sandbox-image.json）
+├── deploy.sh        # Ubuntu systemd 实例发布与部署脚本
+├── CHANGELOG.md     # 主线发布变更记录
+├── AGENTS.md        # 面向 AI 协作的仓库约定与约束
+└── .trellis/        # Trellis 开发工作流、编码规范（spec）与任务档案
+```
+
+> 注：本仓库及部分内部技术标识（如 npm 包名 `@berserk/axon`、部分镜像与事件前缀）沿用历史代号 `berserk`，产品与主应用统一使用 `Axon`。
+
+## 文档导航
+
+### 部署与发布
+- [Axon 部署规范](docs/axon-deployment.md)
+- [Axon 预设部署操作手册](docs/axon-preset-deployment.md)
+- [主线与支线版本规范](docs/development/versioning.md)
+- [变更记录](CHANGELOG.md)
+
+### 开发与规范
+- [应用使用、配置与验证说明](apps/axon/README.md)
+- [开发工作流（Trellis）](.trellis/workflow.md)
+- [Issue 管理规范](docs/development/issue-management.md)
+- [模块边界调整方案](docs/development/module-boundaries-proposal.md)
+- [多 Agent 并行子任务沙盒隔离设计](docs/development/subagent-sandbox-isolation.md)
+
+### 阶段规划与历史记录
+- [能力中心阶段规划](docs/capability-center/README.md)
+- [MVP 早期规划与验收文档](docs/mvp/README.md)
