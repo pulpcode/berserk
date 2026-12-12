@@ -6,7 +6,7 @@ import { mergeTurnCheckpoint } from '../../src/web/turn-checkpoint';
 const message = (id: string, text: string): PublicMessage => ({ id, requestId: id, role: 'assistant', text });
 const pending: Interaction = { schemaVersion: 1, interactionId: 'q', requestId: 'a', sessionId: 'session', workspaceId: 'w',
   toolCallId: 'ask', toolName: 'ask', createdAt: '', kind: 'question', status: 'pending', questions: [] };
-const current: SessionSnapshot = { id: 'session', title: 'current', workspaceId: 'w', updatedAt: '', active: { requestId: 'b', status: 'stopping' },
+const current: SessionSnapshot = { approvalMode: 'auto', id: 'session', title: 'current', workspaceId: 'w', updatedAt: '', active: { requestId: 'b', status: 'stopping' },
   lastResult: null, messages: [message('a', 'partial'), message('b', 'latest')], interactions: [pending] };
 
 it('reconciles an older terminal including resolved interactions, retaining a newer active request and its text', () => {
@@ -59,8 +59,8 @@ it('uses the reauthorized full history while retaining subsequent turns, local a
 });
 
 it('replaces the slice once and preserves local answers and approvals across repeated active checkpoints', () => {
-  const approval: Interaction = {...pending, kind:'confirmation', status:'approved', execution:'succeeded',
-    interactionId:'approve', toolCallId:'run', action:{title:'执行', description:'', parameters:{}}, rule:{ruleId:'rule', reason:'', version:'1'}};
+  const approval: Interaction = {...pending, kind:'confirmation', origin:{kind:'main'}, allowSessionApproval:false, status:'approved', execution:'succeeded',
+    interactionId:'approve', toolCallId:'run', action:{title:'执行', description:'', parameters:{}, payload:{type:'demo',content:'执行'}}, rule:{ruleId:'rule', reason:'', version:'1'}};
   const answer: Interaction = {...pending, status:'answered'};
   const before: SessionSnapshot = {...current, historyLeaf:'base', active:{requestId:'a',status:'responding'},
     messages:[message('prior','前轮'),message('a','收到一半')], interactions:[answer, approval]};

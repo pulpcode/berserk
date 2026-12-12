@@ -24,7 +24,9 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('carries a scoped file fro
     ]};
     if (ctx.systemPrompt?.includes('你是子 Agent')) {
       if (ctx.messages.some(m => m.role === 'user' && JSON.stringify(m.content).includes('检查内联命令策略。'))) {
-        return {tools:[{name:'bash', arguments:{command:'python -c "print(1)"'}}]};
+        return ctx.messages.some(m => m.role === 'toolResult')
+          ? {text:''}
+          : {tools:[{name:'bash', arguments:{command:'python -c "print(1)"'}}]};
       }
       const steps = [
         { name:'write', arguments:{path:'notes.md', content:'本轮清点结果'} },
@@ -65,7 +67,12 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('carries a scoped file fro
     const workspace = lab.files.filesDirectory(workspaceId);
     await writeFile(join(workspace,'input.txt'), 'one\ntwo\n');
     const deliveries: FileOutput[] = [];
-    await lab.start(id,'清点文件').run(event => { if (event.type === 'files.output') deliveries.push(event.file); });
+    await lab.start(id,'清点文件').run(event => {
+      if (event.type === 'files.output') deliveries.push(event.file);
+      if (event.type === 'interaction.updated' && event.interaction.kind === 'confirmation' && event.interaction.status === 'pending') {
+        lab!.respondInteraction(id, event.interaction.interactionId, { requestId: event.requestId, kind: 'confirmation', decision: 'reject' });
+      }
+    });
     const children = lab.get(id).subagents!;
     const child = children.find(item => item.task === '清点已上传的文档。');
     expect(children.find(item => item.task === '检查内联命令策略。')).toMatchObject({status:'failed'});

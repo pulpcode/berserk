@@ -56,7 +56,7 @@ try{
     await request.run(event=>{events.push(event);if(event.type==='interaction.updated'&&event.interaction.status==='pending'){
       try{
         const i=event.interaction;assert.equal(i.kind,'confirmation');if(i.kind!=='confirmation')throw Error('出现未预期问答。');
-        const proposal=i.action.authoring?.proposal as AuthoringProposal|undefined;assert.ok(proposal,'只批准明确合成创作保存。');
+        const proposal=(i.action.payload.type === 'authoring' ? i.action.payload.authoring.proposal : undefined) as AuthoringProposal|undefined;assert.ok(proposal,'只批准明确合成创作保存。');
         assert.equal(proposal.ownerUserId,adminId);assert.equal(proposal.sessionId,session.id);assert.equal(proposal.requestId,request.requestId);assert.equal(proposal.candidate.kind,intent?.kind);assert.equal(proposal.targetId,intent?.targetId);
         if(proposal.candidate.kind==='expert'){assert.match(proposal.candidate.content.name,/R3A/);assert.deepEqual(proposal.candidate.content.allowedTools,[]);assert.deepEqual(proposal.candidate.content.skillIds,[]);}
         else{assert.ok(proposal.candidate.files.every(f=>/^(SKILL\.md|references\/[\w.-]+\.md|templates\/[\w.-]+\.md)$/.test(f.path)));}

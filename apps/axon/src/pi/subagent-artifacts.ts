@@ -1,3 +1,4 @@
+import { guardedTool, safetyTraits } from './guarded-tools.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { mkdir, open, readdir, unlink } from 'node:fs/promises';
@@ -190,7 +191,7 @@ function handleArtifactFailure(error: unknown, onCorruption?: () => void): never
 
 export function subagentArtifactSaveTool(files: FileService, owner: SubagentArtifactOwner, scope: Pick<SubagentSandboxScope, 'extractArtifact'>,
   record: (artifact: SubagentArtifactRef) => void, onCorruption?: () => void) {
-  return defineTool({ name: 'subagent_artifact_save', label: '保存候选产物', description: '将本子任务工作目录中的文件登记为候选产物，供主专家复核。',
+  return guardedTool(defineTool({ name: 'subagent_artifact_save', label: '保存候选产物', description: '将本子任务工作目录中的文件登记为候选产物，供主专家复核。',
     parameters: Type.Object({ path: Type.String({ minLength: 1, maxLength: 4096 }), name: Type.Optional(Type.String({ minLength: 1, maxLength: 218 })),
       description: Type.Optional(Type.String({ maxLength: 2000 })) }, { additionalProperties: false }), executionMode: 'sequential',
     execute: async (_toolCallId, params, signal) => {
@@ -199,7 +200,7 @@ export function subagentArtifactSaveTool(files: FileService, owner: SubagentArti
       record(artifact);
       return { content: [{ type: 'text', text: JSON.stringify(artifact) }], details: { artifact } };
     },
-  });
+  }),{traits:safetyTraits('R1_WORKSPACE_WRITE')});
 }
 
 export function subagentArtifactPromoteTool(files: FileService, parent: Parent, options: {
@@ -208,7 +209,7 @@ export function subagentArtifactPromoteTool(files: FileService, parent: Parent, 
   onCorruption?: () => void;
   output: (file: FileOutput) => void;
 }) {
-  return defineTool({ name: 'subagent_artifact_promote', label: '晋升候选产物', description: '将已复核的候选产物复制到本工作区。已有同名文件时失败。可同时生成固定下载副本。',
+  return guardedTool(defineTool({ name: 'subagent_artifact_promote', label: '晋升候选产物', description: '将已复核的候选产物复制到本工作区。已有同名文件时失败。可同时生成固定下载副本。',
     parameters: Type.Object({ artifactId: Type.String({ format: 'uuid' }), targetPath: Type.Optional(Type.String({ minLength: 1, maxLength: 4096 })),
       deliverToUser: Type.Optional(Type.Boolean()) }, { additionalProperties: false }), executionMode: 'sequential',
     execute: async (toolCallId, params, signal) => {
@@ -234,5 +235,5 @@ export function subagentArtifactPromoteTool(files: FileService, parent: Parent, 
       return { content: [{ type: 'text', text: '候选产物已晋升到 /workspace/' + path + (file ? '，已生成固定下载副本。' : '。') }],
         details: { path, artifactId: ref.artifactId, ...(file ? { file } : {}) } };
     },
-  });
+  }),{traits:safetyTraits('R1_WORKSPACE_WRITE')});
 }

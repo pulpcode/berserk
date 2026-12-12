@@ -98,7 +98,7 @@ describe('native Pi background adapter', () => {
     expect(bashDescription).not.toContain('网页展示完整命令');
     expect(env.calls[0].context.systemPrompt).not.toContain('由人员在普通对话接手');
     const blocked = env.calls[1].context.messages.find(message => message.role === 'toolResult' && message.toolName === 'bash');
-    expect(blocked).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('后台无法审批，本次命令未执行') }] });
+    expect(blocked).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('后台非交互模式无法等待人工确认，本次命令未执行') }] });
     expect(JSON.stringify(blocked)).toContain('rm 可能删除');
     expect(env.calls[2].context.messages.find(message => message.role === 'toolResult' && message.toolName === 'source_read')).toMatchObject({ isError: false });
     expect(result.snapshot.commandPolicies).toEqual([expect.objectContaining({ requestId: env.job.requestId, command: 'rm -rf /workspace/old', cwd: '/workspace',
@@ -124,12 +124,14 @@ describe('native Pi background adapter', () => {
     expect(env.commands).toEqual([]); expect(env.calls).toHaveLength(2);
   });
 
-  it.each(['preprocess', 'seat_analysis'] as const)('runs ordinary inspection chains and file scripts in %s but never executes a denied command', async kind => {
+  it.each(['preprocess', 'seat_analysis'] as const)('runs readonly inspection chains and file scripts in %s while softly blocking inline/shell commands that require approval', async kind => {
     const allowed = ['cd /workspace && ls -la',
       'cd /workspace && ls -la && echo "---HASH---" && md5sum *.md && sha256sum *.md && echo "---WC---" && wc -l -c *.md',
-      'python /workspace/analyze.py', 'node /workspace/check.js'];
+      'python /workspace/analyze.py', 'node /workspace/check.js',
+    ];
+    const requiresApproval = ['python -c "print(1)"', 'bash /workspace/run.sh'];
     const env = await setup((_context, index) => index === 0 ? { tools: [{ name: 'bash', arguments: { command: 'sudo ls' } },
-      ...allowed.map(command => ({ name: 'bash', arguments: { command } }))] } : { text: '文件检查完成' }, true);
+      ...[...allowed, ...requiresApproval].map(command => ({ name: 'bash', arguments: { command } }))] } : { text: '文件检查完成' }, true);
     env.input.profile = await snapshotBackgroundProfile(env.lab, { ...profile, tools: ['bash'] });
     if (kind === 'seat_analysis') {
       const session = await env.lab.createSession();
@@ -140,9 +142,12 @@ describe('native Pi background adapter', () => {
     expect(snapshot.interactions).toEqual([]);
     expect(env.commands).toEqual(allowed);
     expect(snapshot.commandPolicies?.map(item => [item.policy.decision, item.execution])).toEqual([
-      ['deny', 'not_started'], ...allowed.map(() => ['allow', 'succeeded']),
+      ['deny', 'not_started'], ...allowed.map(() => ['allow', 'succeeded']), ...requiresApproval.map(() => ['ask', 'not_started']),
     ]);
     expect(env.calls).toHaveLength(2);
+    const scriptBlocks = env.calls[1].context.messages.filter(message => message.role === 'toolResult' && message.toolName === 'bash' && message.isError);
+    expect(scriptBlocks).toHaveLength(3); // hard-denied sudo plus two unapproved inline/shell commands
+    for (const blocked of scriptBlocks.slice(1)) expect(blocked).toMatchObject({ content: [{type:'text',text:expect.stringContaining('后台非交互模式无法等待人工确认')}] });
   });
 
   it('terminates background work on policy infrastructure failure rather than returning a recoverable block', async () => {
@@ -158,7 +163,7 @@ describe('native Pi background adapter', () => {
   });
 
   it('uses existing native file tools and records a fixed output result', async () => {
-    const env = await setup((_context, index) => index === 0 ? { tools: [{ name: 'bash', arguments: { command: 'python analyze.py' } }] }
+    const env = await setup((_context, index) => index === 0 ? { tools: [{ name: 'bash', arguments: { command: 'printf report > /workspace/report.md' } }] }
       : index === 1 ? { tools: [{ name: 'file_output', arguments: { path: 'report.md' } }] } : { text: '成果已生成。' }, true);
     env.input.profile = await snapshotBackgroundProfile(env.lab, { ...profile, tools: ['bash', 'file_output'] });
     env.input.publish = async input => ({ ...input, workspaceId: env.job.id, downloadId: randomUUID(), name: 'report.md', size: 1, hash: 'a'.repeat(64), createdAt: new Date().toISOString() });

@@ -7,7 +7,7 @@ const question = (overrides: Partial<QuestionInteraction> = {}): QuestionInterac
   ...base, kind: 'question', status: 'pending', questions: [{ id: 'q1', prompt: '选择？', options: [{ id: 'a', label: 'A' }] }], ...overrides,
 });
 const snapshot = (interactions: Interaction[], active: SessionSnapshot['active']): SessionSnapshot => ({
-  id: 'A', workspaceId: 'w1', title: 'A', updatedAt: base.createdAt, messages: [], interactions, active, lastResult: null,
+  approvalMode: 'auto', id: 'A', workspaceId: 'w1', title: 'A', updatedAt: base.createdAt, messages: [], interactions, active, lastResult: null,
 });
 const responding = { requestId: 'r1', status: 'responding' as const, phase: 'waiting_answer' as const };
 

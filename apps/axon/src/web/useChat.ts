@@ -1,6 +1,6 @@
 import { preloadResultCharts } from './result-ui/chart-loaders';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { InputQueueState, Interaction, InteractionResponse, AppInfo, ModelChoices, PublicMessage, RequestResult, RequestState, SessionSnapshot, SessionSummary, SessionActivity, ActivityOverview, StreamEvent, Workspace, InstructionUpdate } from '../contracts/index';
+import type { InputQueueState, Interaction, InteractionResponse, AppInfo, ModelChoices, PublicMessage, RequestResult, RequestState, SessionApprovalMode, SessionSnapshot, SessionSummary, SessionActivity, ActivityOverview, StreamEvent, Workspace, InstructionUpdate } from '../contracts/index';
 import { ApiFailure, isConnectionFailure, useApi } from './api';
 import { clearInteractionDraft, type InteractionSubmission } from './InteractionCard';
 import { observeTurn, needsLegacyTurnDetail } from './observe-turn';
@@ -131,6 +131,11 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   const MODEL_DRAFT_KEY = storageKey('berserk.draft-models');
   const [draftModels, setDraftModels] = useState(() => stored(MODEL_DRAFT_KEY));
   const draftModelsRef = useRef(draftModels);
+  const APPROVAL_MODE_DRAFT_KEY = storageKey('axon.draft-approval-modes');
+  const [draftApprovalModes, setDraftApprovalModes] = useState(() => stored(APPROVAL_MODE_DRAFT_KEY));
+  const draftApprovalModesRef = useRef(draftApprovalModes);
+  const [approvalModeSaving, setApprovalModeSaving] = useState<Record<string, boolean>>({});
+  const approvalModeLocks = useRef(new Set<string>());
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [activities, setActivities] = useState<SessionActivity[]>([]);
   const activitiesRef = useRef(activities);
@@ -175,6 +180,9 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   const defaultModelResolution = selected ? undefined : resolveDraftModel(draftKey);
   const selectedModelId = defaultModelResolution?.modelId || snapshots[selected]?.modelId || 'default';
   const selectedModel = models?.models.find(model => model.id === selectedModelId);
+  const rawDraftMode = draftApprovalModes[draftKey];
+  const draftApprovalMode: SessionApprovalMode = rawDraftMode === 'plan' || rawDraftMode === 'manual' ? rawDraftMode : 'auto';
+  const selectedApprovalMode: SessionApprovalMode = selected ? (snapshots[selected]?.approvalMode ?? 'auto') : draftApprovalMode;
   const [instructionChanges, setInstructionChanges] = useState<Record<string, InstructionUpdate[]>>({});
   const selectForWorkspace = useCallback((workspace: string, id: string) => {
     selectionsRef.current = { ...selectionsRef.current, [workspace]: id };
@@ -585,6 +593,39 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
       setModelSaving(previous => ({ ...previous, [target]: false }));
     }
   }, [MODEL_DRAFT_KEY, api, baseDefaultModel.model, baseDefaultModel.modelId, draftKey, models, put, refreshModels]);
+
+  const chooseApprovalMode = useCallback(async (mode: SessionApprovalMode, owner = draftKey) => {
+    if (!['plan', 'auto', 'manual'].includes(mode)) return;
+    const target = movedDrafts.current.get(owner) || owner;
+    if (creatingRef.current || approvalModeLocks.current.has(target)) return;
+    if (target.startsWith('workspace:') || target.startsWith('task-home:')) {
+      const next = { ...draftApprovalModesRef.current };
+      if (mode === 'auto') delete next[target];
+      else next[target] = mode;
+      draftApprovalModesRef.current = next;
+      setDraftApprovalModes(next);
+      persist(APPROVAL_MODE_DRAFT_KEY, next);
+      return;
+    }
+    const current = snapshotsRef.current[target];
+    const activity = activitiesRef.current.find(item => item.id === target);
+    if (!current || current.active || current.backgroundJob || activity?.active || activity?.backgroundJob || streams.current.has(target)) return;
+    approvalModeLocks.current.add(target);
+    revisions.current[target] = (revisions.current[target] || 0) + 1;
+    setApprovalModeSaving(previous => ({ ...previous, [target]: true }));
+    setErrors(previous => (previous[target] ? { ...previous, [target]: '' } : previous));
+    try {
+      const result = await api<SessionSnapshot>(`/api/sessions/${encodeURIComponent(target)}/approval-mode`, { mode });
+      if (result.id !== target) throw new Error('审批模式切换返回的会话不一致，请查询状态。');
+      put(result);
+    } catch (error) {
+      setErrors(previous => ({ ...previous, [target]: `审批模式切换未完成。${reason(error)}` }));
+      void refresh(target, false);
+    } finally {
+      approvalModeLocks.current.delete(target);
+      setApprovalModeSaving(previous => ({ ...previous, [target]: false }));
+    }
+  }, [APPROVAL_MODE_DRAFT_KEY, api, draftKey, put, refresh]);
   const bootstrap = useCallback(async () => {
     if (!enabled) return;
     setLoading(true);
@@ -686,6 +727,11 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     try {
       const input = { workspaceId: targetWorkspaceId, ...(options?.generalAssistant ? { generalAssistant: true } : {}), ...(workItemId ? { workItemId } : {}) };
       const snapshot = await submitSession(input, useDraft ? key : options?.entry ?? 'direct', useDraft ? draftModelsRef.current[key] : undefined);
+      const pendingMode = useDraft ? draftApprovalModesRef.current[key] : undefined;
+      if (pendingMode === 'plan' || pendingMode === 'manual') {
+        const applied = await api<SessionSnapshot>(`/api/sessions/${encodeURIComponent(snapshot.id)}/approval-mode`, { mode: pendingMode });
+        put(applied);
+      }
       // A delayed creation may populate its project, but must not undo later navigation.
       if (navigate && navigationRevision.current === navigation) {
         selectForWorkspace(targetWorkspaceId, snapshot.id);
@@ -696,6 +742,10 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
         if (draftModelsRef.current[key]) {
           const next = { ...draftModelsRef.current }; delete next[key];
           draftModelsRef.current = next; setDraftModels(next); persist(MODEL_DRAFT_KEY, next);
+        }
+        if (draftApprovalModesRef.current[key]) {
+          const next = { ...draftApprovalModesRef.current }; delete next[key];
+          draftApprovalModesRef.current = next; setDraftApprovalModes(next); persist(APPROVAL_MODE_DRAFT_KEY, next);
         }
         moveAttachments(key, snapshot.id); moveSelections(key, snapshot.id);
         if (draftsRef.current[key]) { draft(snapshot.id, draftsRef.current[key]); draft(key, ''); }
@@ -708,7 +758,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
       return null;
     }
     finally { creatingRef.current = null; setCreating(false); }
-  }, [MODEL_DRAFT_KEY, workspaceId, submitSession, selectForWorkspace, moveAttachments, moveSelections, selectWorkspace, draft]);
+  }, [APPROVAL_MODE_DRAFT_KEY, MODEL_DRAFT_KEY, api, put, workspaceId, submitSession, selectForWorkspace, moveAttachments, moveSelections, selectWorkspace, draft]);
 
   const makeReceiver = useCallback((id: string, stream: ReplyStream, pulse: () => void) => {
     let assistantNumber = 0;
@@ -797,8 +847,9 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
         if (previous && (previous.parentRequestId !== child.parentRequestId || previous.toolCallId !== child.toolCallId || !['running', 'stopping'].includes(previous.status))) return;
         subagents = previous ? subagents!.map(item => item.subagentId === child.subagentId ? child : item) : [...(subagents ?? []), child];
       }
+      const waiting = (current.interactions || []).find(entry => entry.requestId === event.requestId && entry.status === 'pending');
       const hasActiveChild = subagents?.some(child => child.parentRequestId === event.requestId && (child.status === 'running' || child.status === 'stopping'));
-      const phase = hasActiveChild ? 'subagent' : event.type === 'subagent.updated' ? 'preparing' : event.type === 'context.compaction_started'  ? 'compacting' : event.type === 'context.compaction_completed' ? 'generating' : ['response.started', 'resources.loaded', 'tool.completed'].includes(event.type) ? 'preparing' : event.type === 'tool.started' ? 'tool'
+      const phase = waiting ? (waiting.kind === 'question' ? 'waiting_answer' : 'waiting_confirmation') : hasActiveChild ? 'subagent' : event.type === 'subagent.updated' ? 'preparing' : event.type === 'context.compaction_started'  ? 'compacting' : event.type === 'context.compaction_completed' ? 'generating' : ['response.started', 'resources.loaded', 'tool.completed'].includes(event.type) ? 'preparing' : event.type === 'tool.started' ? 'tool'
         : event.type === 'text.delta' || event.type === 'assistant.updated' ? 'generating' : current.active?.phase;
       const active: RequestState = { requestId: event.requestId, status: current.active?.status === 'stopping' ? 'stopping' : 'responding', phase,
         ...(phase === 'tool' ? { toolName: event.type === 'tool.started' ? event.toolName : current.active?.toolName } : {}) };
@@ -1049,7 +1100,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   // If admission is unknown, a manual lookup may return a more actionable error.
   const selectedError = sendError === replyConnectionNotice && readError && readError !== detailRetryNotice
     ? readError : sendError || readError;
-  return { info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
+  return { info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, selectedApprovalMode, chooseApprovalMode, approvalModeSaving: approvalModeSaving[draftKey] || false, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
     activities, activityError, activityConnectionError, refreshActivity, markRead, noteNavigation, adopt: put, hasDraft, transcriptFor: transcripts.forSnapshot,
     drafts, resolveDraftModel, submitSession, defaultModelResolution, baseDefaultModel, modelPreference, setScopedDraft: draft,
     prepareDraft: (id: string, text: string) => { if (hasDraft(id)) return false; draft(id, text); return true; },

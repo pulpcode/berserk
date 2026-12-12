@@ -1,3 +1,4 @@
+import { guardedTool, safetyTraits } from './guarded-tools.js';
 import { managementSkillKind } from '../authoring/management-skills.js';
 import { Type } from 'typebox';
 import { defineTool, type SessionManager } from '@earendil-works/pi-coding-agent';
@@ -76,5 +77,5 @@ export function resourceTools(snapshot: ResourceSnapshot, resources: ResourceSer
         manager.appendCustomEntry(SKILL_ENTRY, { requestId, skill });
         return skill;
       }, signal, timeouts.skill_read) })] : []),
-  ];
+  ].map(definition => guardedTool(definition,{traits:safetyTraits(definition.name === 'instructions_update' ? 'R1_WORKSPACE_WRITE' : 'R0_READ')}));
 }

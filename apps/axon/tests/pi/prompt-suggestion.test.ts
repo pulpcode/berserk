@@ -6,7 +6,7 @@ import { configuredRuntime } from '../../src/pi/model-runtime.js';
 import { fakeRuntime, testConfig } from './fake-runtime.js';
 
 const input: PromptSuggestionRequest = { sourceRequestId: 'turn', finalMessageId: 'final', expectedModelId: 'default' };
-const snapshot = (): SessionSnapshot => ({ id: 'session', workspaceId: 'workspace', title: '', updatedAt: '', active: null, lastResult: null,
+const snapshot = (): SessionSnapshot => ({ approvalMode: 'auto', id: 'session', workspaceId: 'workspace', title: '', updatedAt: '', active: null, lastResult: null,
   messages: [
     { id: 'user', requestId: 'turn', role: 'user', text: '同时整理两份文件。' },
     { id: 'tool', requestId: 'turn', role: 'tool', toolName: 'work_item_action', toolStatus: 'completed', text: '两份文件已交接', toolInput: { command: 'PRIVATE_ARGUMENT' }, toolDetails: { diff: 'PRIVATE_DIFF' } },

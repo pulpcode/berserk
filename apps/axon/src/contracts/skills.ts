@@ -17,8 +17,9 @@ export function isMethodOnlyPackage(files: SkillFileInput[], requirements: Recor
   });
 }
 
+export interface SkillNetworkPolicy { allowedDomains:string[] }
 export interface SkillPackageFile extends SkillFileInput { size:number; mediaType:string; hash:string }
-export interface SkillPackageContent { schemaVersion:2; name:string; description:string; files:SkillPackageFile[]; requirements:Record<string,string>; autoInvocationEligible?:boolean }
+export interface SkillPackageContent { schemaVersion:2; name:string; description:string; files:SkillPackageFile[]; requirements:Record<string,string>; autoInvocationEligible?:boolean; network?:SkillNetworkPolicy }
 export interface SkillPackageRevision extends SkillPackageContent,SkillRef { releaseVersion:string; createdAt:string; methodHash?:string }
 export interface SkillIssue { code:string; message:string; path?:string; severity:'error'|'warning'|'info' }
 export interface SkillValidation { valid:boolean; packageDigest:string; issues:SkillIssue[]; extensions:string[]; specificationVersion:string; checkedAt:string }

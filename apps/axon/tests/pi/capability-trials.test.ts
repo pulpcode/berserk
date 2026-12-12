@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -90,7 +90,7 @@ describe('R2 isolated draft trials using the native Pi loop', () => {
     await env.service.start(actor, { trial, expert }, [{ name: 'sample.txt', content: 'isolated sample' }]);
     const done = await env.service.wait(actor, trial.trialId);
     expect(env.options.resolveDelegate).toHaveBeenCalledWith(actor, ref);
-    expect(done.trial.status).toBe('succeeded');
+    expect(done.trial.status, JSON.stringify(done.snapshot?.lastResult)).toBe('succeeded');
     expect(done.snapshot?.subagents).toEqual([expect.objectContaining({ status: 'succeeded', ...ref })]);
     const child = env.captured[0].calls.find(call => call.context.systemPrompt?.includes('PINNED-TRIAL-CHILD'));
     expect(child).toBeDefined();
@@ -153,13 +153,17 @@ describe('R2 isolated draft trials using the native Pi loop', () => {
         workspace = mount.slice('type=bind,src='.length, -',dst=/workspace'.length); return result();
       }
       if (args[0] !== 'exec') return result();
+      if (args.some(arg => arg.includes("helper['opened']"))) {
+        const info = await stat(join(workspace, args.at(-1)!.replace(/^\/workspace\/?/, '')));
+        return result(JSON.stringify({ directory: info.isDirectory(), mtimeMs: info.mtimeMs, size: info.size }));
+      }
       const at = args.indexOf('/opt/berserk/files.py'); const [operation, file] = args.slice(at + 1);
       const path = join(workspace, file.replace(/^\/workspace\/?/, ''));
       if (operation === 'write') { await writeFile(path, options!.input!); return result(); }
       if (operation === 'mkdir') { await mkdir(path, { recursive: true }); return result(); }
       if (operation === 'stat') return result(JSON.stringify({ directory: file === '/workspace' }));
       if (operation === 'read') return { ...result(), stdout: await readFile(path) };
-      if (operation === 'exists') return result('true');
+      if (operation === 'exists') return result(String(await stat(path).then(() => true, () => false)));
       throw new Error(`Unexpected fake operation ${operation}`);
     };
     env.options.executionFactory = config => new DockerExecutionService({ instanceId: config.dataDir }, runner);

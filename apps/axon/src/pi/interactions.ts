@@ -1,5 +1,6 @@
-import { MCP_ADMISSION, MCP_ADMISSION_V2, MCP_POLICY, MCP_REQUESTED, MCP_RESOLVED, readMcpAdmission, decodeMcpPolicy, decodeMcpInteraction, mcpArgumentsDigest, type McpAdmission } from './mcp-history.js';
-import { isMcpCallEvidence } from '../contracts/mcp.js';
+import { CHILD_ORIGIN, SUBAGENT_START_V2, SUBAGENT_START, decodeSubagentStart, type SubagentStart } from './subagent-history.js';
+import { MCP_ADMISSION, MCP_ADMISSION_V2, readMcpAdmission, decodeMcpPolicy, mcpArgumentsDigest, type McpAdmission } from './mcp-history.js';
+import { isMcpCallEvidence, isMcpConfirmation } from '../contracts/mcp.js';
 import { authoringConfirmationSchema, authoringConfirmationSchemaV2, authoringConfirmationSchemaV3, validAuthoringConfirmation } from './authoring-history.js';
 import { isAuthoringReceipt } from '../contracts/authoring.js';
 import { isDeepStrictEqual } from 'node:util';
@@ -12,14 +13,11 @@ import { RequestError } from '../contracts/errors.js';
 import { stateError } from '../resources/files.js';
 import { RESOURCE_ENTRY, RESULT_ENTRY } from './resource-tools.js';
 
-export const COMMAND_POLICY = 'berserk.command-policy.v1';
-export const INTERACTION_REQUESTED = 'berserk.interaction.requested.v1';
-export const INTERACTION_RESOLVED = 'berserk.interaction.resolved.v1';
-export const AUTHORING_REQUESTED = 'berserk.interaction.requested.v3';
-export const AUTHORING_RESOLVED = 'berserk.interaction.resolved.v3';
-export const AUTHORING_REQUESTED_V4 = 'berserk.interaction.requested.v4';
-export const AUTHORING_RESOLVED_V4 = 'berserk.interaction.resolved.v4';
-export const interactionRecordType = (item:Interaction,resolved=false) => item.schemaVersion===4 ? (resolved ? AUTHORING_RESOLVED_V4 : AUTHORING_REQUESTED_V4) : item.schemaVersion===2 ? (resolved?MCP_RESOLVED:MCP_REQUESTED) : item.schemaVersion===3 ? (resolved?AUTHORING_RESOLVED:AUTHORING_REQUESTED) : (resolved?INTERACTION_RESOLVED:INTERACTION_REQUESTED);
+export const APPROVAL_MODE = 'axon.approval-mode.v1';
+export const COMMAND_POLICY = 'axon.policy.v1';
+export const INTERACTION_REQUESTED = 'axon.interaction.requested.v1';
+export const INTERACTION_RESOLVED = 'axon.interaction.resolved.v1';
+export const interactionRecordType = (_item: Interaction, resolved=false) => resolved ? INTERACTION_RESOLVED : INTERACTION_REQUESTED;
 const strict = { additionalProperties: false };
 const id = Type.String({ minLength: 1, maxLength: 80 });
 const uuid = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
@@ -38,30 +36,36 @@ const answerSchema = Type.Union([
 export const interactionResponseSchema = Type.Union([
   Type.Object({ requestId: uuid, kind: Type.Literal('question'), action: Type.Literal('answer'), answers: Type.Array(answerSchema, { minItems: 1, maxItems: 4 }) }, strict),
   Type.Object({ requestId: uuid, kind: Type.Literal('question'), action: Type.Literal('skip') }, strict),
-  Type.Object({ requestId: uuid, kind: Type.Literal('confirmation'), decision: Type.Union([Type.Literal('approve'), Type.Literal('reject')]) }, strict),
+  Type.Object({ requestId: uuid, kind: Type.Literal('confirmation'), decision: Type.Union([Type.Literal('approve'), Type.Literal('approve_session')]) }, strict),
+  Type.Object({ requestId: uuid, kind: Type.Literal('confirmation'), decision: Type.Literal('reject'), feedback: Type.Optional(text) }, strict),
 ]);
 const base = { schemaVersion: Type.Literal(1), interactionId: uuid, workspaceId: uuid, sessionId: uuid, requestId: uuid,
   toolCallId: Type.String({ minLength: 1 }), toolName: id, createdAt: text, resolvedAt: Type.Optional(text), reason: Type.Optional(text) };
-const policySchema = Type.Object({ requestId: uuid, workspaceId: uuid, sessionId: uuid, seatId: Type.String({ pattern: '^[a-zA-Z0-9_-]{1,64}$' }),
-  toolCallId: text, toolName: Type.Union([Type.Literal('bash'), Type.Literal('confirmation_demo'), Type.Literal('work_item_commit'), Type.Literal('work_item_action'), Type.Literal('simulation_command_send'), Type.Literal('capability_authoring_save')]), parameters: Type.Record(Type.String(), Type.Unknown()),
-  policy: Type.Object({ decision: Type.Union([Type.Literal('allow'), Type.Literal('ask'), Type.Literal('deny')]), ruleId: text, reason: text, version: text }, strict),
+const originSchema = Type.Object({kind: Type.Union([Type.Literal('main'), Type.Literal('subagent')]), subagentId: Type.Optional(text), roleName: Type.Optional(text), displayName: Type.Optional(text), taskSummary: Type.Optional(text)}, strict);
+const policySchema = Type.Object({ schemaVersion:Type.Literal(1), origin:originSchema, mode:Type.Union(['plan','auto','manual','non_interactive'].map(value => Type.Literal(value))), subjectKind:Type.Union(['bash','file','network','handoff','command','authoring','mcp','demo'].map(value => Type.Literal(value))), originalArgumentsDigest:Type.Optional(text), source:Type.Optional(Type.Unknown()), requestId: uuid, workspaceId: uuid, sessionId: uuid, seatId: Type.String({ pattern: '^[a-zA-Z0-9_-]{1,64}$' }),
+  toolCallId: text, toolName: text, parameters: Type.Record(Type.String(), Type.Unknown()),
+  policy: Type.Object({ decision: Type.Union([Type.Literal('allow'), Type.Literal('ask'), Type.Literal('deny')]), ruleId: text, reason: text, version: text, sessionMatched:Type.Optional(Type.Boolean()) }, strict),
 }, strict);
-const interactionSchema = Type.Union([
-  Type.Object({ ...base, kind: Type.Literal('question'), questions: questionSchema.properties.questions,
-    status: Type.Union(['pending', 'answered', 'skipped', 'cancelled', 'expired'].map(value => Type.Literal(value))), answers: Type.Optional(Type.Array(answerSchema)) }, strict),
-  Type.Object({ ...base, kind: Type.Literal('confirmation'),
-    status: Type.Union(['pending', 'approved', 'rejected', 'cancelled', 'expired'].map(value => Type.Literal(value))),
-    action: Type.Object({ title: text, description: text, command: Type.Optional(Type.String({ minLength: 1 })), cwd: Type.Optional(text), parameters: Type.Record(Type.String(), Type.Unknown()), commandReference: Type.Optional(Type.Object({id:uuid,contentHash:Type.String({pattern:'^[0-9a-f]{64}$'})},strict)), handoff: Type.Optional(handoffConfirmationSchema), authoring: Type.Optional(authoringConfirmationSchema) }, strict),
-    rule: Type.Object({ ruleId: text, reason: text, version: text }, strict),
-  }, strict),
+
+const payloadSchema = Type.Union([
+ Type.Object({type:Type.Literal('bash'), command:Type.String({minLength:1}), cwd:text, destructive:Type.Boolean(), writeTargets:Type.Optional(Type.Array(text)), sessionKey:Type.Optional(text)},strict),
+ Type.Object({type:Type.Literal('file'), operation:Type.Union(['write','edit','annotation'].map(value => Type.Literal(value))), path:Type.Optional(text), sensitiveReason:Type.Optional(text)},strict),
+ Type.Object({type:Type.Literal('network'), host:text, port:Type.Integer({minimum:1,maximum:65535}), protocol:Type.Union([Type.Literal('http'),Type.Literal('https')]), skillId:Type.Optional(text), sessionKey:text},strict),
+ Type.Object({type:Type.Literal('handoff'),handoff:handoffConfirmationSchema},strict),
+ Type.Object({type:Type.Literal('command'),commandReference:Type.Object({id:uuid,contentHash:Type.String({pattern:'^[0-9a-f]{64}$'})},strict)},strict),
+ Type.Object({type:Type.Literal('authoring'),authoring:Type.Union([authoringConfirmationSchema,authoringConfirmationSchemaV2,authoringConfirmationSchemaV3])},strict),
+ Type.Object({type:Type.Literal('mcp'),mcp:Type.Unknown()},strict),
+ Type.Object({type:Type.Literal('demo'),content:text},strict),
 ]);
-const authoringInteractionSchema = Type.Object({...base,schemaVersion:Type.Literal(3),kind:Type.Literal('confirmation'),toolName:Type.Literal('capability_authoring_save'),
-  status:Type.Union(['pending','approved','rejected','cancelled','expired'].map(value=>Type.Literal(value))),
-  action:Type.Object({title:text,description:text,parameters:Type.Record(Type.String(),Type.Unknown()),authoring:authoringConfirmationSchemaV2},strict),
-  rule:Type.Object({ruleId:text,reason:text,version:text},strict)},strict);
-const authoringInteractionSchemaV4 = Type.Object({...authoringInteractionSchema.properties, schemaVersion:Type.Literal(4),
-  action:Type.Object({...authoringInteractionSchema.properties.action.properties, authoring:authoringConfirmationSchemaV3}, strict),
-},strict);
+const interactionSchema = Type.Union([
+ Type.Object({...base,kind:Type.Literal('question'),questions:questionSchema.properties.questions,status:Type.Union(['pending','answered','skipped','cancelled','expired'].map(value => Type.Literal(value))),answers:Type.Optional(Type.Array(answerSchema))},strict),
+ Type.Object({...base,kind:Type.Literal('confirmation'),origin:originSchema,allowSessionApproval:Type.Boolean(),approvedScope:Type.Optional(Type.Union([Type.Literal('once'),Type.Literal('session')])),feedback:Type.Optional(text),status:Type.Union(['pending','approved','rejected','cancelled','expired'].map(value => Type.Literal(value))),action:Type.Object({title:text,description:text,parameters:Type.Record(Type.String(),Type.Unknown()),payload:payloadSchema},strict),rule:Type.Object({ruleId:text,reason:text,version:text},strict)},strict),
+]);
+function payloadField<K extends 'mcp'|'handoff'|'authoring'|'commandReference'|'command'|'cwd'>(item: import('../contracts/index.js').ConfirmationInteraction, key: K) {
+ const p = item.action.payload;
+ const fields = {...(p.type==='mcp'?{mcp:p.mcp}:{}),...(p.type==='handoff'?{handoff:p.handoff}:{}),...(p.type==='authoring'?{authoring:p.authoring}:{}),...(p.type==='command'?{commandReference:p.commandReference}:{}),...(p.type==='bash'?{command:p.command,cwd:p.cwd}:{})};
+ return fields[key];
+}
 function invalid(): never { throw new RequestError('INVALID_INPUT', '交互回答格式不正确，请检查问题和选项。', 400); }
 export function validateQuestions(value: unknown): asserts value is { questions: QuestionInteraction['questions'] } {
   if (!Check(questionSchema, value)) invalid();
@@ -81,18 +85,19 @@ function answersFor(item: QuestionInteraction, answers: InteractionAnswer[]): In
 }
 export function decodeResponse(value: unknown, item: Interaction): InteractionResponse {
   if (!Check(interactionResponseSchema, value) || value.kind !== item.kind) invalid();
+  if (value.kind === 'confirmation' && value.decision === 'approve_session' && item.kind === 'confirmation' && !item.allowSessionApproval) invalid();
   if (value.kind === 'question' && value.action === 'answer' && item.kind === 'question') return { ...value, answers: answersFor(item, value.answers) };
   return value;
 }
 export function resolveInteraction(item: Interaction, response: InteractionResponse, resolvedAt = new Date().toISOString()): Interaction {
   if (item.kind === 'question' && response.kind === 'question') return { ...item, resolvedAt,
     status: response.action === 'answer' ? 'answered' : 'skipped', ...(response.action === 'answer' ? { answers: response.answers } : {}) };
-  if (item.kind === 'confirmation' && response.kind === 'confirmation') return { ...item, resolvedAt, status: response.decision === 'approve' ? 'approved' : 'rejected' };
+  if (item.kind === 'confirmation' && response.kind === 'confirmation') return { ...item, resolvedAt, status: response.decision === 'reject' ? 'rejected' : 'approved', ...(response.decision === 'reject' ? { feedback: response.feedback } : { approvedScope: response.decision === 'approve_session' ? 'session' : 'once' }) };
   return invalid();
 }
 export function sameResponse(item: Interaction, response: InteractionResponse): boolean {
   const expected = resolveInteraction(item, response, item.resolvedAt);
-  return expected.status === item.status && (item.kind !== 'question' || isDeepStrictEqual(item.answers, (expected as QuestionInteraction).answers));
+  return isDeepStrictEqual(expected, item);
 }
 export function questionResult(item: QuestionInteraction) {
   return { status: item.status, ...(item.status === 'answered' ? { answers: item.answers } : {}) };
@@ -119,9 +124,8 @@ export function interactionExtension(ask: (toolCallId: string, questions: Questi
     });
   };
 }
-function decodeInteraction(value: unknown, version=1): Interaction {
-  const schema = version === 4 ? authoringInteractionSchemaV4 : version === 3 ? authoringInteractionSchema : interactionSchema;
-  if (!Check(schema,value)) throw stateError();
+function decodeInteraction(value: unknown): Interaction {
+  if (!Check(interactionSchema,value)) throw stateError();
   const item = structuredClone(value) as Interaction;
   if (!Number.isFinite(Date.parse(item.createdAt)) || (item.status === 'pending' ? item.resolvedAt !== undefined || item.reason !== undefined : !item.resolvedAt || !Number.isFinite(Date.parse(item.resolvedAt)))) throw stateError();
   if (item.kind === 'question') {
@@ -129,47 +133,66 @@ function decodeInteraction(value: unknown, version=1): Interaction {
     if (item.toolName !== 'ask_user' || (item.status === 'answered') !== (item.answers !== undefined)) throw stateError();
     if (item.answers) { try { decodeResponse({ requestId: item.requestId, kind: 'question', action: 'answer', answers: item.answers }, item); } catch { throw stateError(); } }
   } else {
-    if (!['bash', 'confirmation_demo', 'work_item_commit', 'work_item_action', 'simulation_command_send', 'capability_authoring_save'].includes(item.toolName)) throw stateError();
+    if (item.toolName === 'ask_user') throw stateError();
+    const payload = item.action.payload;
+    if ((payload.type === 'bash' || payload.type === 'network') && item.toolName !== 'bash' || payload.type === 'demo' && item.toolName !== 'confirmation_demo' || payload.type === 'mcp' && !item.toolName.startsWith('mcp_')) throw stateError();
+    if (item.allowSessionApproval && !(payload.type === 'network' || payload.type === 'bash' && !payload.destructive)) throw stateError();
+    if (item.approvedScope !== undefined && (item.status !== 'approved' || item.approvedScope === 'session' && !item.allowSessionApproval) || item.feedback !== undefined && item.status !== 'rejected') throw stateError();
+    if (item.action.payload.type === 'mcp' && !isMcpConfirmation(item.action.payload.mcp)) throw stateError();
     if (item.toolName === 'work_item_commit' || item.toolName === 'work_item_action') {
       const validParameters = item.toolName === 'work_item_commit'
-        ? isDeepStrictEqual(item.action.parameters, { operationId: item.action.handoff?.operationId })
-        : Check(historicalWorkActionToolSchema, item.action.parameters) && item.action.parameters.action.kind === item.action.handoff?.kind;
-      if (!item.action.handoff || !validParameters
-        || item.action.command !== undefined || item.action.cwd !== undefined || item.action.title !== item.action.handoff.title
-        || item.action.description !== item.action.handoff.description) throw stateError();
-    } else if (item.action.handoff !== undefined) throw stateError();
+        ? isDeepStrictEqual(item.action.parameters, { operationId: payloadField(item, 'handoff')?.operationId })
+        : Check(historicalWorkActionToolSchema, item.action.parameters) && item.action.parameters.action.kind === payloadField(item, 'handoff')?.kind;
+      if (!payloadField(item, 'handoff') || !validParameters
+        || payloadField(item, 'command') !== undefined || payloadField(item, 'cwd') !== undefined || item.action.title !== payloadField(item, 'handoff')!.title
+        || item.action.description !== payloadField(item, 'handoff')!.description) throw stateError();
+    } else if (payloadField(item, 'handoff') !== undefined) throw stateError();
     if (item.toolName === 'capability_authoring_save') {
-      if (!validAuthoringConfirmation(item.action.authoring, item.sessionId, item.requestId,version===4?3:version===3?2:1) || !isDeepStrictEqual(item.action.parameters, {proposalId:item.action.authoring.proposal.proposalId}) || item.action.title !== (item.action.authoring.proposal.candidate.kind === 'expert' ? '保存专家草稿' : '保存技能草稿') || item.action.description !== item.action.authoring.proposal.summary || item.action.command !== undefined || item.action.cwd !== undefined) throw stateError();
-    } else if (item.action.authoring !== undefined) throw stateError();
-    if ((item.toolName === 'simulation_command_send') !== (item.action.commandReference !== undefined)) throw stateError();
+      if (!validAuthoringConfirmation(payloadField(item, 'authoring'), item.sessionId, item.requestId,payloadField(item, 'authoring')?.proposal.schemaVersion) || !isDeepStrictEqual(item.action.parameters, {proposalId:payloadField(item, 'authoring')!.proposal.proposalId}) || item.action.title !== (payloadField(item, 'authoring')!.proposal.candidate.kind === 'expert' ? '保存专家草稿' : '保存技能草稿') || item.action.description !== payloadField(item, 'authoring')!.proposal.summary || payloadField(item, 'command') !== undefined || payloadField(item, 'cwd') !== undefined) throw stateError();
+    } else if (payloadField(item, 'authoring') !== undefined) throw stateError();
+    if ((item.toolName === 'simulation_command_send') !== (payloadField(item, 'commandReference') !== undefined)) throw stateError();
   }
   return item;
 }
 /** One strict replay owner for live snapshots and restart history. Never inject custom entries into context. */
-export function interactionHistory(entries: SessionEntry[], workspaceId: string, sessionId?: string, activeRequestId?: string, seatId?: string): Interaction[] {
-  return interactionEvidence(entries, workspaceId, sessionId, activeRequestId, seatId).interactions;
+export function interactionHistory(entries: SessionEntry[], workspaceId: string, sessionId?: string, activeRequestId?: string, seatId?: string, verifiedChildOrigin?: SubagentStart): Interaction[] {
+  return interactionEvidence(entries, workspaceId, sessionId, activeRequestId, seatId, verifiedChildOrigin).interactions;
 }
-export function interactionEvidence(entries: SessionEntry[], workspaceId: string, sessionId?: string, activeRequestId?: string, seatId?: string): { interactions: Interaction[]; commandPolicies: CommandPolicyRecord[] } {
+export function interactionEvidence(entries: SessionEntry[], workspaceId: string, sessionId?: string, activeRequestId?: string, seatId?: string, verifiedChildOrigin?: SubagentStart): { interactions: Interaction[]; commandPolicies: CommandPolicyRecord[] } {
   const items = new Map<string, Interaction>();
   const calls = new Map<string, { name: string; arguments: Record<string, unknown> }>();
   const returned = new Set<string>();
   const mcpParameters = new Map<string,Record<string,unknown>>();
   const mcpAdmissions = new Map<string, McpAdmission>();
   const policies = new Map<string, { decision: string; ruleId: string; reason: string; version: string }>();
+  const networkAskPolicies = new Map<string, Array<{ mode: string; policy: { decision: string; ruleId: string; reason: string; version: string } }>>();
   const commandPolicies = new Map<string, CommandPolicyRecord>();
   let requestId: string | undefined;
+  let childOrigin: SubagentStart | undefined = verifiedChildOrigin;
+  if (childOrigin && (childOrigin.workspaceId !== workspaceId || childOrigin.childSessionId !== sessionId)) throw stateError();
   for (const entry of entries) {
+    if (entry.type === 'custom' && entry.customType === CHILD_ORIGIN) {
+      if (childOrigin) throw stateError();
+      childOrigin = decodeSubagentStart(entry.data,workspaceId,undefined,(entry.data as {expertRef?:unknown}).expertRef !== undefined ? SUBAGENT_START_V2 : SUBAGENT_START);
+      if (childOrigin.childSessionId !== sessionId) throw stateError();
+    }
     if (entry.type === 'custom' && entry.customType === RESOURCE_ENTRY) requestId = (entry.data as { requestId: string }).requestId;
     if (entry.type === 'message' && entry.message.role === 'assistant') for (const call of entry.message.content) {
       if (call.type === 'toolCall') calls.set(`${requestId}:${call.id}`, call);
     }
     if (entry.type === 'message' && entry.message.role === 'toolResult') {
       const result = entry.message;
-      const item = [...items.values()].find(item => item.requestId === requestId && item.toolCallId === result.toolCallId);
+      const item = [...items.values()].find(item => item.requestId === requestId && item.toolCallId === result.toolCallId && !(item.kind === 'confirmation' && item.action.payload.type === 'network'));
+      for (const network of items.values()) if (network.requestId === requestId && network.toolCallId === result.toolCallId && network.kind === 'confirmation' && network.action.payload.type === 'network') {
+        if (network.status === 'pending') throw stateError();
+        network.execution = network.status === 'approved' ? ((result.details as {executionStarted?:boolean})?.executionStarted ? (result.isError ? 'failed' : 'succeeded') : 'not_started') : 'not_started';
+      }
       const key = `${requestId}:${result.toolCallId}`;
+      if ((networkAskPolicies.get(key) ?? []).some(entry => entry.mode !== 'non_interactive')) throw stateError();
+      networkAskPolicies.delete(key);
       const policy = policies.get(key);
       if (result.toolName.startsWith('mcp_')) {
-        const source = item?.kind === 'confirmation' ? item.action.mcp : undefined;
+        const source = item?.kind === 'confirmation' ? payloadField(item, 'mcp') : undefined;
         const evidence = (result.details as {mcp?:unknown} | undefined)?.mcp;
         const executionStarted=(result.details as {executionStarted?:unknown} | undefined)?.executionStarted;
         if (evidence !== undefined && (!isMcpCallEvidence(evidence) || !source || !isDeepStrictEqual(source, (({schemaVersion:_v,intentId:_i,status:_s,sent:_d,protocolVersion:_p,protocolEra:_e,...rest}) => { void _v;void _i;void _s;void _d;void _p;void _e;return rest; })(evidence)))) throw stateError();
@@ -179,18 +202,18 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
       }
       if (!result.isError && ((result.toolName === 'ask_user' && !item) || (['work_item_commit', 'work_item_action', 'simulation_command_send', 'capability_authoring_save'].includes(result.toolName) && (!item || !policy)) || (policy?.decision === 'ask' && (!item || item.status !== 'approved')))) throw stateError();
       const details = result.details as { commandPolicy?: unknown; executionStarted?: unknown; operationId?: unknown; id?: unknown; contentHash?: unknown; status?: unknown; authoringReceipt?: unknown } | undefined;
-      if (!result.isError && result.toolName === 'work_item_action' && (item?.kind !== 'confirmation' || details?.operationId !== item.action.handoff?.operationId)) throw stateError();
+      if (!result.isError && result.toolName === 'work_item_action' && (item?.kind !== 'confirmation' || details?.operationId !== payloadField(item, 'handoff')?.operationId)) throw stateError();
       if (policy && ((!result.isError && (details?.executionStarted !== true || !isDeepStrictEqual(details.commandPolicy, policy)))
         || (policy.decision === 'deny' && (!result.isError || details?.executionStarted === true))
         || (policy.decision === 'ask' && details?.executionStarted === true && (item?.kind !== 'confirmation' || item.status !== 'approved'))
         || (details?.commandPolicy !== undefined && !isDeepStrictEqual(details.commandPolicy, policy)))) throw stateError();
       if (!result.isError && result.toolName === 'simulation_command_send' && (item?.kind !== 'confirmation'
-        || details?.id !== item.action.commandReference?.id || details?.contentHash !== item.action.commandReference?.contentHash
+        || details?.id !== payloadField(item, 'commandReference')?.id || details?.contentHash !== payloadField(item, 'commandReference')?.contentHash
         || !['received', 'unknown', 'rejected'].includes(String(details?.status)))) throw stateError();
       if (!result.isError && result.toolName === 'capability_authoring_save') {
         const receipt = details?.authoringReceipt;
-        const proposal = item?.kind === 'confirmation' ? item.action.authoring?.proposal : undefined;
-        if (!isAuthoringReceipt(receipt) || !proposal || receipt.proposalId !== proposal.proposalId || receipt.proposalDigest !== proposal.proposalDigest || receipt.ownerUserId !== proposal.ownerUserId || receipt.sessionId !== proposal.sessionId || receipt.requestId !== proposal.requestId || receipt.kind !== proposal.candidate.kind || proposal.targetId !== undefined && receipt.targetId !== proposal.targetId || !isDeepStrictEqual(receipt.baseline, proposal.baseline) || !([...items.values()].some(previous => previous.kind === 'confirmation' && previous.status === 'approved' && previous.interactionId === receipt.confirmation.interactionId && previous.toolCallId === receipt.confirmation.toolCallId && previous.action.authoring?.proposal.proposalId === receipt.proposalId && previous.action.authoring.proposal.proposalDigest === receipt.proposalDigest))) throw stateError();
+        const proposal = item?.kind === 'confirmation' ? payloadField(item, 'authoring')?.proposal : undefined;
+        if (!isAuthoringReceipt(receipt) || !proposal || receipt.proposalId !== proposal.proposalId || receipt.proposalDigest !== proposal.proposalDigest || receipt.ownerUserId !== proposal.ownerUserId || receipt.sessionId !== proposal.sessionId || receipt.requestId !== proposal.requestId || receipt.kind !== proposal.candidate.kind || proposal.targetId !== undefined && receipt.targetId !== proposal.targetId || !isDeepStrictEqual(receipt.baseline, proposal.baseline) || !([...items.values()].some(previous => previous.kind === 'confirmation' && previous.status === 'approved' && previous.interactionId === receipt.confirmation.interactionId && previous.toolCallId === receipt.confirmation.toolCallId && payloadField(previous, 'authoring')?.proposal.proposalId === receipt.proposalId && payloadField(previous, 'authoring')!.proposal.proposalDigest === receipt.proposalDigest))) throw stateError();
       }
       const commandPolicy = commandPolicies.get(key);
       if (commandPolicy) {
@@ -205,7 +228,7 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
           if (item.status === 'approved') {
             item.execution = details?.executionStarted === true ? (result.isError ? 'failed' : 'succeeded') : 'not_started';
             const mcp = (result.details as {mcp?:unknown} | undefined)?.mcp;
-            if (item.action.mcp && isMcpCallEvidence(mcp)) item.execution = mcp.status === 'unknown' ? 'unknown' : mcp.status === 'success' ? 'succeeded' : mcp.status === 'not_sent' ? 'not_started' : 'failed';
+            if (payloadField(item, 'mcp') && isMcpCallEvidence(mcp)) item.execution = mcp.status === 'unknown' ? 'unknown' : mcp.status === 'success' ? 'succeeded' : mcp.status === 'not_sent' ? 'not_started' : 'failed';
             if (!result.isError && item.toolName === 'simulation_command_send') {
               if (details?.status === 'unknown') item.execution = 'unknown';
               if (details?.status === 'rejected') item.execution = 'failed';
@@ -215,9 +238,14 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
           || !isDeepStrictEqual(result.details, { interactionId: item.interactionId, ...questionResult(item) })
           || !isDeepStrictEqual(result.content, [{ type: 'text', text: JSON.stringify(questionResult(item)) }]))) throw stateError();
       }
-      if (commandPolicy) returned.add(key);
+      returned.add(key);
     }
     if (entry.type !== 'custom') continue;
+    if (entry.customType === APPROVAL_MODE) {
+      const data = entry.data as Record<string, unknown>;
+      if (!data || data.schemaVersion !== 1 || data.workspaceId !== workspaceId || data.sessionId !== sessionId || !['plan','auto','manual'].includes(String(data.mode)) || typeof data.updatedAt !== 'string' || !Number.isFinite(Date.parse(data.updatedAt)) || Object.keys(data).some(key => !['schemaVersion','workspaceId','sessionId','mode','updatedAt'].includes(key))) throw stateError();
+      continue;
+    }
     if (entry.customType === RESULT_ENTRY) {
       const terminal = entry.data as { requestId?: string; status?: string };
       if ([...items.values()].some(item => item.requestId === terminal.requestId && (item.status === 'pending'
@@ -229,18 +257,30 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
       if (admission.requestId !== requestId || mcpAdmissions.has(requestId)) throw stateError();
       mcpAdmissions.set(requestId,admission);continue;
     }
-    if (entry.customType === COMMAND_POLICY || entry.customType === MCP_POLICY) {
-      if (entry.customType === COMMAND_POLICY && !Check(policySchema, entry.data)) throw stateError();
-      const data = entry.customType === MCP_POLICY ? decodeMcpPolicy(entry.data) : entry.data as import('typebox').Static<typeof policySchema>; const key = `${requestId}:${data.toolCallId}`; const call = calls.get(key);
+    if (entry.customType === COMMAND_POLICY) {
+      if (!Check(policySchema, entry.data)) throw stateError();
+      const data = entry.data as import('typebox').Static<typeof policySchema>; const key = `${requestId}:${data.toolCallId}`; const call = calls.get(key);
       if (!sessionId || data.sessionId !== sessionId || data.workspaceId !== workspaceId || data.requestId !== requestId || (seatId && data.seatId !== seatId)
-        || !call || call.name !== data.toolName || (entry.customType===MCP_POLICY ? mcpArgumentsDigest(call.arguments)!==decodeMcpPolicy(entry.data).originalArgumentsDigest : !isDeepStrictEqual(call.arguments,data.parameters)) || policies.has(key)) throw stateError();
-      if (entry.customType === MCP_POLICY) {
-        const mcp = decodeMcpPolicy(entry.data);
+        || returned.has(key) || !call || call.name !== data.toolName || (data.subjectKind==='mcp' && data.originalArgumentsDigest !== undefined ? mcpArgumentsDigest(call.arguments)!==data.originalArgumentsDigest : !isDeepStrictEqual(call.arguments,data.parameters)) || (data.subjectKind !== 'network' && policies.has(key))) throw stateError();
+      if (data.subjectKind === 'mcp' && data.policy.decision === 'ask') {
+        const {schemaVersion: _v, origin: _o, mode: _m, subjectKind: _s, ...rawMcp} = data; void _v; void _o; void _m; void _s;
+        const mcp = decodeMcpPolicy(rawMcp);
         if (!mcpAdmissions.get(String(requestId))?.tools.some(tool => tool.name === mcp.toolName && isDeepStrictEqual(tool.source,mcp.source))) throw stateError();
         const admission=mcpAdmissions.get(String(requestId))!;
         const targetQuestion=admission.targetQuestion;
         if(targetQuestion && ![...items.values()].some(item=>item.kind==='question' && item.requestId===requestId && item.status==='answered' && returned.has(`${requestId}:${item.toolCallId}`) && isDeepStrictEqual(item.questions,[targetQuestion]) && item.answers?.length===1 && item.answers[0].questionId===targetQuestion.id && 'optionIds' in item.answers[0] && isDeepStrictEqual(item.answers[0].optionIds,[mcp.source.connectorId]))) throw stateError();
         mcpParameters.set(key,mcp.parameters);
+      }
+      if (data.subjectKind === 'network') {
+        const bashPolicy = policies.get(key);
+        const bashConfirmation = [...items.values()].find(existing => existing.requestId === requestId && existing.toolCallId === data.toolCallId && !(existing.kind === 'confirmation' && existing.action.payload.type === 'network'));
+        if (call.name !== 'bash' || !bashPolicy || bashPolicy.decision === 'deny' || (bashPolicy.decision === 'ask' && bashConfirmation?.status !== 'approved')) throw stateError();
+        if (data.policy.decision === 'ask') {
+          const queue = networkAskPolicies.get(key) ?? [];
+          queue.push({ mode: data.mode, policy: data.policy });
+          networkAskPolicies.set(key, queue);
+        }
+        continue;
       }
       policies.set(key, data.policy);
       if (data.toolName === 'bash') {
@@ -250,32 +290,31 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
       }
       continue;
     }
-    if (![INTERACTION_REQUESTED,INTERACTION_RESOLVED,MCP_REQUESTED,MCP_RESOLVED,AUTHORING_REQUESTED,AUTHORING_RESOLVED,AUTHORING_REQUESTED_V4,AUTHORING_RESOLVED_V4].includes(entry.customType)) continue;
+    if (![INTERACTION_REQUESTED,INTERACTION_RESOLVED].includes(entry.customType)) continue;
     const data = entry.data as { requestId?: string; seatId?: string; interaction?: unknown };
     if (!data || typeof data !== 'object' || Object.keys(data).some(key => !['requestId', 'seatId', 'interaction'].includes(key)) || typeof data.seatId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(data.seatId) || (seatId && data.seatId !== seatId)) throw stateError();
-    const authoringVersion = entry.customType === AUTHORING_REQUESTED_V4 || entry.customType === AUTHORING_RESOLVED_V4 ? 4
-      : entry.customType === AUTHORING_REQUESTED || entry.customType === AUTHORING_RESOLVED ? 3 : 1;
-    const item = entry.customType === MCP_REQUESTED || entry.customType === MCP_RESOLVED ? decodeMcpInteraction(data.interaction) : decodeInteraction(data.interaction,authoringVersion);
-    if (item.kind === 'confirmation' && item.action.mcp) {
-      const {argumentsDigest,...source} = item.action.mcp;
+    const item = decodeInteraction(data.interaction);
+    if (item.kind === 'confirmation' && payloadField(item, 'mcp')) {
+      const {argumentsDigest,...source} = payloadField(item, 'mcp')!;
       if (argumentsDigest !== mcpArgumentsDigest(item.action.parameters) || !mcpAdmissions.get(String(requestId))?.tools.some(tool => tool.name === item.toolName && isDeepStrictEqual(tool.source,source))) throw stateError();
     }
     if (!sessionId || item.sessionId !== sessionId || item.workspaceId !== workspaceId || data.requestId !== requestId || item.requestId !== requestId) throw stateError();
-    const call = calls.get(`${requestId}:${item.toolCallId}`);
-    if (!call || call.name !== item.toolName) throw stateError();
+    const callKey = `${requestId}:${item.toolCallId}`;
+    const call = calls.get(callKey);
+    if (!call || call.name !== item.toolName || returned.has(callKey)) throw stateError();
     const previous = items.get(item.interactionId);
-    if (entry.customType === INTERACTION_REQUESTED || entry.customType === MCP_REQUESTED || entry.customType === AUTHORING_REQUESTED || entry.customType === AUTHORING_REQUESTED_V4) {
+    if (entry.customType === INTERACTION_REQUESTED) {
       // An unresolved interaction from an earlier request is expired, not a live wait.
-      if (previous || item.status !== 'pending' || [...items.values()].some(old => old.requestId === requestId && (old.status === 'pending' || old.toolCallId === item.toolCallId))) throw stateError();
-      if (item.kind === 'question' ? !isDeepStrictEqual(call.arguments, { questions: item.questions }) : !isDeepStrictEqual(item.action.mcp ? mcpParameters.get(`${requestId}:${item.toolCallId}`) : call.arguments, item.action.parameters)) throw stateError();
+      if (previous || item.status !== 'pending' || [...items.values()].some(old => old.requestId === requestId && (old.status === 'pending' || old.toolCallId === item.toolCallId && !(item.kind === 'confirmation' && item.action.payload.type === 'network') && !(old.kind === 'confirmation' && old.action.payload.type === 'network')))) throw stateError();
+      if (item.kind === 'question' ? !isDeepStrictEqual(call.arguments, { questions: item.questions }) : !isDeepStrictEqual(payloadField(item, 'mcp') ? mcpParameters.get(callKey) : call.arguments, item.action.parameters)) throw stateError();
       if (item.kind === 'confirmation') {
-        const policy = policies.get(`${requestId}:${item.toolCallId}`);
+        const policy = item.action.payload.type === 'network' ? networkAskPolicies.get(callKey)?.shift()?.policy : policies.get(callKey);
         if (!policy || policy.decision !== 'ask' || !isDeepStrictEqual(item.rule, { ruleId: policy.ruleId, reason: policy.reason, version: policy.version })) throw stateError();
       }
-      if (item.kind === 'confirmation' && item.toolName === 'bash' && (item.action.cwd !== '/workspace' || item.action.command !== call.arguments.command)) throw stateError();
+      if (item.kind === 'confirmation' && item.action.payload.type === 'bash' && (payloadField(item, 'cwd') !== (item.origin.kind === 'subagent' && childOrigin && childOrigin.subagentId === item.origin.subagentId ? `/workspace/.axon-subagents/${childOrigin.requestId}/${childOrigin.subagentId}` : '/workspace') || payloadField(item, 'command') !== call.arguments.command)) throw stateError();
     } else {
       if (!previous || previous.status !== 'pending' || item.status === 'pending') throw stateError();
-      const immutable = (value: Interaction) => { const copy = { ...value }; delete copy.resolvedAt; delete copy.reason; if (copy.kind === 'question') delete copy.answers; return { ...copy, status: 'pending' }; };
+      const immutable = (value: Interaction) => { const copy = { ...value }; delete copy.resolvedAt; delete copy.reason; if (copy.kind === 'question') delete copy.answers; else { delete copy.approvedScope; delete copy.feedback; } return { ...copy, status: 'pending' }; };
       if (!isDeepStrictEqual(immutable(previous), immutable(item))) throw stateError();
     }
     items.set(item.interactionId, item);

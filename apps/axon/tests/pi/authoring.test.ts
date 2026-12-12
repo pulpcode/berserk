@@ -60,7 +60,7 @@ test('native authoring confirms full proposal, commits once, reopens history and
   const state=await setup((context,index)=> index===3 ? {tools:[{name:'capability_authoring_save',arguments:{proposalId:proposed(context).proposalId}}]} : createPlan(context,index)), before=(await state.lab.management!.list()).length;
   const result=await run(state,{kind:'expert'});
   expect(result.snapshot.lastResult?.status).toBe('succeeded');
-  expect(result.confirmation?.action.authoring?.proposal.candidate).toEqual({kind:'expert',content});
+  expect((result.confirmation?.action.payload.type === 'authoring' ? result.confirmation.action.payload.authoring.proposal.candidate : undefined)).toEqual({kind:'expert',content});
   expect(result.snapshot.interactions?.[0]).toMatchObject({status:'approved',execution:'succeeded'});
   expect((await state.lab.management!.list()).length).toBe(before+1);
   const tool=result.snapshot.messages.find(m=>m.toolName==='capability_authoring_save');
@@ -128,7 +128,7 @@ test('management report reads only the matching skill trial owned by the current
 test.each([
   {account:'seatless', decision:'approve'},
   {account:'business', decision:'reject'},
-] as const)('replays native v4 connector removal for a $account administrator after $decision', async ({account, decision}) => {
+] as const)('replays unified connector removal for a $account administrator after $decision', async ({account, decision}) => {
   const state = await setup((context, index) => {
     if (index === 0) return {tools:[{name:'capability_authoring_propose', arguments:{
       ...target, content:{connectorRequirements:null}, summary:'移除旧连接器配置',
@@ -151,9 +151,9 @@ test.each([
   const baseline = await management.save(actor, targetId, {expectedDraftRevision:1, content:{...content, connectorRequirements:[]}});
   const target: AuthoringIntent = {kind:'expert', targetId, baseline:{draftRevision:baseline.draftRevision, digest:baseline.draftDigest}};
   const result = await run(state, target, decision);
-  expect(result.confirmation).toMatchObject({schemaVersion:4, action:{authoring:{proposal:{schemaVersion:3, before:{content:{schemaVersion:2,connectorRequirements:[]}}}}}});
+  expect(result.confirmation).toMatchObject({schemaVersion:1, action:{payload:{type:'authoring',authoring:{proposal:{schemaVersion:3, before:{content:{schemaVersion:2,connectorRequirements:[]}}}}}}});
   const reopened = await state.lab.readSavedSession(state.session.id, state.identity.seatId);
-  expect(reopened.interactions?.[0]).toMatchObject({schemaVersion:4, status: decision === 'approve' ? 'approved' : 'rejected'});
+  expect(reopened.interactions?.[0]).toMatchObject({schemaVersion:1, status: decision === 'approve' ? 'approved' : 'rejected'});
   const saved = (await management.get(targetId)).draft!;
   expect(saved.draftRevision).toBe(decision === 'approve' ? 3 : 2);
   expect(saved.content).toEqual(decision === 'approve' ? content : baseline.content);

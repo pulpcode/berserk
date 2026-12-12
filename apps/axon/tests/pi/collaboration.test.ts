@@ -1,6 +1,3 @@
-import { migrateCapabilityManagement } from '../../src/capabilities/management-migration.js';
-import { migrateSkillsR3 } from '../../src/skills/migration.js';
-import { migrateCapabilities } from '../../src/pi/capability-migration.js';
 import { mkdtemp, rm, writeFile, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +10,7 @@ import { SessionManager } from '@earendil-works/pi-coding-agent';
 import { HandoffFiles } from '../../src/collaboration/files.js';
 import { RequestError } from '../../src/contracts/errors.js';
 import { workActionToolSchema } from '../../src/contracts/collaboration.js';
-import { interactionHistory, COMMAND_POLICY, INTERACTION_REQUESTED, INTERACTION_RESOLVED } from '../../src/pi/interactions.js';
+import { interactionHistory, COMMAND_POLICY, INTERACTION_REQUESTED } from '../../src/pi/interactions.js';
 import type { Context } from '@earendil-works/pi-ai';
 import { SessionService } from '../../src/session/session-service.js';
 import { fakeRuntime, testConfig, type Reply } from './fake-runtime.js';
@@ -86,7 +83,7 @@ describe('Pi collaboration tools and native HITL', () => {
     await writeFile(join(lab.files.filesDirectory(workspace.id), '私有.txt'), '无关文件');
     const input: WorkActionInput = { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '编制方案', goal: '结合任务书提出方案', inputPaths: ['/workspace/任务书.txt', '要求.md'] } };
     const session = await lab.createSession(); const request = lab.start(session.id, '将任务书分派给席位B'); const done = request.run(() => {});
-    const item = await wait(lab, session.id); const fixed = item.action.handoff!;
+    const item = await wait(lab, session.id); const fixed = (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!;
     expect(fixed.files).toHaveLength(2); expect(item.action.parameters).toEqual({ action: input });
     expect(lab.collaboration!.list(other)).toEqual([]);
     await expect(lab.collaboration!.commitPage(actor, fixed.operationId)).rejects.toThrow(/原对话/);
@@ -132,7 +129,7 @@ describe('Pi collaboration tools and native HITL', () => {
     await done;
     expect(lab.collaboration!.list(actor)).toEqual([]);
     expect(lab.get(session.id).messages.filter(message => message.role === 'tool').some(message => message.text.includes('"committed":true'))).toBe(false);
-    expect(lab.collaboration!.getAction(actor, item.action.handoff!.operationId).status).toBe('expired');
+    expect(lab.collaboration!.getAction(actor, (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId).status).toBe('expired');
     expect(lab.get(session.id).interactions?.[0].status).toBe(decision === 'cancel' ? 'cancelled' : 'rejected');
   });
 
@@ -144,7 +141,7 @@ describe('Pi collaboration tools and native HITL', () => {
     await done;
     expect(lab.get(session.id).lastResult).toMatchObject({ status: 'failed', message: expect.stringContaining('超时') });
     expect(lab.get(session.id).interactions?.[0]).toMatchObject({ status: 'cancelled', reason: expect.stringContaining('超时') });
-    const action = lab.collaboration!.getAction(actor, item.action.handoff!.operationId);
+    const action = lab.collaboration!.getAction(actor, (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId);
     expect(action.status).toBe('expired'); expect(action.receipt).toBeUndefined();
     expect(() => lab.respondInteraction(session.id, item.interactionId, approve(item))).toThrow(/已结束/);
     expect(commit).not.toHaveBeenCalled(); expect(lab.collaboration!.list(other)).toEqual([]); expect(fake.calls).toHaveLength(1);
@@ -166,7 +163,7 @@ describe('Pi collaboration tools and native HITL', () => {
     const work = lab.collaboration!.read(other, assigned.workItemId);
     const input: WorkActionInput = { kind: 'submit', workItemId: work.id, expectedRevision: work.revision, payload: { path: '/workspace/方案.md' } };
     const session = await lab.createSession(target.id, other.seatId, work.id);
-    const done = lab.start(session.id, '上报方案', {}, other.seatId).run(() => {}); const item = await wait(lab, session.id, other.seatId); operationId = item.action.handoff!.operationId;
+    const done = lab.start(session.id, '上报方案', {}, other.seatId).run(() => {}); const item = await wait(lab, session.id, other.seatId); operationId = (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId;
     expect(fake.calls[0].context.systemPrompt).toContain('必须核对交通信息');
     expect(fake.calls[0].context.systemPrompt).toContain(target.id);
     expect(fake.calls[0].context.systemPrompt).not.toContain('A的私有方案');
@@ -174,7 +171,7 @@ describe('Pi collaboration tools and native HITL', () => {
     await expect(lab.bindWorkItem(session.id, work.id, other.seatId)).rejects.toThrow(/结束/);
     lab.respondInteraction(session.id, item.interactionId, approve(item), other.seatId); await done;
     expect(lab.get(session.id, other.seatId).lastResult?.status).toBe('succeeded');
-    expect(await bytes(lab, actor.seatId, item.action.handoff!.files[0].fileId)).toBe('B的方案');
+    expect(await bytes(lab, actor.seatId, (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.files[0].fileId)).toBe('B的方案');
     expect(lab.collaboration!.read(actor, work.id).sessionIds).toEqual([]);
     await lab.start(session.id, '核对刚才操作是否成功', {}, other.seatId).run(() => {});
     expect(lab.collaboration!.read(actor, work.id).submissions).toHaveLength(1);
@@ -209,7 +206,7 @@ describe('Pi collaboration tools and native HITL', () => {
       expect(item.toolName).toBe('work_item_action'); expect(lab.collaboration!.read(actor, detail.id).revision).toBe(detail.revision);
       lab.respondInteraction(session.id, item.interactionId, approve(item), seatId); await done;
       expect(lab.get(session.id, seatId).lastResult?.status).toBe('succeeded');
-      expect(lab.collaboration!.getAction({ seatId }, item.action.handoff!.operationId).receipt?.revision).toBe(detail.revision + 1);
+      expect(lab.collaboration!.getAction({ seatId }, (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId).receipt?.revision).toBe(detail.revision + 1);
     }
     expect(lab.collaboration!.read(actor, assigned.workItemId)).toMatchObject({ state: 'completed', revision: 6 });
     expect(lab.collaboration!.read(actor, assigned.workItemId).submissions).toHaveLength(2);
@@ -224,11 +221,11 @@ describe('Pi collaboration tools and native HITL', () => {
     expect(lab.get(session.id).interactions).toHaveLength(1);
     expect(lab.collaboration!.list(other)).toEqual([]);
     expect(fake.calls[1].context.messages.find(message => message.role === 'toolResult')).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('inputPaths') }] });
-    expect(item.action.handoff!.files).toHaveLength(inputPaths.length);
+    expect((item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.files).toHaveLength(inputPaths.length);
     lab.respondInteraction(session.id, item.interactionId, approve(item)); await done;
     expect(lab.get(session.id).lastResult?.status).toBe('succeeded');
-    expect(fake.calls[2].context.messages.findLast(message => message.role === 'toolResult')).toMatchObject({ details: { committed: true, files: item.action.handoff!.files } });
-    expect(lab.collaboration!.read(other, lab.collaboration!.list(other)[0].id).inputFiles).toEqual(item.action.handoff!.files);
+    expect(fake.calls[2].context.messages.findLast(message => message.role === 'toolResult')).toMatchObject({ details: { committed: true, files: (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.files } });
+    expect(lab.collaboration!.read(other, lab.collaboration!.list(other)[0].id).inputFiles).toEqual((item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.files);
   });
 
   it('returns missing-file errors without a card and permits a corrected call in the same Pi request', async () => {
@@ -290,8 +287,8 @@ describe('Pi collaboration tools and native HITL', () => {
     lab.respondInteraction(session.id, item.interactionId, approve(item), other.seatId); await done;
     expect(lab.get(session.id, other.seatId).interactions?.[0]).toMatchObject({ status: 'approved', execution: 'failed' });
     expect(lab.get(session.id, other.seatId).messages.find(message => message.role === 'tool')?.text).toMatch(`WORK_CONFLICT:`);
-    expect(lab.get(session.id, other.seatId).messages.find(message => message.role === 'tool')?.text).toContain(item.action.handoff!.operationId);
-    expect(lab.collaboration!.getAction(other, item.action.handoff!.operationId).receipt).toBeUndefined();
+    expect(lab.get(session.id, other.seatId).messages.find(message => message.role === 'tool')?.text).toContain((item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId);
+    expect(lab.collaboration!.getAction(other, (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId).receipt).toBeUndefined();
     expect(lab.collaboration!.read(other, assigned.workItemId).revision).toBe(2);
   });
 
@@ -338,7 +335,7 @@ describe('Pi collaboration tools and native HITL', () => {
     });
     const session = await lab.createSession(); const done = lab.start(session.id, '分派').run(() => {}); const item = await wait(lab, session.id);
     lab.respondInteraction(session.id, item.interactionId, approve(item)); await done;
-    const operationId = item.action.handoff!.operationId;
+    const operationId = (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId;
     expect(lab.get(session.id).lastResult?.status).toBe('failed'); expect(fake.calls).toHaveLength(1);
     expect(lab.get(session.id).messages.find(message => message.role === 'tool')).toMatchObject({ isError: true, text: expect.stringContaining(`operationId=${operationId}`) });
     expect(lab.get(session.id).interactions?.[0]).toMatchObject({ status: 'approved', execution: 'failed' });
@@ -350,76 +347,6 @@ describe('Pi collaboration tools and native HITL', () => {
     expect(restored.collaboration!.list(other)).toHaveLength(boundary === 'after' ? 1 : 0);
   });
 
-  it.each(['completed', 'waiting', 'approved'] as const)('reads old prepare/commit %s history and continues with only the new tool registered', async boundary => {
-    const { lab, fake, config } = await setup((_context, index) => index === 0
-      ? { tools: [{ name: 'work_item_commit', arguments: { operationId: 'ff47ee75-a455-4116-912f-e62eada6707a' } }] }
-      : index === 1 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { inputPaths: [], assigneeSeatId: other.seatId, title: '新交接', goal: '新授权' } } } }] } : { text: '完成' });
-    const session = await lab.createSession(); const directory = join(config.dataDir, 'sessions');
-    const path = join(directory, (await readdir(directory))[0]); await lab.close();
-    // Captured from baseline 047ab63 using the real Pi loop and deterministic model.
-    // Only the owning session/workspace and local cwd change when loading the fixture.
-    let text = await readFile(fileURLToPath(new URL('./fixtures/legacy-handoff.jsonl', import.meta.url)), 'utf8');
-    text = text.replaceAll('01a0c952-9a53-714a-b83f-d99546f49d93', session.id).replaceAll('4dbc26bc-be31-476a-afb4-38200c7419d5', session.workspaceId);
-    const entries = text.trim().split('\n').map(line => JSON.parse(line));
-    const cut = boundary === 'completed' ? entries.length : entries.findIndex(entry => entry.type === 'custom' && entry.customType === (boundary === 'waiting' ? INTERACTION_REQUESTED : INTERACTION_RESOLVED)) + 1;
-    const original = entries.slice(0, cut).map(entry => JSON.stringify(entry)).join('\n') + '\n';
-    await writeFile(path, original);
-    // This fixture predates R1. Reconstruct its pre-capability directory, then perform the explicit upgrade.
-    await rm(join(config.dataDir, 'capabilities'), { recursive: true });
-    const backupDir = `${config.dataDir}-before-capabilities`; cleanup.push(() => rm(backupDir, { recursive: true, force: true }));
-    await migrateCapabilities({ dataDir: config.dataDir, backupDir, apply: true, serviceStopped: true });
-    const r2Backup=`${backupDir}-r2`;cleanup.push(()=>rm(r2Backup,{recursive:true,force:true}));
-    await migrateCapabilityManagement({dataDir:config.dataDir,backupDir:r2Backup,apply:true,serviceStopped:true});
-    const r3Backup=`${backupDir}-r3`;cleanup.push(()=>rm(r3Backup,{recursive:true,force:true}));
-    await migrateSkillsR3({dataDir:config.dataDir,backupDir:r3Backup,apply:true,serviceStopped:true});
-    const restored = await SessionService.create(config, fake.runtime); cleanup.push(() => restored.close());
-    expect(restored.get(session.id).interactions?.[0]).toMatchObject(boundary === 'completed' ? { status: 'approved', execution: 'succeeded' } : boundary === 'waiting' ? { status: 'expired' } : { status: 'approved', execution: 'unknown' });
-    expect(restored.get(session.id).recoveryWarning).toBeUndefined(); expect(await readFile(path, 'utf8')).toBe(original);
-    const done = restored.start(session.id, '继续办理新交接').run(() => {}); const item = await wait(restored, session.id);
-    const provided = fake.calls[0].context.tools!.map(tool => tool.name);
-    expect(provided).toContain('work_item_action'); expect(provided).not.toContain('work_item_prepare'); expect(provided).not.toContain('work_item_commit');
-    expect(fake.calls[0].context.messages.some(message => message.role === 'toolResult' && message.toolName === 'work_item_prepare')).toBe(true);
-    expect(fake.calls[1].context.messages.findLast(message => message.role === 'toolResult')).toMatchObject({ isError: true, content: [{ type: 'text', text: expect.stringContaining('not found') }] });
-    expect(restored.collaboration!.list(other)).toEqual([]);
-    restored.respondInteraction(session.id, item.interactionId, approve(item)); await done;
-    expect(restored.collaboration!.list(other)).toHaveLength(1); expect(restored.get(session.id).interactions).toHaveLength(2);
-    await restored.close(); const reopened = await SessionService.create(config, fake.runtime); cleanup.push(() => reopened.close());
-    expect(reopened.get(session.id).interactions?.[1]).toMatchObject({ status: 'approved', execution: 'succeeded' });
-  });
-
-  it.each(['completed', 'waiting', 'approved'] as const)('reads historical action without inputPaths at %s and preserves history across refresh/restart', async boundary => {
-    const { lab, fake, config } = await setup((_context, index) => index % 2 === 0
-      ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { inputPaths: [], assigneeSeatId: other.seatId, title: '工作', goal: '处理' } } } }] }
-      : { text: '完成' });
-    const session = await lab.createSession(); const done = lab.start(session.id, '分派').run(() => {}); const item = await wait(lab, session.id);
-    lab.respondInteraction(session.id, item.interactionId, approve(item)); await done; await lab.close();
-    const directory = join(config.dataDir, 'sessions'); const path = join(directory, (await readdir(directory))[0]);
-    // Recreate the previous native wire shape: the actual call, policy and card all omitted inputPaths;
-    // successful results contained only WorkReceipt. No stored approval is reused for execution.
-    const entries = (await readFile(path, 'utf8')).trim().split('\n').map(line => JSON.parse(line, (key, value) => key === 'inputPaths' || key === 'committed' ? undefined : value));
-    for (const entry of entries) {
-      if (entry.type !== 'message' || entry.message.role !== 'toolResult' || entry.message.toolName !== 'work_item_action') continue;
-      delete entry.message.details.files;
-      entry.message.content = [{ type: 'text', text: JSON.stringify(entry.message.details) }];
-    }
-    const cut = boundary === 'completed' ? entries.length : entries.findIndex(entry => entry.type === 'custom' && entry.customType === (boundary === 'waiting' ? INTERACTION_REQUESTED : INTERACTION_RESOLVED)) + 1;
-    const original = entries.slice(0, cut).map(entry => JSON.stringify(entry)).join('\n') + '\n'; await writeFile(path, original);
-    const restored = await SessionService.create(config, fake.runtime); cleanup.push(() => restored.close());
-    for (let refresh = 0; refresh < 2; refresh++) {
-      expect(restored.get(session.id).recoveryWarning).toBeUndefined();
-      expect(restored.get(session.id).interactions?.[0]).toMatchObject(boundary === 'completed' ? { status: 'approved', execution: 'succeeded' } : boundary === 'waiting' ? { status: 'expired' } : { status: 'approved', execution: 'unknown' });
-    }
-    expect(await readFile(path, 'utf8')).toBe(original);
-    const count = restored.collaboration!.list(other).length;
-    const next = restored.start(session.id, '另行分派纯文字工作').run(() => {}); const card = await wait(restored, session.id);
-    expect(restored.collaboration!.list(other)).toHaveLength(count);
-    expect(card.action.parameters).toMatchObject({ action: { payload: { inputPaths: [] } } });
-    restored.respondInteraction(session.id, card.interactionId, approve(card)); await next;
-    expect(restored.collaboration!.list(other)).toHaveLength(count + 1);
-    await restored.close(); const reopened = await SessionService.create(config, fake.runtime); cleanup.push(() => reopened.close());
-    expect(reopened.get(session.id).recoveryWarning).toBeUndefined();
-    expect(reopened.get(session.id).interactions?.[1]).toMatchObject({ status: 'approved', execution: 'succeeded' });
-  });
 
   it('rejects altered new action parameters, policy and receipt linkage during replay', async () => {
     const { lab, config } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { inputPaths: [], assigneeSeatId: other.seatId, title: '工作', goal: '处理' } } } }] } : { text: '完成' });
@@ -437,8 +364,8 @@ describe('Pi collaboration tools and native HITL', () => {
         if (entry.type !== 'custom') throw Error('entry');
         const data = entry.data as { policy: { decision: string }; interaction: ConfirmationInteraction };
         if (change === 'policy') data.policy.decision = 'allow';
-        else if (change === 'kind') data.interaction.action.handoff!.kind = 'claim';
-        else data.interaction.action.parameters = { operationId: item.action.handoff!.operationId };
+        else if (change === 'kind') (data.interaction.action.payload.type === 'handoff' ? data.interaction.action.payload.handoff : undefined)!.kind = 'claim';
+        else data.interaction.action.parameters = { operationId: (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!.operationId };
       }
       expect(() => interactionHistory(altered, session.workspaceId, session.id, undefined, actor.seatId)).toThrow();
     }

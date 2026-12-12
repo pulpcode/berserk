@@ -163,11 +163,11 @@ describe('指令下达与外部接收', () => {
     expect(item.toolName).toBe('simulation_command_send');
     expect(f.source.requests.filter(r => r.method === 'POST' && r.path === '/control/commands')).toHaveLength(0);
     const client = await login(f.app, control);
-    expect((await client.call(`/api/commands/${item.action.commandReference!.id}/commit`, { confirm: true })).statusCode).toBe(409);
+    expect((await client.call(`/api/commands/${(item.action.payload.type === 'command' ? item.action.payload.commandReference : undefined)!.id}/commit`, { confirm: true })).statusCode).toBe(409);
     f.lab.respondInteraction(session.id, item.interactionId, { requestId: item.requestId, kind: 'confirmation', decision: 'approve' } as InteractionResponse, control);
     await done;
     expect(f.lab.get(session.id, control).interactions?.[0]).toMatchObject({ status: 'approved', execution: 'succeeded' });
-    const receipt = (await client.call(`/api/commands/${item.action.commandReference!.id}`)).json<CommandRecord>();
+    const receipt = (await client.call(`/api/commands/${(item.action.payload.type === 'command' ? item.action.payload.commandReference : undefined)!.id}`)).json<CommandRecord>();
     expect(receipt.status).toBe('received');
     await f.restart();
     expect(f.lab.get(session.id, control).interactions?.[0]).toMatchObject({ status: 'approved', execution: 'succeeded' });
@@ -286,7 +286,7 @@ describe('指令下达与外部接收', () => {
     } finally { spy?.mockRestore(); }
     const expected = status === 'unknown' ? 'unknown' : 'failed';
     expect(f.lab.get(session.id, control).interactions?.[0]).toMatchObject({ status: 'approved', execution: expected });
-    expect(f.lab.commands!.read(control, item.action.commandReference!.id).status).toBe(status);
+    expect(f.lab.commands!.read(control, (item.action.payload.type === 'command' ? item.action.payload.commandReference : undefined)!.id).status).toBe(status);
     await f.restart();
     expect(f.lab.get(session.id, control).interactions?.[0]).toMatchObject({ status: 'approved', execution: expected });
   }, 30000);

@@ -4,7 +4,7 @@ import { isPromptSuggestionResponse } from '../../src/contracts/prompt-suggestio
 import type { SessionSnapshot } from '../../src/contracts/index';
 
 function snapshot(): SessionSnapshot {
-  return { id: 'session', workspaceId: 'workspace', title: '', updatedAt: '', modelId: 'default', active: null,
+  return { approvalMode: 'auto', id: 'session', workspaceId: 'workspace', title: '', updatedAt: '', modelId: 'default', active: null,
     lastResult: { requestId: 'turn', status: 'succeeded' }, turns: [{ requestId: 'turn', status: 'succeeded', finalMessageId: 'final' }],
     messages: [{ id: 'final', requestId: 'turn', role: 'assistant', text: '核对完成。' }] };
 }

@@ -1,7 +1,8 @@
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
 import { parseDocument } from 'yaml';
-import type { SkillFileInput, SkillPackageContent, SkillPackageFile, SkillValidation } from '../contracts/skills.js';
+import type { SkillFileInput, SkillNetworkPolicy, SkillPackageContent, SkillPackageFile, SkillValidation } from '../contracts/skills.js';
+import { isValidDomainPattern } from '../contracts/network.js';
 import { capabilityDigest } from '../capabilities/service.js';
 import { RequestError } from '../contracts/errors.js';
 export const SKILL_SPECIFICATION_VERSION='agentskills-2026-11-15';
@@ -41,7 +42,7 @@ export function packageContent(inputs:SkillFileInput[],requirements:Record<strin
   const normalized=files.map(f=>f.path.toLocaleLowerCase('en-US'));
   if(new Set(normalized).size!==files.length||files.some(f=>files.some(p=>f.path.startsWith(p.path+'/'))))throw new RequestError('SKILL_PATH_DUPLICATE','技能包存在重名路径或文件目录冲突。');
   if(files.reduce((n,f)=>n+f.size,0)>skillLimits.expandedBytes)throw new RequestError('SKILL_TOO_LARGE','技能包展开后超过Axon平台限制。',413);
-  const issues:SkillValidation['issues']=[];let metadata:Record<string,unknown>={};let name='',description='';
+  const issues:SkillValidation['issues']=[];let metadata:Record<string,unknown>={};let name='',description='';let network:SkillNetworkPolicy|undefined;
   const method=files.find(f=>f.path==='SKILL.md');
   if(!method)issues.push({code:'SKILL_MD_REQUIRED',path:'SKILL.md',severity:'error',message:'技能根须包含SKILL.md。'});
   else {
@@ -56,11 +57,20 @@ export function packageContent(inputs:SkillFileInput[],requirements:Record<strin
       for(const key of ['license','compatibility','allowed-tools'])if(metadata[key]!==undefined&&typeof metadata[key]!=='string')issues.push({code:'FIELD_TYPE',severity:'error',path:'SKILL.md',message:`${key}须为字符串。`});
       if(typeof metadata.compatibility==='string'&&Array.from(metadata.compatibility).length>500)issues.push({code:'COMPATIBILITY_LENGTH',severity:'error',path:'SKILL.md',message:'compatibility不能超过500字符。'});
       if(metadata.metadata!==undefined&&(!metadata.metadata||Array.isArray(metadata.metadata)||typeof metadata.metadata!=='object'||Object.values(metadata.metadata).some(v=>typeof v!=='string')))issues.push({code:'METADATA_INVALID',severity:'error',path:'SKILL.md',message:'metadata须为字符串键值映射。'});
+      if(metadata.network!==undefined){
+        const rawNet=metadata.network as Record<string,unknown>|null;
+        const domains=rawNet&&typeof rawNet==='object'&&!Array.isArray(rawNet)&&Object.keys(rawNet).every(k=>k==='allowedDomains')?rawNet.allowedDomains:undefined;
+        if(!Array.isArray(domains)||domains.length<1||domains.length>64||domains.some(item=>typeof item!=='string'||!isValidDomainPattern(item))){
+          issues.push({code:'NETWORK_POLICY_INVALID',severity:'error',path:'SKILL.md',message:'network.allowedDomains须为1至64个合法公网域名或*.example.com通配域名。'});
+        } else {
+          network={allowedDomains:[...new Set(domains.map(item=>item.trim().toLowerCase()))]};
+        }
+      }
       if(!raw.slice(front[0].length).trim())issues.push({code:'AXON_EMPTY_BODY',severity:'warning',path:'SKILL.md',message:'Axon提示：技能正文为空。'});
       if(raw.split('\n').length>500)issues.push({code:'BODY_LENGTH_ADVICE',severity:'info',path:'SKILL.md',message:'建议正文保持简短并将详细材料移到资源文件。'});
     }
   }
-  const extensions=Object.keys(metadata).filter(k=>!['name','description','license','compatibility','metadata','allowed-tools'].includes(k));
+  const extensions=Object.keys(metadata).filter(k=>!['name','description','license','compatibility','metadata','allowed-tools','network'].includes(k));
   for(const key of extensions)issues.push({code:'EXTENSION_UNSUPPORTED',severity:'warning',path:'SKILL.md',message:`扩展字段${key}原文保留，Axon不自动应用其调用或权限配置。`});
   for(const file of files.filter(f=>/\.md$/i.test(f.path))){
     const text=Buffer.from(file.contentBase64,'base64').toString('utf8');
@@ -72,7 +82,7 @@ export function packageContent(inputs:SkillFileInput[],requirements:Record<strin
     }
   }
   const autoInvocationEligible=!extensions.some(k=>['disable-model-invocation','user-invocable','context','agent','hooks'].includes(k))&&!files.some(f=>f.path==='agents/openai.yaml');
-  const content:SkillPackageContent={schemaVersion:2,name,description,files,requirements:{...requirements},autoInvocationEligible};
+  const content:SkillPackageContent={schemaVersion:2,name,description,files,requirements:{...requirements},autoInvocationEligible,...(network?{network}:{})};
   const packageDigest=capabilityDigest({...content,files:files.map(({path,size,hash,mediaType})=>({path,size,hash,mediaType}))});
   return {content,packageDigest,validation:{valid:!issues.some(i=>i.severity==='error'),packageDigest,issues,extensions,specificationVersion:SKILL_SPECIFICATION_VERSION,checkedAt:new Date().toISOString()}};
 }

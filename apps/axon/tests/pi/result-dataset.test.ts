@@ -168,7 +168,7 @@ it('leaves ordinary, malformed, truncated, background and failed command output 
   } : { text: '已处理' });
   const session = await env.lab.createSession();
   const events: StreamEvent[] = [];
-  await env.lab.start(session.id, '执行命令').run(event => events.push(event));
+  await env.lab.start(session.id, '执行命令').run(event => { events.push(event); });
   expect(env.fake.calls[0]?.context.systemPrompt).toContain('result-dataset.v1');
   expect(env.fake.calls[0]?.context.systemPrompt).not.toContain('resource-v1');
   const completed = events.filter((event): event is Extract<StreamEvent, { type: 'tool.completed' }> => event.type === 'tool.completed');

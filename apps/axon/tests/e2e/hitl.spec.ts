@@ -7,11 +7,11 @@ const question = (): QuestionInteraction => ({ ...base, kind: 'question', status
   { id: 'parts', prompt: '包含哪些部分？', multiSelect: true, options: [{ id: 'body', label: '正文' }, { id: 'appendix', label: '附录' }] },
   { id: 'note', prompt: '补充说明 <script>bad()</script>' },
 ] });
-const confirmation = (): ConfirmationInteraction => ({ ...base, toolName: 'bash', kind: 'confirmation', status: 'pending', action: { title: '删除测试文件', description: '删除后文件不可恢复，请核对目标。', command: `rm -- '/workspace/${'测试目录/'.repeat(12)}待删除文件.txt'`, cwd: '/workspace', parameters: {} }, rule: { ruleId: 'delete', reason: '该命令包含删除操作', version: '1' } });
+const confirmation = (): ConfirmationInteraction => ({ ...base, toolName: 'bash', kind: 'confirmation', status: 'pending', origin: { kind: 'main' }, allowSessionApproval: false, action: { title: '删除测试文件', description: '删除后文件不可恢复，请核对目标。', payload: { type: 'bash', destructive: true, command: `rm -- '/workspace/${'测试目录/'.repeat(12)}待删除文件.txt'`, cwd: '/workspace' }, parameters: {} }, rule: { ruleId: 'delete', reason: '该命令包含删除操作', version: '1' } });
 async function fixture(page: Page, initial: Interaction = question(), stream = false) {
-  const a: SessionSnapshot = { id: 'A', workspaceId: 'w1', title: '会话 A', updatedAt: base.createdAt, active: stream ? null : { requestId: 'r1', status: 'responding', phase: initial.kind === 'question' ? 'waiting_answer' : 'waiting_confirmation' }, lastResult: null, messages: stream ? [] : [{ id: 'u1', role: 'user', text: '处理文件', requestId: 'r1' }, { id: 't1', role: 'tool', toolCallId: 't1', requestId: 'r1', toolName: initial.toolName, text: '' }], interactions: stream ? [] : [initial] };
-  const b: SessionSnapshot = { id: 'B', workspaceId: 'w1', title: '会话 B', updatedAt: base.createdAt, active: null, lastResult: null, messages: [], interactions: [] };
-  const state = { streamFailure: false, posts: [] as InteractionResponse[], sends: 0, cancels: 0, reads: 0, fault: '' as '' | 'lost' | 'conflict' | 'fail', readFailure: false, hold: undefined as (() => void) | undefined, delay: false };
+  const a: SessionSnapshot = { approvalMode: 'auto', id: 'A', workspaceId: 'w1', title: '会话 A', updatedAt: base.createdAt, active: stream ? null : { requestId: 'r1', status: 'responding', phase: initial.kind === 'question' ? 'waiting_answer' : 'waiting_confirmation' }, lastResult: null, messages: stream ? [] : [{ id: 'u1', role: 'user', text: '处理文件', requestId: 'r1' }, { id: 't1', role: 'tool', toolCallId: 't1', requestId: 'r1', toolName: initial.toolName, text: '' }], interactions: stream ? [] : [initial] };
+  const b: SessionSnapshot = { approvalMode: 'auto', id: 'B', workspaceId: 'w1', title: '会话 B', updatedAt: base.createdAt, active: null, lastResult: null, messages: [], interactions: [] };
+  const state = { streamFailure: false, posts: [] as InteractionResponse[], modePosts: [] as Array<{ sessionId: string; mode: string }>, sends: 0, cancels: 0, reads: 0, fault: '' as '' | 'lost' | 'conflict' | 'fail', readFailure: false, hold: undefined as (() => void) | undefined, delay: false };
   await page.route('**/api/**', async route => {
     const request = route.request(); const path = new URL(request.url()).pathname;
     const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -22,6 +22,13 @@ async function fixture(page: Page, initial: Interaction = question(), stream = f
     if (path.endsWith('/resources')) return json({ workspaceId: 'w1', instructions: [], sources: [], skills: [] });
     if (path === '/api/sessions/B') return json(b);
     if (path === '/api/sessions/A') { state.reads++; return state.readFailure ? json({ error: { code: 'READ_FAILED', message: '暂时无法查询' } }, 503) : json(a); }
+    if (path.endsWith('/approval-mode')) {
+      const target = path.includes('/sessions/B/') ? b : a;
+      const body = request.postDataJSON() as { mode: SessionSnapshot['approvalMode'] };
+      state.modePosts.push({ sessionId: target.id, mode: body.mode });
+      target.approvalMode = body.mode;
+      return json(target);
+    }
     if (path.endsWith('/cancel')) {
       state.cancels++; a.active = null; a.lastResult = { requestId: 'r1', status: 'cancelled' }; a.interactions = a.interactions!.map(item => ({ ...item, status: 'cancelled', reason: '本次请求已停止' })); return json(a);
     }
@@ -39,7 +46,11 @@ async function fixture(page: Page, initial: Interaction = question(), stream = f
       const item = a.interactions![index];
       if (state.fault !== 'fail') {
         if (item.kind === 'question' && response.kind === 'question') a.interactions![index] = { ...item, status: state.fault === 'conflict' || response.action === 'skip' ? 'skipped' : 'answered', ...(response.action === 'answer' && state.fault !== 'conflict' ? { answers: response.answers } : {}) };
-        if (item.kind === 'confirmation' && response.kind === 'confirmation') a.interactions![index] = { ...item, status: state.fault === 'conflict' || response.decision === 'reject' ? 'rejected' : 'approved' };
+        if (item.kind === 'confirmation' && response.kind === 'confirmation') a.interactions![index] = {
+          ...item,
+          status: state.fault === 'conflict' || response.decision === 'reject' ? 'rejected' : 'approved',
+          ...(response.decision === 'reject' ? (response.feedback ? { feedback: response.feedback } : {}) : { approvedScope: response.decision === 'approve_session' ? 'session' : 'once' }),
+        };
         a.active = { requestId: 'r1', status: 'responding', phase: 'preparing' };
       }
       if (state.fault) return json({ error: { code: 'UNCERTAIN', message: '提交需核对' } }, state.fault === 'conflict' ? 409 : 503);
@@ -219,7 +230,7 @@ for (const count of [0, 2]) test(`assignment card shows ${count} actual attachme
   const files = Array.from({ length: count }, (_, index) => ({ fileId: `file-${index}`, name: index ? '修订要求.md' : '初稿.md', size: 42, hash: 'a'.repeat(64), createdAt: base.createdAt }));
   item.toolName = count ? 'work_item_action' : 'work_item_commit';
   item.rule = { ruleId: 'work-item-commit', reason: '正式交接需要用户确认', version: '1' };
-  item.action = { title: '分派「修订说明」给 B', description: '随附两份文件，接收后修订初稿。', parameters: count ? { action: { kind: 'assign', payload: { assigneeSeatId: 'seat-b', title: '修订', goal: '修订说明', inputPaths: ['初稿.md', '修订要求.md'] } } } : { operationId: 'op1' }, handoff: { operationId: 'op1', kind: 'assign', title: '分派「修订说明」给 B', description: '随附两份文件，接收后修订初稿。', files } };
+  item.action = { title: '分派「修订说明」给 B', description: '随附两份文件，接收后修订初稿。', parameters: count ? { action: { kind: 'assign', payload: { assigneeSeatId: 'seat-b', title: '修订', goal: '修订说明', inputPaths: ['初稿.md', '修订要求.md'] } } } : { operationId: 'op1' }, payload: { type: 'handoff', handoff: { operationId: 'op1', kind: 'assign', title: '分派「修订说明」给 B', description: '随附两份文件，接收后修订初稿。', files } } };
   const { state } = await fixture(page, item);
   const card = composerCard(page, '操作确认');
   const attachments = card.getByRole('region', { name: '本次附件', exact: true });
@@ -250,7 +261,7 @@ for (const { kind, label, title } of [
   const item = confirmation();
   item.toolName = 'work_item_commit';
   item.rule = { ruleId: 'work-item-commit', reason: '正式交接需要用户确认', version: '1' };
-  item.action = { title, description: '核对操作内容', parameters: { operationId: 'op1' }, handoff: { operationId: 'op1', kind, title, description: '核对操作内容', files: [] } };
+  item.action = { title, description: '核对操作内容', parameters: { operationId: 'op1' }, payload: { type: 'handoff', handoff: { operationId: 'op1', kind, title, description: '核对操作内容', files: [] } } };
   const { state } = await fixture(page, item);
   const card = composerCard(page, '操作确认');
   await expect(card.getByRole('heading', { level: 3, name: title, exact: true })).toBeVisible();
@@ -272,9 +283,9 @@ for (const viewport of [
   await expect(card.getByText('请确认本次操作', { exact: true })).toHaveCount(0);
   await expect(card.getByRole('heading', { name: item.action.title, exact: true })).toBeVisible();
   await expect(card.getByText(item.action.description, { exact: true })).toBeVisible();
-  await expect(card.getByLabel('完整命令', { exact: true })).toHaveText(item.action.command!);
+  await expect(card.getByLabel('完整命令', { exact: true })).toHaveText((item.action.payload.type === 'bash' ? item.action.payload.command : ''));
   await expect(card.getByLabel('完整命令', { exact: true })).toBeVisible();
-  await expect(card.getByText(item.action.cwd!, { exact: true })).toBeVisible();
+  await expect(card.getByText((item.action.payload.type === 'bash' ? item.action.payload.cwd : ''), { exact: true })).toBeVisible();
   await expect(card.getByText(item.rule.reason, { exact: true })).toBeVisible();
   await expect(card.getByRole('button', { name: '允许本次执行', exact: true })).toBeEnabled();
   await expect(card.locator('details.confirmation-history')).toHaveCount(0);
@@ -285,7 +296,7 @@ for (const viewport of [
 
 test('confirmation without a command keeps a generic explicit approval action', async ({ page }) => {
   const item = confirmation();
-  item.action = { title: '应用文件变更', description: '核对后应用本次文件变更。', parameters: {} };
+  item.action = { title: '应用文件变更', description: '核对后应用本次文件变更。', parameters: {}, payload: { type: 'demo', content: '确认操作' } };
   const { state } = await fixture(page, item);
   const card = page.getByRole('region', { name: '操作确认', exact: true });
   await expect(card.getByRole('heading', { level: 3, name: item.action.title, exact: true })).toBeVisible();
@@ -313,7 +324,7 @@ for (const scenario of [
   const history = card.locator('details.confirmation-history');
   const summary = history.locator(':scope > summary');
   await expect(history).toHaveJSProperty('open', false);
-  await expect(summary.getByText(item.action.command ?? item.action.title, { exact: true })).toBeVisible();
+  await expect(summary.getByText(item.action.payload.type === 'bash' ? item.action.payload.command : item.action.title, { exact: true })).toBeVisible();
   await expect(summary.getByText(scenario.label, { exact: true })).toBeVisible();
   if (scenario.outcome) await expect(summary.getByText(scenario.outcome, { exact: true })).toBeVisible();
   await expect(card.getByLabel('完整命令', { exact: true })).toBeHidden();
@@ -324,9 +335,9 @@ for (const scenario of [
   await expect(history).toHaveJSProperty('open', true);
   await expect(card.getByRole('heading', { name: item.action.title, exact: true })).toBeVisible();
   await expect(card.getByText(item.action.description, { exact: true })).toBeVisible();
-  await expect(card.getByLabel('完整命令', { exact: true })).toHaveText(item.action.command!);
+  await expect(card.getByLabel('完整命令', { exact: true })).toHaveText((item.action.payload.type === 'bash' ? item.action.payload.command : ''));
   await expect(card.getByLabel('完整命令', { exact: true })).toBeVisible();
-  await expect(card.getByText(item.action.cwd!, { exact: true })).toBeVisible();
+  await expect(card.getByText((item.action.payload.type === 'bash' ? item.action.payload.cwd : ''), { exact: true })).toBeVisible();
   await expect(card.getByText(item.rule.reason, { exact: true })).toBeVisible();
   await expect(card.getByText(item.reason!, { exact: true })).toBeVisible();
   await history.locator('.interaction-result > summary').click();
@@ -467,7 +478,7 @@ test('uncertain confirmation must be queried before explicit retry and approval 
 
 for (const fault of ['lost', 'conflict'] as const) test(`confirmation ${fault} reconciles first accepted decision without repost`, async ({ page }) => {
   const { state, a } = await fixture(page, confirmation()); state.fault = fault;
-  await expect(page.getByLabel('完整命令', { exact: true })).toHaveText(confirmation().action.command!); state.readFailure = true;
+  await expect(page.getByLabel('完整命令', { exact: true })).toHaveText((confirmation().action.payload as Extract<ConfirmationInteraction['action']['payload'], { type: 'bash' }>).command); state.readFailure = true;
   await page.getByRole('button', { name: '允许本次执行' }).click();
   await expect(page.getByRole('button', { name: '查询最新状态' })).toBeVisible();
   state.readFailure = false; await page.getByRole('button', { name: '查询最新状态' }).click();
@@ -663,7 +674,7 @@ test('per-question skip keeps other drafts and final selection never auto-submit
 test('several approved commands keep distinct compact summaries and exact expanded commands', async ({ page }) => {
   const { a, state } = await fixture(page, confirmation());
   a.active = null;
-  a.interactions = Array.from({ length: 5 }, (_, i) => ({ ...confirmation(), interactionId: `i${i + 1}`, toolCallId: `t${i + 1}`, status: 'approved', execution: 'succeeded', action: { ...confirmation().action, command: `python3 report-${i + 1}.py` } }));
+  a.interactions = Array.from({ length: 5 }, (_, i) => ({ ...confirmation(), interactionId: `i${i + 1}`, toolCallId: `t${i + 1}`, status: 'approved', execution: 'succeeded', action: { ...confirmation().action, payload: { type: 'bash', destructive: false, cwd: '/workspace', command: `python3 report-${i + 1}.py` } } }));
   await page.reload();
   const rows = page.locator('.confirmation-history > summary');
   await expect(rows).toHaveCount(5);
@@ -675,4 +686,83 @@ test('several approved commands keep distinct compact summaries and exact expand
   await rows.first().click();
   await expect(page.locator('.confirmation-history').first().getByLabel('完整命令', { exact: true })).toHaveText('python3 report-1.py');
   expect(state.posts).toHaveLength(0);
+});
+
+test('desktop composer switches plan/auto/manual approval modes and handles subagent network session-trust & rejection feedback', async ({ page }) => {
+  const netCard: ConfirmationInteraction = {
+    ...base,
+    interactionId: 'net-1',
+    toolCallId: 't-net',
+    toolName: 'bash',
+    kind: 'confirmation',
+    status: 'pending',
+    origin: { kind: 'subagent', subagentId: 'sub-1', roleName: 'weather-agent', displayName: '气象采集专家' },
+    allowSessionApproval: true,
+    action: {
+      title: '允许访问外部域名 api.weather.example.com',
+      description: '沙盒命令请求通过 HTTPS 连接 api.weather.example.com:443。',
+      parameters: { command: 'python3 fetch_weather.py' },
+      payload: { type: 'network', host: 'api.weather.example.com', port: 443, protocol: 'https', sessionKey: 'domain:api.weather.example.com' },
+    },
+    rule: { ruleId: 'network.ask_unknown', reason: '外部域名 api.weather.example.com 未在自动放行白名单中，需人工确认后连接。', version: 'axon-net-v1' },
+  };
+  const { a, state } = await fixture(page, netCard);
+
+  for (const width of [1440, 1060]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+
+  // 1. Subagent origin badge + network payload + session approval
+  const card = composerCard(page, '操作确认');
+  await expect(card).toContainText('子专家 · 气象采集专家');
+  await expect(card).toContainText('外部联网');
+  await expect(card).toContainText('api.weather.example.com');
+  await expect(card.getByRole('button', { name: '本次会话允许该域名', exact: true })).toBeEnabled();
+  await card.getByRole('button', { name: '本次会话允许该域名', exact: true }).click();
+  expect(state.posts[0]).toEqual({ requestId: 'r1', kind: 'confirmation', decision: 'approve_session' });
+
+  // 2. Settle request so composer toolbar becomes operable and verify mode switching (plan -> manual -> auto)
+  a.active = null;
+  a.interactions![0] = { ...(a.interactions![0] as ConfirmationInteraction), execution: 'succeeded' };
+  await page.reload();
+  await expect(page.locator('.confirmation-history > summary')).toContainText('本会话允许');
+  await expect(page.locator('.confirmation-history > summary')).toContainText('子专家 · 气象采集专家');
+
+  const modeTrigger = page.getByRole('button', { name: '选择审批模式', exact: true });
+  await expect(modeTrigger).toHaveAttribute('data-approval-mode', 'auto');
+  await modeTrigger.click();
+  const modeDialog = page.getByRole('dialog', { name: '选择审批模式', exact: true });
+  await expect(modeDialog).toBeVisible();
+  await modeDialog.getByRole('button', { name: /规划/ }).click();
+  await expect(modeTrigger).toHaveAttribute('data-approval-mode', 'plan');
+  expect(state.modePosts).toEqual([{ sessionId: 'A', mode: 'plan' }]);
+
+  await modeTrigger.press('ArrowDown');
+  await expect(modeDialog).toBeVisible();
+  await modeDialog.press('Escape');
+  await expect(modeTrigger).toBeFocused();
+  await modeTrigger.click();
+  await modeDialog.getByRole('button', { name: /手动确认/ }).click();
+  await expect(modeTrigger).toHaveAttribute('data-approval-mode', 'manual');
+
+  // 3. Destructive bash card hides session-approval button and submits rejection feedback
+  a.active = { requestId: 'r1', status: 'responding', phase: 'waiting_confirmation' };
+  a.interactions!.push({ ...confirmation(), interactionId: 'rm-2', toolCallId: 't-rm' });
+  await page.reload();
+  const destructiveCard = composerCard(page, '操作确认');
+  await expect(destructiveCard.getByRole('button', { name: /本次会话允许/ })).toHaveCount(0);
+  await destructiveCard.getByLabel('拒绝原因或修改要求', { exact: true }).fill('请先备份到 archive 目录后再清理');
+  await destructiveCard.getByRole('button', { name: '拒绝', exact: true }).click();
+  expect(state.posts[1]).toEqual({
+    requestId: 'r1',
+    kind: 'confirmation',
+    decision: 'reject',
+    feedback: '请先备份到 archive 目录后再清理',
+  });
+  a.active = null;
+  await page.reload();
+  const rejectedHistory = page.locator('.confirmation-history').nth(1);
+  await rejectedHistory.locator('summary').click();
+  await expect(rejectedHistory).toContainText('请先备份到 archive 目录后再清理');
 });

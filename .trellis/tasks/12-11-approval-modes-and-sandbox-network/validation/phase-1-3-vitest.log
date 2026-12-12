@@ -1,0 +1,13 @@
+
+> @berserk/axon@0.1.0 test
+> vitest run tests/pi tests/execution tests/web tests/commands.test.ts --maxWorkers=2
+
+
+ RUN  v4.1.11 /Users/lau/workspace/berserk/apps/axon
+
+
+ Test Files  89 passed | 1 skipped (90)
+      Tests  1107 passed | 5 skipped (1112)
+   Start at  00:17:35
+   Duration  100.36s (transform 2.08s, setup 0ms, import 35.00s, tests 160.15s, environment 3ms)
+

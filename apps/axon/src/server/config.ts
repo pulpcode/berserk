@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
-import type { ModelParameters, ModelThinkingMode, ModelCapabilities, ModelApi, ModelCompatibility } from '../contracts/index.js';
+import type { ModelParameters, ModelThinkingMode, ModelCapabilities, ModelApi, ModelCompatibility, SandboxNetworkConfig } from '../contracts/index.js';
+import { parseDomainPatternList } from '../contracts/network.js';
 
 export type ParameterSource = 'preset' | 'explicit' | 'unknown';
 export interface ResolvedModelParameters extends ModelParameters {
@@ -52,6 +53,7 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   hitlDemoEnabled?: boolean;
   fileLimits?: { maxFileBytes: number; maxAttachments: number };
   execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; tmpfsMiB?: number; pidsLimit: number; uid: number; gid: number };
+  sandboxNetwork?: SandboxNetworkConfig;
 }
 export const modelParameterKeys = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
 export type ModelParameterOverrides = Partial<Record<typeof modelParameterKeys[number], number>>;
@@ -180,6 +182,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   const seatId = env.LAB_SEAT_ID ?? 'test-seat';
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(seatId)) throw new Error('LAB_SEAT_ID 仅允许 1～64 个字母、数字、下划线和短横线。');
   if (env.LAB_EXECUTION_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_EXECUTION_ENABLED)) throw new Error('LAB_EXECUTION_ENABLED 必须为 true 或 false。');
+  if (env.LAB_SANDBOX_NETWORK_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_SANDBOX_NETWORK_ENABLED)) throw new Error('LAB_SANDBOX_NETWORK_ENABLED 必须为 true 或 false。');
+  const sandboxNetworkPolicy = env.LAB_SANDBOX_NETWORK_POLICY ?? 'ask_unknown';
+  if (sandboxNetworkPolicy !== 'ask_unknown' && sandboxNetworkPolicy !== 'allow_public') throw new Error('LAB_SANDBOX_NETWORK_POLICY 必须为 ask_unknown 或 allow_public。');
+  const sandboxAllowedDomains = parseDomainPatternList(env.LAB_SANDBOX_ALLOWED_DOMAINS, 'LAB_SANDBOX_ALLOWED_DOMAINS');
+  const sandboxBlockedDomains = parseDomainPatternList(env.LAB_SANDBOX_BLOCKED_DOMAINS, 'LAB_SANDBOX_BLOCKED_DOMAINS');
+  const sandboxPrivateTargets = env.LAB_SANDBOX_ALLOW_PRIVATE_TARGETS?.split(',').map(item => item.trim()).filter(Boolean) ?? [];
   if (env.LAB_HITL_DEMO_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_HITL_DEMO_ENABLED)) throw new Error('LAB_HITL_DEMO_ENABLED 必须为 true 或 false。');
   if (env.LAB_CHAT_STREAM_RECONNECT !== undefined && !['0', '1'].includes(env.LAB_CHAT_STREAM_RECONNECT)) throw new Error('LAB_CHAT_STREAM_RECONNECT 必须为 0 或 1。');
   const baseUrl = normalizeModelEndpoint(env.LLM_BASE_URL || 'https://api.deepseek.com');
@@ -200,6 +208,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
       pidsLimit: integer(env, 'LAB_EXECUTION_PIDS', 128, 16, 4096),
       uid: integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647),
       gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647) },
+    sandboxNetwork: {
+      enabled: env.LAB_SANDBOX_NETWORK_ENABLED !== 'false',
+      policy: sandboxNetworkPolicy,
+      allowedDomains: sandboxAllowedDomains,
+      blockedDomains: sandboxBlockedDomains,
+      allowPrivateTargets: [...new Set(sandboxPrivateTargets)],
+    },
     chatStreamReconnect: env.LAB_CHAT_STREAM_RECONNECT !== '0',
     port: integer(env, 'PORT', 4310, 1024, 65535),
     subagentLimits: {

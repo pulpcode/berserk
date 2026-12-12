@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,7 +46,7 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1] = () => ({ text: '
     if (operation === 'mkdir') { await mkdir(path, { recursive: true }); return result(); }
     if (operation === 'stat') return result(JSON.stringify({ directory: file === '/workspace' }));
     if (operation === 'read') return { ...result(), stdout: await readFile(path) };
-    if (operation === 'exists') return result('true');
+    if (operation === 'exists') return result(existsSync(path) ? 'true' : 'false');
     return result();
   };
   const execution = new DockerExecutionService({ instanceId: dataDir }, runner);

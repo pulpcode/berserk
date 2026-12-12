@@ -73,7 +73,7 @@ it('bounds observers and freezes tool and queue updates for readers at a version
   expect(() => turn.observe(() => {})).toThrow();
   subscriptions[0].close();
   expect(() => turn.observe(() => {})).not.toThrow();
-  const history: SessionSnapshot = {id, workspaceId: 'ws', title: '', updatedAt: '', active: null, lastResult: null, messages: []};
+  const history: SessionSnapshot = { approvalMode: 'auto',id, workspaceId: 'ws', title: '', updatedAt: '', active: null, lastResult: null, messages: []};
   turn.publish({...base, type: 'tool.started', toolCallId: 'tool', toolName: 'read'});
   turn.publish({...base, type: 'tool.updated', toolCallId: 'tool', toolName: 'read', text: '进度'});
   const during = turn.checkpoint(history);
@@ -93,7 +93,7 @@ it('reconnects to the latest business objects by identity and keeps previously r
   const sessionId = 'session', requestId = 'request', workspaceId = 'workspace';
   const turn = new LiveTurn(sessionId, requestId, '问题', null);
   const base = {sessionId, requestId};
-  const history: SessionSnapshot = {id:sessionId, workspaceId, title: '', updatedAt: '', active: null, lastResult: null, messages: []};
+  const history: SessionSnapshot = { approvalMode: 'auto',id:sessionId, workspaceId, title: '', updatedAt: '', active: null, lastResult: null, messages: []};
   const interaction = {...base, workspaceId, schemaVersion: 1 as const, kind: 'question' as const, interactionId:'question',
     toolCallId:'ask', toolName:'ask_user', status:'pending' as const, questions:[], createdAt:''};
   turn.publish({...base, type:'interaction.updated', interaction});

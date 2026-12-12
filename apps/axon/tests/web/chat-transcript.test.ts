@@ -4,7 +4,7 @@ import { createTranscriptSources } from '../../src/web/chat-transcript';
 
 it('同阶段的正文共用订阅，终态快照与新请求的正文不能进入旧视图', () => {
   const initial: SessionSnapshot = {
-    id: 'A', workspaceId: 'w1', title: '', updatedAt: '', messages: [],
+    approvalMode: 'auto', id: 'A', workspaceId: 'w1', title: '', updatedAt: '', messages: [],
     active: { requestId: 'r1', status: 'responding', phase: 'generating' }, lastResult: null,
   };
   const sources = createTranscriptSources();

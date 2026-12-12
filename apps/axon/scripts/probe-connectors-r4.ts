@@ -57,7 +57,7 @@ try {
     const request=lab!.start(session.id,`请调用已选连接${connection.name}的${action}工具，query参数必须为${JSON.stringify(query)}。只查询一次，并用真实结果说明来源。不要使用其他连接。`,{connectorIds:[connection.connectorId]},identity.seatId,undefined,userId);
     await request.run(event=>{
       if(event.type!=='interaction.updated'||event.interaction.status!=='pending')return;
-      try {const item=event.interaction;assert.equal(item.kind,'confirmation');if(item.kind!=='confirmation')throw Error('未预期问答');assert.equal(item.action.mcp?.connectorId,connection.connectorId);assert.equal(item.action.mcp.toolName,action);assert.deepEqual(item.action.parameters,{query});approvals++;assert.ok(approvals<=1,'不批准重复调用');lab!.respondInteraction(session.id,item.interactionId,{requestId:request.requestId,kind:'confirmation',decision:'approve'},identity.seatId);}catch(error){approvalError=error;lab!.cancel(session.id,request.requestId);}
+      try {const item=event.interaction;assert.equal(item.kind,'confirmation');if(item.kind!=='confirmation')throw Error('未预期问答');assert.ok(item.action.payload.type==='mcp');assert.equal(item.action.payload.mcp.connectorId,connection.connectorId);assert.equal(item.action.payload.mcp.toolName,action);assert.deepEqual(item.action.parameters,{query});approvals++;assert.ok(approvals<=1,'不批准重复调用');lab!.respondInteraction(session.id,item.interactionId,{requestId:request.requestId,kind:'confirmation',decision:'approve'},identity.seatId);}catch(error){approvalError=error;lab!.cancel(session.id,request.requestId);}
     });
     if(approvalError)throw approvalError;
     const snapshot=lab!.get(session.id,identity.seatId);snapshots.push(snapshot);

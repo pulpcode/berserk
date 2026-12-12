@@ -1,3 +1,4 @@
+import { guardedTool, safetyTraits, approvalPolicy, type GuardedTool } from './guarded-tools.js';
 import { Type } from 'typebox';
 import { Check } from 'typebox/value';
 import { defineTool } from '@earendil-works/pi-coding-agent';
@@ -42,8 +43,8 @@ export function authoringPrompt(intent?: AuthoringIntent, methodLoaded = false):
 
 export function authoringTools(service: AuthoringService, context: AuthoringContext, intent: AuthoringIntent | undefined, options: {
   check: () => void;
-  takeApproval: (toolCallId: string) => { proposalId: string; interactionId: string; toolCallId: string } | undefined;
 }) {
+  const approvals = new Map<string,{proposalId:string;interactionId:string;toolCallId:string}>();
   const checkTarget = (input: { kind: 'expert' | 'skill'; targetId?: string }) => {
     options.check();
     if (intent?.targetId && (input.kind !== intent.kind || input.targetId !== intent.targetId)) throw new RequestError('FORBIDDEN', '本次请求的管理对象不匹配，请明确切换管理对象后重新发送。', 403);
@@ -54,7 +55,7 @@ export function authoringTools(service: AuthoringService, context: AuthoringCont
     }
     return item;
   }) }], details: value });
-  return [
+  const tools = [
     defineTool({ name: 'capability_authoring_catalog', label: '查询能力管理目录', description: '读取可管理对象与真实工具和技能引用目录，不读取他人对话或私有试用资料。', parameters: Type.Object({}, strict), executionMode: 'sequential', execute: async () => { options.check(); return result(await service.catalog(context)); } }),
     defineTool({ name: 'capability_authoring_read', label: '读取管理草稿与回执', description: '编辑前读取明确对象当前草稿和基线；提供proposalId只查询原保存回执，不重放保存。', parameters: Type.Object({ kind, targetId: Type.Optional(targetId), proposalId: Type.Optional(proposalId) }, strict), executionMode: 'sequential', execute: async (_id, params) => {
       checkTarget({ ...params, targetId: params.targetId ?? (params.proposalId ? intent?.targetId : undefined) });
@@ -70,11 +71,22 @@ export function authoringTools(service: AuthoringService, context: AuthoringCont
       return result(await service.propose(context, input));
     } }),
     defineTool({ name: 'capability_authoring_save', label: '确认保存能力草稿', description: '请求当前管理员在原网页操作确认中批准实际候选；批准后保存草稿并返回持久回执，不发布、不配置使用范围。', parameters: authoringSaveSchema, executionMode: 'sequential', execute: async (toolCallId, params) => {
-      options.check(); const approval = options.takeApproval(toolCallId);
+      options.check(); const approval = approvals.get(toolCallId); approvals.delete(toolCallId);
       if (!approval || approval.proposalId !== params.proposalId) throw new RequestError('CONFIRMATION_REQUIRED', '本次候选尚未获得真实操作确认。', 409);
       const receipt = await service.commit(context, params.proposalId, { interactionId: approval.interactionId, toolCallId });
       return { ...result(receipt), details: { authoringReceipt: receipt } };
     } }),
     defineTool({ name: 'capability_authoring_report', label: '读取既有检查报告', description: '只读已有验证、扫描或本人试用报告；不运行检查或试用，不把旧内容报告当新内容证明。', parameters: Type.Object({ kind, targetId, reportId: targetId }, strict), executionMode: 'sequential', execute: async (_id, params) => { checkTarget(params); return result(await service.report(context, params)); } }),
   ];
+  return tools.map((definition): GuardedTool => guardedTool(definition, definition.name !== 'capability_authoring_save' ? {traits:safetyTraits(definition.name === 'capability_authoring_propose' ? 'R1_WORKSPACE_WRITE' : 'R0_READ')} : {
+    traits:safetyTraits('R3_BUSINESS_COMMIT'),subjectKind:'authoring',dispose:() => approvals.clear(),
+    checkPermissions:async call => {
+      try {
+        options.check();
+        const proposal = service.getProposal(context,String(call.args.proposalId));
+        return {kind:'ask',policy:approvalPolicy('capability_authoring_save','确认实际候选、目标和草稿基线后保存；不发布或修改使用范围。'),title:`保存${proposal.candidate.kind === 'expert' ? '专家' : '技能'}草稿`,description:proposal.summary,payload:{type:'authoring',authoring:{proposal}},allowSessionApproval:false,
+          onApproved:interactionId => {service.getProposal(context,proposal.proposalId);approvals.set(call.toolCallId,{proposalId:proposal.proposalId,interactionId,toolCallId:call.toolCallId});}};
+      } catch (error) {if (error instanceof RequestError && ['AUTHORING_NOT_FOUND','AUTHORING_CONFLICT','INVALID_INPUT'].includes(error.code)) return {kind:'recoverable_error',reason:`${error.code}: ${error.message}`};throw error;}
+    },
+  }));
 }

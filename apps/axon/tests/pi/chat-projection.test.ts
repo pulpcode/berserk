@@ -90,7 +90,7 @@ it.each([false, true])('forwards native bash snapshots and edit evidence through
   const dir = await mkdtemp(join(tmpdir(), 'axon-tool-projection-')); cleanup.push(() => rm(dir, { recursive: true, force: true }));
   const config = testConfig(dir);
   const fake = await fakeRuntime(config, (_context, index) => index === 0
-    ? { blocks: [{ type: 'thinking', thinking: '先验证命令' }, { type: 'text', text: '开始处理' }], tools: [{ name: 'bash', arguments: { command: 'echo hello' } }] }
+    ? { blocks: [{ type: 'thinking', thinking: '先验证命令' }, { type: 'text', text: '开始处理' }], tools: [{ name: 'bash', arguments: { command: 'echo hello' } }, { name: 'read', arguments: { path: 'test.txt' } }] }
     : index === 1 ? { blocks: [{ type: 'thinking', thinking: '再核对编辑' }], tools: [{ name: 'edit', arguments: { path: 'test.txt', edits: [{ oldText: 'old', newText: 'new' }] } }] }
       : { text: '处理完成' });
   let file: Buffer = Buffer.from('old\n');
@@ -104,6 +104,7 @@ it.each([false, true])('forwards native bash snapshots and edit evidence through
       options!.onData!(Buffer.from('TAIL\n'));
       return result();
     }
+    if (args.some(arg => arg.includes('info=os.fstat(fd)'))) return result(JSON.stringify({ directory: false, mtimeMs: 100, size: file.length }));
     const operation = args[args.indexOf('/opt/berserk/files.py') + 1];
     if (operation === 'read') return { ...result(), stdout: file };
     if (operation === 'write') { file = options!.input!; return result(); }
@@ -141,7 +142,7 @@ it.each([false, true])('forwards native bash snapshots and edit evidence through
   const edit = snapshot.messages.find(message => message.role === 'tool' && message.toolName === 'edit')!;
   expect(edit.toolDetails).toEqual(completed.toolDetails);
   expect(edit.toolInput).toEqual(completed.toolInput);
-  expect(snapshot.messages.filter(message => message.role === 'tool')).toHaveLength(2);
+  expect(snapshot.messages.filter(message => message.role === 'tool')).toHaveLength(3);
   for (const message of snapshot.messages.filter(message => message.role === 'assistant')) {
     const live = events.filter(event => event.type === 'assistant.updated' && event.message.presentationId === message.presentationId).at(-1);
     if (live?.type !== 'assistant.updated') throw new Error('missing matching live assistant');

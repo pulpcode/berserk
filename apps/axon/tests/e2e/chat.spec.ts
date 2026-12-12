@@ -1374,7 +1374,7 @@ test('可靠成功后折叠连续过程，确认错误与成果保持顺序且�
   const mock = await mockApi(page);
   try {
     const session = mock.sessions.get('A')!; presentationSession(session);
-    session.interactions = [{ schemaVersion: 1, interactionId: 'past-confirm', workspaceId: 'w1', sessionId: 'A', requestId: 'presentation', toolCallId: 'confirm', toolName: 'bash', createdAt: '', kind: 'confirmation', status: 'approved', execution: 'unknown', action: { title: '处理文件', description: '核对操作', parameters: {}, command: 'echo test' }, rule: { ruleId: 'r', reason: '需要确认', version: '1' } }];
+    session.interactions = [{ schemaVersion: 1, interactionId: 'past-confirm', workspaceId: 'w1', sessionId: 'A', requestId: 'presentation', toolCallId: 'confirm', toolName: 'bash', createdAt: '', kind: 'confirmation', origin: { kind: 'main' }, allowSessionApproval: false, status: 'approved', execution: 'unknown', action: { title: '处理文件', description: '核对操作', parameters: {}, payload: { type: 'bash', command: 'echo test', cwd: '/workspace', destructive: false } }, rule: { ruleId: 'r', reason: '需要确认', version: '1' } }];
     session.messages.push(
       { id: 'confirmation', requestId: 'presentation', role: 'tool', toolName: 'bash', toolCallId: 'confirm', resultMissing: true, text: '未收到执行结果，无法确认是否已执行。' },
       { id: 'error', requestId: 'presentation', role: 'tool', toolName: 'custom_tool', isError: true, text: '服务暂不可用' },

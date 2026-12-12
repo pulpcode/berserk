@@ -13,7 +13,7 @@ const tableReply = `| 工作项 | 负责角色 | 交付内容 | 验收条件 |
 export async function mockApi(page: Page, frontendOrigin?: string) {
   const artifactFiles = new Map<string, { name: string; body: string }>();
   const sessions = new Map<string, SessionSnapshot>(['A', 'B', 'C', 'D'].map(id => [id, {
-    id, workspaceId: ['A', 'B'].includes(id) ? 'w1' : 'w2', title: `会话 ${id}`, updatedAt: '2026-09-16T08:00:00Z', messages: [], active: null, lastResult: null,
+    approvalMode: 'auto', id, workspaceId: ['A', 'B'].includes(id) ? 'w1' : 'w2', title: `会话 ${id}`, updatedAt: '2026-09-16T08:00:00Z', messages: [], active: null, lastResult: null,
   }]));
   const workspaces: Workspace[] = [{ id: 'w1', name: '默认工作区', createdAt: '2026-09-16' }, { id: 'w2', name: '另一工作区', createdAt: '2026-09-16' }];
   const instructions = new Map<string, InstructionFile>(workspaces.map(item => [item.id, { fileId: 'workspace', name: 'AGENTS.md', content: `${item.name}：使用中文回答`, hash: `hash-${item.id}-1`, editable: true }]));
@@ -148,7 +148,7 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
     if (path === '/api/sessions' && request.method === 'POST') {
       if (faults.create) return json({ error: { code: 'SERVER_ERROR', message: '会话创建失败' } }, 503);
       const id = `new-${++counts.creates}`;
-      const session: SessionSnapshot = { id, workspaceId: input.workspaceId || 'w1', title: '新对话', updatedAt: new Date().toISOString(), messages: [], active: null, lastResult: null };
+      const session: SessionSnapshot = { approvalMode: 'auto', id, workspaceId: input.workspaceId || 'w1', title: '新对话', updatedAt: new Date().toISOString(), messages: [], active: null, lastResult: null };
       sessions.set(id, session);
       if (faults.holdCreate) { faults.holdCreate = false; faults.releaseCreate = () => json(session); return; }
       return json(session);

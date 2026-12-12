@@ -1,17 +1,14 @@
 import { capabilityDigest } from '../capabilities/service.js';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import type { ConfirmationInteraction, InteractionQuestion } from '../contracts/index.js';
+import type { InteractionQuestion } from '../contracts/index.js';
 import type { ConnectorReference } from '../contracts/connectors.js';
-import { isMcpSource, isMcpConfirmation, type McpSource } from '../contracts/mcp.js';
+import { isMcpSource, type McpSource } from '../contracts/mcp.js';
 import { stateError } from '../resources/files.js';
 import { UUID } from '../workspaces/store.js';
 
 export const MCP_ADMISSION = 'berserk.mcp-admission.v1';
 export const MCP_ADMISSION_V2 = 'berserk.mcp-admission.v2';
-export const MCP_POLICY = 'berserk.mcp-policy.v1';
-export const MCP_REQUESTED = 'berserk.interaction.requested.v2';
-export const MCP_RESOLVED = 'berserk.interaction.resolved.v2';
 export const mcpToolName = (connectorId: string, action: string) => `mcp_${createHash('sha256').update(JSON.stringify([connectorId,action])).digest('hex').slice(0,40)}`;
 export const mcpArgumentsDigest = capabilityDigest;
 export interface McpAdmissionRecord {
@@ -63,20 +60,6 @@ export function mcpConnectorReferences(admission: McpExplicitAdmissionRecord): C
     const { revisionId, connectionName } = sources.get(connectorId)!;
     return { connectorId, revisionId, name: connectionName };
   });
-}
-export function decodeMcpInteraction(value: unknown): ConfirmationInteraction {
-  if (!object(value) || Object.keys(value).some(key => !['schemaVersion','interactionId','workspaceId','sessionId','requestId','toolCallId','toolName','createdAt','resolvedAt','reason','kind','status','action','rule'].includes(key))
-    || value.schemaVersion !== 2 || value.kind !== 'confirmation' || !['interactionId','workspaceId','sessionId','requestId'].every(key => typeof value[key] === 'string' && UUID.test(value[key]))
-    || !text(value.toolCallId) || !text(value.toolName) || !text(value.createdAt) || !Number.isFinite(Date.parse(String(value.createdAt)))
-    || !['pending','approved','rejected','cancelled','expired'].includes(String(value.status))
-    || value.status === 'pending' && (value.resolvedAt !== undefined || value.reason !== undefined)
-    || value.status !== 'pending' && (!text(value.resolvedAt) || !Number.isFinite(Date.parse(String(value.resolvedAt))))
-    || value.reason !== undefined && !text(value.reason) || !object(value.action) || !exact(value.action,['title','description','parameters','mcp'])
-    || !text(value.action.title) || !text(value.action.description) || !object(value.action.parameters) || Buffer.byteLength(JSON.stringify(value.action.parameters)) > 65536
-    || !isMcpConfirmation(value.action.mcp) || value.action.mcp.argumentsDigest !== mcpArgumentsDigest(value.action.parameters)
-    || value.toolName !== mcpToolName(value.action.mcp.connectorId,value.action.mcp.toolName)
-    || !isDeepStrictEqual(value.rule,{ruleId:'mcp.call',reason:'确认连接、账号、工具和本次外发参数后调用。',version:'1'})) throw stateError();
-  return structuredClone(value) as unknown as ConfirmationInteraction;
 }
 export const mcpRule = {ruleId:'mcp.call',reason:'确认连接、账号、工具和本次外发参数后调用。',version:'1'};
 export interface McpPolicyRecord {

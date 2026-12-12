@@ -23,8 +23,8 @@ function fixture(kind:'assign'|'submit'|'review') {
     taskSpaceId:manifest.tasks.supply,creatorSeatId:'seat-overall',assigneeSeatId:'seat-planning',files:[file],createdAt:'now',status:'prepared',
     ...(kind==='assign'?{}:{workItemId:work.id,expectedRevision:work.revision})};
   const item:ConfirmationInteraction={schemaVersion:1,interactionId:'interaction',workspaceId:'workspace',sessionId:'session',requestId:'request',
-    toolCallId:'tool-call',toolName:'work_item_action',createdAt:'now',kind:'confirmation',status:'pending',
-    action:{title:action.title,description:action.description,parameters:{action:input},handoff:{operationId:action.operationId,kind,title:action.title,description:action.description,files:[file]}},
+    toolCallId:'tool-call',toolName:'work_item_action',createdAt:'now',kind:'confirmation',status:'pending',origin:{kind:'main'},allowSessionApproval:false,
+    action:{title:action.title,description:action.description,parameters:{action:input},payload:{type:'handoff',handoff:{operationId:action.operationId,kind,title:action.title,description:action.description,files:[file]}}},
     rule:{ruleId:'business-confirmation',reason:'合成确认',version:'1'}};
   const expected:Parameters<typeof verifyConfirmation>[3]=kind==='assign'?{kind,file:upload}
     :kind==='submit'?{kind,workId:work.id,filename:file.name}:{kind,workId:work.id,submissionId:'submission',decision:'accept'};

@@ -5,13 +5,13 @@ const date = '2026-09-19T00:00:00Z';
 const notice = '上次处理已中断，已保存内容保留，可继续发送消息。';
 
 async function fixture(page: Page, { saved = true, draft = '', warning = '' } = {}) {
-  const a: SessionSnapshot = {
+  const a: SessionSnapshot = { approvalMode: 'auto',
     id: 'A', workspaceId: 'w1', title: '中断会话', updatedAt: date, active: null,
     lastResult: { requestId: 'r1', status: 'interrupted', message: notice },
     messages: saved ? [{ id: 'u1', role: 'user', text: '此前发送的内容', requestId: 'r1' }] : [],
     ...(warning ? { recoveryWarning: warning } : {}),
   };
-  const b: SessionSnapshot = { id: 'B', workspaceId: 'w1', title: '另一会话', updatedAt: date, active: null, lastResult: null, messages: [] };
+  const b: SessionSnapshot = { approvalMode: 'auto', id: 'B', workspaceId: 'w1', title: '另一会话', updatedAt: date, active: null, lastResult: null, messages: [] };
   const state = { sends: [] as { text: string; fileRefs?: { path: string }[] }[], reads: 0, otherWrites: 0 };
   await page.addInitScript(({ draft }) => {
     if (sessionStorage.getItem('recovery-fixture')) return;

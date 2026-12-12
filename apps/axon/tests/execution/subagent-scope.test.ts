@@ -22,16 +22,19 @@ describe('child entry policy', () => {
   it.each([
     'python /workspace/analyze.py', 'wc -l /workspace/input | sort > counts', 'echo result >> /tmp/output',
     'touch new', 'mkdir -p nested', 'cp /workspace/input out', 'mv scratch.old scratch.new',
-    'tee cut.txt', "sed -i 's/b/c/' report", 'printf ok > ' + work + '/result',
+    'tee cut.txt', 'printf ok > ' + work + '/result',
   ])('allows %s', command => { expect(evaluateSubagentCommand(command, work).decision).toBe('allow'); });
   it.each([
-    'sudo ls', 'rm anything', 'mkdir /workspace/public', 'touch /workspace/public',
+    'sudo ls', 'mkdir /workspace/public', 'touch /workspace/public',
     'cp a /workspace/public', 'cp --target-directory=/workspace a', 'mv /workspace/public moved',
     'tee -a /workspace/public', "sed -i 's/b/c/' /workspace/public", 'echo hello > /workspace/public',
-    'printf ok >> /workspace/.axon-subagents/request-a/other/report', 'python -c "print(1)"',
+    'printf ok >> /workspace/.axon-subagents/request-a/other/report',
     "sed -n 'w /workspace/public' input", "sed 's/a/b/w /workspace/public' input",
     'uniq input /workspace/public', 'echo x >& /workspace/public', 'echo hello > ../report', 'sort -o /workspace/public input', 'env tool=1 touch /workspace/public',
   ])('denies %s without prompting', command => { expect(evaluateSubagentCommand(command, work).decision).toBe('deny'); });
+  it.each(['bash /workspace/analyze.sh', "sed -i 's/b/c/' report", 'rm anything', 'python -c "print(1)"'])('preserves review for parent-engine routing: %s', command => {
+    expect(evaluateSubagentCommand(command, work)).toMatchObject({ decision: 'ask', isReadOnly: false });
+  });
   it('preserves parent policy and rejects an invalid child root', () => {
     expect(evaluateCommand('touch /workspace/public').decision).toBe('allow');
     expect(evaluateCommand('rm /workspace/public').decision).toBe('ask');
@@ -77,6 +80,13 @@ for acc in (os.O_RDONLY, os.O_WRONLY, os.O_RDWR, 3):
                 assert hits == 0, f'must deny {flags:#x}'
             else:
                 assert hits == 1, f'must match exactly one rule for {flags:#x}, got {hits}'
+client_sockets = set(mod.client_socket_syscalls())
+assert 'connect' in client_sockets and 'socket' not in client_sockets
+assert client_sockets.isdisjoint({'bind', 'listen', 'accept', 'accept4'})
+import socket as py_sock
+socket_rules = set(mod.client_socket_rules())
+assert (py_sock.AF_INET, py_sock.SOCK_STREAM) in socket_rules
+assert all(t != py_sock.SOCK_RAW for _, t in socket_rules)
 `;
     execFileSync('python3', ['-I', '-c', check, script]);
   });

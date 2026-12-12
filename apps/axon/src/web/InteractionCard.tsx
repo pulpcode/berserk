@@ -124,30 +124,60 @@ const commandExecutionLabels: Record<NonNullable<ConfirmationInteraction['execut
 const handoffConfirmLabels = { assign: '确认分派', claim: '确认签收', submit: '确认提交', review: '确认审核' };
 const isExternalCommand = (item: ConfirmationInteraction) => item.toolName === 'simulation_command_send';
 function confirmActionLabel(item: ConfirmationInteraction): string {
-  if (item.action.authoring) return '确认保存草稿';
+  if (item.action.payload.type === 'authoring') return '确认保存草稿';
   if (isExternalCommand(item)) return '确认下达';
-  if (item.action.handoff) return handoffConfirmLabels[item.action.handoff.kind];
-  return item.action.command !== undefined ? '允许本次执行' : '确认执行';
+  if (item.action.payload.type === 'handoff') return handoffConfirmLabels[item.action.payload.handoff.kind];
+  if (item.action.payload.type === 'network') return '允许本次连接';
+  return item.action.payload.type === 'bash' ? '允许本次执行' : '确认执行';
+}
+
+function sessionApproveLabel(item: ConfirmationInteraction): string {
+  if (item.action.payload.type === 'network') return '本次会话允许该域名';
+  if (item.action.payload.type === 'bash') return '本次会话允许此脚本';
+  return '本次会话允许';
+}
+
+function confirmationKindLabel(item: ConfirmationInteraction): string {
+  switch (item.action.payload.type) {
+    case 'handoff': return '工作交接';
+    case 'bash': return '命令执行';
+    case 'network': return '外部联网';
+    case 'file': return '文件变更';
+    case 'mcp': return '外部连接器';
+    case 'command': return '指令下达';
+    case 'authoring': return '能力草稿';
+    default: return '操作确认';
+  }
+}
+
+function subagentOriginLabel(item: ConfirmationInteraction): string | undefined {
+  if (item.origin.kind !== 'subagent') return undefined;
+  return `子专家 · ${item.origin.displayName || item.origin.roleName || '委派任务'}`;
 }
 
 function ConfirmationDetails({ item }: { item: ConfirmationInteraction }) {
+  const payload = item.action.payload;
   return <>
-    {item.action.handoff?.kind === 'assign' && <AssignmentAttachments files={item.action.handoff.files} />}
+    {payload.type === 'handoff' && payload.handoff.kind === 'assign' && <AssignmentAttachments files={payload.handoff.files} />}
     <p className="confirmation-description">{item.action.description}</p>
-    {item.action.mcp && <div className="mcp-confirmation"><dl className="confirmation-metadata"><dt>连接</dt><dd>{item.action.mcp.connectionName}</dd><dt>账号</dt><dd>{item.action.mcp.accountLabel}</dd><dt>工具</dt><dd>{item.action.mcp.toolName}</dd></dl><h4>本次外发参数</h4><pre tabIndex={0} aria-label="本次外发参数">{JSON.stringify(item.action.parameters, null, 2)}</pre></div>}
-    {item.action.authoring && <AuthoringConfirmationDetails proposal={item.action.authoring.proposal} pending={item.status === 'pending'} />}
-    {item.action.handoff && item.action.handoff.kind !== 'assign' && item.action.handoff.files.length > 0 && <HandoffFiles files={item.action.handoff.files} />}
-    {item.action.cwd !== undefined && <dl className="confirmation-metadata"><dt>工作目录</dt><dd><code>{item.action.cwd}</code></dd></dl>}
-    {item.action.command !== undefined && <div className="confirmation-command"><span>完整命令</span><pre tabIndex={0} aria-label="完整命令">{item.action.command}</pre></div>}
+    {payload.type === 'mcp' && <div className="mcp-confirmation"><dl className="confirmation-metadata"><dt>连接</dt><dd>{payload.mcp.connectionName}</dd><dt>账号</dt><dd>{payload.mcp.accountLabel}</dd><dt>工具</dt><dd>{payload.mcp.toolName}</dd></dl><h4>本次外发参数</h4><pre tabIndex={0} aria-label="本次外发参数">{JSON.stringify(item.action.parameters, null, 2)}</pre></div>}
+    {payload.type === 'authoring' && <AuthoringConfirmationDetails proposal={payload.authoring.proposal} pending={item.status === 'pending'} />}
+    {payload.type === 'handoff' && payload.handoff.kind !== 'assign' && payload.handoff.files.length > 0 && <HandoffFiles files={payload.handoff.files} />}
+    {payload.type === 'file' && payload.path && <dl className="confirmation-metadata"><dt>目标路径</dt><dd><code>{payload.path}</code></dd>{payload.sensitiveReason && <><dt>敏感说明</dt><dd>{payload.sensitiveReason}</dd></>}</dl>}
+    {payload.type === 'network' && <dl className="confirmation-metadata"><dt>目标域名</dt><dd><code>{payload.host}</code></dd><dt>协议与端口</dt><dd><code>{payload.protocol.toUpperCase()} · {payload.port}</code></dd>{payload.skillId && <><dt>关联技能</dt><dd><code>{payload.skillId}</code></dd></>}</dl>}
+    {payload.type === 'bash' && <dl className="confirmation-metadata"><dt>工作目录</dt><dd><code>{payload.cwd}</code></dd>{payload.writeTargets && payload.writeTargets.length > 0 && <><dt>写入目标</dt><dd><code>{payload.writeTargets.join('、')}</code></dd></>}</dl>}
+    {item.action.payload.type === 'bash' && <div className="confirmation-command"><span>完整命令</span><pre tabIndex={0} aria-label="完整命令">{item.action.payload.command}</pre></div>}
+    {item.feedback && <p className="confirmation-feedback"><strong>拒绝原因／修改要求：</strong>{item.feedback}</p>}
     {item.reason && <p className="interaction-reason">{item.reason}</p>}
   </>;
 }
 
 function ConfirmationHistory({ item, result, executing, openAuthoring }: { openAuthoring?: (receipt: AuthoringReceipt) => void; item: ConfirmationInteraction; result?: PublicMessage; executing?: boolean }) {
   const receipt = item.status === 'approved' && item.execution === 'succeeded' ? messageAuthoringReceipt(result) : undefined;
-  const command = item.action.command !== undefined;
+  const command = item.action.payload.type === 'bash' || item.action.payload.type === 'network';
   const externalCommand = isExternalCommand(item);
   const status = confirmationLabels[item.status];
+  const originBadge = subagentOriginLabel(item);
   const outcome = item.status === 'approved'
     ? item.execution ? (externalCommand ? commandExecutionLabels : executionLabels)[item.execution]
       : executing ? '正在执行…' : externalCommand ? '接收结果待核对。' : '执行结果待确认。'
@@ -157,8 +187,8 @@ function ConfirmationHistory({ item, result, executing, openAuthoring }: { openA
     : command || item.execution === 'failed' || item.execution === 'unknown' ? CircleAlert : Clock3;
   return <section className="interaction-card confirmation-card" data-interaction-id={item.interactionId} data-state={item.status} data-command={command} data-execution={item.execution} aria-label="操作确认">
     <details className="confirmation-history">
-      <summary><Icon size={16} aria-hidden="true" /><span className="confirmation-history-heading"><span className="confirmation-title">{item.action.command ?? item.action.title}</span>{outcome && <span className="confirmation-outcome">{outcome}</span>}</span><span className="confirmation-decision">{status}</span><ChevronDown className="confirmation-chevron" size={16} aria-hidden="true" /></summary>
-      <div className="confirmation-body">{command && <h3>{item.action.title}</h3>}<ConfirmationDetails item={item} />{item.rule.reason !== item.action.description && item.rule.reason !== item.reason && <p className="interaction-rule">{item.rule.reason}</p>}
+      <summary><Icon size={16} aria-hidden="true" /><span className="confirmation-history-heading"><span className="confirmation-title">{item.action.payload.type === 'bash' ? item.action.payload.command : item.action.title}</span>{outcome && <span className="confirmation-outcome">{outcome}</span>}</span>{originBadge && <span className="confirmation-origin-badge" data-origin="subagent">{originBadge}</span>}{item.status === 'approved' && item.approvedScope === 'session' && <span className="confirmation-scope-badge">本会话允许</span>}<span className="confirmation-decision">{status}</span><ChevronDown className="confirmation-chevron" size={16} aria-hidden="true" /></summary>
+      <div className="confirmation-body">{item.action.payload.type === 'bash' && <h3>{item.action.title}</h3>}<ConfirmationDetails item={item} />{item.rule.reason !== item.action.description && item.rule.reason !== item.reason && <p className="interaction-rule">{item.rule.reason}</p>}
         {result?.text && <details className="interaction-result"><summary>{item.status === 'rejected' ? '拒绝后的工具返回' : result.isError ? '工具返回（未完成）' : '工具返回'}</summary><pre tabIndex={0}>{result.text}</pre></details>}
       </div>
     </details>
@@ -249,18 +279,31 @@ function ComposerQuestion({ item, submission, respond, query, section, focusHand
 }
 
 function ComposerConfirmation({ item, submission, respond, query, section, focusHandlers }: VariantProps & { item: ConfirmationInteraction }) {
-  const command = item.action.command !== undefined;
+  const [feedback, setFeedback] = useState('');
+  const command = item.action.payload.type === 'bash' || item.action.payload.type === 'network';
   const busy = Boolean(submission?.busy || submission?.needsQuery);
   const Icon = command ? CircleAlert : Clock3;
+  const originBadge = subagentOriginLabel(item);
+  const submitReject = () => {
+    const trimmed = feedback.trim();
+    void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'reject', ...(trimmed ? { feedback: trimmed } : {}) });
+  };
   return <section ref={section} tabIndex={-1} {...focusHandlers} className="interaction-card confirmation-card composer-interaction" data-interaction-id={item.interactionId} data-state="pending" data-command={command} aria-label="操作确认" aria-busy={submission?.busy || undefined}>
-    <header className="confirmation-strip"><Icon size={16} aria-hidden="true" /><span>{confirmationLabels[item.status]}</span><span className="confirmation-kind">{item.action.handoff ? '工作交接' : command ? '命令执行' : '操作确认'}</span></header>
+    <header className="confirmation-strip"><Icon size={16} aria-hidden="true" /><span>{confirmationLabels[item.status]}</span>{originBadge && <span className="confirmation-origin-badge" data-origin="subagent">{originBadge}</span>}<span className="confirmation-kind">{confirmationKindLabel(item)}</span></header>
     <div className="confirmation-body"><h3>{item.action.title}</h3><ConfirmationDetails item={item} /></div>
     <footer className="confirmation-footer">
       {item.rule.reason !== item.action.description && item.rule.reason !== item.reason && <p className="interaction-rule">{item.rule.reason}</p>}
+      {!submission?.needsQuery && <div className="confirmation-feedback-row"><input type="text" className="confirmation-feedback-input" aria-label="拒绝原因或修改要求" placeholder="补充拒绝原因或修改要求（可选，回车直接拒绝并发送）" maxLength={2000} disabled={busy} value={feedback} onChange={event => setFeedback(event.target.value)} onKeyDown={event => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+          event.preventDefault();
+          if (!busy) submitReject();
+        }
+      }} /></div>}
       {submission?.error && <p className="resource-error" role="alert">{submission.error}</p>}
       <div className="interaction-actions">
         {submission?.needsQuery ? <button type="button" disabled={submission.busy} onClick={() => void query(item)}>{submission.busy ? '正在查询…' : '查询最新状态'}</button> : <>
-          <button type="button" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'reject' })}>拒绝</button>
+          <button type="button" disabled={busy} onClick={submitReject}>拒绝</button>
+          {item.allowSessionApproval && <button type="button" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve_session' })}>{sessionApproveLabel(item)}</button>}
           <button type="button" className="primary-action" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve' })}>{submission?.busy ? '提交中…' : confirmActionLabel(item)}</button>
         </>}
       </div>

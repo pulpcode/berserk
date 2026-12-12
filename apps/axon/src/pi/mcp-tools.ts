@@ -1,15 +1,16 @@
-import { randomUUID, createHash } from 'node:crypto';
+import { guardedTool, safetyTraits, type GuardedTool, type GateCheckOutcome } from './guarded-tools.js';
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { defineTool, type SessionManager, type ToolDefinition } from '@earendil-works/pi-coding-agent';
 import type { TSchema } from 'typebox';
 import type { ConnectorAdmission, ConnectorPrincipal, ConnectorRequirement, ConnectorDiscovery } from '../contracts/connectors.js';
-import type { ConfirmationInteraction, Interaction, QuestionInteraction } from '../contracts/index.js';
+import type { QuestionInteraction } from '../contracts/index.js';
 import type { McpSource, McpCallEvidence } from '../contracts/mcp.js';
 import { RequestError } from '../contracts/errors.js';
 import type { ConnectorService } from '../connectors/service.js';
 import { RemoteMcpSession } from '../connectors/remote.js';
 import { validateMcpArguments } from '../connectors/schema.js';
-import { MCP_ADMISSION, MCP_ADMISSION_V2, mcpConnectorReferences, MCP_POLICY, mcpToolName, mcpArgumentsDigest, mcpRule, mcpTargetQuestion } from './mcp-history.js';
+import { MCP_ADMISSION, MCP_ADMISSION_V2, mcpConnectorReferences, mcpToolName, mcpArgumentsDigest, mcpRule, mcpTargetQuestion } from './mcp-history.js';
 
 interface Options {
   service: ConnectorService; principal: ConnectorPrincipal; connectorIds: string[];
@@ -18,7 +19,6 @@ interface Options {
   pendingTarget?: boolean;
   check: () => void;
   fail?: () => void;
-  wait: (item: ConfirmationInteraction, signal?: AbortSignal) => Promise<Interaction>;
 }
 interface AdmittedTool { admission: ConnectorAdmission; session: RemoteMcpSession; source: McpSource; tool: ToolDefinition }
 type Result = {content: Array<{type:'text';text:string}>;details:{mcp:McpCallEvidence}};
@@ -83,7 +83,14 @@ export class RequestMcpTools {
   targetAllowed(name:string):boolean {return !this.options.pendingTarget || this.admitted.get(name)?.source.connectorId===this.selectedTarget;}
   assertCurrent(): void {for (const item of this.admitted.values()) if(!this.selectedTarget||item.source.connectorId===this.selectedTarget)this.options.service.assertAdmission(item.admission,this.options.principal);}
   has(name: string): boolean {return this.admitted.has(name);}
-  tools(): ToolDefinition[] {return [...this.admitted.values()].map(item => item.tool);}
+  tools(): GuardedTool[] {return [...this.admitted.values()].map(item => guardedTool(item.tool, {
+    traits:safetyTraits('R3_BUSINESS_COMMIT'),subjectKind:'mcp',
+    checkPermissions:(call,_ctx,signal) => this.prepare(item.tool.name,call.toolCallId,call.args,signal),
+    afterExecute:({toolCallId}) => {
+      const actual = this.results.get(toolCallId);
+      return actual ? {content:actual.result.content,details:{...actual.result.details,executionStarted:actual.result.details.mcp.sent},isError:actual.isError} : undefined;
+    },
+  }));}
   record(explicitConnectorIds?: string[]) {
     const {manager,workspaceId,requestId,principal} = this.options;
     const admission = {requestId,sessionId:manager.getSessionId(),workspaceId,userId:principal.userId,tools:this.sourceTools()};
@@ -96,10 +103,10 @@ export class RequestMcpTools {
       manager.appendCustomEntry(MCP_ADMISSION, {...admission,schemaVersion:1,...(targetQuestion ? {targetQuestion} : {})});
     }
   }
-  async confirm(name: string, toolCallId: string, args: unknown, signal?: AbortSignal,originalArguments:unknown=args): Promise<boolean> {
+  async prepare(name: string, toolCallId: string, args: unknown, signal?: AbortSignal): Promise<GateCheckOutcome> {
     const item = this.admitted.get(name);
     if (!item) throw new RequestError('CONNECTOR_UNAVAILABLE','本请求未获准此连接器工具。',403);
-    if (!this.targetAllowed(name)) throw new RequestError('CONNECTOR_TARGET_REQUIRED','请先回答本次连接选择，尚未发送业务参数。',409);
+    if (!this.targetAllowed(name)) return {kind:'recoverable_error',reason:'请先回答本次连接选择，尚未发送业务参数。'};
     this.check(item);
     if (!this.discovered.has(item.session)) {
       const actual = await item.session.discover();
@@ -111,18 +118,11 @@ export class RequestMcpTools {
     const parameters = validateMcpArguments(item.tool.parameters,args);
     // Do not approve a hidden transformation that differs from the native call evidence.
     if (!isDeepStrictEqual(parameters,args)) throw new RequestError('INVALID_INPUT','外发参数需重新核对。');
-    const {manager,requestId,workspaceId,seatId} = this.options;
-    manager.appendCustomEntry(MCP_POLICY,{requestId,sessionId:manager.getSessionId(),workspaceId,seatId,toolCallId,toolName:name,parameters,originalArgumentsDigest:mcpArgumentsDigest(originalArguments),source:item.source,policy:{decision:'ask',...mcpRule}});
-    const interaction: ConfirmationInteraction = {schemaVersion:2,interactionId:randomUUID(),workspaceId,sessionId:manager.getSessionId(),requestId,toolCallId,toolName:name,
-      createdAt:new Date().toISOString(),kind:'confirmation',status:'pending',rule:mcpRule,
-      action:{title:'调用连接器',description:`${item.source.connectionName} · ${item.source.accountLabel} · ${item.source.toolName}`,parameters,
-        mcp:{...item.source,argumentsDigest:mcpArgumentsDigest(parameters)}}};
-    const resolved = await this.options.wait(interaction,signal);
-    this.check(item);signal?.throwIfAborted();
-    if (resolved.status !== 'approved') return false;
-    this.approvals.set(toolCallId,{name,parameters:structuredClone(parameters)});
-    return true;
+    return {kind:'ask',policy:{decision:'ask',...mcpRule},title:'调用连接器',description:`${item.source.connectionName} · ${item.source.accountLabel} · ${item.source.toolName}`,
+      payload:{type:'mcp',mcp:{...item.source,argumentsDigest:mcpArgumentsDigest(parameters)}},allowSessionApproval:false,
+      onApproved:() => {this.check(item);signal?.throwIfAborted();this.approvals.set(toolCallId,{name,parameters:structuredClone(parameters)});}};
   }
+
   private check(item: AdmittedTool): void {
     this.options.controller.signal.throwIfAborted();this.options.check();
     this.options.service.assertAdmission(item.admission,this.options.principal);

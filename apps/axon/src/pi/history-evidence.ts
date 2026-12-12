@@ -1,12 +1,12 @@
 import { GENERAL_EXPERT_ID } from '../capabilities/service.js';
 import type { ConfirmationInteraction } from '../contracts/interactions.js';
 import { isDeepStrictEqual } from 'node:util';
-import { MCP_ADMISSION, MCP_ADMISSION_V2, MCP_POLICY, MCP_REQUESTED, MCP_RESOLVED, readMcpAdmission } from './mcp-history.js';
+import { MCP_ADMISSION, MCP_ADMISSION_V2, readMcpAdmission } from './mcp-history.js';
 import { managementSkillKind } from '../authoring/management-skills.js';
 import { EXPERT_BINDING, EXECUTION_MANIFEST, decodeExpertBinding, decodeExecutionManifest } from './capability-history.js';
 import { MODEL_SELECTION, decodeModelSelection } from './model-selection.js';
 import { COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9, recordedComposerText, decodeComposerInput, validSkill as skill } from './composer-input.js';
-import { INTERACTION_REQUESTED, INTERACTION_RESOLVED, COMMAND_POLICY, AUTHORING_REQUESTED, AUTHORING_RESOLVED, AUTHORING_REQUESTED_V4, AUTHORING_RESOLVED_V4, interactionHistory } from './interactions.js';
+import { INTERACTION_REQUESTED, INTERACTION_RESOLVED, COMMAND_POLICY, APPROVAL_MODE, interactionHistory } from './interactions.js';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { ConversationTurn, PublicMessage, InstructionUpdate, RequestResourcesRecord, RequestResult, SubagentArtifactRef } from '../contracts/index.js';
 import { validCompactionSummary } from './compaction-history.js';
@@ -102,7 +102,7 @@ export function conversationTurns(entries: SessionEntry[], messages: PublicMessa
 }
 /** Reject incompatible/cross-workspace host entries before exposing or resuming native history. */
 export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: string, parentSessionId?: string, readonly = false, child?: SubagentStart): RequestResult | null {
-  interactionHistory(entries, workspaceId, parentSessionId);
+  interactionHistory(entries, workspaceId, parentSessionId, undefined, undefined, child);
   const children = subagentHistory(entries, workspaceId, parentSessionId);
   const requests = new Map<string, Extract<RequestResourcesRecord, { status: 'available' }>>();
   const completed = new Set<string>();
@@ -159,7 +159,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
         const ref = candidates.get(currentRequest + ':' + call?.artifactId);
         const path = typeof call?.path === 'string' ? call.path.replace(/^\/workspace\//, '') : ref?.name;
         if (!call?.promote || !ref || Boolean(saved) !== call.deliver || !object(message.details)
-          || !keys(message.details, ['path', 'artifactId', 'file']) || !isDeepStrictEqual(message.details.file, saved)
+          || !keys(message.details, ['path', 'artifactId', 'file', 'commandPolicy', 'executionStarted']) || !isDeepStrictEqual(message.details.file, saved)
           || message.details.path !== path || message.details.artifactId !== ref.artifactId) throw stateError();
       }
       if (fileReturned.has(key)) throw stateError();
@@ -169,7 +169,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       const message = entry.message; const key = `${currentRequest}:${message.toolCallId}`; const saved = fileOutputs.get(key);
       if (saved) {
         if (fileReturned.has(key)) throw stateError();
-        if (!message.isError && (message.content.length !== 1 || message.content[0].type !== 'text' || message.content[0].text !== `文件已提供下载：${saved.name}（${saved.size} 字节）。` || !object(message.details) || !keys(message.details, ['file']) || JSON.stringify(message.details.file) !== JSON.stringify(saved))) throw stateError();
+        if (!message.isError && (message.content.length !== 1 || message.content[0].type !== 'text' || message.content[0].text !== `文件已提供下载：${saved.name}（${saved.size} 字节）。` || !object(message.details) || !keys(message.details, ['file', 'commandPolicy', 'executionStarted']) || JSON.stringify(message.details.file) !== JSON.stringify(saved))) throw stateError();
         fileReturned.add(key);
       } else if (currentRequest && !message.isError) throw stateError();
     }
@@ -189,7 +189,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       } else throw stateError();
     }
     if (entry.type === 'compaction') compactedBy.set(entry.id, currentRequest);
-    if (entry.type !== 'custom' || !entry.customType.startsWith('berserk.')) continue;
+    if (entry.type !== 'custom' || !(entry.customType.startsWith('berserk.') || entry.customType.startsWith('axon.'))) continue;
     if (entry.customType === EXPERT_BINDING) {
       if (readonly || binding) throw stateError();
       binding = decodeExpertBinding(entry.data, workspaceId, parentSessionId);
@@ -213,6 +213,11 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       const manifest = manifestEntry?.type === 'custom' ? decodeExecutionManifest(manifestEntry.data,workspaceId,parentSessionId) : undefined;
       if (!manifest || manifest.mode !== 'interactive' || manifest.identity.userId !== admission.userId || !isDeepStrictEqual(manifest.tools.filter(name=>name.startsWith('mcp_')).sort(),admission.tools.map(tool=>tool.name).sort())) throw stateError();
       mcpAdmissions.add(admission.requestId);continue;
+    }
+    if (entry.customType === APPROVAL_MODE) {
+      if (readonly) throw stateError();
+      // interactionHistory validates the complete session-owned mode record.
+      continue;
     }
     if (entry.customType === MODEL_SELECTION) {
       if (readonly) throw stateError();
@@ -261,17 +266,15 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       if (!keys(data, ['requestId', 'skill']) || currentRequest !== data.requestId || !request || !skill(data.skill, true, request?.schemaVersion === 2 || request?.schemaVersion === 3, request?.schemaVersion === 3) || !object(data.skill) || !request.skills.some(item => item.id === (data.skill as Record<string, unknown>).id && item.hash === (data.skill as Record<string, unknown>).hash && item.version === (data.skill as Record<string, unknown>).version && item.packageDigest === (data.skill as Record<string,unknown>).packageDigest && item.revisionId === (data.skill as Record<string,unknown>).revisionId)) throw stateError();
     } else if (entry.customType === CHANGE_ENTRY) {
       if (readonly || !keys(data, ['requestId', 'change']) || currentRequest !== data.requestId || !requests.has(data.requestId) || !change(data.change)) throw stateError();
-    } else if (entry.customType === INTERACTION_REQUESTED || entry.customType === INTERACTION_RESOLVED || entry.customType === COMMAND_POLICY || entry.customType === MCP_POLICY || entry.customType === MCP_REQUESTED || entry.customType === MCP_RESOLVED || entry.customType === AUTHORING_REQUESTED || entry.customType === AUTHORING_RESOLVED) {
-      if (readonly || currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
-    } else if (entry.customType === AUTHORING_REQUESTED_V4 || entry.customType === AUTHORING_RESOLVED_V4) {
-      // interactionHistory already validates the immutable call, proposal, policy and resolution.
-      const request = requests.get(data.requestId);
-      const manifest = manifests.get(data.requestId);
-      const item = data.interaction as ConfirmationInteraction;
-      if (readonly || currentRequest !== data.requestId || request?.schemaVersion !== 3 || request.task?.visibility !== 'private'
-        || !binding || !manifest || manifest.mode !== 'interactive' || manifest.expertRef.expertId !== GENERAL_EXPERT_ID
-          || manifest.identity.userId !== item.action.authoring!.proposal.ownerUserId || manifest.identity.seatId !== data.seatId
-          || !manifest.tools.includes(item.toolName)) throw stateError();
+    } else if ([INTERACTION_REQUESTED, INTERACTION_RESOLVED, COMMAND_POLICY].includes(entry.customType)) {
+      if (currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
+      if (entry.customType !== COMMAND_POLICY) {
+        const item = data.interaction as ConfirmationInteraction;
+        if (item.kind === 'confirmation' && item.action.payload.type === 'authoring' && item.action.payload.authoring.proposal.schemaVersion === 3) {
+          const request = requests.get(data.requestId); const manifest = manifests.get(data.requestId);
+          if (readonly || request?.schemaVersion !== 3 || request.task?.visibility !== 'private' || !binding || !manifest || manifest.mode !== 'interactive' || manifest.expertRef.expertId !== GENERAL_EXPERT_ID || manifest.identity.userId !== item.action.payload.authoring.proposal.ownerUserId || manifest.identity.seatId !== data.seatId || !manifest.tools.includes(item.toolName)) throw stateError();
+        }
+      }
     } else if ([SUBAGENT_START, SUBAGENT_RESULT, SUBAGENT_START_V2, SUBAGENT_RESULT_V2].includes(entry.customType)) {
       if ((readonly && !child?.effectiveTools.includes('subagent')) || currentRequest !== data.requestId || !requests.has(data.requestId)) throw stateError();
       if (entry.customType === SUBAGENT_RESULT_V2) {

@@ -56,7 +56,7 @@ try {
       events.push(event);
       if(event.type==='interaction.updated'&&event.interaction.status==='pending'){
         const i=event.interaction;
-        if(i.kind!=='confirmation'||!i.action.command||!commands.has(i.action.command))throw new Error('出现未授权的探针交互，停止验收。');
+        if(i.kind!=='confirmation'||i.action.payload.type!=='bash'||!commands.has(i.action.payload.command))throw new Error('出现未授权的探针交互，停止验收。');
         lab!.respondInteraction(session.id,i.interactionId,{requestId:i.requestId,kind:'confirmation',decision:'approve'},business.seatId);
       }
     });

@@ -42,12 +42,12 @@ export function workActivityEvidence(snapshot: SessionSnapshot, works: readonly 
   const facts: WorkActivityItem[] = [];
   for (const interaction of snapshot.interactions ?? []) {
     if (interaction.kind !== 'confirmation' || interaction.status !== 'approved' || interaction.execution !== 'succeeded'
-      || !['work_item_action', 'work_item_commit'].includes(interaction.toolName) || !interaction.action.handoff) continue;
+      || !['work_item_action', 'work_item_commit'].includes(interaction.toolName) || interaction.action.payload.type !== 'handoff') continue;
     const message = snapshot.messages.find(message => message.requestId === interaction.requestId && message.toolCallId === interaction.toolCallId
       && message.role === 'tool' && message.toolStatus === 'completed' && !message.isError && !message.resultMissing);
     if (!message) continue;
-    const action = readAction(interaction.action.handoff.operationId);
-    if (action.status !== 'committed' || !action.receipt || action.source !== 'agent' || action.kind !== interaction.action.handoff.kind) continue;
+    const action = readAction(interaction.action.payload.handoff.operationId);
+    if (action.status !== 'committed' || !action.receipt || action.source !== 'agent' || action.kind !== interaction.action.payload.handoff.kind) continue;
     const work = candidates.get(action.receipt.workItemId);
     if (!work || action.taskSpaceId !== work.taskSpaceId) continue;
     const verb = { assign: '已分派', claim: '已接收', submit: '已提交', review: '已审核' }[action.kind];

@@ -371,6 +371,7 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
   app.put<{ Params: { id: string }; Body: { modelId: string } }>(`${scope.base}/sessions/:id/model`, { schema: {
     params, querystring: settingsQuery, body: { type: 'object', required: ['modelId'], additionalProperties: false, properties: { modelId } },
   } }, async request => lab.selectModel(request.params.id, request.body.modelId, scope.seat(request)));
+  app.post<{Params:{id:string};Body:{mode:import('../contracts/interactions.js').SessionApprovalMode}}>(`${scope.base}/sessions/:id/approval-mode`, {schema:{params,querystring:settingsQuery,body:{type:'object',required:['mode'],additionalProperties:false,properties:{mode:{type:'string',enum:['plan','auto','manual']}}}}}, async request => lab.selectApprovalMode(request.params.id,request.body.mode,scope.seat(request)));
   app.post<{ Params: { id: string; interactionId: string }; Body: unknown }>(`${scope.base}/sessions/:id/interactions/:interactionId/response`, {
     schema: { params: resourceParams('interactionId'), querystring: settingsQuery },
   }, async request => lab.respondInteraction(request.params.id, request.params.interactionId, request.body, scope.seat(request)));

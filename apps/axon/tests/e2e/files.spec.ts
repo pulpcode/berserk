@@ -3,7 +3,7 @@ import type { SessionSnapshot, StreamEvent } from '../../src/contracts/index';
 import type { FileOutput, Upload } from '../../src/contracts/files';
 
 async function filesApi(page: Page) {
-  const sessions: SessionSnapshot[] = ['A', 'B', 'C'].map(id => ({ id, workspaceId: id === 'C' ? 'w2' : 'w1', title: `会话 ${id}`, updatedAt: '2026-09-18', messages: [], active: null, lastResult: null }));
+  const sessions: SessionSnapshot[] = ['A', 'B', 'C'].map(id => ({ approvalMode: 'auto' as const, id, workspaceId: id === 'C' ? 'w2' : 'w1', title: `会话 ${id}`, updatedAt: '2026-09-18', messages: [], active: null, lastResult: null }));
   const workspaces = [{ id: 'w1', name: '默认工作区', createdAt: '2026-09-18' }, { id: 'w2', name: '另一工作区', createdAt: '2026-09-18' }];
   const uploads = new Map<string, Upload>(); const contents = new Map<string, string>();
   const sent: { id: string; text: string; uploadIds?: string[]; fileRefs?: { path: string }[] }[] = [];
@@ -18,7 +18,7 @@ async function filesApi(page: Page) {
     if (path === '/api/activity') return json({ defaultWorkspaceId: 'w1', workspaces, sessions: sessions.filter(session => !controls.emptySecond || session.id !== 'C').map(session => ({ ...session, statusUpdatedAt: session.updatedAt })) });
     if (path.includes('/resources')) return json({ workspaceId: path.split('/')[3], instructions: [], sources: [], skills: [] });
     if (path === '/api/sessions' && method === 'POST') {
-      const session = { id: `new-${sessions.length}`, workspaceId: route.request().postDataJSON().workspaceId, title: '新对话', updatedAt: '2026-09-18', messages: [], active: null, lastResult: null };
+      const session: SessionSnapshot = { approvalMode: 'auto', id: `new-${sessions.length}`, workspaceId: route.request().postDataJSON().workspaceId, title: '新对话', updatedAt: '2026-09-18', messages: [], active: null, lastResult: null };
       sessions.push(session); if (controls.holdCreate) { controls.holdCreate = false; controls.releaseCreate = () => json(session); return; } return json(session);
     }
     if (path.includes('/uploads')) {

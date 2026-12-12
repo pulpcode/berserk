@@ -100,14 +100,16 @@ async function scenario(seatId:string,sessionId:string,prompt:string,label:strin
       assert.equal(item.kind,'confirmation','固定验收目标不应产生额外问题');
       if(item.kind!=='confirmation')throw new Error('预期业务确认');
       if (item.toolName === 'bash') {
+        assert.ok(item.action.payload.type === 'bash');
         // Only these inspected fixture commands may be approved by this diagnostic script.
-        assert.ok(['python3 /workspace/统计.py', 'cd /workspace && python3 统计.py && echo "-----" && cat 方案.md'].includes(item.action.command || ''), '遇到非固定验收命令，需要人工检查');
+        assert.ok(['python3 /workspace/统计.py', 'cd /workspace && python3 统计.py && echo "-----" && cat 方案.md'].includes(item.action.payload.command || ''), '遇到非固定验收命令，需要人工检查');
         await json(seatId,`/sessions/${sessionId}/interactions/${item.interactionId}/response`,{requestId:item.requestId,kind:'confirmation',decision:'approve'});
         return;
       }
+      assert.ok(item.action.payload.type === 'handoff');
       businessApprovals++;
-      assert.equal(item.toolName,'work_item_action'); assert.equal(item.action.handoff?.kind,expected);
-      const action=await json<WorkAction>(seatId,`/work-actions/${item.action.handoff!.operationId}`);
+      assert.equal(item.toolName,'work_item_action'); assert.equal(item.action.payload.handoff?.kind,expected);
+      const action=await json<WorkAction>(seatId,`/work-actions/${item.action.payload.handoff.operationId}`);
       assert.equal(action.source,'agent'); assert.equal(action.status,'prepared');
       if (action.kind === 'assign') {
         assert.equal(lab.collaboration!.list({seatId:action.assigneeSeatId}).filter(work => work.taskSpaceId === action.taskSpaceId).length,0,'批准前不产生正式分派');
@@ -233,8 +235,9 @@ async function attachmentScenario(item:AttachmentFixture) {
       value.kind === 'confirmation' && value.toolCallId === call.id);
     assert.ok(card?.kind === 'confirmation' && card.status === 'approved','同一工具调用必须有真实批准');
     assert.deepEqual(card.action.parameters,call.arguments,'确认参数与原始模型调用一致');
-    assert.equal(card.action.handoff?.operationId,receipt.operationId);
-    assert.deepEqual(card.action.handoff?.files,work.inputFiles,'卡片实际附件与交接文件一致');
+    assert.ok(card.action.payload.type === 'handoff');
+    assert.equal(card.action.payload.handoff?.operationId,receipt.operationId);
+    assert.deepEqual(card.action.payload.handoff?.files,work.inputFiles,'卡片实际附件与交接文件一致');
     const paths = action.payload.inputPaths;
     assert.ok(Array.isArray(paths),'真实附件参数应为路径数组');
     assert.deepEqual(sorted(paths.map(path => path.replace(/^\/workspace\//,''))),sorted(expected.map(file => file.name)), '实际调用选择的路径必须与本场景资料一致');

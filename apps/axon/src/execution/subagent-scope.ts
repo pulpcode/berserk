@@ -5,6 +5,7 @@ import { evaluateSubagentCommand, inspectionPipeline } from './command-policy.js
 import type { BashExecutionOptions, RequestSandbox } from './docker.js';
 
 export interface SubagentSandboxScope {
+  readonly subagentId?: string;
   readonly inputsRoot: string;
   readonly workRoot: string;
   ensureWorkDir(signal?: AbortSignal): Promise<void>;
@@ -12,7 +13,7 @@ export interface SubagentSandboxScope {
   readFile(path: string, signal?: AbortSignal): Promise<Buffer>;
   writeWorkFile(path: string, data: string | Buffer, signal?: AbortSignal): Promise<void>;
   editWorkFile(path: string, oldText: string, newText: string, signal?: AbortSignal): Promise<void>;
-  exec(command: string, options: BashExecutionOptions): Promise<{ exitCode: number | null }>;
+  exec(command: string, options: BashExecutionOptions & { skillRoots?: string[] }, approved?: boolean): Promise<{ exitCode: number | null }>;
   extractArtifact(path: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer>;
   dispose(): Promise<void>;
 }
@@ -31,7 +32,7 @@ export class SharedRequestSandboxScope implements SubagentSandboxScope {
   private ownsWorkDir = false;
   private closing?: Promise<void>;
 
-  constructor(private readonly sandbox: RequestSandbox, private readonly subagentId: string) {
+  constructor(private readonly sandbox: RequestSandbox, readonly subagentId: string) {
     if (![sandbox.scope.requestId, subagentId].every(id => /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(id))) {
       throw new Error('子专家目录标识无效。');
     }
@@ -99,13 +100,14 @@ export class SharedRequestSandboxScope implements SubagentSandboxScope {
     });
   }
 
-  exec(command: string, options: BashExecutionOptions) {
+  exec(command: string, options: BashExecutionOptions & { skillRoots?: string[] }, approved = false) {
     return this.run(options.signal, active => {
       const decision = evaluateSubagentCommand(command, this.workRoot);
-      if (decision.decision !== 'allow') throw new Error(decision.reason);
+      if (decision.decision === 'deny' || decision.decision === 'ask' && !approved) throw new Error(decision.reason);
       const plan = inspectionPipeline(command);
+      const skillArgs = !plan && options.skillRoots?.length ? options.skillRoots.map(quote) : [];
       const launcher = ['exec python -I -c', quote(plan ? inspectHelper : commandHelper), quote(this.workRoot),
-        quote(plan ? JSON.stringify(plan) : command)].join(' ');
+        quote(plan ? JSON.stringify(plan) : command), ...skillArgs].join(' ');
       return this.sandbox.exec(launcher, this.inputsRoot, { ...options, signal: active });
     });
   }

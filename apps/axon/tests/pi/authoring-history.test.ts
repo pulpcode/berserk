@@ -5,7 +5,7 @@ import type { AuthoringProposal, AuthoringReceipt } from '../../src/contracts/au
 import type { ConfirmationInteraction } from '../../src/contracts/interactions.js';
 import { capabilityDigest } from '../../src/capabilities/service.js';
 import { authoringReceipt, proposalDigest } from '../../src/authoring/integrity.js';
-import { AUTHORING_REQUESTED_V4, AUTHORING_RESOLVED_V4, COMMAND_POLICY, INTERACTION_REQUESTED, INTERACTION_RESOLVED, interactionHistory } from '../../src/pi/interactions.js';
+import { COMMAND_POLICY, INTERACTION_REQUESTED, INTERACTION_RESOLVED, interactionHistory } from '../../src/pi/interactions.js';
 import { EXECUTION_MANIFEST, EXPERT_BINDING } from '../../src/pi/capability-history.js';
 import { validateHistoryEvidence } from '../../src/pi/history-evidence.js';
 import { RESOURCE_ENTRY } from '../../src/pi/resource-tools.js';
@@ -21,15 +21,15 @@ function history(team = false) {
   }
   const proposal={...body,proposalDigest:proposalDigest(body)};
   const policy={decision:'ask',ruleId:'capability_authoring_save',reason:'确认实际候选后保存',version:'1'};
-  const item:ConfirmationInteraction={schemaVersion:team ? 4 : 1,interactionId,workspaceId,sessionId,requestId,toolCallId,toolName:'capability_authoring_save',createdAt:body.createdAt,kind:'confirmation',status:'pending',action:{title:'保存专家草稿',description:proposal.summary,parameters:{proposalId:proposal.proposalId},authoring:{proposal}},rule:{ruleId:policy.ruleId,reason:policy.reason,version:policy.version}};
+  const item:ConfirmationInteraction={schemaVersion:1,origin:{kind:'main'},allowSessionApproval:false,interactionId,workspaceId,sessionId,requestId,toolCallId,toolName:'capability_authoring_save',createdAt:body.createdAt,kind:'confirmation',status:'pending',action:{title:'保存专家草稿',description:proposal.summary,parameters:{proposalId:proposal.proposalId},payload:{type:'authoring',authoring:{proposal}}},rule:{ruleId:policy.ruleId,reason:policy.reason,version:policy.version}};
   const receipt=authoringReceipt(proposal,proposal.targetId!,4,'b'.repeat(64),{interactionId,toolCallId});
   // Focused native replay fixture: surrounding session/header/resource decoding has its own tests.
   const entries=[
     {type:'custom',customType:RESOURCE_ENTRY,data:{requestId}},
     {type:'message',message:{role:'assistant',content:[{type:'toolCall',id:toolCallId,name:item.toolName,arguments:item.action.parameters}]}},
-    {type:'custom',customType:COMMAND_POLICY,data:{workspaceId,sessionId,requestId,seatId:'account-admin',toolCallId,toolName:item.toolName,parameters:item.action.parameters,policy}},
-    {type:'custom',customType:team ? AUTHORING_REQUESTED_V4 : INTERACTION_REQUESTED,data:{requestId,seatId:'account-admin',interaction:item}},
-    {type:'custom',customType:team ? AUTHORING_RESOLVED_V4 : INTERACTION_RESOLVED,data:{requestId,seatId:'account-admin',interaction:{...item,status:'approved',resolvedAt:body.createdAt}}},
+    {type:'custom',customType:COMMAND_POLICY,data:{schemaVersion:1,origin:{kind:'main'},mode:'auto',subjectKind:'authoring',workspaceId,sessionId,requestId,seatId:'account-admin',toolCallId,toolName:item.toolName,parameters:item.action.parameters,policy}},
+    {type:'custom',customType:INTERACTION_REQUESTED,data:{requestId,seatId:'account-admin',interaction:item}},
+    {type:'custom',customType:INTERACTION_RESOLVED,data:{requestId,seatId:'account-admin',interaction:{...item,status:'approved',resolvedAt:body.createdAt}}},
     {type:'message',message:{role:'toolResult',toolCallId,toolName:item.toolName,isError:false,content:[{type:'text',text:JSON.stringify(receipt)}],details:{authoringReceipt:receipt,commandPolicy:policy,executionStarted:true}}},
   ] as unknown as SessionEntry[];
   return {entries,sessionId,workspaceId};
@@ -48,7 +48,7 @@ test('replay rejects changed saved target and baseline rather than projecting a 
   }
 });
 
-test('strict v4 history binds team confirmation to the session, request, record version and digest', () => {
+test('unified history binds team confirmation to the session, request, record version and digest', () => {
   const {entries, workspaceId, sessionId} = history(true);
   const resource = entries[0];
   if (resource.type !== 'custom') throw Error('fixture');
@@ -69,7 +69,7 @@ test('strict v4 history binds team confirmation to the session, request, record 
     readSkills:[],
   });
   expect(validateHistoryEvidence(entries, workspaceId, sessionId)?.status).toBe('interrupted');
-  for (const type of [AUTHORING_REQUESTED_V4, AUTHORING_RESOLVED_V4]) {
+  for (const type of [INTERACTION_REQUESTED, INTERACTION_RESOLVED]) {
     const until = entries.findIndex(entry => entry.type === 'custom' && entry.customType === type);
     const incomplete = entries.slice(0, until + 1);
     expect(validateHistoryEvidence(incomplete, workspaceId, sessionId)?.status).toBe('interrupted');
@@ -87,17 +87,18 @@ test('strict v4 history binds team confirmation to the session, request, record 
     expect(() => validateHistoryEvidence(incomplete, workspaceId, sessionId)).toThrow();
   }
   const replay = (records: SessionEntry[]) => interactionHistory(records, workspaceId, sessionId, undefined, 'account-admin');
-  expect(replay(entries)[0]).toMatchObject({schemaVersion:4, status:'approved', execution:'succeeded'});
+  expect(replay(entries)[0]).toMatchObject({schemaVersion:1, status:'approved', execution:'succeeded'});
   expect(() => interactionHistory(entries, workspaceId, randomUUID())).toThrow();
   for (const mutation of ['request', 'record', 'candidate', 'field', 'version', 'missing-delegation']) {
     const forged = structuredClone(entries);
-    const requested = forged.find(entry => entry.type === 'custom' && entry.customType === AUTHORING_REQUESTED_V4);
+    const requested = forged.find(entry => entry.type === 'custom' && entry.customType === INTERACTION_REQUESTED);
     if (requested?.type !== 'custom') throw Error('fixture');
     const data = requested.data as {requestId:string; interaction:ConfirmationInteraction};
-    const proposal = data.interaction.action.authoring!.proposal;
+    if (data.interaction.action.payload.type !== 'authoring') throw Error('fixture');
+    const proposal = data.interaction.action.payload.authoring.proposal;
     if (proposal.candidate.kind !== 'expert') throw Error('fixture');
     if (mutation === 'request') data.requestId = randomUUID();
-    if (mutation === 'record') requested.customType = INTERACTION_REQUESTED;
+    if (mutation === 'record') Object.assign(data.interaction,{schemaVersion:4});
     if (mutation === 'candidate') proposal.candidate.content.maxTurns = 3;
     if (mutation === 'field') Object.assign(proposal.candidate.content,{privateToken:'forged'});
     if (mutation === 'version') proposal.schemaVersion = 2;

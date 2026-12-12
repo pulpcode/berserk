@@ -5,7 +5,7 @@ import { observeTurn, needsLegacyTurnDetail } from '../../src/web/observe-turn';
 
 const version = { sessionId: 's', requestId: 'r', epoch: 'one', seq: 10 };
 const ready = { ...version, type: 'ready' } as const;
-const state: TurnCheckpoint = { ...version, status: 'active', snapshot: { id: 's', workspaceId: 'w', updatedAt: '', title: '',
+const state: TurnCheckpoint = { ...version, status: 'active', snapshot: { approvalMode: 'auto', id: 's', workspaceId: 'w', updatedAt: '', title: '',
   messages: [], active: { requestId: 'r', status: 'responding' }, lastResult: null } };
 const event = (seq: number, delta: string): TurnFrame => ({ ...version, seq, type: 'event',
   event: { sessionId: 's', requestId: 'r', type: 'text.delta', delta, presentationId: 'assistant', blockId: 'text' } });

@@ -4,9 +4,80 @@ import errno
 import os
 import runpy
 import select
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+
+
+def _pipe_socket(src: socket.socket, dst: socket.socket, close_write: bool = True) -> None:
+    try:
+        while True:
+            chunk = src.recv(32768)
+            if not chunk:
+                if close_write:
+                    try:
+                        dst.shutdown(socket.SHUT_WR)
+                    except OSError:
+                        pass
+                break
+            dst.sendall(chunk)
+    except OSError:
+        pass
+    finally:
+        if not close_write:
+            try:
+                dst.close()
+            except OSError:
+                pass
+
+
+def _start_call_proxy(exec_token: str) -> tuple[socket.socket, int]:
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(64)
+    port = listener.getsockname()[1]
+    greeting = f"AXON-TOKEN {exec_token}\n".encode("ascii")
+
+    def handle_conn(client: socket.socket) -> None:
+        upstream = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            upstream.connect(("127.0.0.1", 3128))
+            upstream.sendall(greeting)
+        except OSError:
+            try:
+                client.close()
+            except OSError:
+                pass
+            try:
+                upstream.close()
+            except OSError:
+                pass
+            return
+        up = threading.Thread(target=_pipe_socket, args=(client, upstream, True), daemon=True)
+        down = threading.Thread(target=_pipe_socket, args=(upstream, client, True), daemon=True)
+        up.start()
+        down.start()
+        up.join()
+        down.join()
+        for sock in (client, upstream):
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+    def accept_loop() -> None:
+        while True:
+            try:
+                client, _ = listener.accept()
+            except OSError:
+                break
+            threading.Thread(target=handle_conn, args=(client,), daemon=True).start()
+
+    threading.Thread(target=accept_loop, daemon=True).start()
+    return listener, port
 
 
 def main():
@@ -14,11 +85,27 @@ def main():
     if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) != 0:  # PR_SET_CHILD_SUBREAPER
         raise RuntimeError("cannot supervise call")
     cleanup = runpy.run_path("/opt/berserk/command.py")["cleanup"]
+    proxy_listener = None
     try:
         # The original helper receives just its payload and a normal EOF. Closing
         # the separate control stream cancels this call, including detached children.
         remaining = int(sys.argv[1])
+        helper_args = sys.argv[3:]
+        proxy_export = b""
+        if len(helper_args) >= 3 and helper_args[0] == "/opt/berserk/command.py":
+            exec_token = helper_args[2]
+            helper_args = helper_args[:2]
+            proxy_listener, port = _start_call_proxy(exec_token)
+            url = f"http://127.0.0.1:{port}"
+            no_proxy = "localhost,127.0.0.1,::1"
+            proxy_export = (
+                f"export HTTP_PROXY='{url}' HTTPS_PROXY='{url}' "
+                f"http_proxy='{url}' https_proxy='{url}' "
+                f"NO_PROXY='{no_proxy}' no_proxy='{no_proxy}'\n"
+            ).encode("ascii")
         with tempfile.TemporaryFile(dir="/tmp") as payload:
+            if proxy_export:
+                payload.write(proxy_export)
             while remaining:
                 data = os.read(0, min(remaining, 65536))
                 if not data:
@@ -28,7 +115,7 @@ def main():
             if select.select([0], [], [], 0)[0]:
                 return 124
             payload.seek(0)
-            proc = subprocess.Popen([sys.executable, "-I", *sys.argv[3:]], stdin=payload)
+            proc = subprocess.Popen([sys.executable, "-I", *helper_args], stdin=payload)
         # Older kernels or a Docker profile can disallow pidfds.
         try:
             pidfd = os.pidfd_open(proc.pid)
@@ -50,6 +137,11 @@ def main():
         print("临时空间不足，本次调用已停止。", file=sys.stderr)
         return 1
     finally:
+        if proxy_listener is not None:
+            try:
+                proxy_listener.close()
+            except OSError:
+                pass
         cleanup()
 
 

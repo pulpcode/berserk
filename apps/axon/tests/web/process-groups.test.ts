@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FileOutput, Interaction, PublicMessage, SessionSnapshot, SubagentSummary } from '../../src/contracts/index';
 import { chatBlocks, processLabel, toolActionLabel, turnFoldable, turnDuration, type ProcessGroup } from '../../src/web/processGroups';
 const msg = (id: string, role: PublicMessage['role'], extra: Partial<PublicMessage> = {}): PublicMessage => ({ id, role, text: id, requestId: 'r1', ...extra });
-const base = (messages: PublicMessage[]): SessionSnapshot => ({ id: 's1', workspaceId: 'w1', title: 'Test', updatedAt: '', active: null, lastResult: null, messages, turns: [{ requestId: 'r1', status: 'succeeded', finalMessageId: 'final' }] });
+const base = (messages: PublicMessage[]): SessionSnapshot => ({ approvalMode: 'auto', id: 's1', workspaceId: 'w1', title: 'Test', updatedAt: '', active: null, lastResult: null, messages, turns: [{ requestId: 'r1', status: 'succeeded', finalMessageId: 'final' }] });
 const child: SubagentSummary = { subagentId: 'child', parentRequestId: 'r1', toolCallId: 'child-call', role: 'reviewer', description: 'Review', task: 'Check', status: 'succeeded', startedAt: '', result: 'Done' };
 const interaction: Interaction = { schemaVersion: 1, interactionId: 'q', workspaceId: 'w1', sessionId: 's1', requestId: 'r1', toolCallId: 'question', toolName: 'ask_user', createdAt: '', kind: 'question', status: 'answered', questions: [{ id: 'q1', prompt: 'Continue?' }] };
 const file: FileOutput = { path: 'report.md', name: 'report.md', size: 10, hash: 'hash', downloadId: 'download', workspaceId: 'w1', sessionId: 's1', requestId: 'r1', toolCallId: 'output', createdAt: '' };

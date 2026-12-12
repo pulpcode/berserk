@@ -83,7 +83,8 @@ async function facts(manifest:MapTrialManifest, recovery:boolean) {
 
 export async function verifyConfirmation(manifest:MapTrialManifest, seat:Seat, item:ConfirmationInteraction, expected:Expectation) {
   assert.equal(item.toolName,'work_item_action','非预定业务确认，需要人工检查');
-  const action=await mapTrialRequest<WorkAction>(manifest,`/api/work-actions/${item.action.handoff!.operationId}`,seat);
+  assert.ok(item.action.payload.type === 'handoff');
+  const action=await mapTrialRequest<WorkAction>(manifest,`/api/work-actions/${item.action.payload.handoff.operationId}`,seat);
   const input=item.action.parameters.action as WorkActionInput;
   assert.equal(action.source,'agent'); assert.equal(action.status,'prepared');
   assert.equal(action.taskSpaceId,manifest.tasks.supply); assert.equal(action.creatorSeatId,'seat-overall');

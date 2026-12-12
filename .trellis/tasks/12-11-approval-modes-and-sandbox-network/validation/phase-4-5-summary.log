@@ -1,0 +1,7 @@
+typecheck: PASS (exit 0)
+lint + check-boundaries: PASS (exit 0, 0 errors, 2 pre-existing warnings in src/web/InteractionCard.tsx)
+build: PASS (exit 0, vite v7.3.6 built in 3.46s)
+git diff --check: PASS (exit 0)
+local vitest: PASS (exit 0) — Test Files: 239 passed | 1 skipped (240); Tests: 2443 passed | 6 skipped (2449)
+remote Linux 5.15.0-106-generic locked-Docker vitest (LAB_TEST_LOCKED_DOCKER=1 on ghcr.io/pulpcode/berserk-file-runtime:sha-d73ac2e0f6b76b7a5810d2fed5fd8cf1cd7747db in isolated /tmp/axon-sandbox-verify): PASS (exit 0) — Test Files: 6 passed (6); Tests: 74 passed (74), 0 skipped, 0 failed; remote /tmp cleaned and 0 orphan containers verified.
+playwright (desktop approval modes, subagent network session-trust & rejection feedback, commands.spec.ts, handoff.spec.ts): PASS

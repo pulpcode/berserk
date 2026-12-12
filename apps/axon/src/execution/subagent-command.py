@@ -6,6 +6,7 @@ Python scripts or resolve symlinks: restrict the process before executing Bash.
 import ctypes
 import errno
 import os
+import socket
 import stat
 import sys
 import termios
@@ -110,7 +111,26 @@ def grant_input(rules, parent, name):
         os.close(fd)
 
 
-def restrict_files(root):
+def client_socket_syscalls():
+    # Client-only stream/datagram syscalls for reaching the loopback egress proxy
+    # inside --network=none containers. Listening syscalls (bind/listen/accept/accept4)
+    # remain strictly forbidden, and `socket` itself is domain/type-filtered via ArgCompare.
+    return (
+        'socketpair', 'connect', 'sendto', 'recvfrom',
+        'sendmsg', 'recvmsg', 'setsockopt', 'getsockopt',
+        'getsockname', 'getpeername', 'shutdown',
+    )
+
+
+def client_socket_rules():
+    return tuple(
+        (domain, sock_type)
+        for domain in (socket.AF_UNIX, socket.AF_INET, socket.AF_INET6)
+        for sock_type in (socket.SOCK_STREAM, socket.SOCK_DGRAM)
+    )
+
+
+def restrict_files(root, skill_roots=()):
     # Syscall numbers are shared by the locked amd64 and arm64 Linux images.
     if os.uname().machine not in ('aarch64', 'x86_64'):
         raise ValueError('不支持当前架构的子专家命令隔离。')
@@ -133,6 +153,17 @@ def restrict_files(root):
             continue
         grant(rules, fd, rights)
         os.close(fd)
+    for skill_root in skill_roots:
+        if not isinstance(skill_root, str) or not skill_root.startswith('/skills/') or '..' in skill_root.split('/'):
+            continue
+        try:
+            fd = os.open(skill_root, DIRECTORY)
+        except FileNotFoundError:
+            continue
+        try:
+            grant(rules, fd, READ | EXECUTE)
+        finally:
+            os.close(fd)
     seat = os.open('/workspace', DIRECTORY)
     for name in os.listdir(seat):
         if name.casefold() == '.axon-subagents':
@@ -153,7 +184,7 @@ def restrict_files(root):
     return abi
 
 
-def restrict_syscalls(abi):
+def restrict_syscalls(abi, allow_proxy_client=False):
     # Landlock mediates content I/O and rename. Do not expose unmediated metadata
     # writes, ptrace, cross-process handles, network, IPC, or alternate I/O APIs.
     lib = ctypes.CDLL('libseccomp.so.2')
@@ -185,6 +216,8 @@ def restrict_syscalls(abi):
         allowed += " open openat truncate"
     if abi >= 6:
         allowed += " kill tkill tgkill"
+    if allow_proxy_client:
+        allowed += " " + " ".join(client_socket_syscalls())
     try:
         for name in allowed.split():
             nr = lib.seccomp_syscall_resolve_name(name.encode('ascii'))
@@ -208,10 +241,23 @@ def restrict_syscalls(abi):
         # CPython opens a file script with stdio and marks the resulting FD
         # close-on-exec via FIOCLEX. Limit ioctl to FD/terminal inspection.
         ioctl = lib.seccomp_syscall_resolve_name(b'ioctl')
-        for request in (termios.FIOCLEX, termios.TCGETS, termios.TIOCGWINSZ):
+        ioctl_requests = [termios.FIOCLEX, termios.TCGETS, termios.TIOCGWINSZ]
+        if allow_proxy_client and hasattr(termios, 'FIONBIO'):
+            ioctl_requests.append(termios.FIONBIO)
+        for request in ioctl_requests:
             cmp_rule = ArgCompare(1, SCMP_CMP_EQ, request, 0)
             if lib.seccomp_rule_add_array(ctx, 0x7fff0000, ioctl, 1, ctypes.byref(cmp_rule)) != 0:
                 raise ValueError('无法配置子专家文件描述符约束。')
+        if allow_proxy_client:
+            sock_nr = lib.seccomp_syscall_resolve_name(b'socket')
+            if sock_nr >= 0:
+                for domain, sock_type in client_socket_rules():
+                    pair = (ArgCompare * 2)(
+                        ArgCompare(0, SCMP_CMP_EQ, domain, 0),
+                        ArgCompare(1, SCMP_CMP_MASKED_EQ, 0xf, sock_type),
+                    )
+                    if lib.seccomp_rule_add_array(ctx, 0x7fff0000, sock_nr, 2, ctypes.cast(pair, ctypes.POINTER(ArgCompare))) != 0:
+                        raise ValueError('无法配置子专家网络套接字约束。')
         if lib.seccomp_load(ctx) != 0:
             raise ValueError('无法加载子专家系统调用约束。')
     finally:
@@ -220,11 +266,21 @@ def restrict_syscalls(abi):
 
 if __name__ == '__main__':
     try:
-        restrict_syscalls(restrict_files(sys.argv[1]))
-        os.execve('/bin/bash', ['bash', '--noprofile', '--norc', '-c', sys.argv[2]], {
+        proxy_url = os.environ.get('HTTP_PROXY', '')
+        allow_proxy = proxy_url.startswith('http://127.0.0.1:')
+        restrict_syscalls(restrict_files(sys.argv[1], sys.argv[3:]), allow_proxy)
+        child_env = {
             'PATH': '/usr/local/bin:/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': '/tmp',
             'PYTHONDONTWRITEBYTECODE': '1', 'OPENBLAS_NUM_THREADS': '1',
-        })
+        }
+        if allow_proxy:
+            no_proxy = os.environ.get('NO_PROXY', 'localhost,127.0.0.1,::1')
+            child_env.update({
+                'HTTP_PROXY': proxy_url, 'HTTPS_PROXY': proxy_url,
+                'http_proxy': proxy_url, 'https_proxy': proxy_url,
+                'NO_PROXY': no_proxy, 'no_proxy': no_proxy,
+            })
+        os.execve('/bin/bash', ['bash', '--noprofile', '--norc', '-c', sys.argv[2]], child_env)
     except (OSError, ValueError) as error:
         print(f'子专家命令未执行：{error}', file=sys.stderr)
         sys.exit(1)

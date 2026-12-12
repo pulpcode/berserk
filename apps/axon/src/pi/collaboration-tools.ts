@@ -1,9 +1,10 @@
+import { guardedTool, safetyTraits, approvalPolicy, type GuardedTool } from './guarded-tools.js';
 import { Type } from 'typebox';
 import { Check } from 'typebox/value';
 import { isDeepStrictEqual } from 'node:util';
 import { defineTool } from '@earendil-works/pi-coding-agent';
 import { CollaborationService, type AgentCommitGrant } from '../collaboration/service.js';
-import { workActionToolSchema, workReadSchema, handoffImportSchema, type ActorContext, type WorkPrepareInput } from '../contracts/collaboration.js';
+import { handoffConfirmation, workActionToolSchema, workReadSchema, handoffImportSchema, type ActorContext, type WorkPrepareInput } from '../contracts/collaboration.js';
 import type { Workspace } from '../contracts/index.js';
 import { RequestError } from '../contracts/errors.js';
 
@@ -12,7 +13,6 @@ interface Options {
   actor: ActorContext; workspace: Workspace; sessionId: string; requestId: string; signal: AbortSignal;
   check: () => void;
   authorizeTask?: (taskId:string)=>void;
-  takeApproval: (toolCallId: string) => ApprovedWorkAction | undefined;
   fail: () => void;
 }
 const relative = (path: string) => path.startsWith('/workspace/') ? path.slice('/workspace/'.length) : path;
@@ -41,6 +41,7 @@ export function scopedWorkAction(service: CollaborationService, actor: ActorCont
 /** Ordinary Pi tools; the host's existing beforeToolCall hook owns approval. */
 export function collaborationTools(service: CollaborationService, options: Options) {
   const { actor, workspace } = options;
+  const approvals = new Map<string, ApprovedWorkAction>();
   async function execute<T>(operation: (signal: AbortSignal) => T | Promise<T>, signal?: AbortSignal) {
     options.check();
     const combined = AbortSignal.any([options.signal, ...(signal ? [signal] : [])]);
@@ -55,7 +56,7 @@ export function collaborationTools(service: CollaborationService, options: Optio
       throw new Error('工作交接未完成，请查询原操作结果后再决定是否重试。');
     }
   }
-  return [
+  const tools = [
     defineTool({ name: 'work_item_list', label: '查看工作待办', description: '查询当前席位在当前项目的工作，包含工作ID、目标和当前状态；不会签收或启动执行。',
       parameters: Type.Object({}, { additionalProperties: false }), executionMode: 'parallel',
       execute: (_id, _params, signal) => execute(() => service.list(actor).filter(item => item.taskSpaceId === workspace.taskSpaceId), signal) }),
@@ -69,7 +70,7 @@ export function collaborationTools(service: CollaborationService, options: Optio
     defineTool({ name: 'work_item_action', label: '工作交接', description: '发起分派（assign）、签收（claim）、提交文件（submit）或验收／退回（review）。系统核对内容并展示确认卡，本次调用等待用户批准后执行；成功返回 committed=true、交接回执及实际文件清单，表示已执行。文件来自当前工作区，交接使用固定副本。assign 新建分派，依据已有对话和资料确定接收席位、工作目标与附件，不需要已有工作编号或修订号。claim、submit、review 操作已有工作，工作编号与 expectedRevision 从工作详情取得。当现有信息不足以确定接收对象、工作范围或附件选择时，先澄清。',
       parameters: workActionToolSchema, executionMode: 'sequential',
       execute: (toolCallId, params, signal) => execute(async scopedSignal => {
-        const approved = options.takeApproval(toolCallId);
+        const approved = approvals.get(toolCallId); approvals.delete(toolCallId);
         if (!approved || !isDeepStrictEqual(approved.parameters, params)) {
           options.fail();
           throw new RequestError('CONFIRMATION_REQUIRED', '该调用未获得对应内容的确认。', 409);
@@ -93,4 +94,26 @@ export function collaborationTools(service: CollaborationService, options: Optio
       parameters: handoffImportSchema, executionMode: 'sequential',
       execute: (_id, params, signal) => execute(scopedSignal => service.importFile(actor, params.fileId, workspace.id, params.path ? relative(params.path) : undefined, scopedSignal), signal) }),
   ];
+  return tools.map((definition): GuardedTool => {
+    if (definition.name !== 'work_item_action') return guardedTool(definition, {traits:safetyTraits(definition.name === 'handoff_import_file' ? 'R1_WORKSPACE_WRITE' : 'R0_READ')});
+    return guardedTool(definition, {traits:safetyTraits('R3_BUSINESS_COMMIT'),subjectKind:'handoff', dispose:() => approvals.clear(),
+      checkPermissions: async call => {
+        try {
+          options.check();
+          const parameters = structuredClone(call.args);
+          const input = scopedWorkAction(service,actor,workspace,parameters);
+          const prepared = await service.prepare(actor,input,{source:'agent',sessionId:options.sessionId,requestId:options.requestId,toolCallId:call.toolCallId},options.signal);
+          options.check(); options.signal.throwIfAborted();
+          const action = service.getAction(actor,prepared.operationId);
+          if (action.status !== 'prepared') throw new RequestError('WORK_CONFLICT',`操作已失效或结束，请查询原操作。operationId=${action.operationId}`,409);
+          const handoff = handoffConfirmation(action);
+          return {kind:'ask',policy:approvalPolicy('work_item_action','确认本次工作交接的对象、内容与固定文件后执行。'),title:handoff.title,description:handoff.description,payload:{type:'handoff',handoff},allowSessionApproval:false,
+            onApproved:interactionId => {
+              const grant = {sessionId:options.sessionId,requestId:options.requestId,toolCallId:call.toolCallId,interactionId};
+              service.authorizeAgent(actor,handoff.operationId,grant);
+              approvals.set(call.toolCallId,{operationId:handoff.operationId,parameters,grant});
+            }};
+        } catch (error) { if (recoverableWorkError(error)) return {kind:'recoverable_error',reason:`${error.code}: ${error.message}`}; throw error; }
+      }});
+  });
 }

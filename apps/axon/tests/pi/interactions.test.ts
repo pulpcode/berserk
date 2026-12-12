@@ -118,7 +118,7 @@ describe('fixed Pi web interactions', () => {
   it.each(['approve', 'reject'])('gates exactly one bash invocation on %s and records actual tool result separately', async value => {
     const { lab, session, commands, config, fake } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'bash', arguments: { command: 'rm -- /workspace/example' } }] } : { text: '完成' }, { docker: true });
     const { item, done } = await start(lab, session.id);
-    expect(item.kind === 'confirmation' && item.action).toMatchObject({ command: 'rm -- /workspace/example', cwd: '/workspace', parameters: { command: 'rm -- /workspace/example' } });
+    expect(item.kind === 'confirmation' && item.action).toMatchObject({ payload: {type:'bash', command: 'rm -- /workspace/example', cwd: '/workspace'}, parameters: { command: 'rm -- /workspace/example' } });
     expect(commands).toEqual([]);
     const first = lab.respondInteraction(session.id, item.interactionId, decision(item, value));
     expect(first.kind === 'confirmation' && first.execution).toBeUndefined();
@@ -146,10 +146,13 @@ describe('fixed Pi web interactions', () => {
     expect(lab.get(session.id).interactions?.[0]).toMatchObject({ status: 'approved', execution: 'not_started' });
   });
 
-  it('denies forbidden commands without offering approval and allows ordinary script files', async () => {
-    const { lab, session, commands } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'bash', arguments: { command: 'sudo ls' } }, { name: 'bash', arguments: { command: 'python /workspace/process.py' } }] } : { text: '完成' }, { docker: true });
-    await lab.start(session.id, '执行').run(() => {});
-    expect(lab.get(session.id).interactions).toEqual([]); expect(commands).toHaveLength(1); expect(commands[0]).toContain('process.py');
+  it('denies forbidden commands and requests explicit approval for shell script files', async () => {
+    const { lab, session, commands } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'bash', arguments: { command: 'sudo ls' } }, { name: 'bash', arguments: { command: 'sh /workspace/process.sh' } }] } : { text: '完成' }, { docker: true });
+    const {item,done} = await start(lab,session.id);
+    expect(commands).toEqual([]);
+    lab.respondInteraction(session.id,item.interactionId,decision(item));
+    await done;
+    expect(lab.get(session.id).interactions).toHaveLength(1); expect(commands).toHaveLength(1); expect(commands[0]).toContain('process.sh');
     expect(lab.get(session.id).messages.find(message => message.toolName === 'bash')?.isError).toBe(true);
   });
 
@@ -344,10 +347,10 @@ describe('fixed Pi web interactions', () => {
   it('retains the complete command beyond question text limits in live and restored history', async () => {
     const command = `rm /workspace/example # ${'x'.repeat(17000)}`;
     const { lab, session, config, fake } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'bash', arguments: { command } }] } : { text: '完成' }, { docker: true });
-    const { item, done } = await start(lab, session.id); expect(item.kind === 'confirmation' && item.action.command).toBe(command);
+    const { item, done } = await start(lab, session.id); expect(item.kind === 'confirmation' && item.action.payload.type === 'bash' && item.action.payload.command).toBe(command);
     lab.respondInteraction(session.id, item.interactionId, decision(item, 'reject')); await done; await lab.close();
     const restored = await SessionService.create(config, fake.runtime); cleanup.push(() => restored.close());
-    const saved = restored.get(session.id).interactions![0]; expect(saved.kind === 'confirmation' && saved.action.command).toBe(command);
+    const saved = restored.get(session.id).interactions![0]; expect(saved.kind === 'confirmation' && saved.action.payload.type === 'bash' && saved.action.payload.command).toBe(command);
   });
 
   it('composes the original Pi before-tool hook and preserves its block result', async () => {
@@ -475,3 +478,100 @@ describe('fixed Pi web interactions', () => {
   await lab.close(); const restored = await SessionService.create(config, fake.runtime); cleanup.push(() => restored.close());
   expect(restored.get(session.id).interactions?.[0]).toMatchObject({ status: 'answered', answers: response.answers });
  });
+
+describe('unified confirmation responses', () => {
+  const item = {
+    schemaVersion: 1, interactionId: '00000000-0000-4000-8000-000000000001', workspaceId: '00000000-0000-4000-8000-000000000002',
+    sessionId: '00000000-0000-4000-8000-000000000003', requestId: '00000000-0000-4000-8000-000000000004', toolCallId: 'bash-1', toolName: 'bash', createdAt: new Date().toISOString(),
+    kind: 'confirmation', status: 'pending', origin: {kind:'main'}, allowSessionApproval: true,
+    action: {title:'执行脚本',description:'确认执行',parameters:{command:'python /workspace/test.py'},payload:{type:'bash',command:'python /workspace/test.py',cwd:'/workspace',destructive:false}},
+    rule:{ruleId:'shell.review',reason:'确认脚本',version:'axon-bash-v3'},
+  } satisfies Interaction;
+  it('accepts explicit session grants only for eligible confirmations', () => {
+    const response = {requestId:item.requestId,kind:'confirmation',decision:'approve_session'};
+    expect(decodeResponse(response,item)).toEqual(response);
+    expect(() => decodeResponse(response,{...item,allowSessionApproval:false})).toThrow();
+  });
+  it('keeps feedback exclusive to a rejection', () => {
+    expect(decodeResponse({requestId:item.requestId,kind:'confirmation',decision:'reject',feedback:'请先检查脚本'},item)).toMatchObject({feedback:'请先检查脚本'});
+    expect(() => decodeResponse({requestId:item.requestId,kind:'confirmation',decision:'approve',feedback:'改变参数'},item)).toThrow();
+  });
+});
+
+describe('runtime network confirmation replay', () => {
+  it('allows sequential network confirmations on one Bash call without treating rejection as an unexecuted Bash', () => {
+    const workspaceId='00000000-0000-4000-8000-000000000001', sessionId='00000000-0000-4000-8000-000000000002', requestId='00000000-0000-4000-8000-000000000003';
+    const parameters={command:'python /workspace/network.py'};
+    const rule={ruleId:'network.unknown',reason:'未知域名',version:'1'};
+    const custom=(customType:string,data:unknown)=>({type:'custom',customType,data});
+    const bashPolicy={decision:'allow',ruleId:'script.workspace_file',reason:'允许执行当前工作区或激活技能包内的 Python / Node 脚本。',version:'1'};
+    const records:unknown[]=[
+      custom('berserk.request-resources.v1',{requestId}),
+      {type:'message',message:{role:'assistant',content:[{type:'toolCall',id:'call',name:'bash',arguments:parameters}]}},
+      custom(COMMAND_POLICY,{schemaVersion:1,workspaceId,sessionId,requestId,seatId:'test-seat',toolCallId:'call',toolName:'bash',origin:{kind:'main'},mode:'auto',subjectKind:'bash',parameters,policy:bashPolicy}),
+    ];
+    for (const [index,status] of ['rejected','approved'].entries()) {
+      records.push(custom(COMMAND_POLICY,{schemaVersion:1,workspaceId,sessionId,requestId,seatId:'test-seat',toolCallId:'call',toolName:'bash',origin:{kind:'main'},mode:'auto',subjectKind:'network',parameters,policy:{decision:'ask',...rule}}));
+      const item={schemaVersion:1,workspaceId,sessionId,requestId,interactionId:`00000000-0000-4000-8000-00000000000${index+4}`,toolCallId:'call',toolName:'bash',createdAt:'2026-12-11T00:00:00Z',kind:'confirmation',status:'pending',origin:{kind:'main'},allowSessionApproval:true,action:{title:'访问域名',description:'请求连接',parameters,payload:{type:'network',host:`example${index}.com`,port:443,protocol:'https',sessionKey:`domain:example${index}.com`}},rule};
+      records.push(custom(INTERACTION_REQUESTED,{requestId,seatId:'test-seat',interaction:item}));
+      records.push(custom(INTERACTION_RESOLVED,{requestId,seatId:'test-seat',interaction:{...item,status,resolvedAt:'2026-12-11T00:00:01Z',...(status==='approved'?{approvedScope:'once'}:{})}}));
+    }
+    records.push({type:'message',message:{role:'toolResult',toolCallId:'call',toolName:'bash',isError:false,content:[],details:{executionStarted:true,commandPolicy:bashPolicy}}});
+    const evidence=interactionEvidence(records as Parameters<typeof interactionEvidence>[0],workspaceId,sessionId,requestId,'test-seat');
+    expect(evidence.interactions.map(item=>item.kind==='confirmation'&&item.execution)).toEqual(['not_started','succeeded']);
+    const withoutBashPolicy = structuredClone(records);
+    withoutBashPolicy.splice(2, 1);
+    expect(() => interactionEvidence(withoutBashPolicy as Parameters<typeof interactionEvidence>[0],workspaceId,sessionId,requestId,'test-seat')).toThrow();
+    const duplicated = structuredClone(records);
+    duplicated.splice(5,0,structuredClone(duplicated[4]));
+    expect(() => interactionEvidence(duplicated as Parameters<typeof interactionEvidence>[0],workspaceId,sessionId,requestId,'test-seat')).toThrow();
+    const overlapping = structuredClone(records);
+    overlapping.splice(5,1);
+    expect(() => interactionEvidence(overlapping as Parameters<typeof interactionEvidence>[0],workspaceId,sessionId,requestId,'test-seat')).toThrow();
+  });
+});
+
+describe('blocked business call replay', () => {
+  it.each([
+    ['mcp_fixture','mcp'], ['work_item_action','handoff'], ['simulation_command_send','command'], ['capability_authoring_save','authoring'],
+  ])('replays plan denial of %s without preparation, card or execution evidence', (toolName,subjectKind) => {
+    const workspaceId='00000000-0000-4000-8000-000000000001',sessionId='00000000-0000-4000-8000-000000000002',requestId='00000000-0000-4000-8000-000000000003';
+    const parameters={input:'blocked'};
+    const policy={decision:'deny',ruleId:'mode.plan',reason:'只读模式',version:'1'};
+    const records=[
+      {type:'custom',customType:'berserk.request-resources.v1',data:{requestId}},
+      {type:'message',message:{role:'assistant',content:[{type:'toolCall',id:'call',name:toolName,arguments:parameters}]}},
+      {type:'custom',customType:COMMAND_POLICY,data:{schemaVersion:1,workspaceId,sessionId,requestId,seatId:'test-seat',toolCallId:'call',toolName,origin:{kind:'main'},mode:'plan',subjectKind,parameters,policy}},
+      {type:'message',message:{role:'toolResult',toolCallId:'call',toolName,isError:true,content:[],details:{executionStarted:false,commandPolicy:policy}}},
+    ];
+    const replay=()=>interactionEvidence(records as Parameters<typeof interactionEvidence>[0],workspaceId,sessionId,requestId,'test-seat');
+    expect(replay().interactions).toEqual([]);
+    Object.assign(records.at(-1)!.message!,{isError:false});expect(replay).toThrow();
+  });
+  it.each([['work_item_action','handoff'],['simulation_command_send','command'],['capability_authoring_save','authoring']])('replays a noninteractive ask blocked without a card for %s',(toolName,subjectKind)=>{
+    const workspaceId='00000000-0000-4000-8000-000000000001',sessionId='00000000-0000-4000-8000-000000000002',requestId='00000000-0000-4000-8000-000000000003';
+    const policy={decision:'ask',ruleId:'business.confirm',reason:'需要确认',version:'1'};
+    const records=[
+      {type:'custom',customType:'berserk.request-resources.v1',data:{requestId}},
+      {type:'message',message:{role:'assistant',content:[{type:'toolCall',id:'call',name:toolName,arguments:{}}]}},
+      {type:'custom',customType:COMMAND_POLICY,data:{schemaVersion:1,workspaceId,sessionId,requestId,seatId:'test-seat',toolCallId:'call',toolName,origin:{kind:'main'},mode:'non_interactive',subjectKind,parameters:{},policy}},
+      {type:'message',message:{role:'toolResult',toolCallId:'call',toolName,isError:true,content:[],details:{executionStarted:false,commandPolicy:policy}}},
+    ];
+    expect(interactionEvidence(records as Parameters<typeof interactionEvidence>[0],workspaceId,sessionId,requestId,'test-seat').interactions).toEqual([]);
+  });
+});
+
+it('replays a noninteractive MCP ask with admission evidence but without a confirmation card',async()=>{
+  const {MCP_ADMISSION,mcpToolName,mcpArgumentsDigest,mcpRule}=await import('../../src/pi/mcp-history.js');
+  const workspaceId='00000000-0000-4000-8000-000000000001',sessionId='00000000-0000-4000-8000-000000000002',requestId='00000000-0000-4000-8000-000000000003';
+  const source={connectorId:'test',revisionId:'revision',connectionName:'test',accountLabel:'无需凭证',toolName:'read',contractDigest:'a'.repeat(64),catalogDigest:'b'.repeat(64),subjectId:'anonymous',credentialVersion:0};
+  const toolName=mcpToolName(source.connectorId,source.toolName),policy={decision:'ask',...mcpRule};
+  const records=[
+    {type:'custom',customType:'berserk.request-resources.v1',data:{requestId}},
+    {type:'custom',customType:MCP_ADMISSION,data:{schemaVersion:1,requestId,sessionId,workspaceId,userId:'user',tools:[{name:toolName,source}]}},
+    {type:'message',message:{role:'assistant',content:[{type:'toolCall',id:'call',name:toolName,arguments:{}}]}},
+    {type:'custom',customType:COMMAND_POLICY,data:{schemaVersion:1,workspaceId,sessionId,requestId,seatId:'test-seat',toolCallId:'call',toolName,origin:{kind:'main'},mode:'non_interactive',subjectKind:'mcp',parameters:{},policy,source,originalArgumentsDigest:mcpArgumentsDigest({})}},
+    {type:'message',message:{role:'toolResult',toolCallId:'call',toolName,isError:true,content:[],details:{executionStarted:false,commandPolicy:policy}}},
+  ];
+  expect(interactionEvidence(records as Parameters<typeof interactionEvidence>[0],workspaceId,sessionId,requestId,'test-seat').interactions).toEqual([]);
+});

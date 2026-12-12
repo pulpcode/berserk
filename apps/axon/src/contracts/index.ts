@@ -17,6 +17,7 @@ export type * from './interactions.js';
 import type { FileRef, FileOutput } from './files.js';
 export type * from './files.js';
 export type * from './collaboration.js';
+export type * from './network.js';
 export interface SourceInfo { id: string; title: string; description: string; hash: string }
 export interface PublicAssistantContent { id: string; type: 'text' | 'thinking'; text: string }
 export interface PublicToolInput { path?: string; offset?: number; limit?: number; pattern?: string; command?: string }
@@ -131,6 +132,7 @@ export interface InputAction {
 }
 export interface InputResult { receipt: InputReceipt | null; queue: InputQueueState }
 export interface SessionSnapshot extends SessionSummary {
+  approvalMode: import('./interactions.js').SessionApprovalMode;
   historyLeaf?: string | null;
   expert?: SessionExpert;
   expertDefaultSource?: 'explicit' | 'task' | 'personal' | 'seat' | 'general';

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile, mkdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
@@ -148,8 +148,11 @@ test('on-demand skill reads activate only their fixed package and file tools rea
       visible=await readdir(skills);return ok();
     }
     if(args[0]!=='exec')return ok();
+    const statAt=args.findIndex(arg=>arg.includes('info=os.fstat(fd)'));
+    if(statAt>=0){const path=args[statAt+1];const target=path.startsWith('/skills/')?join(skills,path.slice(8)):join(workspace,path.replace(/^\/workspace\/?/,''));const info=await stat(target);return ok(JSON.stringify({directory:info.isDirectory(),mtimeMs:info.mtimeMs,size:info.size}));}
     const at=args.indexOf('/opt/berserk/files.py');if(at<0)return ok();const[operation,path]=args.slice(at+1);
     const target=path.startsWith('/skills/')?join(skills,path.slice(8)):join(workspace,path.replace(/^\/workspace\/?/,''));
+    if(operation==='exists'){try{await stat(target);return ok('true');}catch{return ok('false');}}
     if(operation==='read')return ok(await readFile(target,'utf8'));
     if(operation==='write'){if(path.startsWith('/skills/'))throw new Error('readonly');await writeFile(target,options?.input??'');return ok();}
     if(operation==='mkdir'){await mkdir(target,{recursive:true});return ok();}

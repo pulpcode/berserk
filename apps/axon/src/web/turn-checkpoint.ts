@@ -75,6 +75,7 @@ export function mergeTurnCheckpoint(current: SessionSnapshot | undefined, state:
     const nextId = preserveLater ? localActive ?? localResult : undefined;
     const metadata = preserveLater ? current : {
       ...current, id: view.id, title: view.title, workspaceId: view.workspaceId, workItemId: view.workItemId,
+      approvalMode: view.approvalMode ?? current.approvalMode,
       updatedAt: view.updatedAt, active: view.active, lastResult: view.lastResult, inputQueue: view.inputQueue, historyLeaf: state.historyLeaf,
     };
     // The optimistic first send has no requestId until admission. The checkpoint owns its user row.

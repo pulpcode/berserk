@@ -70,7 +70,8 @@ async function handoffTurn(seatId:string, sessionId:string, prompt:string, expec
       assert.equal(item.kind,'confirmation','固定验收输入不应产生额外提问');
       if (item.kind !== 'confirmation') throw new Error('预期交接确认');
       assert.equal(item.toolName,'work_item_action','不自动批准 shell 或其他操作');
-      const action = lab.collaboration!.getAction({seatId},item.action.handoff!.operationId);
+      assert.ok(item.action.payload.type === 'handoff');
+      const action = lab.collaboration!.getAction({seatId},item.action.payload.handoff.operationId);
       assert.equal(action.taskSpaceId,task.id);
       assert.equal(action.creatorSeatId,'a'); assert.equal(action.assigneeSeatId,'b');
       assert.equal(action.kind,expected[approvals.length]);

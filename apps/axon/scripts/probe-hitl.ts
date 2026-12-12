@@ -84,8 +84,9 @@ try {
       `bash ${mode}→核对实际文件效果`, item => {
         assert.equal(item.kind, 'confirmation');
         if (item.kind !== 'confirmation') throw new Error('预期操作确认');
-        assert.equal(item.action.command, `rm -- /workspace/${name}`);
-        assert.equal(item.action.cwd, '/workspace');
+        assert.ok(item.action.payload.type === 'bash');
+        assert.equal(item.action.payload.command, `rm -- /workspace/${name}`);
+        assert.equal(item.action.payload.cwd, '/workspace');
         return mode === 'stop' ? 'stop' : { requestId: item.requestId, kind: 'confirmation', decision: mode };
       });
     assert.equal(outcome.lastResult?.status, mode === 'stop' ? 'cancelled' : 'succeeded', outcome.lastResult?.message);

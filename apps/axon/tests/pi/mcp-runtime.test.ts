@@ -1,3 +1,4 @@
+import { COMMAND_POLICY as MCP_POLICY, INTERACTION_REQUESTED as MCP_REQUESTED, INTERACTION_RESOLVED as MCP_RESOLVED } from '../../src/pi/interactions.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -13,7 +14,7 @@ import type { ConnectorActor, ConnectorConfigInput, ConnectorPrincipal } from '.
 import type { ConfirmationInteraction } from '../../src/contracts/interactions.js';
 import { SessionService } from '../../src/session/session-service.js';
 import { RequestMcpTools } from '../../src/pi/mcp-tools.js';
-import { MCP_ADMISSION, MCP_ADMISSION_V2, MCP_POLICY, MCP_REQUESTED, MCP_RESOLVED, mcpToolName, readMcpAdmission } from '../../src/pi/mcp-history.js';
+import { MCP_ADMISSION, MCP_ADMISSION_V2, mcpToolName, readMcpAdmission } from '../../src/pi/mcp-history.js';
 import { interactionHistory } from '../../src/pi/interactions.js';
 import { startControlledMcp, type ControlledMcpOptions } from '../../scripts/mcp-controlled-fixture.js';
 import { fakeRuntime, testConfig, type Reply } from './fake-runtime.js';
@@ -143,7 +144,7 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     const run = state.lab.start(state.session.id, 'Read with my credential', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {}); respond(state, await pending(state), 'approve'); await done;
     expect(endpoint.records.find(item => item.method === 'tools/call')?.authorization).toBe('Bearer actual-user-token');
     expect(JSON.stringify(state.fake.calls)).not.toContain('actual-user-token'); expect(JSON.stringify(await native(state))).not.toContain('actual-user-token');
-    expect(state.lab.get(state.session.id).interactions?.[0]).toMatchObject({action: {mcp: {subjectId: `user:${state.identity.userId}`}}});
+    expect(state.lab.get(state.session.id).interactions?.[0]).toMatchObject({action: {payload:{type:'mcp',mcp: {subjectId: `user:${state.identity.userId}`}}}});
   });
   it('discovers a unique uncached personal connection only under the current identity',async()=>{
     const state=await setup(plan());const {id,endpoint}=await seed(state.service,{identities:{'Bearer admin-fixture-token':'administrator','Bearer first-user-token':'current-user'}},true);
@@ -151,7 +152,7 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     await state.service.setCredential(principal,id,{value:'first-user-token',expectedVersion:0,clientActionId:randomUUID()});
     expect(state.service.catalog(principal)[0].tools).toEqual([]);const before=endpoint.records.length;
     const run=state.lab.start(state.session.id,'Read the unique authorized service',{},state.identity.seatId,undefined,state.identity.userId);const done=run.run(()=>{});
-    const confirmation=await pending(state);expect(confirmation).toMatchObject({kind:'confirmation',action:{mcp:{connectorId:id,subjectId:`user:${state.identity.userId}`}}});
+    const confirmation=await pending(state);expect(confirmation).toMatchObject({kind:'confirmation',action:{payload:{type:'mcp',mcp:{connectorId:id,subjectId:`user:${state.identity.userId}`}}}});
     expect(endpoint.records.slice(before).every(record=>record.authorization==='Bearer first-user-token')).toBe(true);
     expect(endpoint.records.filter(record=>record.method==='tools/call')).toHaveLength(0);
     respond(state,confirmation,'approve');await done;
@@ -173,7 +174,7 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     expect(state.fake.calls).toHaveLength(0);expect([cached.endpoint.httpRecords.length,uncached.endpoint.httpRecords.length]).toEqual(before);
     expect(state.lab.get(state.session.id).lastResult).toMatchObject({status:'failed',message:expect.stringContaining('输入区')});
     const run=state.lab.start(state.session.id,'Read the selected personal service',{connectorIds:[uncached.id]},state.identity.seatId,undefined,state.identity.userId);const done=run.run(()=>{});
-    const confirmation=await pending(state);expect(confirmation).toMatchObject({kind:'confirmation',action:{mcp:{connectorId:uncached.id}}});respond(state,confirmation,'approve');await done;
+    const confirmation=await pending(state);expect(confirmation).toMatchObject({kind:'confirmation',action:{payload:{type:'mcp',mcp:{connectorId:uncached.id}}}});respond(state,confirmation,'approve');await done;
     expect(cached.endpoint.httpRecords).toHaveLength(before[0]);expect(uncached.endpoint.records.filter(record=>record.method==='tools/call')).toHaveLength(1);
   });
   it('keeps MCP out of children and allows explicit connectors alongside an authorized management method', async () => {
@@ -227,7 +228,7 @@ describe('request-local MCP approval and strict evidence', () => {
     expect(state.fake.calls[0].context.systemPrompt).not.toContain('host_request_instructions');
     expect(state.lab.get(state.session.id).interactions?.filter(item => item.kind === 'confirmation')).toHaveLength(0);
     state.lab.respondInteraction(state.session.id, question.interactionId, {requestId, kind: 'question', action: 'answer', answers: [{questionId: questions()[0].id, optionIds: [beta]}]}, state.identity.seatId);
-    const confirmation = await pending(state); expect(confirmation).toMatchObject({kind: 'confirmation', action: {parameters: {query: 'selected-only'}, mcp: {connectorId: beta, connectionName: 'Beta'}}});
+    const confirmation = await pending(state); expect(confirmation).toMatchObject({kind: 'confirmation', action: {parameters: {query: 'selected-only'}, payload:{type:'mcp',mcp: {connectorId: beta, connectionName: 'Beta'}}}});
     expect(a.endpoint.httpRecords).toHaveLength(aBefore); expect(b.endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
     respond(state, confirmation, 'approve'); await done;
     expect(a.endpoint.httpRecords).toHaveLength(aBefore); expect(b.endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(1);
@@ -286,13 +287,14 @@ describe('request-local MCP approval and strict evidence', () => {
     const state = await setup(() => ({text: 'unused'})); const {id, endpoint} = await seed(state.service);
     const principal: ConnectorPrincipal = {userId: state.identity.userId, seatId: state.identity.seatId, workspaceKind: 'personal', assertActive() {}};
     const manager = SessionManager.inMemory('/workspace'), requestId = randomUUID();
-    const request = await RequestMcpTools.create({service: state.service, principal, connectorIds: [id], controller: new AbortController(), manager, workspaceId: state.session.workspaceId, requestId, seatId: state.identity.seatId, check() {}, wait: async item => ({...item, status: 'approved', resolvedAt: new Date().toISOString()})}); clean.push(() => request.close());
+    const request = await RequestMcpTools.create({service: state.service, principal, connectorIds: [id], controller: new AbortController(), manager, workspaceId: state.session.workspaceId, requestId, seatId: state.identity.seatId, check() {}}); clean.push(() => request.close());
     const tool = request.tools()[0], name = mcpToolName(id, 'lookup'); expect(tool.name).toBe(name);
-    expect(await request.confirm(name, 'one', {query: 'approved'})).toBe(true);
+    const approve = async (id:string,args:Record<string,unknown>) => {const gate=await request.prepare(name,id,args);expect(gate.kind).toBe('ask');if(gate.kind==='ask') await gate.onApproved?.(randomUUID());};
+    await approve('one',{query:'approved'});
     await expect(tool.execute('one', {query: 'different'}, undefined, undefined, {} as never)).rejects.toThrow('有效确认');
     expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
-    await request.confirm(name, 'two', {query: 'approved'}); await tool.execute('two', {query: 'approved'}, undefined, undefined, {} as never);
-    await request.confirm(name, 'two', {query: 'approved'}); await expect(tool.execute('two', {query: 'approved'}, undefined, undefined, {} as never)).rejects.toThrow('不会自动重发');
+    await approve('two', {query: 'approved'}); await tool.execute('two', {query: 'approved'}, undefined, undefined, {} as never);
+    await approve('two', {query: 'approved'}); await expect(tool.execute('two', {query: 'approved'}, undefined, undefined, {} as never)).rejects.toThrow('不会自动重发');
     expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(1);
   });
   it('rejects source/argument evidence tampering while retaining genuine approved native history', async () => {

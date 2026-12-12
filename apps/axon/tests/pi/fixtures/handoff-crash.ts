@@ -21,7 +21,7 @@ lab.collaboration!.commitAgent = async (...args) => {
 const session = await lab.createSession();
 await lab.start(session.id, '分派给席位B').run(event => {
   if (event.type !== 'interaction.updated' || event.interaction.kind !== 'confirmation' || event.interaction.status !== 'pending') return;
-  writeFileSync(join(dataDir,'probe.json'),JSON.stringify({sessionId:session.id,operationId:event.interaction.action.handoff!.operationId}));
+  writeFileSync(join(dataDir,'probe.json'),JSON.stringify({sessionId:session.id,operationId:(event.interaction.action.payload.type === 'handoff' ? event.interaction.action.payload.handoff : undefined)!.operationId}));
   if (boundary === 'waiting') process.kill(process.pid, 'SIGKILL');
   lab.respondInteraction(session.id,event.interaction.interactionId,{requestId:event.requestId,kind:'confirmation',decision:'approve'});
 });

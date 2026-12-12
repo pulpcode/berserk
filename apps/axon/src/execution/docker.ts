@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
+import { openContainerProxyTunnel, type ContainerProxyTunnel, type SandboxEgressProxy, type SandboxNetworkCallContext } from './sandbox-network-proxy.js';
 
 export interface DockerCommandOptions {
   input?: Buffer;
@@ -123,12 +124,15 @@ export interface SandboxScope {
   signal?: AbortSignal;
   /** Private root containing only packages activated by this request. */
   skillsDir?: string;
+  /** Optional host-side egress proxy bridged over stdio into container loopback. */
+  networkProxy?: Pick<SandboxEgressProxy, 'socketPath' | 'beginExecution' | 'endExecution'>;
 }
 export interface BashExecutionOptions {
   onData: (data: Buffer) => void;
   signal?: AbortSignal;
   timeout?: number;
   env?: NodeJS.ProcessEnv;
+  execToken?: string;
 }
 
 const unavailable = '执行环境不可用，请检查 Docker 和文件处理镜像；普通对话仍可使用。';
@@ -201,6 +205,7 @@ export class RequestSandbox {
   private closing?: Promise<void>;
   private stopped = false;
   private started = false;
+  private proxyTunnel?: ContainerProxyTunnel;
   private readonly inFlight = new Set<Promise<unknown>>();
   private readonly abort = () => { void this.stop().catch(() => { this.service.markUnavailable(); }); };
   constructor(private readonly service: DockerExecutionService, readonly scope: SandboxScope, private readonly release: () => void) {
@@ -209,6 +214,13 @@ export class RequestSandbox {
     if (scope.signal?.aborted) this.stopped = true;
   }
   get maxReadBytes(): number { return this.service.options.maxReadBytes; }
+  get hasNetworkProxy(): boolean { return Boolean(this.scope.networkProxy); }
+  beginNetworkExecution(context: SandboxNetworkCallContext): string | undefined {
+    return this.scope.networkProxy?.beginExecution(context);
+  }
+  endNetworkExecution(token: string | undefined): void {
+    if (token) this.scope.networkProxy?.endExecution(token);
+  }
   private assertActive() {
     if (this.stopped || this.scope.signal?.aborted) throw new Error('本次文件执行已停止；已保存文件不会回滚。');
     if (!this.service.status().available) throw new Error(this.service.status().reason ?? unavailable);
@@ -258,8 +270,13 @@ export class RequestSandbox {
     try {
       const result = await this.service.runner(args, { timeoutMs: 30_000 });
       if (result.code) throw new Error(unavailable);
+      if (this.scope.networkProxy && this.service.runner === runDocker) {
+        this.proxyTunnel = await openContainerProxyTunnel(this.name, this.scope.networkProxy.socketPath);
+      }
       this.started = true;
     } catch {
+      await this.proxyTunnel?.close().catch(() => {});
+      this.proxyTunnel = undefined;
       try { await this.service.remove(this.name); } catch { this.service.markUnavailable(); }
       throw new Error(unavailable);
     }
@@ -308,9 +325,14 @@ export class RequestSandbox {
   writeFile = async (path: string, content: string, signal?: AbortSignal): Promise<void> => { await this.helper('write', path, Buffer.from(content), [], signal); };
   mkdir = async (path: string, signal?: AbortSignal): Promise<void> => { await this.helper('mkdir', path, undefined, [], signal); };
   exists = async (path: string, signal?: AbortSignal): Promise<boolean> => (await this.helper('exists', path, undefined, [], signal)).toString() === 'true';
-  stat = async (path: string, signal?: AbortSignal): Promise<{ isDirectory: () => boolean }> => {
-    const result: { directory: boolean } = JSON.parse((await this.helper('stat', path, undefined, [], signal)).toString());
-    return { isDirectory: () => result.directory };
+  stat = async (path: string, signal?: AbortSignal): Promise<{ isDirectory: () => boolean; mtimeMs?: number; size?: number }> => {
+    // Reuse the image's anchored O_NOFOLLOW opener, including on older locked images.
+    const code = "import runpy,os,stat,json,sys; helper=runpy.run_path('/opt/berserk/files.py'); fd=helper['opened'](sys.argv[1]); info=os.fstat(fd); os.close(fd); print(json.dumps({'directory':stat.S_ISDIR(info.st_mode),'mtimeMs':info.st_mtime_ns/1000000,'size':info.st_size}))";
+    const bytes = this.service.runner === runDocker
+      ? await this.runFileHelper(['-c', code, path], undefined, signal)
+      : await this.helper('stat', path, undefined, ['full'], signal);
+    const result: { directory: boolean; mtimeMs?: number; size?: number } = JSON.parse(bytes.toString());
+    return { isDirectory: () => result.directory, mtimeMs: result.mtimeMs, size: result.size };
   };
   readdir = async (path: string, signal?: AbortSignal): Promise<string[]> => JSON.parse((await this.helper('ls', path, undefined, [], signal)).toString());
   glob = async (pattern: string, cwd: string, options: { ignore: string[]; limit: number }, signal?: AbortSignal): Promise<string[]> =>
@@ -323,8 +345,10 @@ export class RequestSandbox {
   exec = async (command: string, cwd: string, options: BashExecutionOptions): Promise<{ exitCode: number | null }> => {
     if (cwd !== '/workspace') throw new Error('命令工作目录必须为 /workspace。');
     if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new Error('命令超时参数无效。');
+    await this.ensureStarted(options.signal);
     // The image resets cwd and environment. Pi's host environment never enters the container.
-    const result = await this.runCall(['/opt/berserk/command.py', String(options.timeout ?? 0)],
+    const commandArgs = ['/opt/berserk/command.py', String(options.timeout ?? 0), ...(options.execToken && this.proxyTunnel ? [options.execToken] : [])];
+    const result = await this.runCall(commandArgs,
       { input: Buffer.from(command), signal: options.signal, onData: options.onData, maxBytes: this.service.options.maxOutputBytes });
     if (result.code === 124 && options.timeout !== undefined) throw new DockerCallInterrupted(`命令超过 ${options.timeout} 秒并已停止。`);
     return { exitCode: result.code };
@@ -336,6 +360,8 @@ export class RequestSandbox {
     this.closing ??= (async () => {
       try {
         if (this.starting) await this.starting.catch(() => {});
+        await this.proxyTunnel?.close().catch(() => {});
+        this.proxyTunnel = undefined;
         if (this.started) await this.service.remove(this.name);
         await Promise.allSettled([...this.inFlight]);
         this.release();

@@ -1,10 +1,12 @@
+import { guardedTool, safetyTraits } from './guarded-tools.js';
+import { evaluateSubagentCommand } from '../execution/command-policy.js';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { createWriteToolDefinition, createEditToolDefinition, defineTool } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import type { RequestSandbox } from '../execution/docker.js';
 import type { SubagentSandboxScope } from '../execution/subagent-scope.js';
-import { workspaceFileTools } from './file-tools.js';
+import { workspaceFileTools, bashGuard } from './file-tools.js';
 
 const discovery = readFileSync(new URL('./subagent-discovery.py', import.meta.url), 'utf8');
 
@@ -55,11 +57,22 @@ export function childSandboxTools(sandbox: RequestSandbox, scope: SubagentSandbo
         const chunks: Buffer[] = [];
         let size = 0;
         const limit = 32 * 1024;
-        const result = await scope.exec(params.command, {timeout:params.timeout, signal:toolSignal ? AbortSignal.any([signal, toolSignal]) : signal,
-          onData: bytes => { if (size < limit) chunks.push(Buffer.from(bytes.subarray(0, limit - size))); size += bytes.length; }});
+        const execToken = sandbox.beginNetworkExecution?.({
+          toolCallId: _id,
+          parameters: structuredClone(params as Record<string, unknown>),
+          subagentId: scope.subagentId,
+        });
+        let result: Awaited<ReturnType<typeof scope.exec>>;
+        try {
+          result = await scope.exec(params.command, {timeout:params.timeout, execToken, skillRoots:activatedSkillRoots(),
+            signal:toolSignal ? AbortSignal.any([signal, toolSignal]) : signal,
+            onData: bytes => { if (size < limit) chunks.push(Buffer.from(bytes.subarray(0, limit - size))); size += bytes.length; }}, true);
+        } finally {
+          sandbox.endNetworkExecution?.(execToken);
+        }
         const text = Buffer.concat(chunks).toString() + (size > limit ? '\n（命令输出已截断，完整文件可登记为候选产物。）' : '');
         if (result.exitCode !== 0) throw new Error(`命令退出码 ${result.exitCode}。\n${text}`);
         return {content:[{type:'text',text:text || '执行完成。'}], details:{exitCode:result.exitCode}};
       }}),
-  ];
+  ].map(definition => definition.name === 'bash' ? bashGuard(definition,{readFile},evaluateSubagentCommand,scope.workRoot) : guardedTool(definition,{traits:safetyTraits(['write','edit'].includes(definition.name) ? 'R1_WORKSPACE_WRITE' : 'R0_READ')}));
 }

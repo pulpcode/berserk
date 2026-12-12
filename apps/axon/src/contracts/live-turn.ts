@@ -17,7 +17,7 @@ export interface FullTurnCheckpoint extends StateVersion {
   scope?: 'full';
   snapshot: SessionSnapshot;
 }
-export type TurnSlice = Pick<SessionSnapshot, 'id' | 'workspaceId' | 'title' | 'updatedAt' | 'workItemId'
+export type TurnSlice = Pick<SessionSnapshot, 'id' | 'workspaceId' | 'title' | 'updatedAt' | 'workItemId' | 'approvalMode'
   | 'messages' | 'active' | 'turns' | 'lastResult' | 'interactions' | 'fileOutputs' | 'commandPolicies'
   | 'subagents' | 'inputQueue' | 'latestCompaction'>;
 export interface SliceTurnCheckpoint extends StateVersion {

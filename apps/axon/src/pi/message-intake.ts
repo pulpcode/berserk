@@ -119,6 +119,8 @@ export class MessageIntake {
     this.run = undefined; this.revision++; run.changed();
   }
 
+  sync() { this.notify(); }
+
   private ordered() { return [...this.entries.values()].sort((a, b) => a.sequence - b.sequence); }
   private notify() { this.run?.changed(); }
   private checkWritable(id: string) {

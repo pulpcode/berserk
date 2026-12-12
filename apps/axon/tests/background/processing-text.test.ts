@@ -5,7 +5,7 @@ import type { PublicMessage, SessionSnapshot } from '../../src/contracts/index.j
 const requestId = 'current-request';
 const assistant = (id: string, text: string, owner = requestId): PublicMessage => ({id, requestId: owner, role: 'assistant', text});
 function snapshot(messages: PublicMessage[], finalMessageId?: string): SessionSnapshot {
-  return {id: 'session', workspaceId: 'workspace', title: '测试', updatedAt: '2026-10-09T00:00:00Z', messages,
+  return {approvalMode:'auto',id: 'session', workspaceId: 'workspace', title: '测试', updatedAt: '2026-10-09T00:00:00Z', messages,
     active: null, lastResult: {requestId, status: 'succeeded'}, turns: [{requestId, status: 'succeeded', finalMessageId}]};
 }
 
