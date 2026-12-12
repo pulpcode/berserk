@@ -2,6 +2,15 @@
 
 ## 未发布
 
+## 0.2.0-alpha.1 · 2026-12-12
+
+- 新增会话级三档审批模式（`规划 plan` / `自动审批 auto` / `手动确认 manual`，默认 `auto`）与桌面端审批模式选择器：支持新会话草稿与既有会话持久化切换、运行与后台保留期间锁定及非默认态视觉提醒；重构 `ApprovalEngine` 五层门控漏斗、`GuardedTool` 工具安全契约、FIFO `InteractionMutexQueue` 串行交互队列与 `SessionApprovalStore` 会话级信任（仅限非破坏性 R1/R2 脚本与网络域名，R3 业务提交永久单次确认），严格维持 `ask_user` 提问澄清与操作授权确认的强类型物理隔离。
+- 接通委派子专家操作确认冒泡与后台非交互软拒绝：前台子专家触发 `ask` 决策时携带子专家身份徽标冒泡至父会话确认卡并锁定父会话插话（`steer`），子专家继续禁用 `ask_user`；后台作业统一映射为 `non_interactive` 模式，命中 `ask` 立即软拒绝并返回结构化原因供同轮继续降级处理。
+- 升级 Bash AST 命令策略（`axon-bash-v3`）、工作区敏感路径分级门控（`ask_immune`）与 `ReadFileState` 文件防盲写机制：`auto` 模式下工作区与已激活 `/skills/**` 内的 Python / Node 脚本文件免审执行（内联 `-c` / `-e`、shell 脚本与敏感路径保持确认），会话级脚本信任绑定文件内容 SHA-256 指纹；修改已有文件前强制校验本会话完整读取记录与当前 SHA-256 一致性（审批前预检 + 落盘前二次复核）。
+- 新增沙盒受控联网与激活技能包域名白名单：在保持 Docker 容器 `--network=none` 的前提下，通过宿主 `0600` Unix Socket `SandboxEgressProxy` 与容器侧 stdio/loopback 代理桥按单次 `bash` 调用注入 `HTTP_PROXY`/`HTTPS_PROXY`；单次 DNS 解析固定目标 IP 并硬拦截内网、回环、链路本地、云元数据、裸 IP、高危端口与 DNS Rebinding（`403`）；支持已激活技能包 `SKILL.md` 声明 `network.allowedDomains` 免审直通，未知公网域名走同一审批队列并支持会话级域名放行与客户端断连自动撤卡；子专家 `subagent-command.py` seccomp 精确放行非监听客户端套接字（`AF_UNIX`/`AF_INET`/`AF_INET6` × `SOCK_STREAM`/`SOCK_DGRAM`），继续硬封禁 `bind`/`listen`/`accept` 与 `SOCK_RAW`。
+- 重构应用源码目录与模块边界：主应用目录由 `experiments/harness-lab` 迁移至 `apps/axon`，宿主核心入口拆分为 `src/session/session-service.ts`（`SessionService`）与独立地图模块边界，并分层整理 `docs/` 架构、部署与开发规范文档。
+- 升级兼容性：无 SQLite 数据库 Schema 变更，锁定沙盒镜像（`release/sandbox-image.json`）无需重建；原生会话 JSONL 交互与策略记录统一切换为 `axon.approval-mode.v1`、`axon.policy.v1`、`axon.interaction.requested.v1`、`axon.interaction.resolved.v1` 及 `ConfirmationPayload` 可辨识联合契约，不再双读旧版 `berserk.interaction.*` / `berserk.command-policy.*` 记录（含旧交互记录的历史会话加载时会自动隔离并保留原文件）；支线按 [版本规范](docs/development/versioning.md) 引用 `axon-v0.2.0-alpha.1` 标签同步时，需同步将定制代码路径迁移至 `apps/axon`。
+
 ## 0.1.0-beta.3 · 2026-12-08
 
 - 管理员私密空间的通用助手对话原生接入 `expert-manager` 与 `skill-creator`：取消句首正则硬编码路由与互斥模式切换，Agent 可按用户自然语言意图通过原生 `skill_read` 自主选用管理方法，并与工作区文件工具、沙箱文档解析、`file_output`、连接器和 `ask_user` 共存，支持先传文件后创建与跨轮连续创作。
