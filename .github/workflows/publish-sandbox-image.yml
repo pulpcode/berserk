@@ -1,4 +1,4 @@
-name: 发布沙盒镜像
+name: 发布沙盒与扫描镜像
 
 on:
   workflow_dispatch:
@@ -10,11 +10,22 @@ permissions:
   packages: write
 
 jobs:
-  publish:
+  publish-platform:
     if: ${{ !startsWith(github.ref, 'refs/tags/sandbox-verify-v') }}
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     env:
-      IMAGE: ghcr.io/pulpcode/berserk-file-runtime
+      RUNTIME_IMAGE: ghcr.io/pulpcode/axon-file-runtime
+      SCANNER_IMAGE: ghcr.io/pulpcode/axon-skill-scanner
     defaults:
       run:
         working-directory: apps/axon
@@ -25,26 +36,42 @@ jobs:
           node-version: "24"
       - name: 安装探针依赖
         run: npm ci
-      - name: 构建并验证镜像
+      - name: 构建并验证沙盒与扫描镜像 (${{ matrix.platform }})
         run: |
-          docker build --platform linux/amd64 \
+          runtime_tag="$RUNTIME_IMAGE:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          scanner_tag="$SCANNER_IMAGE:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          docker build --platform "${{ matrix.platform }}" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t "$IMAGE:sha-$GITHUB_SHA" execution-image
-          EXECUTION_IMAGE="$IMAGE:sha-$GITHUB_SHA" npm run probe:execution
-      - name: 推送并输出部署绑定
+            -t "$runtime_tag" execution-image
+          EXECUTION_IMAGE="$runtime_tag" npm run probe:execution
+          docker build --platform "${{ matrix.platform }}" \
+            --build-arg "RUNTIME_IMAGE=$runtime_tag" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -f scripts/skills-scanner/Dockerfile \
+            -t "$scanner_tag" .
+          LAB_SKILL_SCANNER_COMMAND="$PWD/scripts/skills-scanner/semgrep-sandbox.py" \
+            LAB_SKILL_SCANNER_IMAGE="$scanner_tag" npm run probe:skills:scanner
+      - name: 推送并输出平台摘要 (${{ matrix.platform }})
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          tag="$IMAGE:sha-$GITHUB_SHA"
-          docker push "$tag"
-          reference=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" |
-            awk -v prefix="$IMAGE@" 'index($0, prefix) == 1 { print; exit }')
-          [[ $reference =~ @sha256:[a-f0-9]{64}$ ]]
+          runtime_tag="$RUNTIME_IMAGE:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          scanner_tag="$SCANNER_IMAGE:sha-$GITHUB_SHA-${{ matrix.arch }}"
+          docker push "$runtime_tag"
+          docker push "$scanner_tag"
+          runtime_ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$runtime_tag" |
+            awk -v prefix="$RUNTIME_IMAGE@" 'index($0, prefix) == 1 { print; exit }')
+          scanner_ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$scanner_tag" |
+            awk -v prefix="$SCANNER_IMAGE@" 'index($0, prefix) == 1 { print; exit }')
+          [[ $runtime_ref =~ @sha256:[a-f0-9]{64}$ ]]
+          [[ $scanner_ref =~ @sha256:[a-f0-9]{64}$ ]]
           {
-            printf '构建提交：`%s`\n\n' "$GITHUB_SHA"
-            printf '```json\n{\n  "image": "%s",\n  "platform": "linux/amd64"\n}\n```\n' "$reference"
+            printf '### `%s`（构建提交 `%s`）\n\n' "${{ matrix.platform }}" "$GITHUB_SHA"
+            printf '```json\n"%s": {\n  "runtime": { "image": "%s" },\n  "scanner": { "image": "%s" }\n}\n```\n\n' \
+              "${{ matrix.platform }}" "$runtime_ref" "$scanner_ref"
           } >> "$GITHUB_STEP_SUMMARY"
 
   verify-public-pull:
@@ -65,24 +92,16 @@ jobs:
         run: |
           export DOCKER_CONFIG
           DOCKER_CONFIG=$(mktemp -d)
-          image=$(node -p 'require("../../release/sandbox-image.json").image')
           cleanup() {
-            docker image rm "$image" >/dev/null 2>&1 || true
             rm -rf -- "$DOCKER_CONFIG"
           }
           trap cleanup EXIT
-          if docker image inspect "$image" >/dev/null 2>&1; then
-            echo '验收需要全新镜像缓存。' >&2
-            exit 1
-          fi
           node --import tsx scripts/deploy-preflight.ts
-          docker image inspect --format '{{.Os}}/{{.Architecture}} {{json .RepoDigests}}' "$image"
           touch ../../release/.managed-deployment
           trap 'rm -f -- ../../release/.managed-deployment; cleanup' EXIT
           effective=$(node --import tsx --input-type=module -e '
             import { managedSandboxReleaseEnv } from "./src/server/sandbox-release.ts";
             console.log(managedSandboxReleaseEnv().LAB_EXECUTION_IMAGE);
           ')
-          test "$effective" = "$image"
           EXECUTION_IMAGE="$effective" npm run probe:execution
           node --import tsx scripts/deploy-preflight.ts

@@ -9,7 +9,7 @@ import sys
 
 work, verb, path, raw, skill_root = sys.argv[1:]
 options = json.loads(raw)
-parent = runpy.run_path('/opt/berserk/files.py')['parent']
+parent = runpy.run_path('/opt/axon/files.py' if os.path.exists('/opt/axon/files.py') else '/opt/berserk/files.py')['parent']
 parts = path.split('/')
 if any(part in ('', '.', '..') for part in parts[1:]) or any(ord(c) < 32 or c == '\\' for c in path):
     raise ValueError('子专家文件路径无效')

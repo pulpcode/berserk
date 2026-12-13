@@ -1,0 +1,27 @@
+# ==============================================================================
+# Axon 标准容器化编排（非 root 主容器 + 宿主机兄弟容器 DooD，无 privileged）
+# ==============================================================================
+services:
+  axon:
+    image: ${AXON_IMAGE:-axon:latest}
+    restart: unless-stopped
+    user: "${LAB_EXECUTION_UID:-1000}:${LAB_EXECUTION_GID:-1000}"
+    group_add:
+      - "${DOCKER_GID:-0}"
+    ports:
+      - "${LAB_LISTEN_BIND:-127.0.0.1}:${PORT:-4316}:${PORT:-4316}"
+    env_file:
+      - ./.env
+      - ./config/auth.env
+    environment:
+      PORT: "${PORT:-4316}"
+      LAB_PUBLIC_ORIGIN: "${LAB_PUBLIC_ORIGIN}"
+      LAB_LISTEN_HOST: "0.0.0.0"
+      LAB_DATA_DIR: "/data"
+      LAB_HOST_DATA_DIR: "${LAB_HOST_DATA_DIR}"
+      DOCKER_API_VERSION: "${DOCKER_API_VERSION:-}"
+    volumes:
+      - ./data:/data:z
+      - ./config:/config:z
+      - ./backups:/backups:z
+      - ${DOCKER_SOCK_PATH:-/var/run/docker.sock}:/var/run/docker.sock

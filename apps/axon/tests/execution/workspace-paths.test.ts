@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { classifyWorkspacePath } from '../../src/execution/workspace-paths.js';
 
 describe('workspace write paths', () => {
-  it.each(['.axon-subagents', '.axon-subagents/r/a/x', '/logs/a', '/skills/a', '/opt/berserk/a', '../outside'])('hard denies %s', path => {
+  it.each(['.axon-subagents', '.axon-subagents/r/a/x', '/logs/a', '/skills/a', '/opt/axon/a', '/opt/berserk/a', '../outside'])('hard denies %s', path => {
     expect(classifyWorkspacePath(path).kind).toBe('deny');
   });
   it.each(['.git/config', '.git/hooks/pre-commit', 'a/sitecustomize.py', 'usercustomize.py', 'x.pth', '.bashrc', '.bash_profile', '.profile', '.zshrc', '.npmrc', '.yarnrc.yml', 'pip.conf', '.pip/pip.conf', '.pypirc', '.netrc', '.env', '.env.local', '.envrc'])('requires immune approval for %s', path => {

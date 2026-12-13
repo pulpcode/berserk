@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DockerExecutionService, type RequestSandbox } from '../src/execution/docker.js';
 
-const root = await mkdtemp(join(tmpdir(), 'berserk-execution-probe-'));
-const service = new DockerExecutionService({ instanceId: `probe-${randomUUID()}`, image: process.env.EXECUTION_IMAGE || 'berserk-file-runtime:java17-1' });
+const root = await mkdtemp(join(tmpdir(), 'axon-execution-probe-'));
+const service = new DockerExecutionService({ instanceId: `probe-${randomUUID()}`, image: process.env.EXECUTION_IMAGE || 'axon-file-runtime:java17-1' });
 const checks: string[] = [];
 const directories = ['seat-a', 'seat-b', 'logs'];
 await Promise.all(directories.map(name => mkdir(join(root, name))));
@@ -38,7 +38,7 @@ assert 'LLM_API_KEY' not in os.environ
 assert 'PI_SESSION_FILE' not in os.environ
 assert not os.path.exists('/var/run/docker.sock')
 try:
-    open('/opt/berserk/no-write', 'w')
+    open('/opt/axon/no-write', 'w')
     raise AssertionError('image writable')
 except (PermissionError, OSError):
     pass

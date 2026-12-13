@@ -3,7 +3,7 @@ import type { AuthoringProposal, AuthoringReceipt } from '../contracts/authoring
 import { assertProposal, authoringReceipt, type AuthoringGrant } from '../authoring/integrity.js';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { mkdir, lstat, writeFile } from 'node:fs/promises';
+import { mkdir, lstat, writeFile, readdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SkillActor, SkillPrincipal, SkillFileInput, SkillDraft, SkillRef, SkillPackageRevision, SkillSummary, SkillPolicy, SkillPublishInput, SkillPublication, ManagedSkillDetail, SkillValidation, SkillScanReport, SkillImportPreview, SkillAudit } from '../contracts/skills.js';
@@ -12,6 +12,7 @@ import { atomicWrite, checkDirectory, Mutex, readControlled } from '../resources
 import { capabilityDigest, type ControlledSkill } from '../capabilities/service.js';
 import { packageContent } from './package.js';
 import type { SkillScanner, SkillScannerOptions } from './scanner.js';
+import type { HostMountMapping } from '../execution/host-mount.js';
 import { semgrepScanner } from './scanner.js';
 const now=()=>new Date().toISOString();
 const conflict=()=>new RequestError('SKILL_CONFLICT','技能已更新，请刷新后重试。',409);
@@ -20,7 +21,7 @@ const invalid=()=>new RequestError('SKILL_STATE_INVALID','技能包缺失或摘�
 const uid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const decode=<T>(row:Record<string,unknown>|undefined):T|undefined=>row?JSON.parse(String(row.data)) as T:undefined;
 interface Asset { skillId:string; system:boolean; displayName?:string; currentRevisionId:string|null; state:'enabled'|'disabled'|'banned'; stateRevision:number; archived:boolean }
-export interface SkillServiceOptions { createdNew?:boolean; allowMigration?:boolean; scanner?:SkillScannerOptions|SkillScanner; reauthorize?:(actor:SkillActor)=>void; authorizeUse?:(principal:SkillPrincipal)=>'administrator-personal'|void; seats?:()=>string[]; onPolicyChange?:()=>void }
+export interface SkillServiceOptions { createdNew?:boolean; allowMigration?:boolean; scanner?:SkillScannerOptions|SkillScanner; scannerImage?:string; hostMountMapping?:HostMountMapping; executionUid?:number; executionGid?:number; reauthorize?:(actor:SkillActor)=>void; authorizeUse?:(principal:SkillPrincipal)=>'administrator-personal'|void; seats?:()=>string[]; onPolicyChange?:()=>void }
 export function initializeSkillSchema(db:DatabaseSync):void {
   db.exec(`BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS r3_skill_assets(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data)));
@@ -51,7 +52,13 @@ export class SkillService {
       }
       if(db.prepare('PRAGMA quick_check').get()?.quick_check!=='ok'||db.prepare('SELECT version FROM r3_skill_meta WHERE id=1').get()?.version!==1)throw invalid();
       await mkdir(join(cap,'skill-packages'),{recursive:true,mode:0o700});await checkDirectory(join(cap,'skill-packages'));
-      if(!options.scanner){const configRoot=fileURLToPath(new URL('../../fixtures/skill-scanning/',import.meta.url));const manifest=JSON.parse((await readControlled(join(configRoot,'manifest.json'),65536))!) as {scannerVersion:string;rulesDigest:string};options={...options,scanner:{command:process.env.LAB_SKILL_SCANNER_COMMAND||fileURLToPath(new URL('../../scripts/skills-scanner/semgrep-sandbox.py',import.meta.url)),rulesPath:join(configRoot,'rules.yaml'),version:manifest.scannerVersion,rulesDigest:manifest.rulesDigest}};}
+      const scanTempRoot=join(dataDir,'tmp');
+      await mkdir(scanTempRoot,{recursive:true,mode:0o700});await checkDirectory(scanTempRoot);
+      for(const entry of await readdir(scanTempRoot)){
+        if(entry.startsWith('axon-skill-scan-')) await rm(join(scanTempRoot,entry),{recursive:true,force:true}).catch(()=>{});
+      }
+      if(!options.scanner){const configRoot=fileURLToPath(new URL('../../fixtures/skill-scanning/',import.meta.url));const manifest=JSON.parse((await readControlled(join(configRoot,'manifest.json'),65536))!) as {scannerVersion:string;rulesDigest:string};options={...options,scanner:{command:process.env.LAB_SKILL_SCANNER_COMMAND||fileURLToPath(new URL('../../scripts/skills-scanner/semgrep-sandbox.py',import.meta.url)),rulesPath:join(configRoot,'rules.yaml'),version:manifest.scannerVersion,rulesDigest:manifest.rulesDigest,tempDir:scanTempRoot,scannerImage:options.scannerImage,hostMountMapping:options.hostMountMapping,executionUid:options.executionUid,executionGid:options.executionGid}};}
+      else if(typeof options.scanner!=='function'&&!options.scanner.tempDir){options={...options,scanner:{...options.scanner,tempDir:scanTempRoot,scannerImage:options.scanner.scannerImage??options.scannerImage,hostMountMapping:options.scanner.hostMountMapping??options.hostMountMapping,executionUid:options.scanner.executionUid??options.executionUid,executionGid:options.scanner.executionGid??options.executionGid}};}
       const service=new SkillService(dataDir,db,options);
       for(const report of service.allScans())if(report.state==='pending'||report.state==='running'){report.state='failed';report.errors=['服务重启，扫描已中断；不会自动重放。'];report.completedAt=now();service.write('r3_skill_scans',report.scanId,report,report.skillId);}
       return service;

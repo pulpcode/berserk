@@ -66,6 +66,7 @@ import { AccessStore } from '../access/store.js';
 import { openDatabase, assertDataMode } from '../access/database.js';
 import { composerInputType, agentInfo, composerHistory, recordedComposerText, resolveComposerSelection } from '../pi/composer-input.js';
 import { isDeepStrictEqual } from 'node:util';
+import { sandboxInstanceId } from '../execution/host-mount.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, writeFile, lstat, rm } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
@@ -389,6 +390,10 @@ export class SessionService {
     // Preserve the R2 upgrade gate before inspecting or initializing R3 metadata.
     try {
     lab.skills = await SkillService.open(config.dataDir, {createdNew:lab.capabilities.createdNew,
+      scannerImage: config.skillScannerImage,
+      hostMountMapping: config.execution?.hostMountMapping,
+      executionUid: config.execution?.uid,
+      executionGid: config.execution?.gid,
       reauthorize: actor => requireCapabilityAdministrator(lab, actor),
       seats:()=>lab.access?.businessSeats().map(seat=>seat.id)??config.testSeats?.map(seat=>seat.id)??[config.seatId??'test-seat'],
       authorizeUse:principal=>{
@@ -425,7 +430,7 @@ export class SessionService {
     }
     if (execution || config.execution?.enabled) {
       lab.execution = execution ?? new DockerExecutionService({ ...config.execution, memoryMiB: config.execution?.memoryMb,
-        instanceId: createHash('sha256').update(config.dataDir).digest('hex').slice(0, 24),
+        instanceId: sandboxInstanceId(config.dataDir, config.execution?.hostMountMapping),
         maxReadBytes: config.fileLimits?.maxFileBytes ?? 100 * 1024 * 1024 });
       const status = await lab.execution.initialize();
       if (!status.available) console.warn('执行沙盒暂不可用，文件执行不会回退到宿主；普通聊天仍可使用。');

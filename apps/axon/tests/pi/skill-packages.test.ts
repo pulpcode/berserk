@@ -150,7 +150,7 @@ test('on-demand skill reads activate only their fixed package and file tools rea
     if(args[0]!=='exec')return ok();
     const statAt=args.findIndex(arg=>arg.includes('info=os.fstat(fd)'));
     if(statAt>=0){const path=args[statAt+1];const target=path.startsWith('/skills/')?join(skills,path.slice(8)):join(workspace,path.replace(/^\/workspace\/?/,''));const info=await stat(target);return ok(JSON.stringify({directory:info.isDirectory(),mtimeMs:info.mtimeMs,size:info.size}));}
-    const at=args.indexOf('/opt/berserk/files.py');if(at<0)return ok();const[operation,path]=args.slice(at+1);
+    const at=args.indexOf('/opt/axon/files.py');if(at<0)return ok();const[operation,path]=args.slice(at+1);
     const target=path.startsWith('/skills/')?join(skills,path.slice(8)):join(workspace,path.replace(/^\/workspace\/?/,''));
     if(operation==='exists'){try{await stat(target);return ok('true');}catch{return ok('false');}}
     if(operation==='read')return ok(await readFile(target,'utf8'));

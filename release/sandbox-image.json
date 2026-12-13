@@ -1,4 +1,11 @@
 {
+  "schemaVersion": 2,
   "image": "ghcr.io/pulpcode/berserk-file-runtime@sha256:f3ae553429bc6c42c96b35fb7937698e7673762f36ef2668e37a288743b3670a",
-  "platform": "linux/amd64"
+  "platforms": {
+    "linux/amd64": {
+      "runtime": {
+        "image": "ghcr.io/pulpcode/berserk-file-runtime@sha256:f3ae553429bc6c42c96b35fb7937698e7673762f36ef2668e37a288743b3670a"
+      }
+    }
+  }
 }

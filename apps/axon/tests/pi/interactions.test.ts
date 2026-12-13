@@ -22,7 +22,7 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1] = (_context, index
   const commands: string[] = [];
   const runner: DockerRunner = async (args, opts) => {
     if (args[0] === 'info') return { code: 0, stdout: Buffer.from('linux'), stderr: Buffer.alloc(0) };
-    if (args[0] === 'exec' && args.includes('/opt/berserk/command.py')) { commands.push(opts?.input?.toString() ?? ''); opts?.onData?.(Buffer.from('executed')); }
+    if (args[0] === 'exec' && args.includes('/opt/axon/command.py')) { commands.push(opts?.input?.toString() ?? ''); opts?.onData?.(Buffer.from('executed')); }
     return { code: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
   };
   const lab = await SessionService.create(config, fake.runtime, options.docker ? new DockerExecutionService({ instanceId: dataDir }, runner) : undefined);

@@ -71,7 +71,7 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
   }
   const background = backgroundConfig ? new BackgroundService(lab, backgroundConfig, backgroundOptions?.executor) : undefined;
   if(background)lab.connectors.bindInboundControl({read:sourceId=>background.store.getControl(`source:${sourceId}`,background.config.enabled),write:(actor,sourceId,enabled,revision)=>background.controlInbound(actor,sourceId,enabled,revision)});
-  const app = Fastify({ logger: false, bodyLimit: 128 * 1024, ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
+  const app = Fastify({ logger: false, trustProxy: lab.config.trustProxy === true, bodyLimit: 128 * 1024, ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   app.addHook('onClose', async () => { await background?.close(); await lab.close(); });
   if (background) { await background.initialize(); app.addHook('onReady', () => background.start()); }
   const publicHost = lab.config.publicOrigin ? new URL(lab.config.publicOrigin).host : undefined;
@@ -96,7 +96,7 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
     }
     return reply.code(500).send({ error: { code: 'SERVER_ERROR', message: '服务暂时无法处理请求，请稍后重试。' } });
   });
-  if (lab.access && lab.config.auth) { await registerAuth(app,lab.access,lab.config.auth,lab.config.intelOnly); await taskRoutes(app,lab, taskId => background?.store.hasTaskReservations(taskId) ?? false); }
+  if (lab.access && lab.config.auth) { await registerAuth(app,lab.access,{...lab.config.auth,secureCookie:Boolean(lab.config.publicOrigin?.startsWith('https://'))},lab.config.intelOnly); await taskRoutes(app,lab, taskId => background?.store.hasTaskReservations(taskId) ?? false); }
   else app.get('/api/auth/session',async()=>({mode:'test'}));
   if (lab.access) {
     await backgroundRoutes(app,background,legacyEnv,(sourceId,receiptOnly)=>lab.connectors!.resolveLegacy({sourceId,receiptOnly}).token);

@@ -1,10 +1,11 @@
 # Linux CPython 3.12 wheels downloaded from PyPI at the pinned toolchain versions.
 # Verify the supplied site-packages archive digest before building.
-FROM berserk-file-runtime:w01-5
+ARG RUNTIME_IMAGE=axon-file-runtime:java17-1
+FROM ${RUNTIME_IMAGE}
 USER root
 COPY site-packages/ /opt/scanner/
 COPY semgrep pysemgrep /usr/local/bin/
-RUN chmod 0555 /usr/local/bin/semgrep /usr/local/bin/pysemgrep && mkdir -p /input /rules
+RUN chmod 0555 /usr/local/bin/semgrep /usr/local/bin/pysemgrep && mkdir -p /input /rules /opt/axon-scanner
 ENV PYTHONPATH=/opt/scanner HOME=/tmp LANG=C.UTF-8 SEMGREP_SEND_METRICS=off SEMGREP_ENABLE_VERSION_CHECK=0
 WORKDIR /input
 USER 1000:1000

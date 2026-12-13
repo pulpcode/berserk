@@ -3,12 +3,13 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, vi } from 'vitest';
 import { AccessStore } from '../src/access/store.js';
 import { loadBackgroundConfig } from '../src/background/config.js';
 import { loadContextConfig } from '../src/context/config.js';
 import { SessionService } from '../src/session/session-service.js';
+import { sandboxReleaseEnv } from '../src/server/sandbox-release.js';
 import { createApp } from '../src/server/app.js';
 import { fakeRuntime, testConfig } from './pi/fake-runtime.js';
 
@@ -162,7 +163,227 @@ test('deployment pulls the release digest and reuses an exact cached image', asy
     await writeFile(log, '');
     const failed = run({ DOCKER_TEST_PULL: '1' });
     expect(failed.status).toBe(1);
-    expect(failed.stderr).toContain(`无法从 GHCR 拉取沙盒镜像 ${image}`);
+    expect(failed.stderr).toContain(`无法拉取镜像 ${image}`);
     expect(await readFile(log, 'utf8')).not.toMatch(/^run /m);
   } finally { await rm(root, { recursive: true, force: true }); }
 }, 30_000);
+
+test('general manifest init, non-interactive password-stdin, arm64/offline binding and DooD mount probe work end-to-end', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'axon-dood-init-'));
+  const data = join(root, 'data');
+  const config = join(root, 'config');
+  await mkdir(config, { mode: 0o700 });
+  const initGeneral = () => spawnSync(process.execPath, [
+    '--import', 'tsx', 'scripts/deploy-init.ts',
+    '--manifest', join(app, 'fixtures/seat-deployment.example.json'),
+    '--data-dir', data, '--config-dir', config, '--service-stopped',
+  ], { cwd: app, encoding: 'utf8' });
+
+  try {
+    const first = initGeneral();
+    expect(first.status, first.stderr).toBe(0);
+    for (const file of ['auth.env', 'connector-keys.json', 'initial-credentials.json']) {
+      expect((await stat(join(config, file))).mode & 0o777).toBe(0o600);
+    }
+    const rerun = initGeneral();
+    expect(rerun.status, rerun.stderr).toBe(0);
+
+    // Non-interactive --password-stdin account provisioning
+    const newPass = 'NonInteractivePass#2026';
+    const addAcct = spawnSync(process.execPath, [
+      '--import', 'tsx', 'scripts/access-admin.ts', 'account',
+      '--data-dir', data, '--auth-env', join(config, 'auth.env'),
+      '--username', 'seat-b', '--name', '席位二', '--seat', 'seat-b', '--seat-name', '席位二',
+      '--password-stdin', '--service-stopped',
+    ], { cwd: app, input: `${newPass}\n`, encoding: 'utf8' });
+    expect(addAcct.status, addAcct.stderr).toBe(0);
+    expect(addAcct.stdout).not.toContain(newPass);
+
+    // Schema v2 arm64 + offline imageId + LAB_HOST_DATA_DIR round-trip mount probe
+    const binding = join(root, 'sandbox-v2.json');
+    const runtimeId = `sha256:${'b'.repeat(64)}`;
+    const scannerId = `sha256:${'c'.repeat(64)}`;
+    await writeFile(binding, JSON.stringify({
+      schemaVersion: 2,
+      platforms: {
+        'linux/arm64': {
+          runtime: { image: 'axon-file-runtime:0.2.0', imageId: runtimeId },
+          scanner: { image: 'axon-skill-scanner:0.2.0', imageId: scannerId },
+        },
+      },
+    }));
+    await writeFile(join(root, 'docker'), [
+      '#!/bin/sh',
+      'case "$1" in',
+      '  version) printf "27.1.0|linux|aarch64\\n"; exit 0;;',
+      '  image)',
+      '    case "$5" in',
+      `      axon-file-runtime:0.2.0) printf "${runtimeId}|[]\\n"; exit 0;;`,
+      `      axon-skill-scanner:0.2.0) printf "${scannerId}|[]\\n"; exit 0;;`,
+      '      *) exit 1;;',
+      '    esac;;',
+      '  run)',
+      '    for arg in "$@"; do',
+      '      case "$arg" in',
+      '        type=bind,src=*,dst=/workspace,readonly)',
+      '          src="${arg#type=bind,src=}"; src="${src%,dst=/workspace,readonly}"',
+      '          [ -f "$src/.probe" ] || exit 1;;',
+      '      esac',
+      '    done',
+      '    exit 0;;',
+      'esac',
+    ].join('\n'), { mode: 0o700 });
+
+    expect(sandboxReleaseEnv({}, pathToFileURL(binding), 'arm64')).toMatchObject({
+      LAB_EXECUTION_IMAGE: runtimeId, LAB_SKILL_SCANNER_IMAGE: scannerId,
+    });
+    const preflight = (hostDataDir: string) => spawnSync(process.execPath, [
+      '--import', 'tsx', '--input-type=module', '--eval',
+      `import { pathToFileURL } from 'node:url';
+       import { deployPreflight } from './scripts/deploy-preflight.ts';
+       console.log(deployPreflight(process.env, pathToFileURL(process.argv[1]), { allowAuthEnvInInput: true }));`,
+      binding,
+    ], {
+      cwd: app,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${root}:${process.env.PATH}`, LAB_DATA_DIR: data, LAB_HOST_DATA_DIR: hostDataDir, PORT: '4316' },
+    });
+
+    // Matching host mount directory passes round-trip check
+    const ok = preflight(data);
+    expect(ok.status, ok.stderr).toBe(0);
+    expect(ok.stdout.trim()).toBe('4316');
+
+    // Mismatched LAB_HOST_DATA_DIR fails closed during preflight
+    const bad = preflight(join(root, 'wrong-host-dir'));
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain('LAB_HOST_DATA_DIR');
+
+    // Host deploy.sh backup & restore preserve 0600 permissions on SQLite and secrets
+    const instanceDir = join(root, 'instance');
+    const instData = join(instanceDir, 'data');
+    await mkdir(join(instData, 'collaboration'), { recursive: true, mode: 0o700 });
+    await writeFile(join(instanceDir, '.env'), 'PORT=4316\nLAB_PUBLIC_ORIGIN=http://127.0.0.1:4316\n', { mode: 0o600 });
+    await mkdir(join(instanceDir, 'config'), { mode: 0o700 });
+    await writeFile(join(instanceDir, 'config', 'seats.json'), await readFile(join(app, 'fixtures/seat-deployment.example.json'), 'utf8'));
+    for (const key of ['auth.env', 'connector-keys.json']) {
+      await writeFile(join(instanceDir, 'config', key), 'original', { mode: 0o600 });
+    }
+    await writeFile(join(instData, 'model-settings.json'), '{"secret":"keep-0600"}\n', { mode: 0o600 });
+    await writeFile(join(instData, 'collaboration', 'collaboration.sqlite'), 'sqlite-bytes', { mode: 0o600 });
+
+    const repoDeploy = fileURLToPath(new URL('../../../deploy.sh', import.meta.url));
+    await writeFile(join(instanceDir, 'deploy.sh'), await readFile(repoDeploy, 'utf8'), { mode: 0o755 });
+    await writeFile(join(root, 'docker'), [
+      '#!/bin/sh',
+      'case "$1" in',
+      '  compose) exit 0;;',
+      '  version) printf "1.45\\n"; exit 0;;',
+      'esac',
+      'exit 0',
+    ].join('\n'), { mode: 0o700 });
+
+    const backupRes = spawnSync('bash', [join(instanceDir, 'deploy.sh'), 'backup'], {
+      cwd: instanceDir,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${root}:${process.env.PATH}`, DOCKER_SOCK_PATH: join(instanceDir, '.env') },
+    });
+    expect(backupRes.status, backupRes.stderr).toBe(0);
+    const archiveMatch = backupRes.stdout.match(/备份至：(.+\.tar\.gz)/);
+    expect(archiveMatch).toBeTruthy();
+    const archivePath = archiveMatch![1].trim();
+    expect((await stat(archivePath)).mode & 0o777).toBe(0o600);
+
+    await writeFile(join(instData, 'model-settings.json'), '{"secret":"tampered"}\n', { mode: 0o644 });
+    const restoreRes = spawnSync('bash', [join(instanceDir, 'deploy.sh'), 'restore', archivePath], {
+      cwd: instanceDir,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${root}:${process.env.PATH}`, DOCKER_SOCK_PATH: join(instanceDir, '.env') },
+    });
+    expect(restoreRes.status, restoreRes.stderr).toBe(0);
+    expect(await readFile(join(instData, 'model-settings.json'), 'utf8')).toBe('{"secret":"keep-0600"}\n');
+    expect((await stat(join(instData, 'model-settings.json'))).mode & 0o777).toBe(0o600);
+    expect((await stat(join(instData, 'collaboration', 'collaboration.sqlite'))).mode & 0o777).toBe(0o600);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 45_000);
+
+test('host lifecycle keeps managed accounts and fails closed on stop or key loss', async () => {
+  const root = await mkdtemp('/tmp/axon-lifecycle-');
+  const run = (args: string[], extra: NodeJS.ProcessEnv = {}) => spawnSync('bash', ['deploy.sh', ...args], {
+    cwd: root, encoding: 'utf8', input: 'Temp-test-password-123\n',
+    env: { ...process.env, PATH: `${root}:${process.env.PATH}`, APP_ROOT: app, ...extra },
+  });
+  const ok = (...args: string[]) => {
+    const result = run(args);
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout;
+  };
+  try {
+    await mkdir(join(root, 'config'));
+    await writeFile(join(root, '.env'), 'LAB_PUBLIC_ORIGIN=\nPORT=14316\n');
+    await writeFile(join(root, 'config/seats.json'), await readFile(join(app, 'fixtures/seat-deployment.example.json')));
+    await writeFile(join(root, 'deploy.sh'), await readFile(join(app, '../../deploy.sh')));
+    await writeFile(join(root, 'curl'), '#!/bin/sh\nif [ ! -f ready ]; then touch ready; exit 56; fi\n', { mode: 0o755 });
+    // Emulate Compose lifecycle only. Run the real CLI against a temporary SQLite database.
+    await writeFile(join(root, 'docker'), `#!/bin/bash
+set -eu
+case "$1" in
+  version) echo 1.45;;
+  inspect) cat running;;
+  compose)
+    shift
+    case "$1" in
+      version) exit 0;;
+      ps) if [ -f running ]; then echo container; fi;;
+      stop) [ -z "\${FAIL_STOP:-}" ] || exit 1; echo false >running;;
+      rm) rm -f running;;
+      up) test "$LAB_PUBLIC_ORIGIN" = http://127.0.0.1:14316; echo true >running;;
+      run)
+        while [ "$1" != scripts/axon-ops.ts ]; do shift; done
+        shift
+        if [ "$1" = preflight ]; then exit 0; fi
+        args=()
+        for arg in "$@"; do
+          case "$arg" in /data|/config*) arg="$PWD$arg";; esac
+          args+=("$arg")
+        done
+        cd "$APP_ROOT"
+        exec node --import tsx scripts/axon-ops.ts "\${args[@]}";;
+      *) exit 2;;
+    esac;;
+  *) exit 2;;
+esac
+`, { mode: 0o755 });
+    ok('up');
+    const pending = join(root, 'data/.deployment-in-progress');
+    ok('stop');
+    await writeFile(pending, 'initializing\n');
+    ok('up');
+    await expect(stat(pending)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(run(['account', 'disable', '--username', 'seat-overall']).status).toBe(1);
+    expect((await readFile(join(root, 'running'), 'utf8')).trim()).toBe('true');
+    ok('stop');
+    ok('account', 'account', '--username', 'operator-a', '--seat', 'seat-a', '--password-stdin');
+    ok('account', 'disable', '--username', 'operator-a');
+    ok('up');
+    const archive = ok('upgrade').match(/备份至：(.+\.tar\.gz)/)![1];
+    for (const args of [['backup'], ['restore', archive]]) {
+      expect(run(args, { FAIL_STOP: 'yes' }).stderr).toContain('停服失败');
+    }
+    const key = join(root, 'config/connector-keys.json');
+    const original = await readFile(key, 'utf8');
+    await rm(key);
+    expect(run(['upgrade']).stderr).toContain('恢复原密钥');
+    await expect(stat(key)).rejects.toMatchObject({ code: 'ENOENT' });
+    ok('restore', archive);
+    expect(await readFile(key, 'utf8')).toBe(original);
+    await expect(stat(join(root, 'running'))).rejects.toMatchObject({ code: 'ENOENT' });
+    ok('start');
+    const db = new DatabaseSync(join(root, 'data/collaboration/collaboration.sqlite'), { readOnly: true });
+    try {
+      expect(db.prepare("SELECT enabled FROM accounts WHERE username='operator-a'").get()?.enabled).toBe(0);
+    } finally { db.close(); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+}, 45_000);

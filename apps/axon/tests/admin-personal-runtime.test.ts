@@ -38,8 +38,8 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1] = () => ({ text: '
       workspace = mount.slice('type=bind,src='.length, -',dst=/workspace'.length); return result();
     }
     if (args[0] !== 'exec') return result();
-    if (args.includes('/opt/berserk/command.py')) { commands.push(options?.input?.toString() ?? ''); options?.onData?.(Buffer.from('executed')); return result(); }
-    const at = args.indexOf('/opt/berserk/files.py');
+    if (args.includes('/opt/axon/command.py')) { commands.push(options?.input?.toString() ?? ''); options?.onData?.(Buffer.from('executed')); return result(); }
+    const at = args.indexOf('/opt/axon/files.py');
     const [operation, file] = args.slice(at + 1);
     const path = join(workspace, (file ?? '').replace(/^\/workspace\/?/, ''));
     if (operation === 'write') { await writeFile(path, options?.input ?? ''); return result(); }

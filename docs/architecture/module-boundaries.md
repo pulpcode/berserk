@@ -113,6 +113,6 @@ Axon 通过现有 HTTP 接口和通知接入两类来源，负责查询、引用
 
 模拟器通过 `npm run mock:context` 单独启动。查询凭证 `MOCK_CONTEXT_API_TOKEN` 由两端共用，入站使用独立的 `MOCK_INTEL_SOURCE_TOKEN`。在上述环境中执行 `npm start`。沿用现有规则管理入口配置来报处理及接收席位；执行模型按实例正常配置。前端与完整版共用构建产物，桌面入口根据当前实例装配。
 
-## 路径迁移与部署兼容
+## 路径与容器化交付边界
 
-源码及构建入口已迁至 `apps/axon/`。发布包在旧位置保留相对符号链接 `experiments/harness-lab -> ../apps/axon`，使现有 systemd unit 可沿用原工作目录，回滚继续切换 `current` 发布链接。
+源码及构建入口统一位于 `apps/axon/`。正式部署采用非 root 主容器 + 宿主机兄弟容器（DooD）方式，容器内工作目录封装为 `/app/apps/axon`，不再创建旧版 `experiments/harness-lab` 兼容符号链接。

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdir, rename, lstat, copyFile, writeFile, readFile } from 'node:fs/promises';
 import { resolve, dirname, isAbsolute } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
@@ -32,16 +33,23 @@ if(command==='reset') {
       await ensureAuthConfig();console.info('登录数据目录已初始化；未创建账号或席位。可离线迁移后开通独立管理员。');
     } else if(command==='account' || command==='administrator') {
       const username=value('--username'),seatId=value('--seat');
-      if(!username || command==='account'&&!seatId)throw new Error('需要 --username；业务账号还需 --seat。密码仅从终端隐蔽输入。');
+      if(!username || command==='account'&&!seatId)throw new Error('需要 --username；业务账号还需 --seat。密码从交互终端输入，或配合 --password-stdin 从标准输入读取。');
       if(command==='administrator') {
         if(['--seat','--seat-name','--manage-tasks','--create-public','--manage-model','--view-work-overview','--control-scenarios','--no-control-scenarios'].some(flag=>args.includes(flag)))throw new Error('管理员账号不绑定业务席位或业务权限。');
         requireAdministratorSchema(db);
       }
-      const password=await hiddenPassword('密码（至少10个字符）：');const repeated=await hiddenPassword('再次输入密码：');if(password!==repeated)throw new Error('两次密码不一致，未保存。');
+      let password:string;
+      if(args.includes('--password-stdin')) {
+        password=readStdinPassword();
+      } else {
+        password=await hiddenPassword('密码（至少10个字符）：');
+        const repeated=await hiddenPassword('再次输入密码：');
+        if(password!==repeated)throw new Error('两次密码不一致，未保存。');
+      }
       if(command==='administrator')await store.saveAdministratorAccount({username,displayName:value('--name')||username,password});
       else await store.saveAccount({username,seatId:seatId!,displayName:value('--name')||username,seatName:value('--seat-name')||seatId!,password,createPublicTask:args.includes('--manage-tasks') || args.includes('--create-public'),manageModelSettings:args.includes('--manage-model'),viewWorkOverview:args.includes('--view-work-overview'),...(args.includes('--control-scenarios') ? {controlScenarios:true} : args.includes('--no-control-scenarios') ? {controlScenarios:false} : {})});
-      await ensureAuthConfig();
-      console.info(`${command==='administrator'?'独立管理员账号':'业务账号'}已保存，旧登录已失效。签名配置位于被 Git 忽略的 .env.auth.local；密码未写入配置文件。`);
+      const authPath=await ensureAuthConfig();
+      console.info(`${command==='administrator'?'独立管理员账号':'业务账号'}已保存，旧登录已失效。签名配置位于 ${authPath}，密码未写入配置文件。`);
     } else if(command==='seat') {
       const seatId=value('--seat'), file=value('--responsibility-file');
       if(!seatId || !file)throw new Error('需要 --seat 与 --responsibility-file（UTF-8 职责文件）。');
@@ -53,12 +61,20 @@ if(command==='reset') {
   } finally {db.close();}
 }
 async function ensureAuthConfig() {
-  const envPath=resolve('.env.auth.local');
+  const customAuth=value('--auth-env');
+  const envPath=customAuth ? resolve(customAuth) : resolve('.env.auth.local');
   if(!await lstat(envPath).catch(()=>null))await writeFile(envPath,`LAB_AUTH_MODE=login\nLAB_SESSION_SECRET=${randomBytes(48).toString('base64url')}\nLAB_DATA_DIR=${dataDir}\n`,{flag:'wx',mode:0o600});
+  return envPath;
+}
+function readStdinPassword():string {
+  if(process.stdin.isTTY)throw new Error('--password-stdin 仅用于从管道或标准输入非交互传入密码。');
+  const raw=readFileSync(0,'utf8').replace(/\r?\n$/,'');
+  if(/[\r\n\0]/.test(raw) || raw.length<10 || raw.length>256)throw new Error('标准输入密码长度须为 10～256 个字符且不含多行。');
+  return raw;
 }
 async function hiddenPassword(label:string):Promise<string> {
   if(!process.stdin.isTTY)throw new Error('密码需要在交互终端输入，不接受命令参数或管道。');
-  process.stdout.write(label);emitKeypressEvents(process.stdin);process.stdin.setRawMode(true);process.stdin.resume();
+  emitKeypressEvents(process.stdin);process.stdin.setRawMode(true);process.stdin.resume();
   return new Promise((resolve,reject)=>{
     let text='';
     const finish=()=>{process.stdin.off('keypress',read);process.stdin.setRawMode(false);process.stdin.pause();process.stdout.write('\n');};
@@ -69,5 +85,6 @@ async function hiddenPassword(label:string):Promise<string> {
       else if(value && !key.ctrl && Array.from(value).every(char=>char.charCodeAt(0)>=32 && char.charCodeAt(0)!==127))text+=value;
     };
     process.stdin.on('keypress',read);
+    process.stdout.write(label);
   });
 }

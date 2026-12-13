@@ -28,7 +28,7 @@ async function setup(mode: 'success' | 'nonzero' | 'timeout' | 'cancel' = 'succe
     if (args[0] === 'info') return result('linux');
     if (args[0] === 'rm') { finishCancelled?.(result('', 137)); return result(); }
     if (args[0] !== 'exec') return result();
-    if (args.includes('/opt/berserk/command.py')) {
+    if (args.includes('/opt/axon/command.py')) {
       options!.onData!(longOutput);
       if (mode === 'cancel') {
         queueMicrotask(() => controller.abort());
@@ -36,7 +36,7 @@ async function setup(mode: 'success' | 'nonzero' | 'timeout' | 'cancel' = 'succe
       }
       return result('', mode === 'nonzero' ? 7 : mode === 'timeout' ? 124 : 0);
     }
-    const i = args.indexOf('/opt/berserk/files.py');
+    const i = args.indexOf('/opt/axon/files.py');
     const [operation, path, , detail] = args.slice(i + 1);
     paths.push(path);
     if (path.startsWith('/logs/') && operation === 'read') return { ...result(), stdout: await readFile(join(logsDir, path.slice('/logs/'.length))) };

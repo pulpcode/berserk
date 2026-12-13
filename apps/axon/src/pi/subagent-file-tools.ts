@@ -27,7 +27,7 @@ export function childSandboxTools(sandbox: RequestSandbox, scope: SubagentSandbo
     return JSON.parse(bytes.toString());
   }
   const readFile = (path: string) => skillRoot(path)
-    ? sandbox.runFileHelper(['/opt/berserk/files.py', 'read', path, String(sandbox.maxReadBytes)], undefined, signal)
+    ? sandbox.runFileHelper([sandbox.helperScriptPath('files.py'), 'read', path, String(sandbox.maxReadBytes)], undefined, signal)
     : scope.readFile(path, signal);
   const writeFile = (path: string, content: string) => scope.writeWorkFile(path, content, signal);
   // Pi uses the session cwd in preference to the factory cwd. Child writes

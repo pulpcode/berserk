@@ -5,7 +5,7 @@
 在 `apps/axon` 中构建镜像：
 
 ```sh
-docker build -t berserk-file-runtime:java17-1 execution-image
+docker build -t axon-file-runtime:java17-1 execution-image
 npx tsx scripts/probe-execution.ts
 npx tsx --env-file=.env.local scripts/probe-files.ts
 ```

@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import type { ModelParameters, ModelThinkingMode, ModelCapabilities, ModelApi, ModelCompatibility, SandboxNetworkConfig } from '../contracts/index.js';
 import { parseDomainPatternList } from '../contracts/network.js';
+import { normalizeHostMountRoot, type HostMountMapping } from '../execution/host-mount.js';
+import { normalizeServerEnv } from './env-bootstrap.js';
 
 export type ParameterSource = 'preset' | 'explicit' | 'unknown';
 export interface ResolvedModelParameters extends ModelParameters {
@@ -43,6 +45,8 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   chatStreamReconnect?: boolean;
   listenHost?: '127.0.0.1' | '0.0.0.0';
   publicOrigin?: string;
+  trustProxy?: boolean;
+  skillScannerImage?: string;
   agentRunTimeoutMs: number;
   subagentLimits?: Partial<SubagentLimits>;
   httpIdleTimeoutMs: number;
@@ -52,7 +56,7 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   testSeats?: Array<{ id: string; name: string }>;
   hitlDemoEnabled?: boolean;
   fileLimits?: { maxFileBytes: number; maxAttachments: number };
-  execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; tmpfsMiB?: number; pidsLimit: number; uid: number; gid: number };
+  execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; tmpfsMiB?: number; pidsLimit: number; uid: number; gid: number; hostMountMapping?: HostMountMapping };
   sandboxNetwork?: SandboxNetworkConfig;
 }
 export const modelParameterKeys = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
@@ -157,7 +161,7 @@ export function parseTestSeats(raw: string | undefined, seatId: string): LabConf
 }
 /** Web service defaults may come from deployment, but its model keys come from the store. */
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
-  return loadConfig({ ...env, LLM_API_KEY: undefined });
+  return loadConfig({ ...normalizeServerEnv(env), LLM_API_KEY: undefined });
 }
 
 /** Standalone probes can still supply credentials for their isolated runtimes. */
@@ -170,10 +174,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   if (publicOrigin !== undefined) {
     try {
       const url = new URL(publicOrigin);
-      if (url.protocol !== 'http:' || url.origin !== publicOrigin || url.hostname === '0.0.0.0') throw new Error();
-    } catch { throw new Error('LAB_PUBLIC_ORIGIN 必须为完整 HTTP 来源（协议、主机及可选端口），不含路径或凭证。'); }
+      if (!['http:', 'https:'].includes(url.protocol) || url.origin !== publicOrigin || url.hostname === '0.0.0.0') throw new Error();
+    } catch { throw new Error('LAB_PUBLIC_ORIGIN 必须为完整 HTTP/HTTPS 来源（协议、主机及可选端口），不含路径或凭证。'); }
   }
   if (listenHost === '0.0.0.0' && !publicOrigin) throw new Error('对外监听必须配置 LAB_PUBLIC_ORIGIN。');
+  if (env.LAB_TRUST_PROXY !== undefined && !['true', 'false'].includes(env.LAB_TRUST_PROXY)) throw new Error('LAB_TRUST_PROXY 必须为 true 或 false。');
+  const trustProxy = env.LAB_TRUST_PROXY === 'true';
   const mode = env.LAB_AUTH_MODE ?? 'login';
   if (!['login', 'test'].includes(mode)) throw new Error('LAB_AUTH_MODE 必须为 login 或 test。');
   if (mode === 'test' && (listenHost !== '127.0.0.1' || publicOrigin)) throw new Error('对外访问必须使用正式登录模式。');
@@ -197,17 +203,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   if (env.LLM_MAX_OUTPUT_TOKENS !== undefined) parameters.maxOutputTokens = integer(env, 'LLM_MAX_OUTPUT_TOKENS', 0, 1, 2_000_000);
   const legacy = ['REQUEST_TIMEOUT_MS', 'MAX_TOOL_CALLS', 'MAX_OUTPUT_TOKENS', 'LAB_RESULT_UI_ENABLED'].filter(name => env[name] !== undefined);
   if (legacy.length) console.warn(`已忽略旧实验配置：${legacy.join('、')}。整轮时限请使用 AGENT_RUN_TIMEOUT_MS；模型输出能力请使用 LLM_MAX_OUTPUT_TOKENS 或模型设置；不再限制累计工具次数；聊天结果流式展示现已默认按当前会话工具能力启用。`);
-  return { ...(edition === 'intel-only' ? {intelOnly: true} : {}), ...identity, ...resolveModelParameters(identity, parameters), thinkingMode: env.LLM_THINKING_MODE === undefined ? undefined : resolveModelThinking(identity, env.LLM_THINKING_MODE).thinkingMode, listenHost, publicOrigin,
-    apiKey: env.LLM_API_KEY?.trim() || '', dataDir: resolve(env.LAB_DATA_DIR || '.local'),
+  const dataDir = resolve(env.LAB_DATA_DIR || '.local');
+  const hostMountMapping = env.LAB_HOST_DATA_DIR !== undefined
+    ? { containerRoot: dataDir, hostRoot: normalizeHostMountRoot(env.LAB_HOST_DATA_DIR) }
+    : undefined;
+  if (env.LAB_SKILL_SCANNER_IMAGE !== undefined && !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(env.LAB_SKILL_SCANNER_IMAGE)) {
+    throw new Error('LAB_SKILL_SCANNER_IMAGE 镜像名称无效。');
+  }
+  return { ...(edition === 'intel-only' ? {intelOnly: true} : {}), ...identity, ...resolveModelParameters(identity, parameters), thinkingMode: env.LLM_THINKING_MODE === undefined ? undefined : resolveModelThinking(identity, env.LLM_THINKING_MODE).thinkingMode, listenHost, publicOrigin, trustProxy,
+    ...(env.LAB_SKILL_SCANNER_IMAGE ? { skillScannerImage: env.LAB_SKILL_SCANNER_IMAGE } : {}),
+    apiKey: env.LLM_API_KEY?.trim() || '', dataDir,
     ...(mode === 'login' ? { auth: { secret: env.LAB_SESSION_SECRET!, sessionMs: integer(env, 'LAB_SESSION_HOURS', 8, 1, 168) * 3600000 } } : {}),
     seatId, testSeats: parseTestSeats(env.LAB_TEST_SEATS, seatId), hitlDemoEnabled: env.LAB_HITL_DEMO_ENABLED === 'true',
     fileLimits: { maxFileBytes: integer(env, 'LAB_MAX_FILE_BYTES', 100 * 1024 * 1024, 1, 1024 * 1024 * 1024), maxAttachments: integer(env, 'LAB_MAX_ATTACHMENTS', 20, 1, 100) },
-    execution: { enabled: env.LAB_EXECUTION_ENABLED !== 'false', image: env.LAB_EXECUTION_IMAGE || 'berserk-file-runtime:java17-1',
+    execution: { enabled: env.LAB_EXECUTION_ENABLED !== 'false', image: env.LAB_EXECUTION_IMAGE || 'axon-file-runtime:java17-1',
       cpus: integer(env, 'LAB_EXECUTION_CPUS', 2, 1, 32), memoryMb: integer(env, 'LAB_EXECUTION_MEMORY_MB', 1024, 128, 65536),
       tmpfsMiB: integer(env, 'LAB_EXECUTION_TMPFS_MB', 512, 1, 65536),
       pidsLimit: integer(env, 'LAB_EXECUTION_PIDS', 128, 16, 4096),
       uid: integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647),
-      gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647) },
+      gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647),
+      ...(hostMountMapping ? { hostMountMapping } : {}) },
     sandboxNetwork: {
       enabled: env.LAB_SANDBOX_NETWORK_ENABLED !== 'false',
       policy: sandboxNetworkPolicy,

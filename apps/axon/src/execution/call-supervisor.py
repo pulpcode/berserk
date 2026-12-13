@@ -84,7 +84,8 @@ def main():
     # Keep grandchildren that outlive the immediate helper attached to this call.
     if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0) != 0:  # PR_SET_CHILD_SUBREAPER
         raise RuntimeError("cannot supervise call")
-    cleanup = runpy.run_path("/opt/berserk/command.py")["cleanup"]
+    _cmd_py = "/opt/axon/command.py" if os.path.exists("/opt/axon/command.py") else "/opt/berserk/command.py"
+    cleanup = runpy.run_path(_cmd_py)["cleanup"]
     proxy_listener = None
     try:
         # The original helper receives just its payload and a normal EOF. Closing
@@ -92,7 +93,7 @@ def main():
         remaining = int(sys.argv[1])
         helper_args = sys.argv[3:]
         proxy_export = b""
-        if len(helper_args) >= 3 and helper_args[0] == "/opt/berserk/command.py":
+        if len(helper_args) >= 3 and helper_args[0] in ("/opt/axon/command.py", "/opt/berserk/command.py"):
             exec_token = helper_args[2]
             helper_args = helper_args[:2]
             proxy_listener, port = _start_call_proxy(exec_token)

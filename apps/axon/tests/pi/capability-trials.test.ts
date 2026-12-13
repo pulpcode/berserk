@@ -157,7 +157,7 @@ describe('R2 isolated draft trials using the native Pi loop', () => {
         const info = await stat(join(workspace, args.at(-1)!.replace(/^\/workspace\/?/, '')));
         return result(JSON.stringify({ directory: info.isDirectory(), mtimeMs: info.mtimeMs, size: info.size }));
       }
-      const at = args.indexOf('/opt/berserk/files.py'); const [operation, file] = args.slice(at + 1);
+      const at = args.indexOf('/opt/axon/files.py'); const [operation, file] = args.slice(at + 1);
       const path = join(workspace, file.replace(/^\/workspace\/?/, ''));
       if (operation === 'write') { await writeFile(path, options!.input!); return result(); }
       if (operation === 'mkdir') { await mkdir(path, { recursive: true }); return result(); }

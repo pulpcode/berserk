@@ -81,7 +81,7 @@ describe('v6 execution probe', () => {
         if (args[0] === 'info') stdout = Buffer.from('linux');
         if (args[0] === 'run') mounts.set(args[args.indexOf('--name') + 1], args.find(x => x.startsWith('type=bind,src=') && x.endsWith(',dst=/workspace'))!.slice('type=bind,src='.length, -',dst=/workspace'.length));
         if (args[0] === 'exec') {
-          const base = mounts.get(args[2])!; const op = args[args.indexOf('/opt/berserk/files.py') + 1], path = args[args.indexOf('/opt/berserk/files.py') + 2];
+          const base = mounts.get(args[2])!; const op = args[args.indexOf('/opt/axon/files.py') + 1], path = args[args.indexOf('/opt/axon/files.py') + 2];
           const target = resolve(base, path.replace(/^\/workspace\//, ''));
           expect(target.startsWith(base + sep)).toBe(true);
           if (op === 'image') stdout = Buffer.alloc(0);

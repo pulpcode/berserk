@@ -19,7 +19,7 @@ async function setup(reply:(index:number)=>Reply, unavailable=false, cleanupFail
     if(cleanupFailure && args[0]==='ps' && args.includes('--no-trunc')) return {code:0,stdout:Buffer.from('remaining-container'),stderr:Buffer.alloc(0)};
     if(args[0]==='exec') {
       if(args.some(arg=>arg.includes('info=os.fstat(fd)'))) return {code:0,stdout:Buffer.from(JSON.stringify({directory:false,mtimeMs:100,size:12})),stderr:Buffer.alloc(0)};
-      const operation=args[args.indexOf('/opt/berserk/files.py')+1];
+      const operation=args[args.indexOf('/opt/axon/files.py')+1];
       return {code:0,stdout:Buffer.from(operation==='stat'?JSON.stringify({directory:false}):'文件内容'),stderr:Buffer.alloc(0)};
     }
     return {code:0,stdout:Buffer.alloc(0),stderr:Buffer.alloc(0)};

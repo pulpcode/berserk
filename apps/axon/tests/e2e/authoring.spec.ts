@@ -25,7 +25,7 @@ async function setup(page: Page, reply: Parameters<typeof fakeRuntime>[1] = () =
   let mounted = '';
   const runner: DockerRunner = async args => {
     if (args[0] === 'run') mounted = args.find(arg => arg.startsWith('type=bind,src=') && arg.endsWith(',dst=/workspace'))!.slice('type=bind,src='.length, -',dst=/workspace'.length);
-    const at = args.indexOf('/opt/berserk/files.py');
+    const at = args.indexOf('/opt/axon/files.py');
     let stdout = Buffer.from(args[0] === 'info' ? 'linux' : '');
     if (at >= 0 && args[at + 1] === 'read') {
       if (!reference || args[at + 2] !== '/workspace/' + reference) throw Error('Unexpected fixture read');

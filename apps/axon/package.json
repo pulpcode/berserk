@@ -30,6 +30,7 @@
     "probe:references": "tsx --env-file-if-exists=.env.local scripts/probe-references.ts",
     "access:admin": "tsx scripts/access-admin.ts",
     "seats:check": "node --import tsx --env-file-if-exists=.env.local --env-file-if-exists=.env.auth.local scripts/check-seat-deployment.ts",
+    "ops": "node --import tsx scripts/axon-ops.ts",
     "probe:access": "tsx --env-file-if-exists=.env.local scripts/probe-access.ts",
     "background:admin": "tsx --env-file-if-exists=.env.local --env-file-if-exists=.env.auth.local scripts/background-admin.ts",
     "probe:background": "tsx --env-file-if-exists=.env.local scripts/probe-background.ts",
@@ -90,6 +91,7 @@
     "terra-draw-maplibre-gl-adapter": "1.5.0",
     "tree-sitter": "0.25.1",
     "tree-sitter-bash": "0.25.1",
+    "tsx": "4.23.13",
     "typebox": "1.3.7",
     "yaml": "2.9.1",
     "yauzl": "3.4.0"
@@ -106,7 +108,6 @@
     "eslint": "9.39.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.12.0",
-    "tsx": "4.23.13",
     "typescript": "5.9.3",
     "typescript-eslint": "8.70.0",
     "vite": "7.3.6",

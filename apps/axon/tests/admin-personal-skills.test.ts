@@ -41,7 +41,7 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1] = () => ({ text: '
       return ok();
     }
     if (args[0] !== 'exec') return ok();
-    const at = args.indexOf('/opt/berserk/files.py');
+    const at = args.indexOf('/opt/axon/files.py');
     if (args[0] === 'exec' && at >= 0) {
       const [operation, path] = args.slice(at + 1);
       if (operation === 'read' && path.startsWith('/skills/')) return ok(await readFile(join(mountedSkills, path.slice('/skills/'.length)), 'utf8'));

@@ -38,10 +38,13 @@ npm run build
 
 ```text
 .
-├── apps/axon/       # Axon 主应用（Web 前端、HTTP 服务、Pi 接入、沙盒与验证脚本）
+├── apps/axon/       # Axon 主应用（Web 前端、HTTP 服务、Pi 接入、沙盒与运维/验证脚本）
 ├── docs/            # 部署规范、开发规范、架构方案与阶段规划文档
-├── release/         # 主线产品版本清单（product.json）与沙盒镜像摘要（sandbox-image.json）
-├── deploy.sh        # Ubuntu systemd 实例发布与部署脚本
+├── release/         # 主线产品版本清单（product.json）与辅助镜像摘要清单（sandbox-image.json）
+├── scripts/release/ # CI 无关的本地一键构建与离线交付包生成脚本（pack-delivery.sh）
+├── Dockerfile       # Axon 非 root 主应用镜像构建定义
+├── docker-compose.yml # 标准 DooD 容器编排文件
+├── deploy.sh        # 宿主机容器部署、停服备份、升级与运维入口脚本
 ├── CHANGELOG.md     # 主线发布变更记录
 ├── AGENTS.md        # 面向 AI 协作的仓库约定与约束
 └── .trellis/        # Trellis 开发工作流、编码规范（spec）与任务档案
@@ -60,7 +63,7 @@ npm run build
 
 ### 部署与运维
 - [Axon 部署规范](docs/deployment/standard.md)
-- [Axon 预设部署操作手册](docs/deployment/preset-setup.md)
+- [构建打包与首次部署操作手册](docs/deployment/preset-setup.md)
 - [运行维护、配置与数据迁移手册](docs/deployment/operations-and-migrations.md)
 - [主线与支线版本规范](docs/development/versioning.md)
 - [变更记录](CHANGELOG.md)

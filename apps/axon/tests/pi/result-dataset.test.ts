@@ -25,7 +25,7 @@ afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await c
 
 function fakeExecution(dataDir: string, outputs: Map<string, { bytes: Buffer; code?: number }>) {
   const runner: DockerRunner = async (args, options) => {
-    if (args.includes('/opt/berserk/command.py')) {
+    if (args.includes('/opt/axon/command.py')) {
       const result = outputs.get(options?.input?.toString() ?? '');
       if (!result) throw new Error('Unexpected fixture command');
       const firstChineseByte = result.bytes.indexOf(Buffer.from('班')) + 1;

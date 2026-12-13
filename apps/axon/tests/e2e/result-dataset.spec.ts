@@ -75,7 +75,7 @@ test('renders five chart types from a real CSV calculation during streaming and 
   // Simulate Docker control only. The fixed test script actually reads the uploaded CSV.
   const runner: DockerRunner = async (args, options) => {
     const stdout = args[0] === 'info' ? 'linux' : '';
-    if (args[0] === 'exec' && args.includes('/opt/berserk/command.py')) {
+    if (args[0] === 'exec' && args.includes('/opt/axon/command.py')) {
       expect(options?.input?.toString()).toBe('python3 orders.py');
       const calculated = await promisify(execFile)('python3', ['orders.py'], { cwd: workspaceDir });
       expect(calculated.stderr).toBe('');

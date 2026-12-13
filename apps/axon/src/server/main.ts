@@ -1,3 +1,4 @@
+import './bootstrap-env.js';
 import { loadServerConfig } from './config.js';
 import { SessionService } from '../session/session-service.js';
 import { createApp } from './app.js';

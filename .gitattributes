@@ -7,3 +7,13 @@
 # picking either side (task state lives in task.json, not index.md). See
 # .trellis/spec/cli/backend/directory-structure.md for details.
 .trellis/workspace/*/journal-*.md merge=union
+
+# Enforce LF line endings on container, build, and runtime scripts across Windows/macOS/Linux
+*.sh text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+*.Dockerfile text eol=lf
+*.env.example text eol=lf
+*.env.template text eol=lf

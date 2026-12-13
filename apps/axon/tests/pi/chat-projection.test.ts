@@ -98,14 +98,14 @@ it.each([false, true])('forwards native bash snapshots and edit evidence through
   const runner: DockerRunner = async (args, options) => {
     if (args[0] === 'info') return result('linux');
     if (args[0] !== 'exec') return result();
-    if (args.includes('/opt/berserk/command.py')) {
+    if (args.includes('/opt/axon/command.py')) {
       options!.onData!(Buffer.from(Array.from({ length: 3000 }, (_, index) => `line ${index}\n`).join('')));
       await new Promise(resolve => setTimeout(resolve, 250));
       options!.onData!(Buffer.from('TAIL\n'));
       return result();
     }
     if (args.some(arg => arg.includes('info=os.fstat(fd)'))) return result(JSON.stringify({ directory: false, mtimeMs: 100, size: file.length }));
-    const operation = args[args.indexOf('/opt/berserk/files.py') + 1];
+    const operation = args[args.indexOf('/opt/axon/files.py') + 1];
     if (operation === 'read') return { ...result(), stdout: file };
     if (operation === 'write') { file = options!.input!; return result(); }
     if (operation === 'exists') return result('true');

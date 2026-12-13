@@ -19,7 +19,7 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1]) {
   const commands:string[]=[];
   const files=new Map<string,string>([['/workspace/test.py','print(1)'],['/workspace/test.sh','echo 1'],['/workspace/existing.txt','hello']]);
   const runner:DockerRunner=async (args,options) => {
-    const helper=args.indexOf('/opt/berserk/files.py');
+    const helper=args.indexOf('/opt/axon/files.py');
     if(helper >= 0) {
       const op=args[helper+1], path=args[helper+2];
       if(op === 'stat') return {code:0,stdout:Buffer.from(JSON.stringify({directory:path === '/workspace',mtimeMs:100,size:Buffer.byteLength(files.get(path) ?? '')})),stderr:Buffer.alloc(0)};
@@ -27,7 +27,7 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1]) {
       if(op === 'read') return files.has(path) ? {code:0,stdout:Buffer.from(files.get(path)!),stderr:Buffer.alloc(0)} : {code:1,stdout:Buffer.alloc(0),stderr:Buffer.from('missing')};
       if(op === 'write') {files.set(path,options?.input?.toString() ?? '');return {code:0,stdout:Buffer.alloc(0),stderr:Buffer.alloc(0)};}
     }
-    if(args.includes('/opt/berserk/command.py')) {commands.push(options?.input?.toString() ?? '');options?.onData?.(Buffer.from('ok'));}
+    if(args.includes('/opt/axon/command.py')) {commands.push(options?.input?.toString() ?? '');options?.onData?.(Buffer.from('ok'));}
     return {code:0,stdout:Buffer.from(args[0] === 'info' ? 'linux' : ''),stderr:Buffer.alloc(0)};
   };
   const lab=await SessionService.create(config,fake.runtime,new DockerExecutionService({instanceId:dir},runner));clean.push(() => lab.close());

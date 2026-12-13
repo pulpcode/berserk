@@ -29,10 +29,14 @@ test('flat Markdown preview preserves bytes and flags format separately from upl
   await expect(previewSkillImport('archive.tar',input)).rejects.toThrow();
 });
 test('publish without successful scans or trial; immutable history, scope, concurrency and ordinary disable',async()=>{
-  const dir=await root();const service=await SkillService.open(dir,{createdNew:true,seats:()=>['business']});
+  const dir=await root();const service=await SkillService.open(dir,{
+    createdNew:true,seats:()=>['business'],
+    scanner:async (_content,report)=>({...report,state:'failed',errors:['scanner unavailable']}),
+  });
   try{
     const created=await service.create(actor,{clientActionId:randomUUID()});const id=created.skill.skillId;
     const draft=await service.saveDraft(actor,id,{expectedDraftRevision:1,files:[method(),{path:'scripts/demo.py',contentBase64:Buffer.from('print(1)').toString('base64')}]});
+    expect(service.scans(actor,id)[0]?.state).toBe('failed');
     await service.setPolicy(actor,id,{expectedRevision:0,mode:'seats',seatIds:['business'],clientActionId:randomUUID()});
     const input={expectedDraftRevision:draft.draftRevision,expectedCurrentRevisionId:null,releaseNotes:'first',clientActionId:randomUUID()};
     const publications=await Promise.all([service.publish(actor,id,input),service.publish(actor,id,input)]);expect(publications[0]).toEqual(publications[1]);expect(service.detail(id).publications).toHaveLength(1);

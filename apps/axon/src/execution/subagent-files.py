@@ -5,7 +5,7 @@ import runpy
 import stat
 import sys
 
-files = runpy.run_path('/opt/berserk/files.py')
+files = runpy.run_path('/opt/axon/files.py' if os.path.exists('/opt/axon/files.py') else '/opt/berserk/files.py')
 
 
 def main():

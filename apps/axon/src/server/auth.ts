@@ -11,7 +11,7 @@ declare module 'fastify' {
   interface FastifyRequest { identity?: Identity; accountIdentity?: AccountIdentity; workspaceIdentity?: Identity; authValid?: () => boolean }
 }
 const unauthorized = () => new RequestError('AUTH_REQUIRED','请登录后继续。',401);
-export async function registerAuth(app: FastifyInstance, access: AccessStore, config: {secret:string;sessionMs:number}, intelOnly = false) {
+export async function registerAuth(app: FastifyInstance, access: AccessStore, config: {secret:string;sessionMs:number;secureCookie?:boolean}, intelOnly = false) {
   const db = access.db;
   const store: SessionStore = {
     set(id, value, callback) {
@@ -31,7 +31,7 @@ export async function registerAuth(app: FastifyInstance, access: AccessStore, co
   };
   await app.register(cookie);
   await app.register(session, {secret:config.secret,cookieName:'axon.session',saveUninitialized:false,rolling:false,store,
-    cookie:{httpOnly:true,sameSite:'strict',secure:false,path:'/',maxAge:config.sessionMs}});
+    cookie:{httpOnly:true,sameSite:'strict',secure:config.secureCookie===true,path:'/',maxAge:config.sessionMs}});
   app.decorateRequest('identity', undefined);
   app.decorateRequest('accountIdentity', undefined);
   app.decorateRequest('workspaceIdentity', undefined);

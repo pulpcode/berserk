@@ -95,7 +95,7 @@ async function verifyStoppedProcess() {
     await delay(1500);
     const after = await Promise.all(paths.map(async path => hash(await readFile(join(root, path)))));
     assert.deepEqual(after, before, '停止返回后父进程或脱离进程组的子进程仍在写入。');
-    const containers = await runDocker(['ps', '-aq', '--filter', `label=io.berserk.harness.request=${request.requestId}`], {timeoutMs: 15_000});
+    const containers = await runDocker(['ps', '-aq', '--filter', `label=io.axon.sandbox.request=${request.requestId}`], {timeoutMs: 15_000});
     assert.equal(containers.code, 0); assert.equal(containers.stdout.toString().trim(), '', '请求容器没有清理。');
     stopEvidence = {requestId: request.requestId, ready, before, after, remainingContainers: containers.stdout.toString().trim()};
     checks.push('真实模型调用长命令，父请求停止后父／子进程无继续写入且专属容器已销毁');

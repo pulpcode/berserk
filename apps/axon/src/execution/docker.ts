@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
+import { resolveHostMountSource, type HostMountMapping } from './host-mount.js';
 import { openContainerProxyTunnel, type ContainerProxyTunnel, type SandboxEgressProxy, type SandboxNetworkCallContext } from './sandbox-network-proxy.js';
 
 export interface DockerCommandOptions {
@@ -26,7 +27,7 @@ export const runDocker: DockerRunner = (args, options = {}) => new Promise((reso
   if (options.signal?.aborted) { reject(new DockerCallInterrupted('本次执行已取消。')); return; }
   const child = spawn('docker', args, {
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: Object.fromEntries(['PATH', 'HOME', 'DOCKER_CONFIG', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']
+    env: Object.fromEntries(['PATH', 'HOME', 'DOCKER_CONFIG', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH', 'DOCKER_API_VERSION']
       .flatMap(key => process.env[key] === undefined ? [] : [[key, process.env[key]!]])),
   });
   // Docker transport errors and user programs can return identical exit codes.
@@ -115,6 +116,7 @@ export interface ExecutionOptions {
   maxOutputBytes?: number;
   uid?: number;
   gid?: number;
+  hostMountMapping?: HostMountMapping;
 }
 export interface SandboxScope {
   requestId: string;
@@ -136,18 +138,19 @@ export interface BashExecutionOptions {
 }
 
 const unavailable = '执行环境不可用，请检查 Docker 和文件处理镜像；普通对话仍可使用。';
-const label = 'io.berserk.harness.instance';
+const label = 'io.axon.sandbox.instance';
+const requestLabel = 'io.axon.sandbox.request';
 const validId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
 
 export class DockerExecutionService {
-  readonly options: Required<ExecutionOptions>;
+  readonly options: Required<Omit<ExecutionOptions, 'hostMountMapping'>> & Pick<ExecutionOptions, 'hostMountMapping'>;
   readonly owner: string;
   private state: { available: boolean; reason?: string } = { available: false, reason: unavailable };
   private readonly sandboxes = new Set<RequestSandbox>();
   constructor(options: ExecutionOptions, readonly runner: DockerRunner = runDocker) {
     const uid = options.uid ?? process.getuid?.() ?? 1000;
     const gid = options.gid ?? process.getgid?.() ?? 1000;
-    this.options = { image: 'berserk-file-runtime:java17-1', enabled: true, cpus: 2, memoryMiB: 1024,
+    this.options = { image: 'axon-file-runtime:java17-1', enabled: true, cpus: 2, memoryMiB: 1024,
       tmpfsMiB: 512, pidsLimit: 128, maxReadBytes: 100 * 1024 * 1024, maxOutputBytes: 100 * 1024 * 1024,
       uid: uid === 0 ? 1000 : uid, gid: gid === 0 ? 1000 : gid, ...options };
     if (!this.options.instanceId || !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(this.options.image)
@@ -209,7 +212,7 @@ export class RequestSandbox {
   private readonly inFlight = new Set<Promise<unknown>>();
   private readonly abort = () => { void this.stop().catch(() => { this.service.markUnavailable(); }); };
   constructor(private readonly service: DockerExecutionService, readonly scope: SandboxScope, private readonly release: () => void) {
-    this.name = `berserk-${service.owner}-${scope.requestId}`;
+    this.name = `axon-sandbox-${service.owner}-${scope.requestId}`;
     scope.signal?.addEventListener('abort', this.abort, { once: true });
     if (scope.signal?.aborted) this.stopped = true;
   }
@@ -257,14 +260,17 @@ export class RequestSandbox {
       skillRoot = await realpath(path);
     }
     this.assertActive();
-    const { image, cpus, memoryMiB, pidsLimit, uid, gid } = this.service.options;
+    const { image, cpus, memoryMiB, pidsLimit, uid, gid, hostMountMapping } = this.service.options;
+    const hostWorkspace = resolveHostMountSource(roots[0], hostMountMapping);
+    const hostLogs = resolveHostMountSource(roots[1], hostMountMapping);
+    const hostSkills = skillRoot ? resolveHostMountSource(skillRoot, hostMountMapping) : undefined;
     const args = ['run', '--detach', '--pull=never', '--name', this.name, '--label', `${label}=${this.service.owner}`,
-      '--label', `io.berserk.harness.request=${this.scope.requestId}`, '--network=none', '--read-only', '--init',
+      '--label', `${requestLabel}=${this.scope.requestId}`, '--network=none', '--read-only', '--init',
       '--cap-drop=ALL', '--security-opt=no-new-privileges:true', '--user', `${uid}:${gid}`,
       '--cpus', String(cpus), '--memory', `${memoryMiB}m`, '--memory-swap', `${memoryMiB}m`, '--pids-limit', String(pidsLimit),
       '--tmpfs', `/tmp:rw,nosuid,nodev,size=${this.service.options.tmpfsMiB * 1024 * 1024},mode=1777`, '--workdir', '/workspace',
-      '--mount', `type=bind,src=${roots[0]},dst=/workspace`, '--mount', `type=bind,src=${roots[1]},dst=/logs,readonly`,
-      ...(skillRoot ? ['--mount', `type=bind,src=${skillRoot},dst=/skills,readonly`] : []),
+      '--mount', `type=bind,src=${hostWorkspace},dst=/workspace`, '--mount', `type=bind,src=${hostLogs},dst=/logs,readonly`,
+      ...(hostSkills ? ['--mount', `type=bind,src=${hostSkills},dst=/skills,readonly`] : []),
       '--env', 'HOME=/tmp', '--env', 'LANG=C.UTF-8', '--env', 'PYTHONDONTWRITEBYTECODE=1', '--env', 'MPLCONFIGDIR=/tmp/matplotlib',
       image, 'sleep', 'infinity'];
     try {
@@ -311,6 +317,10 @@ export class RequestSandbox {
     if (options.signal?.aborted) throw new DockerCallInterrupted('本次执行已取消。');
     return result;
   }
+  helperScriptPath(file: 'files.py' | 'command.py'): string {
+    const root = this.service.options.image.includes('/berserk-file-runtime@') ? '/opt/berserk' : '/opt/axon';
+    return `${root}/${file}`;
+  }
   /** Internal calls supply only repository-owned Python helpers and literal arguments. */
   async runFileHelper(pythonArgs: string[], input?: Buffer, signal?: AbortSignal, maxBytes = this.service.options.maxReadBytes): Promise<Buffer> {
     const result = await this.runCall(pythonArgs, { input, signal, maxBytes: maxBytes + 1024, timeoutMs: 30_000 });
@@ -318,7 +328,7 @@ export class RequestSandbox {
     return result.stdout;
   }
   private helper(operation: string, path: string, input?: Buffer, extra: string[] = [], signal?: AbortSignal, maxBytes = this.service.options.maxReadBytes) {
-    return this.runFileHelper(['/opt/berserk/files.py', operation, path, String(maxBytes), ...extra], input, signal, maxBytes);
+    return this.runFileHelper([this.helperScriptPath('files.py'), operation, path, String(maxBytes), ...extra], input, signal, maxBytes);
   }
   readFile = (path: string, signal?: AbortSignal, maxBytes?: number): Promise<Buffer> => this.helper('read', path, undefined, [], signal, maxBytes);
   access = async (path: string, signal?: AbortSignal): Promise<void> => { await this.helper('stat', path, undefined, [], signal); };
@@ -327,7 +337,7 @@ export class RequestSandbox {
   exists = async (path: string, signal?: AbortSignal): Promise<boolean> => (await this.helper('exists', path, undefined, [], signal)).toString() === 'true';
   stat = async (path: string, signal?: AbortSignal): Promise<{ isDirectory: () => boolean; mtimeMs?: number; size?: number }> => {
     // Reuse the image's anchored O_NOFOLLOW opener, including on older locked images.
-    const code = "import runpy,os,stat,json,sys; helper=runpy.run_path('/opt/berserk/files.py'); fd=helper['opened'](sys.argv[1]); info=os.fstat(fd); os.close(fd); print(json.dumps({'directory':stat.S_ISDIR(info.st_mode),'mtimeMs':info.st_mtime_ns/1000000,'size':info.st_size}))";
+    const code = `import runpy,os,stat,json,sys; helper=runpy.run_path('${this.helperScriptPath('files.py')}'); fd=helper['opened'](sys.argv[1]); info=os.fstat(fd); os.close(fd); print(json.dumps({'directory':stat.S_ISDIR(info.st_mode),'mtimeMs':info.st_mtime_ns/1000000,'size':info.st_size}))`;
     const bytes = this.service.runner === runDocker
       ? await this.runFileHelper(['-c', code, path], undefined, signal)
       : await this.helper('stat', path, undefined, ['full'], signal);
@@ -347,7 +357,7 @@ export class RequestSandbox {
     if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new Error('命令超时参数无效。');
     await this.ensureStarted(options.signal);
     // The image resets cwd and environment. Pi's host environment never enters the container.
-    const commandArgs = ['/opt/berserk/command.py', String(options.timeout ?? 0), ...(options.execToken && this.proxyTunnel ? [options.execToken] : [])];
+    const commandArgs = [this.helperScriptPath('command.py'), String(options.timeout ?? 0), ...(options.execToken && this.proxyTunnel ? [options.execToken] : [])];
     const result = await this.runCall(commandArgs,
       { input: Buffer.from(command), signal: options.signal, onData: options.onData, maxBytes: this.service.options.maxOutputBytes });
     if (result.code === 124 && options.timeout !== undefined) throw new DockerCallInterrupted(`命令超过 ${options.timeout} 秒并已停止。`);

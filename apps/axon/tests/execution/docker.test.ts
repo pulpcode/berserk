@@ -113,7 +113,7 @@ process.stdout.write('ready');
       calls.push(args);
       if (args[0] === 'info') return ok('linux');
       if (args[0] === 'ps') return ok();
-      if (args[0] === 'exec' && args.includes('/opt/berserk/command.py')) {
+      if (args[0] === 'exec' && args.includes('/opt/axon/command.py')) {
         commandStarted();
         return new Promise(resolve => { resolveExecution = resolve; });
       }
@@ -259,7 +259,7 @@ process.stdout.write('ready');
       return ok();
     });
     expect((await service.initialize()).available).toBe(false);
-    expect(calls[1]).toEqual(['ps', '-aq', '--filter', `label=io.berserk.harness.instance=${service.owner}`]);
+    expect(calls[1]).toEqual(['ps', '-aq', '--filter', `label=io.axon.sandbox.instance=${service.owner}`]);
     expect(calls[3]).toEqual(['ps', '-aq', '--no-trunc', '--filter', 'id=abcd1234abcd']);
   });
 });

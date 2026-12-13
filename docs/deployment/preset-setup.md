@@ -1,118 +1,104 @@
-# Axon 预设部署操作手册
+# 构建打包与首次部署操作手册
 
-本手册面向在 Ubuntu 上首次部署 Axon 演练实例的运维人员，覆盖从 GitHub 拉取发布代码到登录验收的操作。部署完成后，登录页应提供六个席位和一个独立管理员入口。
+本手册覆盖两项核心工作：
+1. **打包侧**：如何在任意能访问网络（或企业私有源）的构建机上打出离线交付包（不依赖 GitHub Actions）；
+2. **部署侧**：运维人员如何在目标 Linux 服务器（含纯离线内网、`x86_64` 或 `aarch64`）上完成首次初始化与启动验收。
 
-本流程适用于包含仓库根目录 `deploy.sh` 的发布版本。现有实例的常规升级和回退按 [Axon 部署规范](standard.md) 操作。
+---
 
-## 1. 准备目标实例
+## 一、在构建机生成离线交付包（打包通路）
 
-确认目标服务器能访问 GitHub 仓库，具备 Node.js 24、npm、Git、curl、systemd 和 flock。以普通服务账号执行，确保该账号能写实例目录及私有配置目录，并有权限通过 sudo 安装和管理目标 systemd 服务。建议私有配置目录权限设为 0700。以下以主线实例为例。
+主线与支线仓库共用仓库内置的 `scripts/release/pack-delivery.sh`。构建机只需安装并启动 **Docker**（及基础的 `bash`、`tar`、`gzip`、`python3`），无需依赖 GitHub Actions 或 `ghcr.io`。
 
-| 用途 | 示例值 |
-| --- | --- |
-| systemd 服务 | `axon-4316.service` |
-| 服务端口 | `4316` |
-| 发布目录 | `/home/ubuntu/axon/4316/releases/` |
-| 当前版本链接 | `/home/ubuntu/axon/4316/current` |
-| 持久数据目录 | `/home/ubuntu/axon/4316/data/` |
-| 实例私有配置目录 | `/etc/axon/4316/` |
+> 注意：构建机 CPU 架构应与目标部署服务器一致（`x86_64` 服务器在 `x86_64` 机器打包，`aarch64` 服务器在 `aarch64` 机器打包），以保证镜像内原生二进制模块完全匹配。
 
-首次部署使用独立的空数据目录。后续重试使用同一目录。以计划运行 Axon 的普通账号执行以下命令，准备示例实例的目录。
+### 1. 标准打包命令
+
+在仓库根目录执行：
 
 ```bash
-sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0750 /home/ubuntu/axon/4316
-sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0700 /etc/axon/4316
+./scripts/release/pack-delivery.sh
 ```
 
-演练依赖的来源服务应先启动，并由运维准备实际地址和访问凭据。
-
-### Docker 与执行沙盒
-
-Axon 由 systemd 在宿主机运行。启用 Agent 容器执行时，运维须先安装 Docker 并启动守护进程。若宿主使用标准 Docker systemd 单元，可执行 `sudo systemctl start docker`，再检查 `systemctl is-active docker`。部署入口使用 Axon 服务实际运行的用户及其 Docker 配置检查 daemon 连通性和权限。
-
-沙盒默认开启。正式发布适用于 `linux/amd64`，从 Git 标签中的 `release/sandbox-image.json` 读取公开 GHCR 镜像的 SHA256 摘要。本地缺镜像时自动匿名拉取，已有同摘要时直接复用。拉取或试运行失败会在写库、停服或切换版本前退出。显式设置 `LAB_EXECUTION_ENABLED=false` 时跳过 Docker 和镜像步骤。
-
-源码工作区的开发启动仍可使用本地构建的镜像。使用 `deploy.sh` 安装的服务按其发布目录选择版本绑定。
-
-现有实例升级时，如果 `instance.env` 设置了旧的 `LAB_EXECUTION_IMAGE` 标签，请删除该覆盖，使服务使用发布版本绑定的镜像。
-
-## 2. 从 GitHub 拉取代码
-
-在服务器的源码目录执行，并记录本次部署的提交号。
+若构建机访问海外官方源较慢，或位于仅有内网私有源的环境，可通过参数指定软件源镜像：
 
 ```bash
-git clone git@github.com:pulpcode/berserk.git
-cd berserk
-# vX.Y.Z 替换为获准部署的正式发布标签
-git checkout --detach vX.Y.Z
-git rev-parse HEAD
+./scripts/release/pack-delivery.sh \
+  --npm-registry https://registry.npmmirror.com \
+  --debian-mirror https://mirrors.cloud.tencent.com \
+  --pip-index-url https://mirrors.cloud.tencent.com/pypi/simple
 ```
 
-确认该发布版本包含 `release/sandbox-image.json`。部署通过 Git 提交生成发布目录，工作区临时改动需要先进入发布提交。仓库随版本提供 `scenario` 预设，定义席位 ID、显示名、职责、账号和权限。部署人员选择预设即可。
+### 2. 打包自动完成的动作与产物
 
-## 3. 准备实例私有配置
+脚本会自动依次完成：
+1. 构建文件执行沙盒镜像 `axon-file-runtime:<版本>`；
+2. 构建内置固定扫描规则的技能扫描镜像 `axon-skill-scanner:<版本>`；
+3. 启动无网络只读探针容器，实测两个辅助镜像的权限隔离、语言运行库与扫描功能；
+4. 将两个辅助镜像的精确 Image ID 写入镜像绑定清单，多阶段构建主应用镜像 `axon:<版本>`（自动构建前端静态资源并剔除开发测试依赖）；
+5. 在 `dist-release/` 下输出自包含离线交付包 `axon-<版本>-<amd64|arm64>.tar.gz`（及 `.sha256` 校验文件）。
 
-从仓库的 [演练查询配置](../../apps/axon/fixtures/scenario-demo/context.example.json) 和 [后台来源配置](../../apps/axon/fixtures/scenario-demo/background.example.json) 复制两份模板到实例私有目录。按环境填写来源地址和凭据引用，保留导演 `seat-director` 和控制 `seat-control` 的绑定。
+*(注：主线仓库的 `.github/workflows/publish-sandbox-image.yml` 只是面向开发者的云端自动化辅助，用于自动构建并推送公开镜像，与本地打包使用同一套 Dockerfile 定义。)*
 
-在私有目录创建权限为 `0600` 的 `instance.env`。以下为非敏感字段示例：
+---
 
-```dotenv
-PORT=4316
-LAB_LISTEN_HOST=127.0.0.1
-LAB_CONTEXT_CONFIG=/etc/axon/4316/context.json
-LAB_BACKGROUND_CONFIG=/etc/axon/4316/background.json
-```
+## 二、在目标服务器首次部署
 
-再补齐两个 JSON 引用的全部凭据环境变量。模板使用 `MOCK_CONTEXT_API_TOKEN`、`MOCK_CONTEXT_CONTROL_TOKEN`、`MOCK_INTEL_SOURCE_TOKEN` 和 `MOCK_SITUATION_SOURCE_TOKEN`。仅在明确不需要容器执行时，设置 `LAB_EXECUTION_ENABLED=false`。
+交付包根目录包含《运维操作手册.md》和《版本说明.md》，解压后可直接离线阅读。版本说明按交付清单生成，提取 CHANGELOG.md 中与打包版本完全匹配的章节。自定义版本缺少记录时会提示升级前确认兼容性。发布前请核对变更记录中的迁移要求。
 
-部署会生成权限为 `0600` 的 `auth.env` 和 `initial-credentials.json`。签名配置和数据目录由 `auth.env` 管理。凭据文件中管理员用户名为 `system-admin`，其余用户名与席位 ID 相同。重试期间保留这两个文件，部署验收后按组织流程交付和保管初始凭据。
+### 1. 服务器前置要求
 
-## 4. 执行预设部署
+- Linux 服务器（Ubuntu、Debian、麒麟、统信、Rocky/CentOS 等均可，`x86_64` 或 `aarch64`）；
+- 已安装并启动 Docker Engine 与 Docker Compose（`docker compose` 或 `docker-compose`）。
+- 宿主机无需安装 Node.js、npm、Git 或 Python。
 
-在仓库根目录执行。数据目录必须是实例根目录下的 `data`。首次执行会配置并启用该实例的 systemd 单元。若同名服务已由其他发布方式配置，使用独立实例名、目录和端口。
+### 2. 解压交付包并准备配置
+
+将离线交付包上传至目标服务器，解压到目标实例目录（示例 `/srv/axon/prod`）：
 
 ```bash
-./deploy.sh --preset scenario \
-  --data-dir /home/ubuntu/axon/4316/data \
-  --config-dir /etc/axon/4316 \
-  --service axon-4316.service
+sudo mkdir -p /srv/axon
+sudo tar -xzf axon-<版本>-<架构>.tar.gz -C /srv/axon
+sudo mv /srv/axon/axon-<版本>-<架构> /srv/axon/prod
+cd /srv/axon/prod
 ```
 
-部署入口依次安装依赖并构建发布版本、校验实例配置、在服务停止时批量开通账号和席位、运行席位预检、切换并启动 systemd 服务。执行结束后检查输出中的部署版本、健康检查结果和初始凭据位置。模型访问凭据按现有流程由管理员登录后在设置中配置。
+#### （1）填写 `.env`
+```bash
+cp .env.example .env
+```
+按现场环境编辑 `.env` 中的少量必要字段（未启用的可选字段保留 `KEY=` 空值即可，无需注释）：
+- `PORT`：服务监听端口（默认 `4316`）。
+- `LAB_LISTEN_BIND` 与 `LAB_PUBLIC_ORIGIN`：
+  - **仅本机反代或 SSH 端口转发访问**：保持 `LAB_LISTEN_BIND=127.0.0.1`、`LAB_PUBLIC_ORIGIN=http://127.0.0.1:4316`；
+  - **局域网通过服务器 IP 直连**：设 `LAB_LISTEN_BIND=0.0.0.0`、`LAB_PUBLIC_ORIGIN=http://<服务器IP>:4316`；
+  - **通过 Nginx/Caddy 提供 HTTPS 服务**：保持 `LAB_LISTEN_BIND=127.0.0.1`（反代连本机端口），设 `LAB_PUBLIC_ORIGIN=https://<域名>`、`LAB_TRUST_PROXY=true`（会自动启用 `Secure` 登录 Cookie 与真实客户端 IP 限流）。
+- 如无需文件与代码容器沙盒，可显式设 `LAB_EXECUTION_ENABLED=false`。
 
-## 5. 验收并交付
+#### （2）准备席位清单 `config/seats.json`
+交付包的 `config/` 下自带两份模板：
+- **普通日常业务实例**：`cp config/seats.example.json config/seats.json`，按实际业务编辑管理员与各业务席位的 `id`、`name`、`type`、`responsibility`（写几个席位就开通几个席位）。
+- **六席演练与下达实例**：`cp config/seats.scenario.example.json config/seats.json`，并将演练对应的 `context.json` 与 `background.json` 放入 `config/`，在 `.env` 中设置 `LAB_CONTEXT_CONFIG=/config/context.json`、`LAB_BACKGROUND_CONFIG=/config/background.json` 及对应来源凭证环境变量。
 
-先在服务器确认服务运行和健康接口响应：
+### 3. 一键初始化并启动
+
+在实例目录执行唯一部署命令：
 
 ```bash
-systemctl is-active axon-4316.service
-curl -fsS http://127.0.0.1:4316/api/health
+./deploy.sh up
 ```
 
-按示例监听回环地址时，从运维电脑建立 SSH 转发，将 `SERVER` 替换为实际服务器：
+该命令会自动完成以下全部工作：
+1. 创建 `./config`（`0700`）、`./data`、`./backups`，自动识别 CPU 架构、宿主机 Docker 权限组 GID、Docker 接口版本及 `./data` 真实宿主机路径；
+2. 自动导入 `./images/` 下的离线镜像包；
+3. 运行启动前预检（含主容器到沙盒兄弟容器的真实目录挂载读写校验）；
+4. **首次初始化数据与密钥**：自动生成 `config/auth.env`（随机登录签名密钥，`0600`）与 `config/connector-keys.json`（连接器加密密钥，`0600`），按 `config/seats.json` 创建独立管理员和全部业务席位账号，生成随机强密码写入 `config/initial-credentials.json`（`0600`），并完成席位一致性对账；
+5. 启动常驻服务容器并自动访问 `/api/health` 与 `/api/auth/session` 完成就绪检查。
 
-```bash
-ssh -N -L 4316:127.0.0.1:4316 ubuntu@SERVER
-```
+> 若中途因端口占用或外部配置填错而中断，修正 `.env` 或 `config/` 后直接再次执行 `./deploy.sh up` 即可；首次初始化未完成时会继续核对清单。完成后的 `up` 不再改动账号和席位。若需显式应用初始预设，先停服再执行 `./deploy.sh init`，预设与已有账号冲突时会报错。
 
-在浏览器无痕窗口打开 `http://127.0.0.1:4316/`，核对总体席、情报席、筹划席、态势席、导演席、控制席以及独立管理员入口。分别验证管理员设置入口、导演台和控制席的正式下达入口。检查来源查询与席位授权符合本实例配置。启用沙盒时，再通过应用执行一次能在当前工作区写入并读取测试文件的请求，确认容器执行和挂载均可用。记录部署成功回执中的产品标识、提交号、服务名和地址，并记录数据目录及验收结果，凭据通过单独渠道交付。
+### 4. 交付凭据与配置模型
 
-## 6. 部署异常与重试
-
-| 现象 | 处理 |
-| --- | --- |
-| 预检报告缺少配置或凭据 | 按报错补齐对应实例配置，再使用同一预设和数据目录重试。 |
-| 预检报告席位 ID、账号绑定或授权冲突 | 核对部署目标与现有数据库，按实例实际配置处理差异。 |
-| 镜像无法拉取 | 核对 Docker 和部署主机到 `ghcr.io` 的连通性，确认目标摘要已公开发布后重试。 |
-| 服务启动失败 | 先确认演练来源已启动。执行 `journalctl -u axon-4316.service -n 100 --no-pager`，按日志核对启动配置、端口和数据目录。 |
-| 服务健康但登录选项不齐 | 在未登录状态检查 `/api/auth/session` 的 `loginSeats` 和 `loginUsers`，确认服务使用初始化时的同一数据目录。 |
-
-同一实例重复执行时跳过配置一致的账号，保留密码、会话和数据。启动或登录选项验证失败时，部署尝试恢复原 `current` 链接及原运行服务。数据目录保留供排查及重试。已有实例升级或回退按 [Axon 部署规范](standard.md) 处理版本、配置和数据库备份。
-
-
-## 发布方准备沙盒镜像
-
-1. 在 GitHub Actions 手动运行「发布沙盒镜像」工作流，选择应用发布候选所在分支。也可在候选提交推送 `sandbox-image-v*` 构建标签触发。工作流构建镜像、运行实际执行探针，并推送通过的镜像到 `ghcr.io/pulpcode/berserk-file-runtime`。
-2. 首次发布时，在 GitHub Packages 将镜像包可见性设为 **Public**。在无仓库凭据的目标网络和主机上验证可按工作流给出的摘要拉取。
-3. 将工作流摘要里的 JSON 保存为仓库根目录的 `release/sandbox-image.json` 并提交。确认最终提交的沙盒相关输入与完成验收的候选提交一致，再创建应用发布标签。
-4. 在目标网络验证一键部署和沙盒操作。可回退的应用版本引用的镜像摘要应保留在 GHCR。回退应用发布目录时，服务读取旧目录中对应的镜像绑定。
+1. 查看并安全交付 `config/initial-credentials.json` 中的管理员与各席位初始密码，交付完成后**立即从服务器转移或删除该明文密码文件**（保留 `auth.env` 与 `connector-keys.json`）。
+2. 在桌面浏览器打开服务地址，先使用独立管理员账号（默认 `system-admin`）登录，进入「设置 → 模型管理」配置模型平台与 API Key。
+3. 登录任一业务席位发起一次读写工作区文件的对话，确认模型调用与沙盒执行均正常。
