@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/files-execution.md", "reason": "核对沙盒容器非 root、只读根与无网络代理边界未被削弱"}
+{"file": ".trellis/spec/backend/capabilities-r3.md", "reason": "核对技能扫描器规则摘要校验与扫描临时目录隔离契约"}
+{"file": ".trellis/spec/backend/connectors-r4.md", "reason": "核对 R4 连接器外置密钥 0600 权限与拒绝明文降级契约"}
+{"file": ".trellis/spec/backend/task-access.md", "reason": "核对登录会话 Cookie 安全属性、独立管理员与席位权限边界"}

@@ -1944,3 +1944,24 @@
 ### Status
 
 发布完成，待用户试用。
+
+
+## Session 67: 完成 DooD 容器部署与 0.3.0-alpha.1 定版准备
+
+**Date**: 2026-12-13
+**Task**: 完成 DooD 容器部署与 0.3.0-alpha.1 定版准备
+**Branch**: `feat/container-dood-deployment`
+
+### Summary
+
+完成容器化交付、账号和密钥保护、升级回退及多实例隔离。Linux amd64 测试机已验证，真实 arm64 与跨版本迁移待验。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2ba8406` | (see git log) |
+
+### Status
+
+[OK] **Completed**

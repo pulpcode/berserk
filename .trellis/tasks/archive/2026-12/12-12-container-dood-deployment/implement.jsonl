@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/files-execution.md", "reason": "Docker 沙盒容器边界、资源限制与文件工具安全契约"}
+{"file": ".trellis/spec/backend/capabilities-r3.md", "reason": "R3 组织技能包导入、静态扫描报告与运行期加载契约"}
+{"file": ".trellis/spec/backend/connectors-r4.md", "reason": "R4 连接器外置密钥文件与旧配置映射契约"}
+{"file": ".trellis/spec/backend/task-access.md", "reason": "正式登录认证模式、独立管理员与业务席位账号开通契约"}
+{"file": "docs/architecture/module-boundaries.md", "reason": "Axon 模块目录边界、裁剪版装配方式与旧路径兼容背景"}
