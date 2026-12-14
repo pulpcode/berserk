@@ -137,3 +137,104 @@ it('enforces reservation/write-admission guards on selectApprovalMode and preche
   expect(state.lab.get(state.session.id).interactions).toEqual([]);
   expect(JSON.stringify(state.fake.calls[1].context.messages)).toContain('尚未完整读取');
 });
+
+it('cancels network confirmation with disconnect reason and restores tool phase when sandbox socket closes or user rejects mid-command', async () => {
+  let releaseCommand!: () => void;
+  let commandStarted!: () => void;
+  const started = new Promise<void>(resolve => { commandStarted = resolve; });
+  const commandGate = new Promise<void>(resolve => { releaseCommand = resolve; });
+  const dir = await mkdtemp(join(tmpdir(), 'approval-net-abort-'));
+  clean.push(() => rm(dir, { recursive: true, force: true }));
+  const config = testConfig(dir, { agentRunTimeoutMs: 10000 });
+  const fake = await fakeRuntime(config, (_ctx, index) => index === 0
+    ? { tools: [{ name: 'bash', arguments: { command: 'python3 /workspace/test.py' } }] }
+    : { text: '命令已结束' });
+  const runner: DockerRunner = async (args, options) => {
+    const helper = args.indexOf('/opt/axon/files.py');
+    if (helper >= 0) {
+      const op = args[helper + 1], path = args[helper + 2];
+      if (op === 'stat') return { code: 0, stdout: Buffer.from(JSON.stringify({ directory: path === '/workspace', mtimeMs: 100, size: 8 })), stderr: Buffer.alloc(0) };
+      if (op === 'exists') return { code: 0, stdout: Buffer.from('true'), stderr: Buffer.alloc(0) };
+      if (op === 'read') return { code: 0, stdout: Buffer.from('print(1)'), stderr: Buffer.alloc(0) };
+    }
+    if (args.includes('/opt/axon/command.py')) {
+      commandStarted();
+      await commandGate;
+      options?.onData?.(Buffer.from('done'));
+    }
+    return { code: 0, stdout: Buffer.from(args[0] === 'info' ? 'linux' : ''), stderr: Buffer.alloc(0) };
+  };
+  const lab = await SessionService.create(config, fake.runtime, new DockerExecutionService({ instanceId: dir }, runner));
+  clean.push(() => { releaseCommand(); return lab.close(); });
+  const session = await lab.createSession();
+
+  const run = lab.start(session.id, 'probe network');
+  const done = run.run(() => {});
+  try {
+    await started;
+
+    type InternalRecord = {
+      workspaceId: string;
+      seatId: string;
+      manager: { getSessionId(): string; appendCustomEntry(type: string, data: Record<string, unknown>): void };
+      active?: { id: string; approvalEngine?: import('../../src/pi/approval-engine.js').ApprovalEngine };
+    };
+    const record = (lab as unknown as { records: Map<string, InternalRecord> }).records.get(session.id)!;
+    const engine = record.active!.approvalEngine!;
+    const invocation = {
+      workspaceId: record.workspaceId,
+      sessionId: record.manager.getSessionId(),
+      requestId: record.active!.id,
+      seatId: record.seatId,
+      origin: { kind: 'main' as const },
+      authorize: () => {},
+      record: (data: Record<string, unknown>) => record.manager.appendCustomEntry('axon.policy.v1', data),
+    };
+
+    // 1. Client socket disconnects while waiting for network approval -> accurate reason & tool phase restored.
+    const netDisconnect = new AbortController();
+    const firstNet = engine.evaluateNetworkEgress({
+      toolCallId: 'call-1-0',
+      parameters: { command: 'python3 /workspace/test.py' },
+      host: 'timeout.example.test',
+      port: 443,
+      protocol: 'https',
+      method: 'CONNECT',
+    }, invocation, netDisconnect.signal).catch(error => error as Error);
+    await vi.waitFor(() => expect(lab.get(session.id).active?.phase).toBe('waiting_confirmation'));
+    netDisconnect.abort();
+    expect(await firstNet).toBeInstanceOf(Error);
+    expect(lab.get(session.id).active).toMatchObject({ phase: 'tool', toolName: 'bash' });
+    expect(lab.get(session.id).interactions?.[0]).toMatchObject({
+      status: 'cancelled',
+      reason: '沙盒命令网络连接已关闭，本次域名确认已取消。',
+    });
+
+    // 2. User rejects a second network approval while bash is still running -> phase stays 'tool' until bash exits.
+    const secondNet = engine.evaluateNetworkEgress({
+      toolCallId: 'call-1-0',
+      parameters: { command: 'python3 /workspace/test.py' },
+      host: 'denied.example.test',
+      port: 443,
+      protocol: 'https',
+      method: 'CONNECT',
+    }, invocation);
+    await vi.waitFor(() => expect(lab.get(session.id).interactions?.[1]?.status).toBe('pending'));
+    const secondItem = lab.get(session.id).interactions![1];
+    lab.respondInteraction(session.id, secondItem.interactionId, { requestId: run.requestId, kind: 'confirmation', decision: 'reject' });
+    expect(await secondNet).toMatchObject({ allowed: false, statusCode: 403 });
+    expect(lab.get(session.id).active).toMatchObject({ phase: 'tool', toolName: 'bash' });
+  } finally {
+    releaseCommand();
+  }
+  await done;
+  expect(lab.get(session.id)).toMatchObject({ lastResult: { status: 'succeeded' } });
+  await lab.close();
+  const restored = await SessionService.create(config, fake.runtime);
+  clean.push(() => restored.close());
+  expect(restored.get(session.id).recoveryWarning).toBeUndefined();
+  expect(restored.get(session.id).interactions).toMatchObject([
+    { status: 'cancelled', reason: '沙盒命令网络连接已关闭，本次域名确认已取消。', execution: 'not_started' },
+    { status: 'rejected', execution: 'not_started' },
+  ]);
+});

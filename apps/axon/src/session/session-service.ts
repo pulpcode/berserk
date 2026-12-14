@@ -2682,14 +2682,25 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     const abort = () => {
       if (active.waiting?.interaction.interactionId !== interaction.interactionId) return;
       active.waiting = undefined; cleanup();
-      const cancelled: Interaction = { ...interaction, status: 'cancelled', resolvedAt: new Date().toISOString(), reason: active.reason === 'timeout' ? '本次请求超时。' : active.reason === 'failure' ? '本次请求发生错误。' : '本次请求已停止。' };
+      const rootActive = active.approvalParent?.active;
+      const requestStopped = Boolean(active.reason || active.controller.signal.aborted || rootActive?.reason || rootActive?.controller.signal.aborted);
+      const networkDisconnected = !requestStopped && interaction.kind === 'confirmation' && interaction.action.payload.type === 'network';
+      const cancelled: Interaction = {
+        ...interaction,
+        status: 'cancelled',
+        resolvedAt: new Date().toISOString(),
+        reason: networkDisconnected
+          ? '沙盒命令网络连接已关闭，本次域名确认已取消。'
+          : active.reason === 'timeout' ? '本次请求超时。' : active.reason === 'failure' ? '本次请求发生错误。' : '本次请求已停止。',
+      };
       try {
         if (!record.persistenceFailed) {
           record.manager.appendCustomEntry(interactionRecordType(cancelled,true), { requestId: active.id, seatId: record.seatId, interaction: cancelled });
+          if (networkDisconnected) setPhase(record, active, 'tool', interaction.toolName);
           active.onInteraction?.(cancelled);
         }
       } catch { /* persistence guard has already stopped this request */ }
-      reject(new Error('当前请求已停止。'));
+      reject(new Error(networkDisconnected ? '沙盒命令网络连接已关闭。' : '当前请求已停止。'));
     };
     active.waiting = { interaction, resolve, reject, cleanup };
     active.controller.signal.addEventListener('abort', abort, { once: true }); signal?.addEventListener('abort', abort, { once: true });
@@ -2734,7 +2745,8 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     // Native append is synchronous: the first accepted response owns the transition before yielding.
     record.manager.appendCustomEntry(interactionRecordType(resolved,true), { requestId: active.id, seatId: record.seatId, interaction: resolved });
     active.waiting = undefined; waiting.cleanup();
-    setPhase(record, active, resolved.status === 'approved' ? 'tool' : 'preparing', resolved.status === 'approved' ? resolved.toolName : undefined);
+    const keepTool = resolved.status === 'approved' || (resolved.kind === 'confirmation' && resolved.action.payload.type === 'network');
+    setPhase(record, active, keepTool ? 'tool' : 'preparing', keepTool ? resolved.toolName : undefined);
     active.onInteraction?.(resolved); waiting.resolve(resolved);
     return structuredClone(child ? {...resolved,sessionId:id,requestId:child.parentRequestId} : resolved);
   }

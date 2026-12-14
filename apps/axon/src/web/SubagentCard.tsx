@@ -127,15 +127,28 @@ export function conversationItems(messages: PublicMessage[], subagents: Subagent
     added.add(interaction.interactionId);
     output.push({ kind: 'interaction', key: `interaction:${interaction.interactionId}`, interaction, result });
   };
-  for (const item of items) {
+  const isNetworkConfirmation = (entry: Interaction) => entry.kind === 'confirmation' && entry.action.payload.type === 'network';
+  const itemRequest = (item: ConversationItem) => item.kind === 'message' ? item.message.requestId : item.kind === 'subagent' ? item.child.parentRequestId : item.interaction.requestId;
+  const lastItemForRequest = new Map<string, number>();
+  items.forEach((item, index) => {
+    const req = itemRequest(item);
+    if (req) lastItemForRequest.set(req, index);
+  });
+  items.forEach((item, index) => {
     const message = item.kind === 'message' ? item.message : undefined;
-    const interaction = message?.role === 'tool' ? interactions.find(entry => entry.toolCallId === (message.toolCallId || message.id) && (!message.requestId || message.requestId === entry.requestId)) : undefined;
-    if (interaction) append(interaction, message);
+    const matched = message?.role === 'tool'
+      ? interactions.filter(entry => entry.toolCallId === (message.toolCallId || message.id) && (!message.requestId || message.requestId === entry.requestId))
+      : [];
+    const primary = matched.find(entry => !isNetworkConfirmation(entry));
+    const secondary = matched.filter(entry => entry !== primary);
+    if (primary) append(primary, message);
     else output.push(item);
-    if (message?.requestId && messages[lastRequestIndex.get(message.requestId)!]?.id === message.id) {
-      interactions.filter(entry => entry.requestId === message.requestId && !messages.some(candidate => candidate.requestId === entry.requestId && candidate.role === 'tool' && (candidate.toolCallId || candidate.id) === entry.toolCallId)).forEach(entry => append(entry));
+    secondary.forEach(entry => append(entry));
+    const req = itemRequest(item);
+    if (req && lastItemForRequest.get(req) === index) {
+      interactions.filter(entry => entry.requestId === req && !added.has(entry.interactionId)).forEach(entry => append(entry));
     }
-  }
+  });
   interactions.filter(entry => !added.has(entry.interactionId)).forEach(entry => append(entry));
   return output;
 }

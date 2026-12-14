@@ -766,3 +766,104 @@ test('desktop composer switches plan/auto/manual approval modes and handles suba
   await rejectedHistory.locator('summary').click();
   await expect(rejectedHistory).toContainText('请先备份到 archive 目录后再清理');
 });
+
+test('anchors same-toolCallId bash and network confirmations inside their own turns and keeps executing label while running', async ({ page }) => {
+  const bash1: ConfirmationInteraction = {
+    ...base,
+    interactionId: 'bash-1',
+    requestId: 'r1',
+    toolCallId: 'call-1',
+    toolName: 'bash',
+    kind: 'confirmation',
+    status: 'approved',
+    approvedScope: 'once',
+    execution: 'succeeded',
+    origin: { kind: 'main' },
+    allowSessionApproval: false,
+    action: {
+      title: '执行命令',
+      description: '该命令含未支持或无法可靠分析的语法，需要人工检查。',
+      parameters: { command: 'python3 -c "print(1)"' },
+      payload: { type: 'bash', command: 'python3 -c "print(1)"', cwd: '/workspace', destructive: false },
+    },
+    rule: { ruleId: 'shell.review', reason: '需要人工检查', version: 'axon-bash-v3' },
+  };
+  const net1: ConfirmationInteraction = {
+    ...base,
+    interactionId: 'net-1',
+    requestId: 'r1',
+    toolCallId: 'call-1',
+    toolName: 'bash',
+    kind: 'confirmation',
+    status: 'approved',
+    approvedScope: 'once',
+    execution: 'succeeded',
+    origin: { kind: 'main' },
+    allowSessionApproval: true,
+    action: {
+      title: '允许访问外部域名 www.baidu.com',
+      description: '沙盒命令请求通过 HTTPS 连接 www.baidu.com:443。',
+      parameters: { command: 'python3 -c "print(1)"' },
+      payload: { type: 'network', host: 'www.baidu.com', port: 443, protocol: 'https', sessionKey: 'domain:www.baidu.com' },
+    },
+    rule: { ruleId: 'network.ask_unknown', reason: '需人工确认', version: 'axon-net-v1' },
+  };
+  const bash2: ConfirmationInteraction = { ...bash1, interactionId: 'bash-2', requestId: 'r2', toolCallId: 'call-2', execution: undefined };
+  const net2: ConfirmationInteraction = { ...net1, interactionId: 'net-2', requestId: 'r2', toolCallId: 'call-2', approvedScope: 'session', execution: undefined };
+  const { a } = await fixture(page, bash1);
+
+  // While turn 2 is executing with both bash-2 and net-2 approved on call-2, both cards report "正在执行…"
+  a.active = { requestId: 'r2', status: 'responding', phase: 'tool', toolName: 'bash' };
+  a.turns = [{ requestId: 'r1', status: 'succeeded', finalMessageId: 'a1' }];
+  a.messages = [
+    { id: 'u1', role: 'user', text: '测试访问 baidu.com', requestId: 'r1' },
+    { id: 't1', role: 'tool', toolCallId: 'call-1', toolName: 'bash', text: 'HTTP 200', requestId: 'r1' },
+    { id: 'a1', role: 'assistant', text: '第一轮完成：HTTP 200', requestId: 'r1' },
+    { id: 'u2', role: 'user', text: '再重试一下', requestId: 'r2' },
+    { id: 't2', role: 'tool', toolCallId: 'call-2', toolName: 'bash', toolStatus: 'running', text: '', requestId: 'r2' },
+  ];
+  a.interactions = [bash1, net1, bash2, net2];
+  await page.reload();
+
+  await expect(page.locator('[data-interaction-id="bash-2"]')).toContainText('正在执行…');
+  await expect(page.locator('[data-interaction-id="net-2"]')).toContainText('正在执行…');
+  await expect(page.locator('[data-interaction-id="bash-2"]')).not.toContainText('执行结果待确认');
+  await expect(page.locator('[data-interaction-id="net-2"]')).not.toContainText('执行结果待确认');
+
+  // After turn 2 completes, each network confirmation remains inside its own turn above that turn's final answer.
+  a.active = null;
+  a.turns = [
+    { requestId: 'r1', status: 'succeeded', finalMessageId: 'a1' },
+    { requestId: 'r2', status: 'succeeded', finalMessageId: 'a2' },
+  ];
+  a.messages = [
+    { id: 'u1', role: 'user', text: '测试访问 baidu.com', requestId: 'r1' },
+    { id: 't1', role: 'tool', toolCallId: 'call-1', toolName: 'bash', text: 'HTTP 200', requestId: 'r1' },
+    { id: 'a1', role: 'assistant', text: '第一轮完成：HTTP 200', requestId: 'r1' },
+    { id: 'u2', role: 'user', text: '再重试一下', requestId: 'r2' },
+    { id: 't2', role: 'tool', toolCallId: 'call-2', toolName: 'bash', text: 'HTTP 200', requestId: 'r2' },
+    { id: 'a2', role: 'assistant', text: '第二轮完成：HTTP 200', requestId: 'r2' },
+  ];
+  a.interactions = [bash1, net1, { ...bash2, execution: 'succeeded' }, { ...net2, execution: 'succeeded' }];
+  await page.reload();
+
+  const blocks = page.locator('.chat-presentation > .chat-block');
+  await expect(blocks).toHaveCount(8);
+  const order = await blocks.evaluateAll(nodes => nodes.map(node => ({
+    requestId: node.getAttribute('data-request-id'),
+    interactionId: node.querySelector('[data-interaction-id]')?.getAttribute('data-interaction-id') ?? null,
+    text: node.textContent?.trim().slice(0, 32) ?? '',
+  })));
+  expect(order.map(item => [item.requestId, item.interactionId])).toEqual([
+    ['r1', null],
+    ['r1', 'bash-1'],
+    ['r1', 'net-1'],
+    ['r1', null],
+    ['r2', null],
+    ['r2', 'bash-2'],
+    ['r2', 'net-2'],
+    ['r2', null],
+  ]);
+  expect(order[3].text).toContain('第一轮完成');
+  expect(order[7].text).toContain('第二轮完成');
+});

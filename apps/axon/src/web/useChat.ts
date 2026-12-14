@@ -407,8 +407,12 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
       ? (current.interactions || []).map(entry => entry.interactionId === item.interactionId ? item : entry)
       : [...(current.interactions || []), item];
     const waiting = interactions.find(entry => entry.requestId === item.requestId && entry.status === 'pending');
+    const isNetwork = item.kind === 'confirmation' && item.action.payload.type === 'network';
+    const nextPhase = waiting ? (waiting.kind === 'question' ? 'waiting_answer' as const : 'waiting_confirmation' as const)
+      : item.status === 'approved' || isNetwork ? 'tool' as const : 'preparing' as const;
+    const nextToolName = waiting ? waiting.toolName : nextPhase === 'tool' ? item.toolName : undefined;
     const active = current.active?.requestId === item.requestId && current.active.status !== 'stopping' && (!previous || previous.status === 'pending')
-      ? { ...current.active, phase: waiting ? waiting.kind === 'question' ? 'waiting_answer' as const : 'waiting_confirmation' as const : item.status === 'approved' ? 'tool' as const : 'preparing' as const }
+      ? { requestId: current.active.requestId, status: current.active.status, phase: nextPhase, ...(nextToolName ? { toolName: nextToolName } : {}) }
       : current.active;
     put({ ...current, active, interactions });
   }, [put]);
