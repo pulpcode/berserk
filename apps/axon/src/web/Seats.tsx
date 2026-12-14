@@ -1,6 +1,6 @@
 import { LoadingIndicator } from './LoadingIndicator';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, CircleAlert, Eye, EyeOff, Info, Lock, UserRound } from 'lucide-react';
 import type { AccountIdentity, AuthSession } from '../contracts/access';
 import { isBusinessIdentity } from '../contracts/access';
 import type { AppInfo } from '../contracts/index';
@@ -100,20 +100,48 @@ export function Seats({children}:{children:(view:SeatView)=>ReactNode}) {
   if (!state) return <Connecting error={error} retry={() => { setError(''); setReload(value => value + 1); }} />;
   if(state.mode==='test')return <TestSeats>{children}</TestSeats>;
   if(state.identity && client)return <ApiContext.Provider key={state.viewId} value={client}>{children({active:true,intelOnly:state.intelOnly,identity:state.identity,seatId:state.identity.seatId,seats:state.seats || [],switchSeat:()=>{},logout:()=>void logout(),logoutError:error})}</ApiContext.Provider>;
-  return <main className="login-page"><form className="login-card" onSubmit={e=>{e.preventDefault();void login();}}>
-    <img src="/brand/axon-app-icon.svg" width="52" height="52" alt=""/><h1>登录 Axon</h1>
-    <label htmlFor="login-seat">席位</label><select id="login-seat" name="loginIdentity" autoComplete="username" value={loginChoice} onChange={e=>{setLoginChoice(e.target.value);setPassword('');setShow(false);setError('');}} disabled={busy || !hasChoices} required>
-      <option value="" disabled>{hasChoices?'请选择席位':'暂无可用席位'}</option>
-      {state?.loginSeats?.map(seat=><option key={seat.id} value={seat.id}>{seat.name}</option>)}
-      {loginUsers.map(user => <option key={`account:${user.id}`} value={`account:${user.id}`}>
-        {loginUsers.length === 1 ? '管理员席' : user.name}
-      </option>)}
-    </select>
-    {!hasChoices && <p role="status">暂无可用席位，请联系管理员。</p>}
-    <label htmlFor="login-password">密码</label><div className="login-password"><input id="login-password" name="password" type={show?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} maxLength={256} disabled={busy} required/>
-      <button type="button" className="icon-button" aria-label={show?'隐藏密码':'显示密码'} title={show?'隐藏密码':'显示密码'} aria-controls="login-password" disabled={busy} onClick={()=>setShow(value=>!value)}>{show?<EyeOff size={18} aria-hidden="true"/>:<Eye size={18} aria-hidden="true"/>}</button>
-    </div>
-    {error && <p role="alert" className="resource-error">{error}</p>}
-    <button className="primary-action" disabled={busy || (!selectedSeat && !selectedUser) || !password} type="submit">{busy?'正在登录…':'登录'}</button>
-  </form></main>;
+  return <main className="login-page">
+    <svg className="login-backdrop" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1">
+        <circle cx="720" cy="450" r="290" opacity="0.06" />
+        <circle cx="720" cy="450" r="430" opacity="0.045" strokeDasharray="4 8" />
+        <circle cx="720" cy="450" r="590" opacity="0.035" />
+        <path d="M -80 680 C 260 540, 440 240, 760 220 C 1060 200, 1220 380, 1520 260" opacity="0.06" />
+        <path d="M -40 760 C 310 640, 520 340, 820 330 C 1100 320, 1270 500, 1520 410" opacity="0.04" />
+      </g>
+    </svg>
+    <form className="login-card" onSubmit={e=>{e.preventDefault();void login();}} aria-busy={busy || undefined}>
+      <header className="login-header">
+        <img className="login-brand-mark" src="/brand/axon-app-icon.svg" width="52" height="52" alt=""/>
+        <h1>登录 Axon</h1>
+      </header>
+      <div className="login-fields">
+        <div className="login-field">
+          <label htmlFor="login-seat">席位</label>
+          <div className="login-control login-select">
+            <UserRound className="login-field-icon" size={16} aria-hidden="true"/>
+            <select id="login-seat" name="loginIdentity" autoComplete="username" data-empty={loginChoice ? undefined : 'true'} value={loginChoice} onChange={e=>{setLoginChoice(e.target.value);setPassword('');setShow(false);setError('');}} disabled={busy || !hasChoices} required>
+              <option value="" disabled>{hasChoices?'请选择席位':'暂无可用席位'}</option>
+              {state?.loginSeats?.map(seat=><option key={seat.id} value={seat.id}>{seat.name}</option>)}
+              {loginUsers.map(user => <option key={`account:${user.id}`} value={`account:${user.id}`}>
+                {loginUsers.length === 1 ? '管理员席' : user.name}
+              </option>)}
+            </select>
+            <ChevronDown className="login-select-chevron" size={16} aria-hidden="true"/>
+          </div>
+          {!hasChoices && <p role="status" className="login-notice"><Info size={15} aria-hidden="true"/><span>暂无可用席位，请联系管理员。</span></p>}
+        </div>
+        <div className="login-field">
+          <label htmlFor="login-password">密码</label>
+          <div className="login-control login-password">
+            <Lock className="login-field-icon" size={16} aria-hidden="true"/>
+            <input id="login-password" name="password" type={show?'text':'password'} autoComplete="current-password" placeholder="请输入密码" aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'login-error' : undefined} value={password} onChange={e=>setPassword(e.target.value)} maxLength={256} disabled={busy} required/>
+            <button type="button" className="icon-button login-visibility-toggle" aria-label={show?'隐藏密码':'显示密码'} title={show?'隐藏密码':'显示密码'} aria-controls="login-password" disabled={busy} onClick={()=>setShow(value=>!value)}>{show?<EyeOff size={17} aria-hidden="true"/>:<Eye size={17} aria-hidden="true"/>}</button>
+          </div>
+        </div>
+      </div>
+      {error && <p id="login-error" role="alert" className="resource-error login-error"><CircleAlert size={16} aria-hidden="true"/><span>{error}</span></p>}
+      <button className="primary-action login-submit" disabled={busy || (!selectedSeat && !selectedUser) || !password} type="submit">{busy?<><span className="login-submit-spinner" aria-hidden="true"/>正在登录…</>:'登录'}</button>
+    </form>
+  </main>;
 }

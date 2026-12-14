@@ -58,6 +58,7 @@ import { useSituationConversation } from './situation/useSituationConversation';
 import './situation/situation.css';
 const ScenarioDirector = lazy(()=>import('./ScenarioDirector'));
 import './styles.css';
+import './login.css';
 import './work-activity.css';
 
 function informationTaskFromLocation() {
