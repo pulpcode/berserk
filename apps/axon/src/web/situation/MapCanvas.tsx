@@ -39,7 +39,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       const probe=document.createElement('canvas').getContext('webgl2');
       if(!probe)throw new Error('WebGL unavailable');
       probe.getExtension('WEBGL_lose_context')?.loseContext();
-      instance = new Map({ container: container.current, style: { version: 8, sources: {}, layers: [{ id: 'basemap:background', type: 'background', paint: { 'background-color': '#e8edeb' } }, { id: BUSINESS_ANCHOR, type: 'background', paint: { 'background-opacity': 0 } }] }, center: [0,0], zoom: 1, attributionControl: false });
+      instance = new Map({ container: container.current, style: { version: 8, sources: {}, layers: [{ id: 'basemap:background', type: 'background', paint: { 'background-color': '#eef1f4' } }, { id: BUSINESS_ANCHOR, type: 'background', paint: { 'background-opacity': 0 } }] }, center: [0,0], zoom: 1, attributionControl: false });
     } catch { let alive=true;queueMicrotask(()=>{if(alive){setError('地图暂不可用，请通过图层与对象查看与引用。');latest.current.unavailable?.();}});return()=>{alive=false;}; }
     map.current = instance;fitted.current='';
     const analysisRuntime=createAnalysisRuntime(instance,()=>latest.current.analysis);

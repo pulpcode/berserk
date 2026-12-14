@@ -29,7 +29,7 @@ export function createDatasetChartOption(chart: PreparedChart, config: ChartConf
     animation: false,
     useUTC: true,
     textStyle: { fontFamily: theme.fontFamily, fontSize: 12, color: text },
-    color: [accent, '#326aa0', '#a95426', '#7855a2', '#9b3866', '#187875', '#755d2b', '#474d95'],
+    color: [accent, '#2563eb', '#d97706', '#7c3aed', '#db2777', '#16a34a', '#64748b', '#4f46e5'],
     tooltip: {
       trigger: 'item',
       renderMode: 'richText',

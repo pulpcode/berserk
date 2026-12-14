@@ -11,8 +11,10 @@
 .resource-panel.connector-management-panel { width: min(760px, calc(100vw - 64px)); }
 .connector-management-state, .connector-tool-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 16px 0; }
 .connector-management-state > span { font-size: 13px; color: var(--muted); }
-.connector-editor-tabs { display: flex; gap: 8px; padding: 10px 0 18px; }
-.connector-editor-tabs button[aria-current="page"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.connector-editor-tabs { display: flex; gap: 24px; margin: 4px 0 18px; border-bottom: 1px solid var(--line); }
+.connector-editor-tabs button { padding: 9px 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.connector-editor-tabs button:hover:not(:disabled) { background: transparent; border-color: transparent; color: var(--text); }
+.connector-editor-tabs button[aria-current="page"], .connector-editor-tabs button[aria-current="page"]:hover:not(:disabled) { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); background: transparent; }
 .connector-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 16px; min-width: 0; }
 .connector-form label, .connector-credential label { display: grid; gap: 7px; font-size: 13px; }
 .connector-form input:not([type="checkbox"]), .connector-form select, .connector-form textarea, .connector-credential input, .connector-detail-panel select { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 9px 10px; background: var(--surface); color: var(--text); font: inherit; }

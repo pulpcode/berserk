@@ -2,10 +2,10 @@
 .capability-heading { display: flex; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
 .capability-heading h1 { margin: 0; font-size: 26px; letter-spacing: -.5px; }
 .capability-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 22px; border-bottom: 1px solid var(--line); margin-bottom: 25px; }
-.capability-tabs { display: flex; flex-shrink: 0; align-items: center; gap: 5px; }
-.capability-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 13px; background: transparent; border-color: transparent; color: var(--muted); font-size: 14px; font-weight: 600; border-radius: 9px; transition-property: border-color; }
-.capability-tabs button[aria-selected="true"], .capability-tabs button[aria-selected="true"]:hover:not(:disabled), .capability-tabs button[aria-selected="true"]:active:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--surface); }
-.capability-tabs button:not([aria-selected="true"]):hover { background: var(--faint); color: var(--text); }
+.capability-tabs { display: flex; flex-shrink: 0; align-items: stretch; gap: 24px; align-self: stretch; }
+.capability-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 2px; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); font-size: 14px; font-weight: 500; transition-property: border-color, color; }
+.capability-tabs button[aria-selected="true"], .capability-tabs button[aria-selected="true"]:hover:not(:disabled), .capability-tabs button[aria-selected="true"]:active:not(:disabled) { background: var(--surface); border-color: transparent; border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+.capability-tabs button:not([aria-selected="true"]):hover { background: transparent; border-color: transparent; color: var(--text); }
 .capability-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .capability-toolbar-actions > button, .expert-detail-action button { display: inline-flex; align-items: center; gap: 7px; }
 .capability-search { display: flex; gap: 9px; align-items: center; min-width: 180px; width: clamp(190px, 20vw, 285px); border: 1px solid var(--line); border-radius: 9px; background: var(--faint); padding: 0 12px; color: var(--muted); }
@@ -22,7 +22,7 @@
 .expert-status-filters button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 500; }
 .expert-status-filters button:hover { background: var(--faint); color: var(--text); }
 .expert-status-filters button[aria-pressed="true"], .expert-status-filters button[aria-pressed="true"]:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); font-weight: 600; }
-.expert-status-filters button small { font-size: 11px; opacity: 0.85; }
+.expert-status-filters button small { font-size: 12px; opacity: 0.85; }
 .expert-filter-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
 .expert-filter-select { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .expert-filter-select select { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
@@ -36,14 +36,14 @@
 .expert-card-icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; color: var(--accent); background: var(--accent-soft); border-radius: 12px; }
 .expert-card-status { flex-shrink: 0; margin-left: auto; }
 .expert-card > p, .expert-card-description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 14px; font-size: 13px; font-weight: 400; line-height: 1.8; color: var(--muted); overflow-wrap: anywhere; }
-.expert-card-time { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 14px; font-size: 11px; color: var(--muted); }
+.expert-card-time { display: inline-flex; align-items: center; gap: 5px; margin: 0 0 14px; font-size: 12px; color: var(--muted); }
 .expert-card-time > svg { flex-shrink: 0; opacity: 0.75; }
 .expert-card-open { display: block; width: 100%; padding: 0; text-align: left; border: 0; border-radius: 6px; background: transparent; }
 .expert-card-open:hover { background: transparent; }
 .expert-card-open .expert-card-description { min-height: 47px; }
 .expert-card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; font-size: 12px; color: var(--muted); }
 .expert-card-footer button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; }
-.expert-card-tag { align-self: flex-start; margin-top: auto; padding: 4px 8px; border-radius: 5px; background: var(--faint); color: var(--muted); font-size: 11px; }
+.expert-card-tag { align-self: flex-start; margin-top: auto; padding: 4px 8px; border-radius: 5px; background: var(--faint); color: var(--muted); font-size: 12px; }
 .expert-detail-panel { width: min(680px,calc(100vw - 64px)); }
 @container (max-width: 950px) { .capability-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .capability-toolbar-actions { flex-basis: 100%; justify-content: flex-start; } }
 @container (max-width: 540px) { .capability-grid { grid-template-columns: minmax(0,1fr); } .capability-toolbar-actions { justify-content: flex-start; } }
@@ -91,7 +91,7 @@
 .authoring-confirmation { min-width: 0; display: grid; gap: 12px; }
 .authoring-confirmation details { min-width: 0; }
 .authoring-target-id { display: block; color: var(--muted); overflow-wrap: anywhere; }
-.reference-options strong .management-skill-label { display: inline; margin-left: 4px; color: var(--muted); font-size: 11px; font-weight: normal; }
+.reference-options strong .management-skill-label { display: inline; margin-left: 4px; color: var(--muted); font-size: 12px; font-weight: normal; }
 .authoring-confirmation summary { cursor: pointer; }
 .authoring-confirmation pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; font-size: 12px; }
 .authoring-candidate-fields { margin: 8px 0; }
@@ -108,12 +108,12 @@
 
 .creation-method-panel { width: min(480px, calc(100vw - 48px)); }
 .creation-method-options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-top: 24px; }
-.creation-method-options > button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; min-height: 112px; padding: 22px; border: 1px solid #dce3df; border-radius: 12px; background: #fff; color: #263e33; }
-.creation-method-options > button:hover:not(:disabled) { background: #f3f7f4; border-color: #719181; }
+.creation-method-options > button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; min-height: 112px; padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); }
+.creation-method-options > button:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
 
 .expert-card-meta { display: inline-flex; gap: 7px; align-items: center; flex-wrap: wrap; }
 .expert-card-actions { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.expert-mode-badge { display: inline-block; width: max-content; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: var(--surface); font-size: 11px; font-weight: 500; line-height: 1.6; }
+.expert-mode-badge { display: inline-block; width: max-content; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: var(--surface); font-size: 12px; font-weight: 500; line-height: 1.6; }
 .capability-archive { margin-top: 24px; }
 .capability-archive > summary { width: fit-content; padding: 10px 0; cursor: pointer; color: var(--muted); font-size: 13px; }
 .capability-archived-list { margin-top: 12px; }
