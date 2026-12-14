@@ -1,0 +1,305 @@
+import { expect, test as base, type Page } from '@playwright/test';
+import { mapFixtures } from '../../scripts/mock-context/map-fixtures';
+import { setupMapSeats, setupSpatial } from './spatial-fixture';
+
+const test = base.extend<{ workspace: Awaited<ReturnType<typeof setupSpatial>> }>({
+  workspace: async ({ page }, use) => {
+    const env = await setupSpatial(page, [120.31, 36.04]);
+    try {
+      await use(env);
+      expect(env.errors).toEqual([]);
+    } finally {
+      await env.close();
+    }
+  },
+});
+test.setTimeout(60000);
+test.use({ actionTimeout: 10000 });
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const dock = (page: Page) => page.getByRole('button', { name: /^收回态势地图/ });
+const map = (page: Page) => page.locator('.maplibregl-canvas');
+
+async function openMap(page: Page) {
+  await button(page, '打开态势地图').click();
+  await expect(map(page)).toBeVisible();
+  await expect(page.locator('.annotation-heading')).toContainText('草稿 r1');
+}
+
+async function detach(page: Page) {
+  const opened = page.waitForEvent('popup');
+  await button(page, '独立窗口打开').click();
+  const popup = await opened;
+  await expect(dock(page)).toBeEnabled();
+  await expect(map(page)).toHaveCount(0);
+  await expect(map(popup)).toBeVisible();
+  await expect(button(popup, '收回地图')).toBeEnabled();
+  await expect(popup.getByRole('textbox', { name: '发送消息' })).toHaveCount(0);
+  return popup;
+}
+
+async function camera(page: Page) {
+  return page.evaluate(() => {
+    const map = window.__basemapTestMap!;
+    return {
+      center: map.getCenter().toArray().map(number => Number(number.toFixed(6))),
+      zoom: Number(map.getZoom().toFixed(5)),
+      pitch: Math.round(map.getPitch()),
+      bearing: Math.round(map.getBearing()),
+    };
+  });
+}
+
+async function move(page: Page, zoom: number) {
+  await page.evaluate(level => {
+    window.__basemapTestMap!.jumpTo({ center: [120.311, 36.043], zoom: level, pitch: 20, bearing: 12 });
+  }, zoom);
+  return camera(page);
+}
+
+async function send(page: Page, text: string) {
+  await page.getByRole('textbox', { name: '发送消息', exact: true }).fill(text);
+  await button(page, '发送消息').click();
+}
+
+async function edit(page: Page) {
+  await button(page, '标绘工具').click();
+  await button(page, '更多').click();
+  await button(page, '坐标新增').click();
+  await page.getByLabel('对象名称', { exact: true }).fill('保留这个未保存的点');
+}
+
+test('弹窗拦截保留原地图，重试后两端可收回并保留相机', async ({ page, workspace }) => {
+  await openMap(page);
+  const original = await move(page, 14);
+  await page.evaluate(() => {
+    const open = window.open;
+    window.open = () => {
+      window.open = open;
+      return null;
+    };
+  });
+  await button(page, '独立窗口打开').click();
+  await expect(page.getByText(/拦截/)).toBeVisible();
+  await expect(map(page)).toBeVisible();
+  expect(await camera(page)).toEqual(original);
+  const popup = await detach(page);
+  await expect(popup).toHaveURL(new RegExp(workspace.session.id));
+  await expect.poll(() => camera(popup)).toEqual(original);
+  const changed = await move(popup, 16);
+  await button(popup, '收回地图').click();
+  await expect(map(page)).toBeVisible();
+  await expect.poll(() => camera(page)).toEqual(changed);
+  await expect.poll(() => popup.isClosed()).toBe(true);
+  const again = await detach(page);
+  await dock(page).click();
+  await expect.poll(() => again.isClosed()).toBe(true);
+  await expect(map(page)).toBeVisible();
+  await expect.poll(() => camera(page)).toEqual(changed);
+});
+
+test('主屏定位分析和新修订，副屏引用后直接关窗恢复图层与选中详情', async ({ page, workspace }) => {
+  await openMap(page);
+  const popup = await detach(page);
+  await send(page, '生成港口观测点周边 500 米的范围，不保存。');
+  await page.getByRole('button', { name: /缓冲范围 ·/ }).last().click();
+  await expect(popup.getByRole('region', { name: '空间分析结果' })).toContainText('缓冲距离 500 m');
+  await expect(map(page)).toHaveCount(0);
+  await send(page, '把刚才的同一范围保存到港口位置图层，不发布。');
+  await expect(popup.locator('.annotation-heading')).toContainText('草稿 r2', { timeout: 12000 });
+  await page.getByRole('button', { name: /查看本次标注/ }).last().click();
+  const details = (target: Page) => target.getByRole('region', { name: '标注对象操作' });
+  await expect(details(popup)).toContainText('保存的500米范围');
+  await button(page, '工作待办').click();
+  await expect(button(page, '工作待办')).toHaveAttribute('aria-pressed', 'true');
+  await details(popup).getByRole('button', { name: /引用到对话/ }).click();
+  await expect(popup.getByRole('status').filter({ hasText: /对话|引用/ })).toContainText('已引用到对话');
+  await expect(page.getByLabel('本次引用的标注版本')).toContainText('r2');
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await expect(map(page)).toHaveCount(0);
+  await button(popup, '混合').click();
+  const changed = await move(popup, 15);
+  await popup.close();
+  await expect(map(page)).toBeVisible();
+  await expect(details(page)).toContainText('保存的500米范围');
+  await expect(button(page, '混合')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => camera(page)).toEqual(changed);
+  await expect.poll(() => page.evaluate(() => !!window.__basemapTestMap?.getSource('analysis:results'))).toBe(true);
+});
+
+test('主屏刷新后副屏延迟重载不会误收回，关闭后恢复最近视野', async ({ page, workspace }) => {
+  await openMap(page);
+  const popup = await detach(page);
+  const changed = await move(popup, 15);
+  await page.reload();
+  await expect(dock(page)).toBeEnabled();
+  await expect(popup).toHaveURL(new RegExp(workspace.session.id));
+  await popup.route('**/situation?*', async route => {
+    // Simulate a reload longer than the old fixed reconnect grace period.
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    await expect(map(page)).toHaveCount(0);
+    await route.continue();
+  }, { times: 1 });
+  await popup.reload();
+  await expect(map(popup)).toBeVisible();
+  await expect.poll(() => camera(popup)).toEqual(changed);
+  await expect(dock(page)).toBeEnabled();
+  await popup.close();
+  await expect(map(page)).toBeVisible();
+  await expect.poll(() => camera(page)).toEqual(changed);
+});
+
+test('取消切换保留副屏输入，明确放弃才跟随目标会话', async ({ page, workspace }) => {
+  await openMap(page);
+  const popup = await detach(page);
+  await edit(popup);
+  const next = page.locator('.group-sessions .session-item:not(.selected)').first();
+  const dialogs: string[] = [];
+  page.once('dialog', async dialog => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await next.click();
+  expect(dialogs.join()).toContain('未保存');
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await expect(popup.getByLabel('对象名称', { exact: true })).toHaveValue('保留这个未保存的点');
+  page.once('dialog', dialog => dialog.accept());
+  await next.click();
+  await expect(page).toHaveURL(new RegExp(workspace.second.id));
+  await expect(popup).toHaveURL(new RegExp(workspace.second.id));
+  await expect(popup.locator('.annotation-feature-form')).toHaveCount(0);
+  await expect(map(popup)).toBeVisible();
+});
+
+test('复制主标签页后各自弹出地图，主屏关闭仅冻结对应副屏', async ({ page, workspace }) => {
+  await openMap(page);
+  const first = await detach(page);
+  const copied = page.waitForEvent('popup');
+  await page.evaluate(() => { window.open(location.href, '_blank'); });
+  const otherHost = await copied;
+  await openMap(otherHost);
+  const second = await detach(otherHost);
+  expect(new URL(first.url()).searchParams.get('channel')).not.toBe(new URL(second.url()).searchParams.get('channel'));
+  await expect(second).toHaveURL(new RegExp(workspace.session.id));
+  await edit(first);
+  await page.close();
+  await expect(first.getByText(/主工作区连接已中断/)).toBeVisible({ timeout: 12000 });
+  await expect(first.getByLabel('对象名称', { exact: true })).toHaveValue('保留这个未保存的点');
+  await expect(dock(otherHost)).toBeEnabled();
+  await button(second, '收回地图').click();
+  await expect(map(otherHost)).toBeVisible();
+  expect(first.isClosed()).toBe(false);
+});
+
+test('保存中及回执丢失时收回受阻，副屏保留草稿输入', async ({ page, workspace }) => {
+  await openMap(page);
+  const popup = await detach(page);
+  await edit(popup);
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const pattern = '**/annotation/actions';
+  await popup.route(pattern, async route => {
+    await hold;
+    await route.abort();
+  });
+  const sent = popup.waitForRequest(pattern);
+  await button(popup, '保存对象').click();
+  await sent;
+  try {
+    const messages: string[] = [];
+    page.once('dialog', async dialog => {
+      messages.push(dialog.message());
+      await dialog.dismiss();
+    });
+    await dock(page).click();
+    expect(messages.join()).toContain('保存');
+    await expect(popup.getByLabel('对象名称', { exact: true })).toHaveValue('保留这个未保存的点');
+  } finally {
+    release();
+  }
+  await expect(popup.getByText('保存结果待确认', { exact: true })).toBeVisible();
+  await dock(page).click();
+  await expect(popup.getByLabel('对象名称', { exact: true })).toHaveValue('保留这个未保存的点');
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await expect(map(page)).toHaveCount(0);
+});
+
+test('主屏刷新保留副屏编辑，取消副屏原生刷新提示后仍可继续编辑', async ({ page, workspace }) => {
+  await openMap(page);
+  const popup = await detach(page);
+  await edit(popup);
+  await page.reload();
+  await expect(dock(page)).toBeEnabled();
+  await expect(popup.getByLabel('对象名称', { exact: true })).toHaveValue('保留这个未保存的点');
+  const prompt = popup.waitForEvent('dialog').then(async dialog => {
+    await dialog.dismiss();
+    return dialog.type();
+  });
+  await popup.evaluate(() => { window.location.reload(); });
+  expect(await prompt).toBe('beforeunload');
+  await popup.getByLabel('对象名称', { exact: true }).fill('取消后继续编辑');
+  await expect(popup).toHaveURL(new RegExp(workspace.session.id));
+  popup.once('dialog', dialog => dialog.accept());
+  await popup.reload();
+  await expect(map(popup)).toBeVisible();
+  await expect(popup.locator('.annotation-feature-form')).toHaveCount(0);
+  await dock(page).click();
+  await expect(map(page)).toBeVisible();
+});
+
+test('切换测试席位前收回旧地图，新席位使用独立客户端', async ({ page }) => {
+  const env = await setupMapSeats(page);
+  try {
+    await page.goto('/');
+    const selector = page.getByRole('combobox', { name: '测试席位' });
+    await expect(selector).toHaveValue('a');
+    await button(page, '打开态势地图').click();
+    const old = await detach(page);
+    await expect(old).toHaveURL(/seatId=a/);
+    await selector.selectOption('b');
+    await expect(selector).toHaveValue('b');
+    await expect.poll(() => old.isClosed()).toBe(true);
+    await button(page, '打开态势地图').click();
+    const current = await detach(page);
+    await expect(current).toHaveURL(/seatId=b/);
+    expect(await current.evaluate(() => sessionStorage.getItem('axon.test-seat'))).toBe('b');
+    await button(current, '收回地图').click();
+    await expect(map(page).filter({ visible: true })).toHaveCount(1);
+    expect(env.errors).toEqual([]);
+  } finally {
+    await env.close();
+  }
+});
+
+test('来源对象的选择、引用和定位可跨窗往返', async ({ page, context, workspace }) => {
+  const object = mapFixtures('popout', '2026-10-11').objects.find(item => item.ref.objectType === 'road')!;
+  const systemId = object.ref.systemId;
+  const queriedAt = '2026-10-13T00:00:00Z';
+  await context.route('**/api/context/catalog', route => route.fulfill({ json: {
+    systems: [{ id: systemId, name: '态势验证', objectTypes: ['road'], capabilities: ['situation_current'], areas: [] }],
+  } }));
+  await context.route(url => url.pathname === '/api/context/situation', route => route.fulfill({ json: {
+    systemId, query: route.request().postDataJSON(), queriedAt,
+    data: { items: [object], hasMore: false, nextCursor: null, unknownRefs: [], changeCursor: '1', asOf: queriedAt },
+  } }));
+  await openMap(page);
+  await button(page, '图层与对象').click();
+  await button(page, '展开来源态势').click();
+  await page.locator('.source-query-controls > summary').click();
+  await button(page, '查看全部获准态势').click();
+  await button(page, '展开道路').click();
+  await page.getByRole('region', { name: '来源态势', exact: true }).getByRole('button', { name: new RegExp(object.name) }).click();
+  const details = (target: Page) => target.locator('.situation-detail');
+  await expect(details(page)).toContainText(object.name);
+  const popup = await detach(page);
+  await expect(details(popup)).toContainText(object.name);
+  await button(popup, '引用到对话').click();
+  const chip = page.getByLabel('本次引用的地图对象');
+  await expect(chip).toContainText(object.ref.objectId);
+  await move(popup, 12);
+  await chip.getByRole('button').first().click();
+  await expect.poll(async () => (await camera(popup)).center).not.toEqual([120.311, 36.043]);
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await dock(page).click();
+  await expect(details(page)).toContainText(object.name);
+});

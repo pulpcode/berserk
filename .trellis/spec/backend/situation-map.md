@@ -63,3 +63,10 @@ Cover geometry compatibility, actual local HTTP permissions, separate save/send,
 Wrong: pass source bodies from the browser directly to the model, or query current sources when reconstructing old composer history. Correct: the host obtains source facts once at send time, validates complete coverage, and stores actual results through Pi's existing public custom-message API.
 
 Wrong: copy approximate road coordinates and claim basemap alignment. Correct: use attributed real OSM way nodes for road geometry, label synthetic states/resources, and retain provenance in the mock source README.
+
+## 8. Conversation map popout
+
+- The desktop conversation map opens `/situation?popout=1&channel=…` under the existing Seats identity. Keep ordinary evidence parsing and global/task maps independent. The popup requires the same-origin opener. Only the active seat registers `window.axonMapHost`.
+- `guardMapNavigation` checks the live editing window before leaving a binding. Pending saves block transfer. Revalidate the edit version after confirmation. Retain local inputs until the destination signals readiness. Preserve the binding on non-chat pages and check the committed composer owner before applying a reference.
+- Match `hostId`, `popupId` and `bindingId` before applying a channel message. Reject older revisions and repeated focus tokens. `pagehide` alone cannot prove closure. A surviving peer provides the last in-memory view after reload. Unconfirmed disconnection freezes editing until reconnected.
+- Run `tests/web/situation-popout-protocol.test.ts` and `tests/e2e/situation-popout.spec.ts`. Register fixture routes on the BrowserContext before opening the child. Check both windows and assert explicit refocusing still works after restoration.

@@ -1,5 +1,6 @@
 import { LoadingIndicator } from '../LoadingIndicator';
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MapTransferContext } from '../situation/map-transfer';
+import { lazy, Suspense, useCallback, useContext, useLayoutEffect, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, GitCompareArrows, Layers, Move, Plus, RefreshCw, Search, SquarePen, X } from 'lucide-react';
 import type { AnalysisMapState } from '../situation/analysis-runtime';
 import { refKey, type MapReference } from '../situation/evidence';
@@ -43,6 +44,14 @@ export default function AnnotationWorkspace({
   compact = false, archived = false, refreshKey, initial, sourceInitial,
   sourceFocusRequest, focusRequest, reference, sourceReference, openSession, derive,
 }: AnnotationWorkspaceProps) {
+  const transfer = useContext(MapTransferContext);
+  const [initialSnapshot] = useState(transfer?.initial);
+  const restored = initialSnapshot?.annotations;
+  const [restoringRefs, setRestoringRefs] = useState(!!restored?.referenceRefs.length);
+  const [canvasReady, setCanvasReady] = useState(false);
+  const canvasTransfer = useMemo(() => transfer && ({
+    ...transfer, ready: () => setCanvasReady(true),
+  }), [transfer]);
   const state = useAnnotations(taskId, sessionId, refreshKey);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
@@ -67,7 +76,7 @@ export default function AnnotationWorkspace({
   const isNarrowPane = layoutWidth > 0 && layoutWidth < 860;
 
   const toolsId = useId();
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(restored?.toolsOpen ?? false);
   const toolsButton = useRef<HTMLButtonElement>(null);
   const [editPaused, setEditPaused] = useState(false);
   const [catalogCollapseSignal, setCatalogCollapseSignal] = useState(0);
@@ -88,8 +97,8 @@ export default function AnnotationWorkspace({
     }
   }, []);
 
-  const [panel, setPanel] = useState<'layers' | 'management'>();
-  const [treeFilter, setTreeFilter] = useState('');
+  const [panel, setPanel] = useState<'layers' | 'management' | undefined>(restored?.panel);
+  const [treeFilter, setTreeFilter] = useState(restored?.treeFilter ?? '');
   const layersButton = useRef<HTMLButtonElement>(null);
   const managementButton = useRef<HTMLButtonElement>(null);
   const editorButton = useRef<HTMLButtonElement>(null);
@@ -101,12 +110,12 @@ export default function AnnotationWorkspace({
   const [references, setReferences] = useState<AnnotationVersion[]>([]);
   const [expandedRefKeys, setExpandedRefKeys] = useState<Set<string>>(() => new Set());
   const [versionCache, setVersionCache] = useState<Record<string, AnnotationVersion>>({});
-  const [visible, setVisible] = useState<Record<string, string[]>>({});
-  const [sourceVisible, setSourceVisible] = useState(true);
-  const [isolateSnapshot, setIsolateSnapshot] = useState<{ label: string; visible: Record<string, string[]>; sourceVisible: boolean }>();
-  const [target, setTarget] = useState('');
+  const [visible, setVisible] = useState<Record<string, string[]>>(restored?.visible ?? {});
+  const [sourceVisible, setSourceVisible] = useState(initialSnapshot?.situation?.sourceVisible ?? true);
+  const [isolateSnapshot, setIsolateSnapshot] = useState<{ label: string; visible: Record<string, string[]>; sourceVisible: boolean } | undefined>(restored?.isolateSnapshot);
+  const [target, setTarget] = useState(restored?.target ?? '');
 
-  const [picked, setPicked] = useState<Pick>();
+  const [picked, setPicked] = useState<Pick | undefined>(restored?.picked);
   const [overlap, setOverlap] = useState<Pick[]>([]);
   const [overlapSourceKeys, setOverlapSourceKeys] = useState<string[]>([]);
   const [edit, setEdit] = useState<AnnotationMapEdit & { start: AnnotationEditStart }>();
@@ -179,7 +188,27 @@ export default function AnnotationWorkspace({
   const version = state.version;
   const ownKey = version ? 'own' : '';
   const editStart = (): AnnotationEditStart => ({ revision: state.binding?.draft?.headRevision || 0, baseRef: state.binding?.baseRef || null, setId: state.binding?.draft?.setId });
-  const initialOwnFit = useRef(false);
+  const initialOwnFit = useRef(!!initialSnapshot?.camera);
+  const updateSnapshot = transfer?.update;
+  const reportEdit = transfer?.edit;
+  const reportReady = transfer?.ready;
+  const readySent = useRef(false);
+  useLayoutEffect(() => {
+    if (restoringRefs || !updateSnapshot) return;
+    updateSnapshot({ annotations: {
+      referenceRefs: references.map(item => item.ref), visible, isolateSnapshot, target,
+      picked, toolsOpen, panel, treeFilter,
+    } });
+  }, [restoringRefs, updateSnapshot, references, visible, isolateSnapshot, target, picked, toolsOpen, panel, treeFilter]);
+  useEffect(() => {
+    if (!reportReady || readySent.current || !canvasReady || restoringRefs || !state.ready) return;
+    readySent.current = true;
+    reportReady();
+  }, [reportReady, canvasReady, restoringRefs, state.ready]);
+  const changeSourceVisibility = useCallback((next: boolean) => {
+    setIsolateSnapshot(undefined);
+    setSourceVisible(next);
+  }, []);
 
   useEffect(() => {
     if (!version || initialOwnFit.current || initial || sourceInitial || analysis) return;
@@ -193,6 +222,10 @@ export default function AnnotationWorkspace({
 
   const canWrite = !!sessionId && !!state.binding?.writable && state.ready && state.binding.sessionId === sessionId && state.binding.taskId === taskId && !archived;
   const dirty = !!buffer || formDirty || !!edit;
+  const pendingSave = state.busy || !!state.pending;
+  useLayoutEffect(() => {
+    reportEdit?.(dirty, pendingSave);
+  }, [reportEdit, dirty, pendingSave, edit, buffer, pendingSelectGeometry]);
   if (!dirty && referenceBlockedNotice) setReferenceBlockedNotice('');
 
   useEffect(() => {
@@ -264,7 +297,12 @@ export default function AnnotationWorkspace({
   const reviewActive = !!review && review.feature.objectId === (form?.feature?.objectId || preview?.feature.objectId) && versionChanged;
   const differences = reviewActive && form?.base && formLatest ? compareFeatureEdits(form.base, review!, formLatest) : [];
 
-  function localChanged(value: boolean) { setFormDirty(value); setReview(undefined); }
+  function localChanged(value: boolean) {
+    // The editor reports each field change, including edits made while a confirmation is open.
+    if (value) reportEdit?.(true, pendingSave);
+    setFormDirty(value);
+    setReview(undefined);
+  }
   function safeReference(ref: AnnotationSelection) {
     if (dirty || state.pending) {
       const msg = '请先保存或取消本地修改，再引用已保存内容。';
@@ -319,7 +357,7 @@ export default function AnnotationWorkspace({
     setLoadingRef(true); setLocalError('');
     try {
       const value = await state.api<AnnotationVersion>(annotationPath(ref));
-      if (!alive.current) return;
+      if (!alive.current || !isActive()) return;
       setVersionCache(old => ({ ...old, [key]: value }));
       setReferences(old => old.some(item => annotationKey(item.ref) === key) ? old : [...old, value]);
       if (show && generation === referenceGeneration.current && isActive()) {
@@ -342,6 +380,17 @@ export default function AnnotationWorkspace({
       if (alive.current && isActive() && (!show || generation === referenceGeneration.current)) setLoadingRef(false);
     }
   }
+
+  useEffect(() => {
+    if (!restored?.referenceRefs.length) return;
+    let active = true;
+    // Loading references for display must not select their default layers or move the camera.
+    void Promise.all(restored.referenceRefs.map(ref => loadReference(ref, false, () => active)))
+      .then(() => { if (active) setRestoringRefs(false); });
+    return () => { active = false; };
+    // Initial version references belong to this keyed workspace only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored]);
 
   function removeReference(ref: AnnotationRef) {
     const key = annotationKey(ref);
@@ -1338,6 +1387,7 @@ export default function AnnotationWorkspace({
             )}
           </DrawingTools>
 
+          <MapTransferContext.Provider value={canvasTransfer}>
           <Suspense fallback={<LoadingIndicator label="正在加载地图…" />}>
             <SituationView
               taskId={taskId}
@@ -1370,7 +1420,7 @@ export default function AnnotationWorkspace({
               contentPanelOpen={panel === 'layers'}
               openContentPanel={openLayersPanel}
               closeContentPanel={() => setPanel(undefined)}
-              sourceVisibility={next => { setIsolateSnapshot(undefined); setSourceVisible(next); }}
+              sourceVisibility={changeSourceVisibility}
               taskMode
               taskContext={taskContext}
               sourceVisible={sourceVisible}
@@ -1422,6 +1472,7 @@ export default function AnnotationWorkspace({
               }}
             />
           </Suspense>
+          </MapTransferContext.Provider>
 
           {showOverlapPicker && (
             <OverlapPicker

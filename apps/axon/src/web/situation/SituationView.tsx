@@ -7,7 +7,8 @@ import type { AnnotationMapState } from '../annotations/map-runtime';
 import { createPortal } from 'react-dom';
 import './canvas-workspace.css';
 import { Layers, X } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MapTransferContext } from './map-transfer';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ContextCatalog, ContextQueryResult, MapConfig, SituationObject, SituationQueryParams, ContextRef, InformationDetail } from '../../contracts/context';
 import type { TaskContext } from '../../contracts/access';
 import { checkResponse, useApi } from '../api';
@@ -18,25 +19,34 @@ import { SourceResourceDetails, SourceResourceSummary } from './SourceResourceDe
 const Canvas = lazy(()=>import('./MapCanvas'));
 export interface SituationViewProps { taskId?:string; readOnly?:boolean; sourceActions?: (item:SituationObject)=>ReactNode; analysis?: AnalysisMapState; workspaceControls?: ReactNode; focusRequest?: number; floating?: boolean; selectSource?: () => void; contentPanelTarget?: HTMLElement | null; contentPanelOpen?: boolean; openContentPanel?: () => void; closeContentPanel?: () => void; sourceVisibility?: (visible:boolean) => void; annotationSelected?: boolean; annotations?: AnnotationMapState; sourceVisible?: boolean; toolbarTarget?: HTMLElement | null; taskContext?: TaskContext; taskMode?: boolean; initial?: MapReference; compact?: boolean; reference: (item: SituationObject) => void; refreshToken?: number; treeFilter?: string; externalSelect?: { key: string; token: number }; onSourceSnapshot?: (objects: SituationObject[], catalog?: ContextCatalog) => void; }
 export default function SituationView({ taskId,readOnly=false,sourceActions, analysis, workspaceControls, toolbarTarget, taskContext, taskMode=false, initial, compact=false, reference, annotations, annotationSelected=false, sourceVisible=true, contentPanelTarget, contentPanelOpen, openContentPanel, closeContentPanel, sourceVisibility, floating=false, selectSource, focusRequest, refreshToken, treeFilter, externalSelect, onSourceSnapshot }: SituationViewProps) {
+  const transfer = useContext(MapTransferContext);
+  const [restored] = useState(transfer?.initial?.situation);
+  const updateSnapshot = transfer?.update;
   const root=useRef<HTMLElement>(null);
   const sourceTrigger=useRef<HTMLButtonElement|null>(null);const detailClose=useRef<HTMLButtonElement>(null);
-  const [localPanel,setLocalPanel]=useState<HTMLElement|null>(null);const [panelOpen,setPanelOpen]=useState(false);const panelButton=useRef<HTMLButtonElement>(null);const [localSourceVisible,setLocalSourceVisible]=useState(true);const [locateRequest,setLocateRequest]=useState(0);
+  const [localPanel,setLocalPanel]=useState<HTMLElement|null>(null);const [panelOpen,setPanelOpen]=useState(restored?.panelOpen ?? false);const panelButton=useRef<HTMLButtonElement>(null);const [localSourceVisible,setLocalSourceVisible]=useState(restored?.sourceVisible ?? true);const [locateRequest,setLocateRequest]=useState(0);
   const visible=sourceVisibility?sourceVisible:localSourceVisible;const setSourceVisible=sourceVisibility || setLocalSourceVisible;
   const openPanel=()=>{if(openContentPanel)openContentPanel();else setPanelOpen(true);};const [dismissedInitial,setDismissedInitial]=useState('');
   const client=useApi(); const [catalog,setCatalog]=useState<ContextCatalog>(); const [config,setConfig]=useState<MapConfig>(); const [setupError,setSetupError]=useState('');
-  const [source,setSource]=useState(initial?.ref.systemId || ''); const [area,setArea]=useState(''); const [all,setAll]=useState(!taskMode); const [revision,setRevision]=useState(0);
-  const [selected,setSelected]=useState(initial ? refKey(initial.ref) : ''); const [sourceState,setSourceState]=useState<{key:string;values:Record<string,SourceResult>}>(); const [errorState,setErrorState]=useState<{key:string;values:Record<string,string>}>(); const [busy,setBusy]=useState(false);
+  const [source,setSource]=useState(restored?.source ?? initial?.ref.systemId ?? ''); const [area,setArea]=useState(restored?.area ?? ''); const [all,setAll]=useState(restored?.all ?? !taskMode); const [revision,setRevision]=useState(0);
+  const [selected,setSelected]=useState(restored?.selected ?? (initial ? refKey(initial.ref) : '')); const [sourceState,setSourceState]=useState<{key:string;values:Record<string,SourceResult>}>(); const [errorState,setErrorState]=useState<{key:string;values:Record<string,string>}>(); const [busy,setBusy]=useState(false);
   const [seenRefreshToken,setSeenRefreshToken]=useState(refreshToken);
   if(refreshToken!==undefined && refreshToken!==seenRefreshToken){setSeenRefreshToken(refreshToken);setRevision(value=>value+1);}
   const [seenExternalToken,setSeenExternalToken]=useState<number>();
   if(externalSelect && externalSelect.token!==seenExternalToken){setSeenExternalToken(externalSelect.token);setSelected(externalSelect.key);}
   useEffect(()=>{if(!externalSelect)return;const frame=requestAnimationFrame(()=>detailClose.current?.focus());return()=>cancelAnimationFrame(frame);},[externalSelect]);
   useEffect(()=>{if(!annotationSelected)return;let active=true;queueMicrotask(()=>{if(active){setSelected('');sourceTrigger.current=null;}});return()=>{active=false;};},[annotationSelected]);
-  const [layers,setLayers]=useState<string[]>(sourceCategories.map(([kind])=>kind)); const generation=useRef(0);
+  const [layers,setLayers]=useState<string[]>(restored?.layers ?? sourceCategories.map(([kind])=>kind)); const generation=useRef(0);
   const contextKey=JSON.stringify(taskContext || null);
   const taskQuery=taskId?`?taskId=${encodeURIComponent(taskId)}`:'';const stableContext=useMemo(()=>JSON.parse(contextKey) as TaskContext | undefined,[contextKey]);
-  const initialKey=JSON.stringify(initial || null);const referenceKey=JSON.stringify([initialKey,focusRequest || 0]);const stableInitial=useMemo(()=>referenceKey===dismissedInitial?undefined:JSON.parse(initialKey) as MapReference | undefined,[initialKey,referenceKey,dismissedInitial]);
-  useEffect(()=>{if(!stableInitial)return;let active=true;queueMicrotask(()=>{if(active){sourceTrigger.current=null;setLocateRequest(value=>value+1);setDismissedInitial('');setSelected(refKey(stableInitial.ref));setSource(stableInitial.ref.systemId);setSourceVisible(true);setLayers(old=>[...new Set([...old,...(stableInitial.ref.objectType==='resource'?['resource','vehicle','facility','hydrant']:[stableInitial.ref.objectType])])]);}});return()=>{active=false;};},[stableInitial,setSourceVisible]);
+  const restoringReference = !initial && !focusRequest && !!restored?.initial;
+  const initialKey=JSON.stringify((restoringReference ? restored.initial : initial) || null);const referenceKey=JSON.stringify([initialKey,focusRequest || 0]);const stableInitial=useMemo(()=>referenceKey===dismissedInitial?undefined:JSON.parse(initialKey) as MapReference | undefined,[initialKey,referenceKey,dismissedInitial]);
+  useLayoutEffect(() => {
+    updateSnapshot?.({ situation: {
+      source, area, all, sourceVisible: visible, layers, selected, initial: stableInitial ?? undefined, panelOpen,
+    } });
+  }, [updateSnapshot, source, area, all, visible, layers, selected, stableInitial, panelOpen]);
+  useEffect(()=>{if(!stableInitial || restoringReference)return;let active=true;queueMicrotask(()=>{if(active){sourceTrigger.current=null;setLocateRequest(value=>value+1);setDismissedInitial('');setSelected(refKey(stableInitial.ref));setSource(stableInitial.ref.systemId);setSourceVisible(true);setLayers(old=>[...new Set([...old,...(stableInitial.ref.objectType==='resource'?['resource','vehicle','facility','hydrant']:[stableInitial.ref.objectType])])]);}});return()=>{active=false;};},[stableInitial,setSourceVisible,restoringReference]);
   const scopeKey=JSON.stringify({taskId,source,area,all,contextKey,initial:stableInitial});
   const sources=useMemo(()=>sourceState?.key===scopeKey?sourceState.values:{},[sourceState,scopeKey]);const errors=errorState?.key===scopeKey?errorState.values:{};
   const setSources=useCallback((fn:(old:Record<string,SourceResult>)=>Record<string,SourceResult>)=>setSourceState(old=>({key:scopeKey,values:fn(old?.key===scopeKey?old.values:{})})),[scopeKey]);
@@ -110,7 +120,19 @@ export default function SituationView({ taskId,readOnly=false,sourceActions, ana
   const analysisRef=analysis?.result.resultRef;
   const analysisFocus=analysis?.focusRequest;
   const latestOpenPanel=useRef(openPanel);useLayoutEffect(()=>{latestOpenPanel.current=openPanel;});
-  useEffect(()=>{if(!analysisRef)return;let active=true;queueMicrotask(()=>{if(active)latestOpenPanel.current();});return()=>{active=false;};},[analysisRef,analysisFocus]);
+  const restoringAnalysis = useRef(!!restored);
+  useEffect(() => {
+    // Suppress only the initial restore. Clearing and reopening the same result
+    // can reuse its original focus counter and must open the panel again.
+    if (restoringAnalysis.current) {
+      restoringAnalysis.current = false;
+      return;
+    }
+    if (!analysisRef) return;
+    let active = true;
+    queueMicrotask(() => { if (active) latestOpenPanel.current(); });
+    return () => { active = false; };
+  }, [analysisRef, analysisFocus]);
   const analysisState=analysis?{...analysis,pick:(id?:string)=>{setSelected('');annotations?.pick([]);analysis.pick(id);openPanel();}}:undefined;
   const tree=<>{analysisState&&<AnalysisPanel state={analysisState} editing={!!annotations?.edit}/ >}{sourceTree}</>;
   const toolbar=<div className={`situation-toolbar${toolbarTarget?' in-titlebar':''}`}>
