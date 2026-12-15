@@ -8,7 +8,9 @@ import { connect as netConnect, createServer as createNetServer, isIP, type Look
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
-import { isPublicMcpAddress } from '../connectors/network.js';
+import type { NetworkTargetKind } from '../contracts/interactions.js';
+import { normalizedIp } from '../network-address.js';
+import { privateTargetPolicy, sandboxAddressKind } from './sandbox-private-network.js';
 import { matchesAnyDomainPattern, normalizeDomainHost, type SandboxNetworkConfig } from '../contracts/network.js';
 
 const bridgeScript = readFileSync(new URL('./container-proxy-bridge.py', import.meta.url), 'utf8');
@@ -28,6 +30,8 @@ export interface SandboxEgressCheckInput {
   port: number;
   protocol: 'http' | 'https';
   method: string;
+  targetKind?: NetworkTargetKind;
+  resolvedAddresses?: string[];
   denyRule?: { ruleId: string; reason: string };
   allowRule?: { ruleId: string; reason: string; skillId?: string };
 }
@@ -55,91 +59,59 @@ interface TaggedSocket extends Socket {
   axonExecToken?: string;
 }
 
-const normalizedIp = (address: string) => address.replace(/^\[|\]$/g, '').toLowerCase();
-
 function parseConnectAuthority(rawUrl: string | undefined): { host: string; port: number } | undefined {
   if (!rawUrl) return undefined;
   const trimmed = rawUrl.trim();
-  if (!trimmed || /[\s/@?#'"\\]/.test(trimmed)) return undefined;
-  if (trimmed.startsWith('[')) {
-    const close = trimmed.indexOf(']');
-    if (close < 0) return undefined;
-    const host = trimmed.slice(1, close);
-    const rest = trimmed.slice(close + 1);
-    const port = rest === '' ? 443 : rest.startsWith(':') && /^\d+$/.test(rest.slice(1)) ? Number(rest.slice(1)) : NaN;
-    return Number.isSafeInteger(port) && port >= 1 && port <= 65535 ? { host: normalizeDomainHost(host), port } : undefined;
+  if (!trimmed || /[\s/@?#'"%\\]/.test(trimmed) || trimmed.endsWith(':')) return undefined;
+  try {
+    // Use the same host canonicalization as HTTP, including numeric IPv4 aliases.
+    const url = new URL(`https://${trimmed}`);
+    const host = normalizedIp(normalizeDomainHost(url.hostname));
+    const port = Number(url.port || 443);
+    return host && port > 0 ? { host, port } : undefined;
+  } catch {
+    return undefined;
   }
-  const colon = trimmed.lastIndexOf(':');
-  if (colon < 0) return { host: normalizeDomainHost(trimmed), port: 443 };
-  if (trimmed.indexOf(':') !== colon) return undefined;
-  const host = normalizeDomainHost(trimmed.slice(0, colon));
-  const portText = trimmed.slice(colon + 1);
-  if (!host || !/^\d+$/.test(portText)) return undefined;
-  const port = Number(portText);
-  return Number.isSafeInteger(port) && port >= 1 && port <= 65535 ? { host, port } : undefined;
-}
-
-function isApprovedPrivateTarget(host: string, port: number, protocol: 'http' | 'https', allowPrivateTargets: readonly string[]): boolean {
-  const ip = normalizedIp(host);
-  const origin = `${protocol}://${ip.includes(':') ? `[${ip}]` : ip}`;
-  const originWithPort = `${origin}:${port}`;
-  return allowPrivateTargets.some(target => {
-    const clean = target.trim().toLowerCase();
-    return clean === ip || clean === origin || clean === originWithPort;
-  });
 }
 
 async function resolvePinnedTarget(
   host: string,
   port: number,
   protocol: 'http' | 'https',
-  allowPrivateTargets: readonly string[],
+  canRequest: ReturnType<typeof privateTargetPolicy>,
   resolveDns: DnsResolver,
-): Promise<{ ok: true; lookup: LookupFunction } | { ok: false; ruleId: string; reason: string }> {
+): Promise<{ ok: true; targetKind: NetworkTargetKind; resolvedAddresses?: string[]; lookup: LookupFunction } | { ok: false; ruleId: string; reason: string }> {
   if (!host || host.length > 253 || /[\s/\\@?#]/.test(host)) {
     return { ok: false, ruleId: 'network.invalid_target', reason: '目标主机名格式无效。' };
   }
   if (BLOCKED_PORTS.has(port)) {
     return { ok: false, ruleId: 'network.blocked_port', reason: `禁止访问非 Web 受限端口 ${port}。` };
   }
-  const ipCandidate = normalizedIp(host);
-  const explicitlyApprovedPrivate = isApprovedPrivateTarget(ipCandidate, port, protocol, allowPrivateTargets);
-  if (isIP(ipCandidate)) {
-    if (explicitlyApprovedPrivate) {
-      const family = isIP(ipCandidate);
-      const pinned = [{ address: ipCandidate, family }];
-      return {
-        ok: true,
-        lookup: (_hostname, options, callback) => {
-          if (options.all) callback(null, pinned);
-          else callback(null, ipCandidate, family);
-        },
-      };
-    }
-    if (!isPublicMcpAddress(ipCandidate)) {
-      return { ok: false, ruleId: 'network.ssrf_blocked', reason: `已阻断对内网、回环或保留地址 ${ipCandidate} 的访问。` };
-    }
-    return { ok: false, ruleId: 'network.ip_literal_blocked', reason: '沙盒出网必须通过受控域名访问，禁止直连裸 IP 地址。' };
-  }
-  if (!explicitlyApprovedPrivate && (RESERVED_HOSTS.has(ipCandidate) || RESERVED_SUFFIXES.some(suffix => ipCandidate.endsWith(suffix)))) {
-    return { ok: false, ruleId: 'network.ssrf_blocked', reason: `已阻断对本地或内网保留主机名 ${host} 的访问。` };
-  }
-  const approvedIps = new Set(allowPrivateTargets.map(normalizedIp).filter(item => isIP(item) !== 0));
+  const family = isIP(host);
+  const blocked = (reason: string) => ({ ok: false as const, ruleId: 'network.ssrf_blocked', reason: '沙箱网络策略已拦截：' + reason });
+  if (RESERVED_HOSTS.has(host) || host.endsWith('.localhost')) return blocked('禁止访问本地或元数据主机。');
   let answers: Array<{ address: string; family: number }>;
   try {
-    answers = await resolveDns(host, { all: true, verbatim: true });
+    answers = family ? [{ address: host, family }] : await resolveDns(host, { all: true, verbatim: true });
   } catch {
     return { ok: false, ruleId: 'network.dns_failed', reason: `无法解析目标域名 ${host}。` };
   }
-  if (!answers.length) {
-    return { ok: false, ruleId: 'network.dns_failed', reason: `目标域名 ${host} 无可用解析记录。` };
+  if (!answers.length) return { ok: false, ruleId: 'network.dns_failed', reason: `目标域名 ${host} 无可用解析记录。` };
+  const frozen = answers.map(({address, family}) => ({ address: normalizedIp(address), family }));
+  const addresses = [...new Set(frozen.map(entry => entry.address))].sort();
+  const targetKind = sandboxAddressKind(addresses[0]);
+  if (targetKind === 'special' || frozen.some(entry => isIP(entry.address) !== entry.family || sandboxAddressKind(entry.address) !== targetKind)) {
+    return blocked('禁止访问特殊地址或混合网络类型的解析结果。');
   }
-  if (answers.some(({ address }) => !isPublicMcpAddress(address) && !approvedIps.has(normalizedIp(address)) && !explicitlyApprovedPrivate)) {
-    return { ok: false, ruleId: 'network.ssrf_blocked', reason: `目标域名 ${host} 解析到内网、回环或保留地址，已硬性阻断。` };
+  if (targetKind === 'public') {
+    if (RESERVED_SUFFIXES.some(suffix => host.endsWith(suffix))) return blocked('保留主机名不能指向公网。');
+  } else if (!canRequest(targetKind, host, port, protocol, addresses)) {
+    return blocked(targetKind === 'loopback' ? '禁止访问代理所在环境的回环地址。' : '目标不在部署允许审批的内网范围内。');
   }
-  const frozen = answers.map(entry => ({ address: entry.address, family: entry.family }));
   return {
     ok: true,
+    targetKind,
+    resolvedAddresses: targetKind === 'public' ? undefined : addresses,
     lookup: (_hostname, options, callback) => {
       const selected = frozen.find(item => !options.family || item.family === options.family);
       if (!selected) {
@@ -158,6 +130,7 @@ export class SandboxEgressProxy {
   private readonly executions = new Map<string, { context: SandboxNetworkCallContext; controllers: Set<AbortController> }>();
   private readonly sockets = new Set<Socket>();
   private closed = false;
+  private readonly canRequest: ReturnType<typeof privateTargetPolicy>;
 
   private constructor(
     socketDir: string,
@@ -165,6 +138,7 @@ export class SandboxEgressProxy {
     private readonly netServer: NetServer,
     private readonly options: SandboxEgressProxyOptions,
   ) {
+    this.canRequest = privateTargetPolicy(options.config);
     this.socketDir = socketDir;
     this.socketPath = socketPath;
   }
@@ -283,7 +257,9 @@ export class SandboxEgressProxy {
     };
 
     try {
-      const normalizedHost = normalizeDomainHost(host);
+      const normalizedHost = normalizedIp(normalizeDomainHost(host));
+      let targetKind: NetworkTargetKind | undefined;
+      let resolvedAddresses: string[] | undefined;
       let denyRule: { ruleId: string; reason: string } | undefined;
       let pinnedLookup: LookupFunction | undefined;
 
@@ -294,11 +270,15 @@ export class SandboxEgressProxy {
           normalizedHost,
           port,
           protocol,
-          this.options.config.allowPrivateTargets,
+          this.canRequest,
           this.options.resolveDns ?? ((hostname, opts) => dnsLookup(hostname, opts)),
         );
         if (!resolved.ok) denyRule = { ruleId: resolved.ruleId, reason: resolved.reason };
-        else pinnedLookup = resolved.lookup;
+        else {
+          pinnedLookup = resolved.lookup;
+          targetKind = resolved.targetKind;
+          resolvedAddresses = resolved.resolvedAddresses;
+        }
       }
 
       if (controller.signal.aborted) {
@@ -307,7 +287,7 @@ export class SandboxEgressProxy {
       }
 
       let allowRule: { ruleId: string; reason: string; skillId?: string } | undefined;
-      if (!denyRule) {
+      if (targetKind === 'public' && !isIP(normalizedHost)) {
         if (matchesAnyDomainPattern(normalizedHost, this.options.config.allowedDomains)) {
           allowRule = { ruleId: 'network.allowed_domain', reason: `目标域名 ${normalizedHost} 属于全局授信白名单。` };
         } else {
@@ -326,13 +306,15 @@ export class SandboxEgressProxy {
         port,
         protocol,
         method,
+        targetKind,
+        resolvedAddresses,
         ...(denyRule ? { denyRule } : {}),
         ...(allowRule ? { allowRule } : {}),
       }, controller.signal);
 
       if (!decision.allowed || !pinnedLookup) {
         cleanup();
-        return { allowed: false, statusCode: decision.statusCode ?? 403, reason: decision.reason };
+        return { allowed: false, statusCode: denyRule?.ruleId === 'network.dns_failed' ? 502 : decision.statusCode ?? 403, reason: denyRule?.reason ?? decision.reason };
       }
       return { allowed: true, lookup: pinnedLookup, signal: controller.signal, cleanup };
     } catch {
@@ -352,13 +334,13 @@ export class SandboxEgressProxy {
       res.end('Proxy Error: Invalid HTTP proxy target URL.\n');
       return;
     }
-    const host = normalizeDomainHost(parsed.hostname);
+    const host = normalizedIp(normalizeDomainHost(parsed.hostname));
     const port = parsed.port ? Number(parsed.port) : 80;
     const method = (req.method ?? 'GET').toUpperCase();
     const gate = await this.evaluateTarget(socket, host, port, 'http', method);
     if (!gate.allowed) {
       if (!res.writableEnded && !socket.destroyed) {
-        res.writeHead(gate.statusCode, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' });
+        res.writeHead(gate.statusCode, gate.statusCode === 403 ? 'Sandbox network policy denied' : 'Proxy error', { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' });
         res.end(`Proxy Denied: ${gate.reason}\n`);
       }
       return;
@@ -368,6 +350,7 @@ export class SandboxEgressProxy {
       if (!value || key.toLowerCase().startsWith('proxy-')) continue;
       headers[key] = value;
     }
+    headers.host = parsed.host;
     headers.connection = 'close';
 
     const upstream = httpRequest({
@@ -414,7 +397,7 @@ export class SandboxEgressProxy {
     if (!gate.allowed) {
       if (!clientSocket.destroyed) {
         const body = `Proxy Denied: ${gate.reason}\n`;
-        clientSocket.end(`HTTP/1.1 ${gate.statusCode} Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
+        clientSocket.end(`HTTP/1.1 ${gate.statusCode} ${gate.statusCode === 403 ? 'Sandbox network policy denied' : 'Proxy error'}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
       }
       return;
     }

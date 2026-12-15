@@ -207,14 +207,14 @@ it('cancels network confirmation with disconnect reason and restores tool phase 
     expect(lab.get(session.id).active).toMatchObject({ phase: 'tool', toolName: 'bash' });
     expect(lab.get(session.id).interactions?.[0]).toMatchObject({
       status: 'cancelled',
-      reason: '沙盒命令网络连接已关闭，本次域名确认已取消。',
+      reason: '沙盒命令网络连接已关闭，本次联网确认已取消。',
     });
 
     // 2. User rejects a second network approval while bash is still running -> phase stays 'tool' until bash exits.
     const secondNet = engine.evaluateNetworkEgress({
       toolCallId: 'call-1-0',
       parameters: { command: 'python3 /workspace/test.py' },
-      host: 'denied.example.test',
+      host: 'denied.example.test', targetKind: 'private', resolvedAddresses: ['10.0.0.1'],
       port: 443,
       protocol: 'https',
       method: 'CONNECT',
@@ -234,7 +234,7 @@ it('cancels network confirmation with disconnect reason and restores tool phase 
   clean.push(() => restored.close());
   expect(restored.get(session.id).recoveryWarning).toBeUndefined();
   expect(restored.get(session.id).interactions).toMatchObject([
-    { status: 'cancelled', reason: '沙盒命令网络连接已关闭，本次域名确认已取消。', execution: 'not_started' },
-    { status: 'rejected', execution: 'not_started' },
+    { status: 'cancelled', reason: '沙盒命令网络连接已关闭，本次联网确认已取消。', execution: 'not_started' },
+    { status: 'rejected', execution: 'not_started', action: { payload: { targetKind: 'private', resolvedAddresses: ['10.0.0.1'] } } },
   ]);
 });

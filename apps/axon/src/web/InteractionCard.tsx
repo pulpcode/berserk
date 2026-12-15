@@ -132,7 +132,7 @@ function confirmActionLabel(item: ConfirmationInteraction): string {
 }
 
 function sessionApproveLabel(item: ConfirmationInteraction): string {
-  if (item.action.payload.type === 'network') return '本次会话允许该域名';
+  if (item.action.payload.type === 'network') return '本次会话允许该目标';
   if (item.action.payload.type === 'bash') return '本次会话允许此脚本';
   return '本次会话允许';
 }
@@ -141,7 +141,7 @@ function confirmationKindLabel(item: ConfirmationInteraction): string {
   switch (item.action.payload.type) {
     case 'handoff': return '工作交接';
     case 'bash': return '命令执行';
-    case 'network': return '外部联网';
+    case 'network': return '沙箱联网';
     case 'file': return '文件变更';
     case 'mcp': return '外部连接器';
     case 'command': return '指令下达';
@@ -164,7 +164,13 @@ function ConfirmationDetails({ item }: { item: ConfirmationInteraction }) {
     {payload.type === 'authoring' && <AuthoringConfirmationDetails proposal={payload.authoring.proposal} pending={item.status === 'pending'} />}
     {payload.type === 'handoff' && payload.handoff.kind !== 'assign' && payload.handoff.files.length > 0 && <HandoffFiles files={payload.handoff.files} />}
     {payload.type === 'file' && payload.path && <dl className="confirmation-metadata"><dt>目标路径</dt><dd><code>{payload.path}</code></dd>{payload.sensitiveReason && <><dt>敏感说明</dt><dd>{payload.sensitiveReason}</dd></>}</dl>}
-    {payload.type === 'network' && <dl className="confirmation-metadata"><dt>目标域名</dt><dd><code>{payload.host}</code></dd><dt>协议与端口</dt><dd><code>{payload.protocol.toUpperCase()} · {payload.port}</code></dd>{payload.skillId && <><dt>关联技能</dt><dd><code>{payload.skillId}</code></dd></>}</dl>}
+    {payload.type === 'network' && <dl className="confirmation-metadata">
+      {payload.targetKind && <><dt>目标类型</dt><dd>{{ public: '公网', private: '服务器内网', loopback: '服务器回环地址' }[payload.targetKind]}</dd></>}
+      <dt>目标主机</dt><dd><code>{payload.host}</code></dd>
+      <dt>协议与端口</dt><dd><code>{payload.protocol.toUpperCase()} · {payload.port}</code></dd>
+      {payload.resolvedAddresses && <><dt>解析地址</dt><dd><code>{payload.resolvedAddresses.join('、')}</code></dd></>}
+      {payload.skillId && <><dt>关联技能</dt><dd><code>{payload.skillId}</code></dd></>}
+    </dl>}
     {payload.type === 'bash' && <dl className="confirmation-metadata"><dt>工作目录</dt><dd><code>{payload.cwd}</code></dd>{payload.writeTargets && payload.writeTargets.length > 0 && <><dt>写入目标</dt><dd><code>{payload.writeTargets.join('、')}</code></dd></>}</dl>}
     {item.action.payload.type === 'bash' && <div className="confirmation-command"><span>完整命令</span><pre tabIndex={0} aria-label="完整命令">{item.action.payload.command}</pre></div>}
     {item.feedback && <p className="confirmation-feedback"><strong>拒绝原因／修改要求：</strong>{item.feedback}</p>}

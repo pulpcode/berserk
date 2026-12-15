@@ -11,6 +11,7 @@
 ### 架构与设计（`architecture/`）
 - [Axon 模块边界与目录结构](architecture/module-boundaries.md)：主应用前后端目录归属、Pi 集成边界、模拟系统与裁剪版（`intel-only`）装配说明。
 - [多 Agent 并行子任务沙盒隔离设计](architecture/subagent-sandbox.md)：并行子专家四层隔离架构、Linux Landlock + seccomp 分级降级机制与关键源码索引。
+- [Agent 内网服务调用与沙箱网络审批调研](architecture/agent-network-research.md) 记录调用路径和六款产品对照。参见[沙箱私网审批方案与部署配置](../.trellis/tasks/12-15-sandbox-private-network/design.md)。
 - [桌面地图底图配置](../apps/axon/docs/map-basemaps.md)：影像/路网/混合视图数据源、缩放层级与配置入口（位于应用目录内）。
 
 ### 部署与运维（`deployment/`）

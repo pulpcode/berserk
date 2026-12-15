@@ -72,7 +72,7 @@ export function writableFileTools(sandbox: RequestSandbox, options: { readState?
     ? 'bash 调用由服务端命令规则检查。后台不能等待人工确认；待审或禁止的命令不执行，工具返回原因。可选择获准步骤继续；无法完成时如实说明已完成内容和限制。'
     : 'bash 调用由服务端命令规则检查。需授权的命令会在实际执行前暂停，网页展示完整命令供用户明确确认或拒绝；发起工具调用本身不代表已获批准。不要用 ask_user 代替操作授权。用户拒绝后，不要通过改写命令或其他工具执行同一被拒绝操作。';
   const networkGuidance = sandbox.hasNetworkProxy
-    ? '受控出口代理按域名策略与人工确认开放外部 HTTP/HTTPS 访问（禁止内网访问）'
+    ? 'HTTP/HTTPS 访问受出口代理策略约束，内网连接须经部署策略许可和用户授权'
     : '无网络';
   const tools = [
     defineTool({ ...createWriteToolDefinition('/workspace', { operations: { writeFile, mkdir: (path) => sandbox.mkdir(path) } }), executionMode: 'sequential' }),
