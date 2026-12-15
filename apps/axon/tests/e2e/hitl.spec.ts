@@ -699,12 +699,12 @@ test('desktop composer switches plan/auto/manual approval modes and handles suba
     origin: { kind: 'subagent', subagentId: 'sub-1', roleName: 'weather-agent', displayName: '气象采集专家' },
     allowSessionApproval: true,
     action: {
-      title: '允许访问外部域名 api.weather.example.com',
-      description: '沙盒命令请求通过 HTTPS 连接 api.weather.example.com:443。',
+      title: '允许沙箱连接 api.weather.example.com:443',
+      description: '代理仅确认 HTTPS 隧道目标，无法检查隧道内的请求方法和路径。',
       parameters: { command: 'python3 fetch_weather.py' },
-      payload: { type: 'network', host: 'api.weather.example.com', port: 443, protocol: 'https', sessionKey: 'domain:api.weather.example.com' },
+      payload: { type: 'network', host: 'api.weather.example.com', port: 443, protocol: 'https', targetKind: 'private', resolvedAddresses: ['10.1.2.3'], sessionKey: 'network:https://api.weather.example.com:443' },
     },
-    rule: { ruleId: 'network.ask_unknown', reason: '外部域名 api.weather.example.com 未在自动放行白名单中，需人工确认后连接。', version: 'axon-net-v1' },
+    rule: { ruleId: 'network.ask_local', reason: '会话授权仅适用于 https://api.weather.example.com:443 及当前解析地址。', version: 'axon-net-v1' },
   };
   const { a, state } = await fixture(page, netCard);
 
@@ -716,10 +716,13 @@ test('desktop composer switches plan/auto/manual approval modes and handles suba
   // 1. Subagent origin badge + network payload + session approval
   const card = composerCard(page, '操作确认');
   await expect(card).toContainText('子专家 · 气象采集专家');
-  await expect(card).toContainText('外部联网');
+  await expect(card).toContainText('沙箱联网');
+  await expect(card).toContainText('服务器内网');
+  await expect(card).toContainText('HTTPS 隧道目标');
+  await expect(card).toContainText('10.1.2.3');
   await expect(card).toContainText('api.weather.example.com');
-  await expect(card.getByRole('button', { name: '本次会话允许该域名', exact: true })).toBeEnabled();
-  await card.getByRole('button', { name: '本次会话允许该域名', exact: true }).click();
+  await expect(card.getByRole('button', { name: '本次会话允许该目标', exact: true })).toBeEnabled();
+  await card.getByRole('button', { name: '本次会话允许该目标', exact: true }).click();
   expect(state.posts[0]).toEqual({ requestId: 'r1', kind: 'confirmation', decision: 'approve_session' });
 
   // 2. Settle request so composer toolbar becomes operable and verify mode switching (plan -> manual -> auto)

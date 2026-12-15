@@ -50,7 +50,9 @@ const policySchema = Type.Object({ schemaVersion:Type.Literal(1), origin:originS
 const payloadSchema = Type.Union([
  Type.Object({type:Type.Literal('bash'), command:Type.String({minLength:1}), cwd:text, destructive:Type.Boolean(), writeTargets:Type.Optional(Type.Array(text)), sessionKey:Type.Optional(text)},strict),
  Type.Object({type:Type.Literal('file'), operation:Type.Union(['write','edit','annotation'].map(value => Type.Literal(value))), path:Type.Optional(text), sensitiveReason:Type.Optional(text)},strict),
- Type.Object({type:Type.Literal('network'), host:text, port:Type.Integer({minimum:1,maximum:65535}), protocol:Type.Union([Type.Literal('http'),Type.Literal('https')]), skillId:Type.Optional(text), sessionKey:text},strict),
+ Type.Object({type:Type.Literal('network'), host:text, port:Type.Integer({minimum:1,maximum:65535}), protocol:Type.Union([Type.Literal('http'),Type.Literal('https')]),
+   targetKind:Type.Optional(Type.Union([Type.Literal('public'), Type.Literal('private'), Type.Literal('loopback')])),
+   resolvedAddresses:Type.Optional(Type.Array(text,{minItems:1})), skillId:Type.Optional(text), sessionKey:text},strict),
  Type.Object({type:Type.Literal('handoff'),handoff:handoffConfirmationSchema},strict),
  Type.Object({type:Type.Literal('command'),commandReference:Type.Object({id:uuid,contentHash:Type.String({pattern:'^[0-9a-f]{64}$'})},strict)},strict),
  Type.Object({type:Type.Literal('authoring'),authoring:Type.Union([authoringConfirmationSchema,authoringConfirmationSchemaV2,authoringConfirmationSchemaV3])},strict),

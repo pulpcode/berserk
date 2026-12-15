@@ -5,6 +5,7 @@ export interface SandboxNetworkConfig {
   policy: SandboxNetworkPolicyMode;
   allowedDomains: string[];
   blockedDomains: string[];
+  privatePolicy?: 'deny' | 'ask';
   allowPrivateTargets: string[];
 }
 

@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { parsePrivateTargets } from '../execution/sandbox-private-network.js';
 import type { ModelParameters, ModelThinkingMode, ModelCapabilities, ModelApi, ModelCompatibility, SandboxNetworkConfig } from '../contracts/index.js';
 import { parseDomainPatternList } from '../contracts/network.js';
 import { normalizeHostMountRoot, type HostMountMapping } from '../execution/host-mount.js';
@@ -198,7 +199,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   if (sandboxNetworkPolicy !== 'ask_unknown' && sandboxNetworkPolicy !== 'allow_public') throw new Error('LAB_SANDBOX_NETWORK_POLICY 必须为 ask_unknown 或 allow_public。');
   const sandboxAllowedDomains = parseDomainPatternList(env.LAB_SANDBOX_ALLOWED_DOMAINS, 'LAB_SANDBOX_ALLOWED_DOMAINS');
   const sandboxBlockedDomains = parseDomainPatternList(env.LAB_SANDBOX_BLOCKED_DOMAINS, 'LAB_SANDBOX_BLOCKED_DOMAINS');
-  const sandboxPrivateTargets = env.LAB_SANDBOX_ALLOW_PRIVATE_TARGETS?.split(',').map(item => item.trim()).filter(Boolean) ?? [];
+  const sandboxPrivateTargets = parsePrivateTargets(env.LAB_SANDBOX_ALLOW_PRIVATE_TARGETS);
+  const privatePolicy = env.LAB_SANDBOX_PRIVATE_NETWORK_POLICY ?? (sandboxPrivateTargets.length ? undefined : 'deny');
+  if (privatePolicy !== undefined && privatePolicy !== 'ask' && privatePolicy !== 'deny') throw new Error('LAB_SANDBOX_PRIVATE_NETWORK_POLICY 必须为 deny 或 ask。');
   if (env.LAB_HITL_DEMO_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_HITL_DEMO_ENABLED)) throw new Error('LAB_HITL_DEMO_ENABLED 必须为 true 或 false。');
   if (env.LAB_CHAT_STREAM_RECONNECT !== undefined && !['0', '1'].includes(env.LAB_CHAT_STREAM_RECONNECT)) throw new Error('LAB_CHAT_STREAM_RECONNECT 必须为 0 或 1。');
   const baseUrl = normalizeModelEndpoint(env.LLM_BASE_URL || 'https://api.deepseek.com');
@@ -235,7 +238,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
       policy: sandboxNetworkPolicy,
       allowedDomains: sandboxAllowedDomains,
       blockedDomains: sandboxBlockedDomains,
-      allowPrivateTargets: [...new Set(sandboxPrivateTargets)],
+      privatePolicy,
+      allowPrivateTargets: sandboxPrivateTargets,
     },
     chatStreamReconnect: env.LAB_CHAT_STREAM_RECONNECT !== '0',
     port: integer(env, 'PORT', 4310, 1024, 65535),

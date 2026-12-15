@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openContainerProxyTunnel, SandboxEgressProxy } from '../../src/execution/sandbox-network-proxy.js';
+import { openContainerProxyTunnel, SandboxEgressProxy, type SandboxEgressCheckInput } from '../../src/execution/sandbox-network-proxy.js';
 import { ApprovalEngine, SessionApprovalStore, WebHumanReviewer } from '../../src/pi/approval-engine.js';
 import { packageContent } from '../../src/skills/package.js';
 import { SkillService } from '../../src/skills/service.js';
@@ -59,6 +59,7 @@ describe('skill network frontmatter & config parsing', () => {
       policy: 'ask_unknown',
       allowedDomains: [],
       blockedDomains: [],
+      privatePolicy: 'deny',
       allowPrivateTargets: [],
     });
     const custom = loadConfig({
@@ -69,6 +70,14 @@ describe('skill network frontmatter & config parsing', () => {
     expect(custom.sandboxNetwork?.allowedDomains).toEqual(['api.example.com', '*.weather.gov.cn']);
     expect(() => loadConfig({ LAB_AUTH_MODE: 'test', LAB_LISTEN_HOST: '127.0.0.1', LAB_SANDBOX_ALLOWED_DOMAINS: '*.com' })).toThrow('无效域名');
     expect(() => loadConfig({ LAB_AUTH_MODE: 'test', LAB_LISTEN_HOST: '127.0.0.1', LAB_SANDBOX_ALLOWED_DOMAINS: '127.0.0.1' })).toThrow('无效域名');
+  });
+
+  it('rejects malformed private policy and ranges before startup', () => {
+    const env = { LAB_AUTH_MODE: 'test', LAB_LISTEN_HOST: '127.0.0.1' };
+    expect(() => loadConfig({ ...env, LAB_SANDBOX_PRIVATE_NETWORK_POLICY: 'allow' })).toThrow('PRIVATE_NETWORK_POLICY');
+    for (const entry of ['10.0.0.0/33','fd00::/129','10.0.0.0/-1','http://api/path','*',',','http://user:pass@api']) {
+      expect(() => loadConfig({ ...env, LAB_SANDBOX_ALLOW_PRIVATE_TARGETS: entry })).toThrow('ALLOW_PRIVATE_TARGETS');
+    }
   });
 
   it('validates SKILL.md network.allowedDomains and folds it into packageDigest without altering plain skills', () => {
@@ -96,7 +105,80 @@ describe('skill network frontmatter & config parsing', () => {
 });
 
 describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect cleanup', () => {
-  it('hard-blocks private/loopback/metadata/bare-IP/DNS-rebinding SSRF before prompting reviewer', async () => {
+  async function inspect(policy?: string, targets?: string) {
+    const config = loadConfig({
+      LAB_AUTH_MODE: 'test', LAB_LISTEN_HOST: '127.0.0.1', LAB_SANDBOX_NETWORK_POLICY: 'allow_public',
+      LAB_SANDBOX_PRIVATE_NETWORK_POLICY: policy, LAB_SANDBOX_ALLOW_PRIVATE_TARGETS: targets,
+      LAB_SANDBOX_ALLOWED_DOMAINS: 'trusted.example.com',
+    }).sandboxNetwork!;
+    let last: SandboxEgressCheckInput;
+    const proxy = await SandboxEgressProxy.start({
+      config, defaultExecution: { toolCallId: 'probe', parameters: {} },
+      matchActivatedSkillDomain: host => host.startsWith('skill.') ? 'weather' : undefined,
+      resolveDns: async host => {
+        if (host === 'offline') throw new Error('offline');
+        const ips = host === 'mixed' ? ['10.2.0.1','8.8.8.8'] : host === 'split' ? ['10.2.0.1','10.3.0.1']
+          : host.endsWith('.public.com') ? ['8.8.8.8'] : ['10.2.0.2','10.2.0.1','10.2.0.2'];
+        return ips.map(address => ({ address, family: 4 }));
+      },
+      authorize: async input => {
+        last = input;
+        return { allowed: false, reason: 'test stops before dialing' };
+      },
+    });
+    cleanups.push(() => proxy.close());
+    return async (host: string) => {
+      const result = await proxyGet(proxy.socketPath, 'http://' + host + '/');
+      return { ...last, ...result };
+    };
+  }
+
+  it('limits ask to all resolved addresses, with no automatic rule for private hosts or IP literals', async () => {
+    const check = await inspect('ask', '10.2.0.0/16,fd12::/48');
+    for (const host of ['10.2.0.1','[fd12::a]','trusted.example.com','skill.example.com','service.internal']) {
+      const item = await check(host);
+      expect(item.targetKind).toBe('private');
+      expect(item.allowRule).toBeUndefined();
+      expect(item.denyRule).toBeUndefined();
+    }
+    expect((await check('service.internal')).resolvedAddresses).toEqual(['10.2.0.1','10.2.0.2']);
+    for (const host of ['10.3.0.1','[fd13::a]','mixed','split']) expect((await check(host)).body).toContain('策略已拦截');
+    expect((await check('offline')).status).toBe(502);
+    expect((await check('skill.public.com')).allowRule?.skillId).toBe('weather');
+    expect((await check('api.public.com')).allowRule?.ruleId).toBe('network.public_policy');
+    const ip = await check('8.8.8.8');
+    expect(ip.targetKind).toBe('public');
+    expect(ip.allowRule).toBeUndefined();
+  });
+
+  it('keeps CIDRs within the configured IP family and origins bound to their exact host', async () => {
+    const ipv6 = await inspect('ask', '::/0');
+    expect((await ipv6('[fd12::a]')).targetKind).toBe('private');
+    expect((await ipv6('10.2.0.1')).denyRule).toBeDefined();
+    const origins = await inspect('ask', 'http://10.2.0.1:8080,http://10.2.0.2:8080');
+    expect((await origins('10.2.0.1:8080')).targetKind).toBe('private');
+    expect((await origins('service.internal:8080')).denyRule).toBeDefined();
+    const ips = await inspect('ask', '10.2.0.1,10.2.0.2');
+    expect((await ips('service.internal:8080')).targetKind).toBe('private');
+  });
+
+  it('distinguishes opt-in, explicit deny and legacy exceptions, never opening special targets', async () => {
+    const ask = await inspect('ask');
+    expect((await ask('192.168.1.1')).targetKind).toBe('private');
+    const legacy = await inspect(undefined, 'http://service:8080,169.254.169.254,168.63.129.16,fd00:ec2::254');
+    expect((await legacy('service:8080')).targetKind).toBe('private');
+    expect((await legacy('service:8081')).denyRule).toBeDefined();
+    const deny = await inspect('deny', '10.2.0.0/16');
+    expect((await deny('10.2.0.1')).denyRule).toBeDefined();
+    const broad = await inspect('ask', '0.0.0.0/0,::/0,127.0.0.1');
+    for (const check of [ask, legacy, broad]) {
+      for (const host of ['127.0.0.1','[::1]','localhost','169.254.169.254','168.63.129.16','[fd00:ec2::254]','[fe80::1]','metadata.google.internal']) {
+        expect((await check(host)).denyRule?.ruleId, host).toBe('network.ssrf_blocked');
+      }
+    }
+  });
+
+  it('hard-blocks private/loopback/metadata/DNS-rebinding SSRF before prompting reviewer', async () => {
     let reviewerCalled = 0;
     const records: Array<Record<string, unknown>> = [];
     const store = new SessionApprovalStore();
@@ -124,6 +206,8 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
         port: input.port,
         protocol: input.protocol,
         method: input.method,
+        targetKind: input.targetKind,
+        resolvedAddresses: input.resolvedAddresses,
         denyRule: input.denyRule,
         allowRule: input.allowRule,
       }, {
@@ -139,7 +223,7 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
       'http://169.254.169.254/latest/meta-data/',
       'http://localhost:4310/api/info',
       'http://service.internal/health',
-      'http://93.184.216.34/raw-ip',
+      'http://[::ffff:127.0.0.1]/',
       'http://rebind.example.com/steal',
       'http://meta-alias.example.com/iam',
       'http://evil.example.com/payload',
@@ -152,7 +236,7 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
     expect(records.every(r => (r.policy as { decision: string }).decision === 'deny')).toBe(true);
   });
 
-  it('auto-allows activated skill domains, prompts once for unknown domain with session trust, and cancels on client socket close', async () => {
+  it('prompts even for a skill resolving to legacy loopback, prompts once for unknown domain with session trust, and cancels on client socket close', async () => {
     const upstream = await startLocalUpstream();
     const store = new SessionApprovalStore();
     const pending: Array<{ item: ConfirmationInteraction; resolve: (item: ConfirmationInteraction) => void; aborted: Promise<void> }> = [];
@@ -182,6 +266,8 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
         port: input.port,
         protocol: input.protocol,
         method: input.method,
+        targetKind: input.targetKind,
+        resolvedAddresses: input.resolvedAddresses,
         denyRule: input.denyRule,
         allowRule: input.allowRule,
       }, {
@@ -191,8 +277,12 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
     });
     cleanups.push(() => proxy.close());
 
-    // 1. Activated published skill domain passes without prompting
-    const skillRes = await proxyGet(proxy.socketPath, `http://skill-api.example.test:${upstream.port}/v1`);
+    const skillRequest = proxyGet(proxy.socketPath, `http://skill-api.example.test:${upstream.port}/v1`);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    const skill = pending.shift()!;
+    expect(skill.item.action.payload).toMatchObject({ targetKind: 'loopback', resolvedAddresses: ['127.0.0.1'] });
+    skill.resolve({ ...skill.item, status: 'approved', approvedScope: 'once', resolvedAt: new Date().toISOString() });
+    const skillRes = await skillRequest;
     expect(skillRes.status).toBe(200);
     expect(JSON.parse(skillRes.body)).toMatchObject({ ok: true, path: '/v1' });
     expect(pending).toHaveLength(0);
@@ -200,7 +290,7 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
     // 2. Unknown domain prompts; approving for session allows second request without re-prompting
     const firstUnknown = proxyGet(proxy.socketPath, `http://unknown.example.test:${upstream.port}/first`);
     await vi.waitFor(() => expect(pending).toHaveLength(1));
-    expect(pending[0].item.action.payload).toMatchObject({ type: 'network', host: 'unknown.example.test', sessionKey: 'domain:unknown.example.test' });
+    expect(pending[0].item.action.payload).toMatchObject({ type: 'network', host: 'unknown.example.test', sessionKey: `network:http://unknown.example.test:${upstream.port}` });
     pending[0].resolve({ ...pending[0].item, status: 'approved', approvedScope: 'session', resolvedAt: new Date().toISOString() });
     expect((await firstUnknown).status).toBe(200);
 
@@ -215,6 +305,43 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
     await vi.waitFor(() => expect(pending).toHaveLength(2));
     rawClient.destroy();
     await pending[1].aborted;
+  });
+
+  it('checks CONNECT against the configured origin before opening any tunnel', async () => {
+    const checks: SandboxEgressCheckInput[] = [];
+    const proxy = await SandboxEgressProxy.start({
+      config: {
+        enabled: true, policy: 'allow_public', allowedDomains: [], blockedDomains: [],
+        privatePolicy: 'ask', allowPrivateTargets: ['https://internal-api:8443'],
+      },
+      defaultExecution: { toolCallId: 'probe', parameters: {} },
+      resolveDns: async () => [{ address: '10.1.2.3', family: 4 }],
+      authorize: async input => {
+        checks.push(input);
+        return { allowed: false, reason: '用户拒绝' };
+      },
+    });
+    cleanups.push(() => proxy.close());
+    const connect = (target: string) => new Promise<string>((resolve, reject) => {
+      const socket = netConnect(proxy.socketPath, () => {
+        socket.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`);
+      });
+      let response = '';
+      socket.setEncoding('utf8');
+      socket.on('data', chunk => { response += chunk; });
+      socket.once('error', reject);
+      socket.once('end', () => resolve(response));
+    });
+    expect(await connect('internal-api:8443')).toContain('用户拒绝');
+    expect(checks[0]).toMatchObject({ targetKind: 'private', protocol: 'https', method: 'CONNECT', resolvedAddresses: ['10.1.2.3'] });
+    expect(checks[0].allowRule).toBeUndefined();
+    expect(await connect('internal-api:443')).toContain('策略已拦截');
+    expect(await connect('[::1]:8443')).toContain('回环');
+    expect(await connect('127.1:8443')).toContain('回环');
+    await connect('0x08080808:443');
+    expect(checks.at(-1)).toMatchObject({ host: '8.8.8.8', targetKind: 'public' });
+    expect(checks.at(-1)?.allowRule).toBeUndefined();
+    expect((await proxyGet(proxy.socketPath, 'http://internal-api:8443/')).body).toContain('策略已拦截');
   });
 
   it('end-to-end exercises container-proxy-bridge.py stdio mux with real Python urllib SSRF block and domain approval', async () => {
@@ -247,6 +374,8 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
         port: input.port,
         protocol: input.protocol,
         method: input.method,
+        targetKind: input.targetKind,
+        resolvedAddresses: input.resolvedAddresses,
         denyRule: input.denyRule,
         allowRule: input.allowRule,
       }, {
@@ -463,7 +592,7 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('enforces subagent seccomp
     'except OSError as exc:',
     '    checks["raw_errno"] = exc.errno',
     `with urllib.request.urlopen("http://skill-api.example.test:${upstream.port}/skill-ok", timeout=10) as resp:`,
-    '    checks["skill_auto"] = json.loads(resp.read().decode())["path"]',
+    '    checks["skill_approved"] = json.loads(resp.read().decode())["path"]',
     `with urllib.request.urlopen("http://sub-ask.example.test:${upstream.port}/sub-ok", timeout=10) as resp:`,
     '    checks["sub_approved"] = json.loads(resp.read().decode())["path"]',
     'print(json.dumps(checks))',
@@ -521,30 +650,29 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('enforces subagent seccomp
 
   const run = lab.start(session.id, '委派子专家抓取数据');
   const done = run.run(() => {});
-  await vi.waitFor(() => {
-    const pending = lab.get(session.id).interactions?.find(item => item.status === 'pending');
-    expect(pending?.kind).toBe('confirmation');
-  }, { timeout: 15_000 });
-  // Only `sub-ask.example.test` should have prompted; `skill-api.example.test` was auto-allowed by the activated Skill!
-  const snapshot = lab.get(session.id);
-  expect(snapshot.interactions).toHaveLength(1);
-  const pending = snapshot.interactions![0] as ConfirmationInteraction;
-  expect(pending.origin).toMatchObject({ kind: 'subagent', displayName: '联网采集子专家' });
-  expect(pending.action.payload).toMatchObject({ type: 'network', host: 'sub-ask.example.test', port: upstream.port });
-
-  const approveRes = await app.inject({
-    method: 'POST',
-    url: `/api/sessions/${session.id}/interactions/${pending.interactionId}/response`,
-    payload: { requestId: run.requestId, kind: 'confirmation', decision: 'approve' },
-  });
-  expect(approveRes.statusCode).toBe(200);
+  // Both fixtures resolve to loopback. Even an activated Skill must request approval.
+  for (const host of ['skill-api.example.test', 'sub-ask.example.test']) {
+    await vi.waitFor(() => {
+      const pending = lab.get(session.id).interactions?.find(item => item.status === 'pending');
+      expect(pending?.kind).toBe('confirmation');
+    }, { timeout: 15_000 });
+    const pending = lab.get(session.id).interactions!.find(item => item.status === 'pending') as ConfirmationInteraction;
+    expect(pending.origin).toMatchObject({ kind: 'subagent', displayName: '联网采集子专家' });
+    expect(pending.action.payload).toMatchObject({ type: 'network', host, targetKind: 'loopback', port: upstream.port });
+    const approveRes = await app.inject({
+      method: 'POST',
+      url: `/api/sessions/${session.id}/interactions/${pending.interactionId}/response`,
+      payload: { requestId: run.requestId, kind: 'confirmation', decision: 'approve' },
+    });
+    expect(approveRes.statusCode).toBe(200);
+  }
   await done;
 
   const finalSnapshot = lab.get(session.id);
   expect(finalSnapshot.lastResult?.status).toBe('succeeded');
   expect(finalSnapshot.subagents?.[0]?.status).toBe('succeeded');
   const childResultText = finalSnapshot.messages.find(m => m.toolName === 'subagent')?.text ?? '';
-  expect(childResultText).toContain('"skill_auto": "/skill-ok"');
+  expect(childResultText).toContain('"skill_approved": "/skill-ok"');
   expect(childResultText).toContain('"sub_approved": "/sub-ok"');
   // ENOSYS on Linux x86_64/aarch64 is errno 38
   expect(childResultText).toContain('"bind_errno": 38');

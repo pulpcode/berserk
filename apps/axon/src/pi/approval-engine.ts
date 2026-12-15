@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { stateError } from '../resources/files.js';
 import { APPROVAL_MODE, COMMAND_POLICY as POLICY_ENTRY } from './interactions.js';
-import type { ConfirmationInteraction, EffectiveApprovalMode, InteractionOrigin } from '../contracts/interactions.js';
+import type { ConfirmationInteraction, EffectiveApprovalMode, InteractionOrigin, NetworkTargetKind } from '../contracts/interactions.js';
 import type { GateCheckOutcome, GuardedCall, GuardedTool, PolicyMeta, SessionTrustSpec } from './guarded-tools.js';
 
 export { APPROVAL_MODE, POLICY_ENTRY };
@@ -60,6 +60,8 @@ export interface NetworkApprovalInput {
   port: number;
   protocol: 'http' | 'https';
   method: string;
+  targetKind?: NetworkTargetKind;
+  resolvedAddresses?: string[];
   denyRule?: { ruleId: string; reason: string };
   allowRule?: { ruleId: string; reason: string; skillId?: string };
 }
@@ -70,8 +72,14 @@ export class ApprovalEngine {
   async evaluateNetworkEgress(input: NetworkApprovalInput, invocation: ApprovalInvocation, signal?: AbortSignal): Promise<{ allowed: boolean; statusCode: number; reason: string }> {
     const mode = this.options.mode;
     const parameters = structuredClone(input.parameters);
-    const sessionKey = `domain:${input.host}`;
-    const trust: SessionTrustSpec = { key: sessionKey };
+    const targetKind = input.targetKind ?? 'public';
+    const local = targetKind !== 'public';
+    const allowRule = local ? undefined : input.allowRule;
+    const addresses = local ? [...new Set(input.resolvedAddresses)].sort() : [];
+    const host = input.host.includes(':') ? `[${input.host}]` : input.host;
+    const endpoint = `${input.protocol}://${host}:${input.port}`;
+    const sessionKey = `network:${endpoint}`;
+    const trust: SessionTrustSpec = { key: sessionKey, fingerprint: JSON.stringify([targetKind, addresses]) };
     const check = () => { signal?.throwIfAborted(); this.options.authorize(); invocation.authorize(); };
     const record = (policy: PolicyMeta) => {
       const clean: PolicyMeta = { decision: policy.decision, ruleId: policy.ruleId, reason: policy.reason, version: policy.version, ...(policy.sessionMatched ? { sessionMatched: true } : {}) };
@@ -85,27 +93,35 @@ export class ApprovalEngine {
       record({ decision: 'deny', ruleId: input.denyRule.ruleId, reason: input.denyRule.reason, version: 'axon-net-v1' });
       return { allowed: false, statusCode: 403, reason: input.denyRule.reason };
     }
+    if (local && (!addresses.length || mode === 'non_interactive')) {
+      const reason = !addresses.length ? '缺少目标解析地址，已拒绝连接。' : `后台任务无法确认内网或回环连接，已拒绝访问 ${endpoint}。`;
+      record({ decision: 'deny', ruleId: 'network.local_denied', reason, version: 'axon-net-v1' });
+      return { allowed: false, statusCode: 403, reason };
+    }
     if (mode === 'plan') {
-      if (input.allowRule?.ruleId === 'network.allowed_domain' && ['GET', 'HEAD'].includes(input.method)) {
-        record({ decision: 'allow', ruleId: input.allowRule.ruleId, reason: input.allowRule.reason, version: 'axon-net-v1' });
-        return { allowed: true, statusCode: 200, reason: input.allowRule.reason };
+      if (allowRule?.ruleId === 'network.allowed_domain' && ['GET', 'HEAD'].includes(input.method)) {
+        record({ decision: 'allow', ruleId: allowRule.ruleId, reason: allowRule.reason, version: 'axon-net-v1' });
+        return { allowed: true, statusCode: 200, reason: allowRule.reason };
       }
       record({ decision: 'deny', ruleId: 'mode.plan', reason: PLAN_REMINDER, version: 'axon-net-v1' });
       return { allowed: false, statusCode: 403, reason: PLAN_REMINDER };
     }
-    if (input.allowRule && mode !== 'manual') {
-      record({ decision: 'allow', ruleId: input.allowRule.ruleId, reason: input.allowRule.reason, version: 'axon-net-v1' });
-      return { allowed: true, statusCode: 200, reason: input.allowRule.reason };
+    if (allowRule && mode !== 'manual') {
+      record({ decision: 'allow', ruleId: allowRule.ruleId, reason: allowRule.reason, version: 'axon-net-v1' });
+      return { allowed: true, statusCode: 200, reason: allowRule.reason };
     }
     if (await this.options.store.matches(trust)) {
       check();
-      record({ decision: 'allow', ruleId: 'session.trust', reason: `匹配本次会话已授权域名 ${input.host}。`, version: 'axon-net-v1', sessionMatched: true });
+      record({ decision: 'allow', ruleId: 'session.trust', reason: `匹配本次会话已授权目标 ${endpoint}。`, version: 'axon-net-v1', sessionMatched: true });
       return { allowed: true, statusCode: 200, reason: '匹配本次会话授权。' };
     }
-    const askReason = input.allowRule && mode === 'manual'
-      ? `当前处于手动确认模式，访问外部域名 ${input.host}:${input.port} 需确认。`
-      : `外部域名 ${input.host} 未在自动放行白名单中，需人工确认后连接。`;
-    const askPolicy: PolicyMeta = { decision: 'ask', ruleId: mode === 'manual' && input.allowRule ? 'mode.manual' : 'network.ask_unknown', reason: askReason, version: 'axon-net-v1' };
+    const askReason = local
+      ? `会话授权仅适用于 ${endpoint} 及当前解析地址。`
+      : `会话授权仅适用于 ${endpoint}。`;
+    const askPolicy: PolicyMeta = {
+      decision: 'ask', ruleId: local ? 'network.ask_local' : allowRule ? 'mode.manual' : 'network.ask_unknown',
+      reason: askReason, version: 'axon-net-v1',
+    };
     if (mode === 'non_interactive') {
       record(askPolicy);
       return { allowed: false, statusCode: 403, reason: `后台非交互模式无法等待人工确认，已拒绝连接 ${input.host}。` };
@@ -113,7 +129,7 @@ export class ApprovalEngine {
     return await this.queue.run(async () => {
       check();
       if (await this.options.store.matches(trust)) {
-        record({ decision: 'allow', ruleId: 'session.trust', reason: `匹配本次会话已授权域名 ${input.host}。`, version: 'axon-net-v1', sessionMatched: true });
+        record({ decision: 'allow', ruleId: 'session.trust', reason: `匹配本次会话已授权目标 ${endpoint}。`, version: 'axon-net-v1', sessionMatched: true });
         return { allowed: true, statusCode: 200, reason: '匹配本次会话授权。' };
       }
       record(askPolicy);
@@ -122,17 +138,23 @@ export class ApprovalEngine {
         requestId: invocation.requestId, toolCallId: input.toolCallId, toolName: 'bash', createdAt: new Date().toISOString(),
         kind: 'confirmation', status: 'pending', origin: invocation.origin, allowSessionApproval: true,
         action: {
-          title: `允许访问外部域名 ${input.host}`,
-          description: `沙盒命令请求通过 ${input.protocol.toUpperCase()} 连接 ${input.host}:${input.port}。`,
+          title: `允许沙箱连接 ${host}:${input.port}`,
+          description: input.protocol === 'http'
+            ? 'HTTP 明文传输，请求内容和凭证可能被读取或篡改。'
+            : '代理仅确认 HTTPS 隧道目标，无法检查隧道内的请求方法和路径。',
           parameters,
-          payload: { type: 'network', host: input.host, port: input.port, protocol: input.protocol, ...(input.allowRule?.skillId ? { skillId: input.allowRule.skillId } : {}), sessionKey },
+          payload: {
+            type: 'network', host: input.host, port: input.port, protocol: input.protocol, targetKind, sessionKey,
+            ...(local ? { resolvedAddresses: addresses } : {}),
+            ...(allowRule?.skillId ? { skillId: allowRule.skillId } : {}),
+          },
         },
         rule: { ruleId: askPolicy.ruleId, reason: askPolicy.reason, version: askPolicy.version },
       };
       const resolved = await this.options.reviewer.review(item, signal);
       check();
       if (resolved.status !== 'approved') {
-        return { allowed: false, statusCode: 403, reason: resolved.feedback ? `用户拒绝访问 ${input.host}：${resolved.feedback}` : `用户拒绝访问外部域名 ${input.host}。` };
+        return { allowed: false, statusCode: 403, reason: resolved.feedback ? `用户拒绝访问 ${input.host}：${resolved.feedback}` : `用户拒绝访问 ${endpoint}。` };
       }
       if (resolved.approvedScope === 'session') this.options.store.grant(trust);
       return { allowed: true, statusCode: 200, reason: '已批准连接。' };
