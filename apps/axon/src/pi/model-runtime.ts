@@ -1,7 +1,20 @@
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { InMemoryCredentialStore, InMemoryModelsStore } from '@earendil-works/pi-ai';
+import { createModelFetch } from '../server/model-network.js';
 import type { ModelThinkingMode } from '../contracts/index.js';
 import { isVerifiedDeepSeekModel, resolveModelCapabilities, resolveModelThinking, modelThinkingLevels, type LabConfig } from '../server/config.js';
+
+// Pi 0.85 requires a configured provider even for anonymous endpoints. This value
+// stays in the in-memory runtime. createModelFetch removes auth headers in none mode.
+export function piRuntimeKey(config: Readonly<LabConfig>): string {
+  return config.authMode === 'none' ? 'axon-no-auth' : config.apiKey;
+}
+
+export function modelRequestOptions(config: Readonly<LabConfig>, fetchImpl?: typeof fetch) {
+  const apiKey = piRuntimeKey(config);
+  if (!apiKey) throw new Error('Missing model API key');
+  return { apiKey, fetch: createModelFetch(config, fetchImpl) };
+}
 
 /** A missing selection keeps the provider's default, including always-on thinking. */
 export function modelReasoning(config: Readonly<LabConfig>): Exclude<ModelThinkingMode, 'off'> | undefined {
@@ -37,7 +50,8 @@ export async function configuredRuntime(config: LabConfig): Promise<ModelRuntime
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, compat,
     }],
   });
-  if (config.apiKey) await runtime.setRuntimeApiKey(config.provider, config.apiKey);
+  const apiKey = piRuntimeKey(config);
+  if (apiKey) await runtime.setRuntimeApiKey(config.provider, apiKey);
   return runtime;
 }
 

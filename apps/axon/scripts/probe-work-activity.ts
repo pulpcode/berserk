@@ -1,7 +1,7 @@
 /** Real semantic evaluation using synthetic inputs; never opens business/history stores or writes business records. */
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { loadConfig } from '../src/server/config.js';
+import { loadConfig, modelAuthReady } from '../src/server/config.js';
 import { configuredRuntime } from '../src/pi/model-runtime.js';
 import { ModelSettingsStore } from '../src/server/model-settings.js';
 import { buildWorkActivityContext, generateWorkActivity } from '../src/pi/work-activity.js';
@@ -44,7 +44,7 @@ if (settingsDirectory) {
   const settings = await ModelSettingsStore.open({ ...config, dataDir: resolve(settingsDirectory) });
   config = { ...config, ...settings.config() };
 }
-if (!config.apiKey) throw Error('缺少授权模型配置；未发送请求。');
+if (!modelAuthReady(config)) throw Error('缺少授权模型配置；未发送请求。');
 const runtime = await configuredRuntime(config);
 const original = runtime.completeSimple.bind(runtime);
 const calls: Array<{ usage: unknown; stopReason: string; text: string; error?: string }> = [];
@@ -53,7 +53,7 @@ runtime.completeSimple = async (...args) => {
   const response = await original(...args);
   calls.push({ usage: response.usage, stopReason: response.stopReason,
     text: response.content.filter(block => block.type === 'text').map(block => block.text).join(''),
-    ...(response.errorMessage ? { error: response.errorMessage.replaceAll(config.apiKey, '[redacted]').slice(0, 1000) } : {}) });
+    ...(response.errorMessage ? { error: (config.apiKey ? response.errorMessage.replaceAll(config.apiKey, '[redacted]') : response.errorMessage).slice(0, 1000) } : {}) });
   return response;
 };
 const records: unknown[] = [];

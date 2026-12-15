@@ -25,11 +25,12 @@ it('requests the configured directory using the platform protocol and parses saf
     { id: 'model-b', contextWindow: 8192 },
     { id: 'model-c', name: 'Model C' },
   ]);
-  expect(transport).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://provider.invalid/coding/v1/models',
-    headers: { 'x-api-key': 'test-directory-key', 'anthropic-version': '2023-06-01' } }));
-  expect(request).toHaveBeenCalledWith('https://provider.invalid/coding/v1/models', expect.any(Object));
+  expect(transport).toHaveBeenCalledWith(platform);
+  expect(request).toHaveBeenCalledWith('https://provider.invalid/coding/v1/models', expect.objectContaining({
+    headers: { Accept: 'application/json', 'x-api-key': 'test-directory-key', 'anthropic-version': '2023-06-01' } }));
   await discoverPlatformModels({ ...platform, api: 'openai-completions', modelsPath: '/v1/models' }, 'other-directory-key', transport);
-  expect(transport).toHaveBeenLastCalledWith(expect.objectContaining({ url: 'https://provider.invalid/v1/models', headers: { Authorization: 'Bearer other-directory-key' } }));
+  expect(request).toHaveBeenLastCalledWith('https://provider.invalid/v1/models', expect.objectContaining({
+    headers: { Accept: 'application/json', Authorization: 'Bearer other-directory-key' } }));
 });
 
 it('auto-probes up to two same-origin standard paths when modelsPath is unset, falling back only on 404/405', async () => {
@@ -92,7 +93,7 @@ it('tests platform connection via read-only directory probe including auto-probi
     .mockResolvedValueOnce(new Response('not found', { status: 404 }))
     .mockResolvedValueOnce(Response.json({ data: [{ id: 'model-a' }] }));
   await expect(testPlatformConnection({ baseUrl: 'https://bare.invalid', api: 'openai-completions', modelsPath: undefined }, 'probe-secret-key', transport)).resolves.toMatchObject({
-    ok: true, httpStatus: 200, discoveredCount: 1, resolvedPath: '/models', message: expect.stringContaining('通过 /models 连接正常'),
+    ok: true, httpStatus: 200, discoveredCount: 1, resolvedPath: '/models', message: expect.stringContaining('模型目录 /models 可访问'),
   });
 
   request.mockResolvedValueOnce(Response.json({ data: [{ id: 'model-a' }, { id: 'model-b' }, { id: 'model-a' }] }));

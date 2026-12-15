@@ -72,7 +72,7 @@ import { mkdir, writeFile, lstat, rm } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { createAssistantEventProjector, openPiSession, prepareNativeSession, sessionFiles, copySessionHistory,
   type NativeHistory, type PiSessionResources, type ModelRuntime, type AgentSession, type ToolDefinition } from '../pi/runtime.js';
-import { configuredRuntime } from '../pi/model-runtime.js';
+import { configuredRuntime, piRuntimeKey } from '../pi/model-runtime.js';
 import { generatePromptSuggestion, PROMPT_SUGGESTION_TIMEOUT_MS } from '../pi/prompt-suggestion.js';
 import type { PromptSuggestionRequest, PromptSuggestionResponse } from '../contracts/prompt-suggestions.js';
 import { generateWorkActivity, workActivityEvidence, WORK_ACTIVITY_TIMEOUT_MS } from '../pi/work-activity.js';
@@ -85,7 +85,7 @@ import { controlledStream, emptyUsage, providerError } from '../pi/controlled-st
 import { applyTransientInstructionReminder, resolveInstructionChangeReminder, sameTurnInstructionLockReminder } from '../pi/instruction-reminder.js';
 export { providerError } from '../pi/controlled-stream.js';
 import { RequestError } from '../contracts/errors.js';
-import { getSubagentLimits, type LabConfig } from '../server/config.js';
+import { getSubagentLimits, modelAuthReady, type LabConfig } from '../server/config.js';
 import { ModelSettingsStore } from '../server/model-settings.js';
 import { UUID, WorkspaceStore } from '../workspaces/store.js';
 import { ModelPermits } from '../background/model-permits.js';
@@ -346,7 +346,7 @@ export class SessionService {
     const defaultModelId = settings.defaultModelId();
     config = { ...config, ...settings.config(defaultModelId) };
     if (!runtime) runtime = await configuredRuntime(config);
-    else if (config.apiKey) await runtime.setRuntimeApiKey(config.provider, config.apiKey);
+    else if (modelAuthReady(config)) await runtime.setRuntimeApiKey(config.provider, piRuntimeKey(config));
     const database = config.auth || config.testSeats ? await openDatabase(config.dataDir) : undefined;
     const access = config.auth && database ? new AccessStore(database) : undefined;
     if (access && !access.seats().length && !new SystemRoles(access.db).list().some(account => account.enabled)) { database!.close(); throw new Error('尚未配置启用账号，请先运行 access:admin。'); }
@@ -492,7 +492,7 @@ export class SessionService {
   }
 
   info(): AppInfo {
-    return { ...(this.config.intelOnly ? {intelOnly: true} : {}), ...(this.config.testSeats ? { testSeats: this.config.testSeats.map(seat => ({ ...seat })), defaultSeatId: this.config.seatId ?? 'test-seat' } : {}), model: this.config.model, configured: Boolean(this.config.apiKey), contextReady: this.config.contextReady,
+    return { ...(this.config.intelOnly ? {intelOnly: true} : {}), ...(this.config.testSeats ? { testSeats: this.config.testSeats.map(seat => ({ ...seat })), defaultSeatId: this.config.seatId ?? 'test-seat' } : {}), model: this.config.model, configured: modelAuthReady(this.config), contextReady: this.config.contextReady,
       files: { enabled: true, maxFileBytes: this.config.fileLimits?.maxFileBytes ?? 100 * 1024 * 1024, maxAttachments: this.config.fileLimits?.maxAttachments ?? 20, executionAvailable: Boolean(this.execution?.status().available) },
       limits: { agentRunTimeoutMs: this.config.agentRunTimeoutMs || null, httpIdleTimeoutMs: this.config.httpIdleTimeoutMs,
         llmRequestTimeoutMs: this.config.llmRequestTimeoutMs ?? null, maxOutputTokens: this.config.maxOutputTokens } };
@@ -690,7 +690,7 @@ export class SessionService {
   private validateNewSessionModel(id: string, implicit: boolean) {
     if (this.settingsUpdating) throw settingsBusy();
     // Offline map probes and legacy callers can prepare an empty session before the original slot is configured.
-    if (implicit && id === 'default' && id === this.settings.defaultModelId() && !this.currentConfig.apiKey
+    if (implicit && id === 'default' && id === this.settings.defaultModelId() && !modelAuthReady(this.currentConfig)
       && this.currentConfig.enabled !== false && this.currentConfig.usageConfirmed !== false) return;
     this.requestModel(id);
   }

@@ -37,6 +37,8 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   provider: string;
   model: string;
   baseUrl: string;
+  authMode?: 'apiKey' | 'none';
+  httpConfirmed?: boolean;
   apiKey: string;
   dataDir: string;
   /** Controlled fixture directory override for isolated integration tests. */
@@ -61,14 +63,17 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
 }
 export const modelParameterKeys = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
 export type ModelParameterOverrides = Partial<Record<typeof modelParameterKeys[number], number>>;
+export function modelAuthReady(config: Pick<LabConfig, 'authMode' | 'apiKey'>): boolean {
+  return config.authMode === 'none' || Boolean(config.apiKey);
+}
 export function normalizeModelEndpoint(value: string): string {
   try {
     if (!value || value.length > 2048 || /[\s\\?#]/.test(value)) throw new Error();
     const url = new URL(value);
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error();
+    if (!/^https?:\/\/[^/@]+(?:\/|$)/i.test(value) || url.username || url.password || url.search || url.hash) throw new Error();
     return url.toString().replace(/\/+$/, '');
   } catch {
-    throw new Error('模型地址必须为不含凭证、查询参数或片段的 HTTPS 地址。');
+    throw new Error('模型地址必须为不含凭证、查询参数或片段的 HTTP 或 HTTPS 地址。');
   }
 }
 export const modelThinkingLevels: ModelThinkingMode[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
@@ -197,6 +202,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   if (env.LAB_HITL_DEMO_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_HITL_DEMO_ENABLED)) throw new Error('LAB_HITL_DEMO_ENABLED 必须为 true 或 false。');
   if (env.LAB_CHAT_STREAM_RECONNECT !== undefined && !['0', '1'].includes(env.LAB_CHAT_STREAM_RECONNECT)) throw new Error('LAB_CHAT_STREAM_RECONNECT 必须为 0 或 1。');
   const baseUrl = normalizeModelEndpoint(env.LLM_BASE_URL || 'https://api.deepseek.com');
+  const httpConfirmed = baseUrl.startsWith('http:');
+  if (httpConfirmed) console.warn('LLM_BASE_URL 使用 HTTP，模型请求和凭证将通过未加密连接传输。');
   const identity = { provider: env.LLM_PROVIDER || 'deepseek', model: env.LLM_MODEL || 'deepseek-flash', baseUrl };
   const parameters: ModelParameterOverrides = {};
   if (env.LLM_CONTEXT_WINDOW !== undefined) parameters.contextWindow = integer(env, 'LLM_CONTEXT_WINDOW', 0, 8192, 2_000_000);
@@ -212,7 +219,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   }
   return { ...(edition === 'intel-only' ? {intelOnly: true} : {}), ...identity, ...resolveModelParameters(identity, parameters), thinkingMode: env.LLM_THINKING_MODE === undefined ? undefined : resolveModelThinking(identity, env.LLM_THINKING_MODE).thinkingMode, listenHost, publicOrigin, trustProxy,
     ...(env.LAB_SKILL_SCANNER_IMAGE ? { skillScannerImage: env.LAB_SKILL_SCANNER_IMAGE } : {}),
-    apiKey: env.LLM_API_KEY?.trim() || '', dataDir,
+    ...(httpConfirmed ? { httpConfirmed } : {}), apiKey: env.LLM_API_KEY?.trim() || '', dataDir,
     ...(mode === 'login' ? { auth: { secret: env.LAB_SESSION_SECRET!, sessionMs: integer(env, 'LAB_SESSION_HOURS', 8, 1, 168) * 3600000 } } : {}),
     seatId, testSeats: parseTestSeats(env.LAB_TEST_SEATS, seatId), hitlDemoEnabled: env.LAB_HITL_DEMO_ENABLED === 'true',
     fileLimits: { maxFileBytes: integer(env, 'LAB_MAX_FILE_BYTES', 100 * 1024 * 1024, 1, 1024 * 1024 * 1024), maxAttachments: integer(env, 'LAB_MAX_ATTACHMENTS', 20, 1, 100) },

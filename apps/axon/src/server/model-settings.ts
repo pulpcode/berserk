@@ -6,11 +6,11 @@ import { modelProfileIdPattern } from '../contracts/index.js';
 import { RequestError } from '../contracts/errors.js';
 import { builtinModel, modelPlatformPreset } from '../contracts/model-presets.js';
 import { atomicWrite, checkDirectory, parseJsonStrict, readControlled } from '../resources/files.js';
-import { normalizeModelEndpoint, resolveModelParameters, resolveModelThinking, resolveModelCapabilities, validateModelCompat, modelParameterKeys, type LabConfig, type ModelParameterOverrides, type ResolvedModelParameters } from './config.js';
+import { modelAuthReady, normalizeModelEndpoint, resolveModelParameters, resolveModelThinking, resolveModelCapabilities, validateModelCompat, modelParameterKeys, type LabConfig, type ModelParameterOverrides, type ResolvedModelParameters } from './config.js';
 import { discoverPlatformModelsWithMeta, remoteModelIdPattern, testPlatformConnection, validateModelsPath } from './model-discovery.js';
 
 type ModelIdentity = Pick<LabConfig, 'provider' | 'model' | 'baseUrl'>;
-export type ModelConfig = ModelIdentity & Pick<LabConfig, 'apiKey' | 'thinkingMode'> & ModelCapabilities & ResolvedModelParameters & {
+export type ModelConfig = ModelIdentity & Pick<LabConfig, 'apiKey' | 'authMode' | 'httpConfirmed' | 'thinkingMode'> & ModelCapabilities & ResolvedModelParameters & {
   platformId?: string; displayName?: string; enabled?: boolean; usageConfirmed?: boolean; available?: boolean; platformCompat?: ModelCompatibility;
 };
 interface StoredPlatform extends Omit<ModelPlatform, 'configured' | 'version'> { apiKey: string }
@@ -24,7 +24,7 @@ const versionPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const platformPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$/;
 const capabilityKeys = ['api', 'input', 'thinkingLevels', 'defaultThinkingLevel', 'thinkingLevelMap', 'compat'];
 const modelKeys = ['provider', 'model', 'baseUrl', 'apiKey', 'thinkingMode', 'platformId', 'displayName', 'enabled', 'usageConfirmed', ...capabilityKeys, ...modelParameterKeys];
-const invalid = () => new RequestError('INVALID_INPUT', '模型配置格式不正确，请检查平台、模型 ID 和 HTTPS 地址。');
+const invalid = () => new RequestError('INVALID_INPUT', '模型配置格式不正确，请检查平台、模型 ID 和 HTTP / HTTPS 地址。');
 const stateError = () => new RequestError('MODEL_SETTINGS_INVALID', '本地模型配置无法安全读取，请检查配置文件后重启服务。', 503);
 const conflict = () => new RequestError('MODEL_SETTINGS_CONFLICT', '模型配置已更新，请重新读取后再保存。', 409);
 function object(value: unknown, keys: string[]): Record<string, unknown> {
@@ -75,17 +75,23 @@ function knownModelsPath(platform: Pick<ModelPlatform, 'provider' | 'baseUrl' | 
 function platformFromLegacy(id: string, model: ModelConfig): StoredPlatform {
   const api = model.api ?? 'openai-completions';
   const modelsPath = knownModelsPath({ ...model, api });
-  return { id, name: model.provider, provider: model.provider, baseUrl: model.baseUrl, api, modelsPath, apiKey: model.apiKey, enabled: true };
+  return readPlatform({ id, name: model.provider, provider: model.provider, baseUrl: model.baseUrl, api, modelsPath,
+    compat: model.platformCompat, apiKey: model.apiKey, authMode: model.authMode, httpConfirmed: model.httpConfirmed, enabled: true });
 }
 const platformKeys = ['id', 'name', 'provider', 'baseUrl', 'api', 'enabled', 'compat', 'modelsPath'];
 const credentialRef = (id: string) => `platform:${id}`;
 function readPlatform(raw: unknown): StoredPlatform {
-  const value = object(raw, [...platformKeys, 'apiKey']);
+  const value = object(raw, [...platformKeys, 'apiKey', 'authMode', 'httpConfirmed']);
   if (typeof value.id !== 'string' || !platformPattern.test(value.id) || !['openai-completions', 'anthropic-messages'].includes(value.api as string)) throw invalid();
   const identity = modelFields({ ...value, model: 'placeholder' });
   const capabilities = checked(() => resolveModelCapabilities({ api: value.api as ModelCapabilities['api'], compat: value.compat as ModelCompatibility }));
   const apiKey = value.apiKey === undefined ? '' : key(value.apiKey);
-  return { id: value.id, name: label(value.name, identity.provider, 100), provider: identity.provider, baseUrl: identity.baseUrl, api: capabilities.api!,
+  const authMode = value.authMode === undefined ? 'apiKey' : value.authMode;
+  if ((authMode !== 'apiKey' && authMode !== 'none') || (authMode === 'none' && apiKey)) throw invalid();
+  const http = identity.baseUrl.startsWith('http:');
+  const confirmed = bool(value.httpConfirmed, false);
+  if (http && !confirmed) throw new RequestError('INVALID_INPUT', '请在平台配置中确认 HTTP 明文传输风险。');
+  return { authMode, ...(http ? { httpConfirmed: true } : {}), id: value.id, name: label(value.name, identity.provider, 100), provider: identity.provider, baseUrl: identity.baseUrl, api: capabilities.api!,
     apiKey, modelsPath: validateModelsPath(value.modelsPath), enabled: bool(value.enabled, true), ...(capabilities.compat ? { compat: capabilities.compat } : {}) };
 }
 function readLegacyPlatform(raw: unknown): StoredPlatform {
@@ -122,9 +128,9 @@ function decodeCatalog(text: string, environment?: LabConfig): StoredCatalog {
   const profiles = new Map<string, StoredSettings>();
   let defaultModelId = 'default';
   let version: string;
-  if (value?.schemaVersion === 6 || value?.schemaVersion === 7 || value?.schemaVersion === 8) {
+  if (value?.schemaVersion === 6 || value?.schemaVersion === 7 || value?.schemaVersion === 8 || value?.schemaVersion === 9) {
     const hasCredentials = value.schemaVersion >= 7;
-    const hasDefaultPointer = value.schemaVersion === 8;
+    const hasDefaultPointer = value.schemaVersion >= 8;
     object(value, ['schemaVersion', 'version', 'models', 'platforms', ...(hasCredentials ? ['credentials'] : []), ...(hasDefaultPointer ? ['defaultModelId'] : [])]);
     if (typeof value.version !== 'string' || !versionPattern.test(value.version) || !Array.isArray(value.models) || !value.models.length || !Array.isArray(value.platforms) || !value.platforms.length) throw invalid();
     version = value.version;
@@ -133,7 +139,7 @@ function decodeCatalog(text: string, environment?: LabConfig): StoredCatalog {
       defaultModelId = value.defaultModelId;
     }
     const references = hasCredentials ? value.platforms.map(raw => {
-      const row = object(raw, [...platformKeys, 'credentialRef']);
+      const row = object(raw, [...platformKeys, 'credentialRef', ...(value.schemaVersion === 9 ? ['authMode', 'httpConfirmed'] : [])]);
       if (typeof row.id !== 'string' || row.credentialRef !== credentialRef(row.id)) throw invalid();
       return row.credentialRef as string;
     }) : [];
@@ -178,7 +184,7 @@ function encodeCatalog({ version, defaultModelId, profiles, platforms }: StoredC
     if (apiKey) credentials[ref] = apiKey;
     return { ...platform, credentialRef: ref };
   });
-  return `${JSON.stringify({ schemaVersion: 8, version, defaultModelId, platforms: storedPlatforms, credentials, models: [...profiles].map(([id, model]) => ({
+  return `${JSON.stringify({ schemaVersion: 9, version, defaultModelId, platforms: storedPlatforms, credentials, models: [...profiles].map(([id, model]) => ({
     id, platformId: model.platformId, model: model.model, displayName: model.displayName, enabled: model.enabled ?? true, usageConfirmed: model.usageConfirmed ?? true,
     input: model.input, thinkingLevels: model.thinkingLevels, defaultThinkingLevel: model.defaultThinkingLevel, thinkingLevelMap: model.thinkingLevelMap,
     compat: model.compat, thinkingMode: model.thinkingMode, ...explicitParameters(model),
@@ -195,7 +201,7 @@ export class ModelSettingsStore {
       if (raw !== null) return new ModelSettingsStore(path, raw, decodeCatalog(raw, config));
       const identity = modelFields({ ...config }); const capabilities = checked(() => resolveModelCapabilities(config));
       const current: StoredSettings = { platformId: 'default', ...identity, ...capabilities,
-        apiKey: key(config.apiKey), displayName: config.displayName, enabled: config.enabled, usageConfirmed: config.usageConfirmed, ...checked(() => resolveModelParameters(identity, explicitParameters(config))), ...thinking({ ...identity, ...capabilities }, config.thinkingMode) };
+        platformCompat: config.platformCompat, apiKey: key(config.apiKey), authMode: config.authMode, httpConfirmed: config.httpConfirmed, displayName: config.displayName, enabled: config.enabled, usageConfirmed: config.usageConfirmed, ...checked(() => resolveModelParameters(identity, explicitParameters(config))), ...thinking({ ...identity, ...capabilities }, config.thinkingMode) };
       return new ModelSettingsStore(path, null, { defaultModelId: 'default', version: randomUUID(),
         profiles: new Map([['default', current]]), platforms: new Map([['default', platformFromLegacy('default', current)]]) });
     } catch { throw stateError(); }
@@ -205,7 +211,7 @@ export class ModelSettingsStore {
   private platformRecord(id: string): StoredPlatform { const value = this.stored.platforms.get(id); if (!value) throw new RequestError('MODEL_PLATFORM_NOT_FOUND', '模型平台不存在，请重新选择。', 404); return value; }
   platform(id: string): ModelPlatform {
     const { apiKey, ...platform } = this.platformRecord(id);
-    return { ...platform, configured: Boolean(apiKey), version: this.stored.version };
+    return { ...platform, configured: modelAuthReady({ ...platform, apiKey }), version: this.stored.version };
   }
   discover(id: string) {
     const platform = this.platformRecord(id);
@@ -219,22 +225,23 @@ export class ModelSettingsStore {
   catalog(): ModelCatalog { return { defaultModelId: this.defaultModelId(), version: this.stored.version, platforms: [...this.stored.platforms.keys()].map(id => this.platform(id)), models: [...this.stored.profiles.keys()].map(id => ({ id, ...this.info(id) })) }; }
   choices(): ModelChoices { return { defaultModelId: this.defaultModelId(), models: this.catalog().models.map(({ id, provider, model, platformId, platformName, displayName, available, configured, contextReady, contextWindow, maxOutputTokens }) => ({ id, provider, model, platformId, platformName, displayName, available, configured, contextReady, contextWindow, maxOutputTokens })) }; }
   info(id = this.defaultModelId()): ModelSettings {
-    const config = this.config(id); const { apiKey: _apiKey, platformCompat: _platformCompat, ...safe } = config; void _apiKey; void _platformCompat;
+    const config = this.config(id); const { apiKey: _apiKey, platformCompat: _platformCompat, httpConfirmed: _httpConfirmed, ...safe } = config;
+    void _apiKey; void _platformCompat; void _httpConfirmed;
     return defined({ ...safe, displayName: config.displayName ?? config.model, enabled: this.profile(id).enabled ?? true, ...resolveModelThinking(config, config.thinkingMode), thinkingExplicit: config.thinkingMode !== undefined,
-      platformName: this.platformRecord(config.platformId!).name, configured: Boolean(config.apiKey), version: this.stored.version, source: this.raw === null ? 'environment' as const : 'local' as const });
+      platformName: this.platformRecord(config.platformId!).name, configured: modelAuthReady(config), version: this.stored.version, source: this.raw === null ? 'environment' as const : 'local' as const });
   }
   config(id = this.defaultModelId(), platformOverride?: PreparedPlatform): ModelConfig {
     const model = this.profile(id); const platform = platformOverride?.id === model.platformId ? platformOverride : this.platformRecord(model.platformId);
     const identity = { provider: platform.provider, baseUrl: platform.baseUrl, model: model.model };
     const parameters = checked(() => resolveModelParameters(identity, explicitParameters(model)));
     const apiKey = platform.apiKey; const enabled = (model.enabled ?? true) && platform.enabled; const usageConfirmed = model.usageConfirmed ?? true;
-    return { ...model, ...resolveModelCapabilities({ ...model, api: platform.api }), ...identity, ...parameters, api: platform.api, apiKey, platformCompat: platform.compat, displayName: model.displayName,
-      enabled, usageConfirmed, available: enabled && usageConfirmed && Boolean(apiKey) && parameters.contextReady };
+    return { ...model, ...resolveModelCapabilities({ ...model, api: platform.api }), ...identity, ...parameters, api: platform.api, apiKey, authMode: platform.authMode, httpConfirmed: platform.httpConfirmed, platformCompat: platform.compat, displayName: model.displayName,
+      enabled, usageConfirmed, available: enabled && usageConfirmed && modelAuthReady(platform) && parameters.contextReady };
   }
   requestConfig(id: string): ModelConfig {
     const config = this.config(id);
     if (!config.enabled || !config.usageConfirmed) throw new RequestError('MODEL_UNAVAILABLE', '所选模型尚未开放使用，请选择其他模型或联系管理员。', 503);
-    if (!config.apiKey) throw new RequestError('MODEL_NOT_CONFIGURED', '所选模型尚未配置，请选择其他模型或联系管理员。', 503);
+    if (!modelAuthReady(config)) throw new RequestError('MODEL_NOT_CONFIGURED', '所选模型尚未配置，请选择其他模型或联系管理员。', 503);
     if (!config.contextReady) throw new RequestError('MODEL_CONTEXT_REQUIRED', '所选模型的上下文容量和最大输出量尚未配置完整。', 400);
     return config;
   }
@@ -252,9 +259,13 @@ export class ModelSettingsStore {
       fields = modelFields(value); const suppliedKey = value.apiKey === undefined ? '' : key(value.apiKey);
       const api = (value.api as ModelCapabilities['api']) ?? platform?.api ?? 'openai-completions';
       const sameDestination = current && fields.provider === platform!.provider && fields.baseUrl === platform!.baseUrl && api === platform!.api;
-      if (!suppliedKey && (!sameDestination || !platform?.apiKey)) throw new RequestError('MODEL_API_KEY_REQUIRED', '请填写 API Key；更换服务商、地址或协议时需要重新填写对应密钥。');
+      // The legacy per-model form cannot collect HTTP consent or change a platform's auth mode.
+      if ((fields.baseUrl.startsWith('http:') && !sameDestination) || (sameDestination && platform?.authMode === 'none' && suppliedKey)) {
+        throw new RequestError('INVALID_INPUT', '请在平台配置中确认 HTTP 连接或更改认证方式。');
+      }
+      if (!suppliedKey && (!sameDestination || !modelAuthReady(platform!))) throw new RequestError('MODEL_API_KEY_REQUIRED', '请填写 API Key；更换服务商、地址或协议时需要重新填写对应密钥。');
       if (!sameDestination || suppliedKey) {
-        newPlatform = { id: current && this.modelIdsForPlatform(current.platformId).length === 1 ? current.platformId : `legacy-${randomUUID()}`, name: fields.provider, provider: fields.provider, baseUrl: fields.baseUrl, api, modelsPath: sameDestination ? platform?.modelsPath : undefined, apiKey: suppliedKey || platform!.apiKey, enabled: platform?.enabled ?? true };
+        newPlatform = readPlatform({ httpConfirmed: sameDestination && platform?.httpConfirmed, id: current && this.modelIdsForPlatform(current.platformId).length === 1 ? current.platformId : `legacy-${randomUUID()}`, name: fields.provider, provider: fields.provider, baseUrl: fields.baseUrl, api, modelsPath: sameDestination ? platform?.modelsPath : undefined, apiKey: suppliedKey || platform!.apiKey, enabled: platform?.enabled ?? true });
         platform = newPlatform;
       }
     }
@@ -266,17 +277,21 @@ export class ModelSettingsStore {
     const enabled = bool(value.enabled, current?.enabled ?? true); const usageConfirmed = bool(value.usageConfirmed, current ? same ? current.usageConfirmed ?? true : false : !linked);
     return { version: randomUUID(), id: nextId, platformId: platform!.id, ...fields, ...capabilities,
       displayName: label(value.displayName, current?.displayName ?? fields.model), enabled, usageConfirmed,
-      apiKey: platform!.apiKey, platformCompat: platform!.compat, available: enabled && platform!.enabled && usageConfirmed && Boolean(platform!.apiKey) && parameters.contextReady,
+      apiKey: platform!.apiKey, authMode: platform!.authMode, httpConfirmed: platform!.httpConfirmed, platformCompat: platform!.compat, available: enabled && platform!.enabled && usageConfirmed && modelAuthReady(platform!) && parameters.contextReady,
       ...parameters, ...thinking({ ...fields, ...capabilities }, mode), ...(newPlatform ? { platform: newPlatform } : {}) };
   }
   preparePlatform(input: ModelPlatformUpdate, id = 'default', create = false): PreparedPlatform {
-    const value = object(input, ['expectedVersion', 'name', 'provider', 'baseUrl', 'api', 'apiKey', 'modelsPath', 'enabled', 'compat']); this.checkVersion(value.expectedVersion);
+    const value = object(input, ['expectedVersion', 'name', 'provider', 'baseUrl', 'api', 'apiKey', 'authMode', 'httpConfirmed', 'modelsPath', 'enabled', 'compat']); this.checkVersion(value.expectedVersion);
     const current = create ? undefined : this.platformRecord(id); const suppliedKey = value.apiKey === undefined ? '' : key(value.apiKey);
     const identity = modelFields({ ...value, model: 'placeholder' });
     const destinationChanged = current && (identity.provider !== current.provider || identity.baseUrl !== current.baseUrl || value.api !== current.api);
-    if (destinationChanged && current.apiKey && !suppliedKey) throw new RequestError('MODEL_API_KEY_REQUIRED', '更换服务商、地址或协议时，请重新填写对应的 API Key。');
+    const authMode = value.authMode === undefined ? current?.authMode ?? 'apiKey' : value.authMode;
+    const retainConsent = !destinationChanged && current?.authMode === authMode && current?.httpConfirmed;
+    const httpConfirmed = bool(value.httpConfirmed, Boolean(retainConsent));
+    if (authMode !== 'none' && destinationChanged && current.apiKey && !suppliedKey) throw new RequestError('MODEL_API_KEY_REQUIRED', '更换服务商、地址或协议时，请重新填写对应的 API Key。');
     const platform = readPlatform({ id: create ? randomUUID() : id, name: value.name, provider: value.provider, baseUrl: value.baseUrl, api: value.api,
-      modelsPath: value.modelsPath ?? (destinationChanged ? undefined : current?.modelsPath), apiKey: suppliedKey || current?.apiKey || '', enabled: bool(value.enabled, current?.enabled ?? false), compat: value.compat !== undefined ? value.compat : current?.compat });
+      modelsPath: value.modelsPath ?? (destinationChanged ? undefined : current?.modelsPath), authMode, httpConfirmed,
+      apiKey: authMode === 'none' ? suppliedKey : suppliedKey || current?.apiKey || '', enabled: bool(value.enabled, current?.enabled ?? false), compat: value.compat !== undefined ? value.compat : current?.compat });
     for (const modelId of create ? [] : this.modelIdsForPlatform(id)) {
       const model = this.profile(modelId); checked(() => validateModelCompat(platform.api, model.compat)); checked(() => resolveModelThinking({ ...model, ...platform, model: model.model }, model.thinkingMode));
     }

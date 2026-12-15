@@ -39,7 +39,7 @@ it('saves an unconfigured Kimi entry without inventing account capacities or ena
   vi.stubEnv('KIMI_API_KEY', ''); const { store, config, dir } = await setup(); const { platformId, modelId } = await addKimi(store);
   expect(store.platform(platformId)).toMatchObject({ configured: false, enabled: false, api: 'anthropic-messages' });
   expect(store.info(modelId)).toMatchObject({ configured: false, available: false, contextReady: false, contextWindow: null, maxOutputTokens: null, enabled: false, usageConfirmed: false });
-  const raw = await readFile(join(dir, 'model-settings.json'), 'utf8'); expect(JSON.parse(raw).schemaVersion).toBe(8);
+  const raw = await readFile(join(dir, 'model-settings.json'), 'utf8'); expect(JSON.parse(raw).schemaVersion).toBe(9);
   expect(raw).not.toContain('KIMI_API_KEY'); expect(raw).not.toContain('k3.1-pro-capacity');
   const restored = await ModelSettingsStore.open(config); expect(restored.info(modelId)).toEqual(store.info(modelId));
 });
@@ -89,10 +89,10 @@ it('migrates schema 6 local keys on save and ignores every old environment refer
   expect(store.info(modelId).configured).toBe(false);
   await store.savePlatform(store.preparePlatform(platformInput(store), 'kimi'));
   const saved = JSON.parse(await readFile(file, 'utf8'));
-  expect(saved).toMatchObject({ schemaVersion: 8, defaultModelId: 'default', credentials: { 'platform:default': 'kept-local-key' }, platforms: [
+  expect(saved).toMatchObject({ schemaVersion: 9, defaultModelId: 'default', credentials: { 'platform:default': 'kept-local-key' }, platforms: [
     { id: 'default', credentialRef: 'platform:default' }, { id: 'kimi', credentialRef: 'platform:kimi' },
   ] });
-  expect(JSON.stringify(saved)).not.toMatch(/apiKey|credentialEnv|ignored-/);
+  expect(JSON.stringify(saved)).not.toMatch(/"apiKey"\s*:|credentialEnv|ignored-/);
   const restored = await ModelSettingsStore.open(config);
   expect(restored.config().apiKey).toBe('kept-local-key');
   expect(restored.info(modelId).configured).toBe(false);
@@ -280,4 +280,39 @@ it('supports optional one-step import readiness and enforces single-model deleti
   expect(store.catalog().platforms?.some(item => item.id === platform.id)).toBe(true);
   const reopened = await ModelSettingsStore.open(config);
   expect(reopened.catalog().models.map(item => item.id)).toEqual(['default']);
+});
+
+it('loads HTTP deployment defaults without guessing anonymous auth or logging the URL', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const { dir } = await setup();
+    const config = loadServerConfig({ LAB_AUTH_MODE: 'test', LLM_BASE_URL: 'http://localhost:11434/private-path', LAB_DATA_DIR: dir });
+    expect(config).toMatchObject({ httpConfirmed: true, apiKey: '' });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('HTTP'));
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('private-path');
+    const store = await ModelSettingsStore.open({ ...config, dataDir: dir });
+    expect(store.platform('default')).toMatchObject({ configured: false, authMode: 'apiKey', httpConfirmed: true });
+  } finally { warn.mockRestore(); }
+});
+
+it('reads schema 8 as key mode without rewriting, and refuses invalid or missing HTTP consent on disk', async () => {
+  const { dir, config, store } = await setup();
+  const path = join(dir, 'model-settings.json');
+  const raw = JSON.stringify({ schemaVersion: 8, version: store.catalog().version, defaultModelId: 'default',
+    platforms: [{ id: 'default', name: 'old', provider: config.provider, api: 'openai-completions',
+      baseUrl: config.baseUrl, credentialRef: 'platform:default' }], credentials: { 'platform:default': 'saved-key' },
+    models: [{ id: 'default', platformId: 'default', model: config.model }] });
+  await writeFile(path, raw, { mode: 0o600 });
+  const restored = await ModelSettingsStore.open(config);
+  expect(restored.config()).toMatchObject({ apiKey: 'saved-key', authMode: 'apiKey' });
+  expect(await readFile(path, 'utf8')).toBe(raw);
+  const tampered = JSON.parse(raw);
+  tampered.schemaVersion = 9;
+  tampered.platforms[0].httpConfirmed = 'true';
+  await writeFile(path, JSON.stringify(tampered));
+  await expect(ModelSettingsStore.open(config)).rejects.toThrow(/安全读取/);
+  delete tampered.platforms[0].httpConfirmed;
+  tampered.platforms[0].baseUrl = 'http://localhost:11434/v1';
+  await writeFile(path, JSON.stringify(tampered));
+  await expect(ModelSettingsStore.open(config)).rejects.toThrow(/安全读取/);
 });

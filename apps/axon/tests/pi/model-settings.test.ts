@@ -91,7 +91,7 @@ it('uses the new endpoint, key and model on the next real adapter call and resto
   const next = saved.json<ModelSettings>();
   expect(next).toMatchObject({ provider: 'compatible-new', model: 'model-v2', baseUrl: 'https://new-model.invalid/v2', source: 'local', configured: true });
   expect(next.version).not.toBe(original.version);
-  expect(saved.payload).not.toContain('new-secret-only'); expect(saved.payload).not.toContain('apiKey');
+  expect(saved.payload).not.toContain('new-secret-only'); expect(saved.payload).not.toMatch(/"apiKey"\s*:/);
   expect((await app.inject('/api/info')).json()).toMatchObject({ model: 'model-v2', configured: true });
   expect(config.model).not.toBe('model-v2'); // The caller's environment object remains unchanged.
   await lab.start(session.id, '切换后').run(() => {});
@@ -100,7 +100,7 @@ it('uses the new endpoint, key and model on the next real adapter call and resto
   expect(calls[1].body).not.toHaveProperty('thinking');
   const path = join(dir, 'model-settings.json');
   expect((await stat(path)).mode & 0o777).toBe(0o600);
-  expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ schemaVersion: 8, defaultModelId: 'default', version: next.version, credentials: { 'platform:default': 'new-secret-only' }, models: [expect.objectContaining({ contextWindow: 131072, maxOutputTokens: 8192 })] });
+  expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ schemaVersion: 9, defaultModelId: 'default', version: next.version, credentials: { 'platform:default': 'new-secret-only' }, models: [expect.objectContaining({ contextWindow: 131072, maxOutputTokens: 8192 })] });
   await app.close();
   const restarted = await SessionService.create({ ...config, apiKey: 'different-env-key' }); cleanup.push(() => restarted.close());
   expect(restarted.modelSettings()).toEqual(next);
@@ -255,4 +255,43 @@ it('keeps history readable but rejects unknown capacity before reserving or writ
   expect(lab.get(session.id).messages).toEqual(before.messages);
   await lab.start(session.id, '用户重新发送').run(() => {});
   expect(calls).toHaveLength(2);
+});
+
+it('binds HTTP consent to saved platform settings and removes disabled credentials across restart', async () => {
+  const { app, lab, config, dir } = await setup();
+  const save = (changes: Record<string, unknown>) => app.inject({
+    method: 'PUT', url: '/api/settings/platforms/default',
+    payload: { name: '局域网', provider: 'local', baseUrl: 'http://ollama:11434/v1', api: 'openai-completions',
+      enabled: true, expectedVersion: lab.modelSettings().version, ...changes },
+  });
+  expect((await save({ apiKey: 'new-secret' })).statusCode).toBe(400);
+  const result = await save({ apiKey: 'new-secret', httpConfirmed: true });
+  expect(result.statusCode).toBe(200);
+  expect(result.json()).toMatchObject({ configured: true, authMode: 'apiKey', httpConfirmed: true });
+  expect(result.payload).not.toContain('new-secret');
+  expect((await save({ name: '重命名', modelsPath: '/models' })).statusCode).toBe(200);
+  for (const change of [{ baseUrl: 'http://localhost:8080' }, { api: 'anthropic-messages' }, { provider: 'new' }]) {
+    expect((await save({ ...change, apiKey: 'another-key' })).statusCode).toBe(400);
+    expect((await save({ ...change, httpConfirmed: true })).statusCode).toBe(400);
+  }
+  expect((await save({ authMode: 'none' })).statusCode).toBe(400);
+  expect((await save({ authMode: 'none', httpConfirmed: true, apiKey: 'inconsistent' })).statusCode).toBe(400);
+  expect((await save({ authMode: 'none', httpConfirmed: true })).statusCode).toBe(200);
+  expect(lab.config).toMatchObject({ apiKey: '', authMode: 'none' });
+  expect((await app.inject('/api/info')).json().configured).toBe(true);
+  const disk = await readFile(join(dir, 'model-settings.json'), 'utf8');
+  expect(disk).not.toContain('new-secret');
+  expect(JSON.parse(disk).credentials).toEqual({});
+  const reopened = await ModelSettingsStore.open(config);
+  expect(reopened.platform('default')).toMatchObject({ authMode: 'none', httpConfirmed: true, configured: true });
+  const model = reopened.prepare({ platformId: 'default', model: 'local-model', enabled: true, usageConfirmed: true,
+    contextWindow: 65536, maxOutputTokens: 4096, expectedVersion: reopened.catalog().version });
+  await reopened.save(model);
+  expect(reopened.requestConfig('default')).toMatchObject({ apiKey: '', authMode: 'none', available: true });
+  expect(reopened.choices().models[0]).not.toHaveProperty('httpConfirmed');
+  const next = reopened.preparePlatform({ name: '本地', provider: 'local', baseUrl: 'http://ollama:11434/v1',
+    api: 'openai-completions', expectedVersion: reopened.catalog().version, authMode: 'apiKey', httpConfirmed: true });
+  await reopened.savePlatform(next);
+  expect(reopened.platform('default')).toMatchObject({ configured: false, authMode: 'apiKey' });
+  expect(() => reopened.requestConfig('default')).toThrow(/尚未配置/);
 });

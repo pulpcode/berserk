@@ -10,7 +10,7 @@
 
 ```text
 ./data/
-├── model-settings.json                # 管理员在网页保存的模型平台与密钥（权限 0600，schema 7）
+├── model-settings.json                # 管理员在网页保存的模型平台与密钥（权限 0600，schema 9）
 ├── workspace-index.json               # 工作区与会话归属索引
 ├── .workspace-initialized             # 初始化标记
 ├── tmp/                               # 技能静态扫描与挂载预检的受控临时目录（与宿主机共享映射）
@@ -37,6 +37,8 @@
 ```
 
 ---
+
+模型平台首次写入时升级至 schema 9，旧配置按 API Key 模式读取。升级前停服备份数据目录。回退旧版本时同步恢复兼容的配置备份并核对已轮换或撤销的密钥，旧版不支持 HTTP 和免认证平台。参见 [模型平台连接](../../apps/axon/README.md#模型平台连接)。
 
 ## 2. 日常服务启停与日志查看
 

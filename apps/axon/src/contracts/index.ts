@@ -205,6 +205,8 @@ export interface ModelPlatform {
   provider: string;
   baseUrl: string;
   api: ModelApi;
+  authMode?: 'apiKey' | 'none';
+  httpConfirmed?: boolean;
   modelsPath?: string;
   configured: boolean;
   enabled: boolean;
@@ -216,6 +218,8 @@ export interface ModelPlatformUpdate {
   provider: string;
   baseUrl: string;
   api: ModelApi;
+  authMode?: 'apiKey' | 'none';
+  httpConfirmed?: boolean;
   modelsPath?: string;
   apiKey?: string;
   enabled?: boolean;
@@ -244,10 +248,11 @@ export interface PlatformConnectionTestResult {
   httpStatus?: number;
   discoveredCount?: number;
   resolvedPath?: string;
-  category?: 'auth' | 'quota' | 'not_found' | 'unsupported' | 'network' | 'upstream';
+  category?: 'policy' | 'dns' | 'tls' | 'timeout' | 'auth' | 'quota' | 'not_found' | 'unsupported' | 'network' | 'upstream';
   message: string;
 }
 export interface ModelSettings extends ModelParameters, ModelCapabilities {
+  authMode?: 'apiKey' | 'none';
   thinkingMode?: ModelThinkingMode;
   thinkingSupported?: boolean;
   thinkingExplicit?: boolean;
