@@ -1,3 +1,5 @@
+import type { ConnectorTrustNotice } from '../contracts/connectors';
+import type { ConfirmRequest } from './annotations/ConfirmDialog';
 import { preloadResultCharts } from './result-ui/chart-loaders';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InputQueueState, Interaction, InteractionResponse, AppInfo, ModelChoices, PublicMessage, RequestResult, RequestState, SessionApprovalMode, SessionSnapshot, SessionSummary, SessionActivity, ActivityOverview, StreamEvent, Workspace, InstructionUpdate } from '../contracts/index';
@@ -872,6 +874,43 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     };
   }, [put, transcripts, applyInputQueue, applyInteraction]);
 
+  // Preflight before consuming the draft, uploads or submission id. Never replay a failed POST.
+  const [trustPrompt, setTrustPrompt] = useState<ConfirmRequest>();
+  const trustResolver = useRef<((accepted:boolean)=>void) | null>(null);
+  const checkingTrust = useRef(false);
+  const closeTrust = useCallback((accepted: boolean) => {
+    trustResolver.current?.(accepted);
+    trustResolver.current = null;
+  }, []);
+  useEffect(() => () => { trustResolver.current?.(false); }, []);
+  const checkTrust = useCallback(async (sessionId:string, workspaceId:string, connectorIds?:string[]) => {
+    if (!authenticated) return true;
+    if (checkingTrust.current) return false;
+    checkingTrust.current = true;
+    try {
+      const notices = await api<ConnectorTrustNotice[]>(`/api/sessions/${encodeURIComponent(sessionId)}/mcp-trust`,{connectorIds});
+      if (!notices.length) return true;
+      const credentials = {organization:'组织凭证', personal:'你的个人凭证', none:'无需凭证'};
+      const names = notices.map(item => `「${item.name}」以 HTTP 连接（${credentials[item.credentialSource]}）`).join('、');
+      const accepted = await new Promise<boolean>(resolve => {
+        trustResolver.current = resolve;
+        setTrustPrompt({
+          title:'HTTP 连接确认',
+          message:`${names}。传输未加密，第三方可能读取或篡改凭证、请求及返回数据。信任后，此账号使用相同连接配置时不再提示。`,
+          confirmLabel:'信任并继续', onConfirm:()=>closeTrust(true), onDismiss:()=>closeTrust(false),
+        });
+      });
+      if (!accepted) return false;
+      await api('/api/connectors/trust-http',{workspaceId, connections:notices.map(({connectorId,revisionId})=>({connectorId,revisionId}))});
+      return true;
+    } catch (error) {
+      setErrors(previous=>({...previous,[sessionId]:reason(error)}));
+      return false;
+    } finally {
+      checkingTrust.current = false;
+    }
+  },[api,authenticated,closeTrust]);
+
   const send = useCallback(async (targetSessionId?: string) => {
     // Continuation may send before navigation renders; every input belongs to its explicit target.
     const key = targetSessionId || draftKey;
@@ -886,6 +925,14 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     const before = snapshotsRef.current[id];
     const activity = activitiesRef.current.find(item => item.id === id);
     if (!before || recoveryRequests.current.has(id) || before.active || before.backgroundJob || activity?.active || activity?.backgroundJob || connectorSends.current[id]?.startsWith('pending:')) return;
+    if (authenticated && (picks.connectorRefs?.length || !isManagementSkill(picks.skill?.id))) {
+      if (checkingTrust.current) return;
+      setPending(previous=>({...previous,[id]:true}));
+      const allowed = await checkTrust(id,before.workspaceId,selectionInput(picks).connectorIds);
+      setPending(previous=>({...previous,[id]:false}));
+      if (!allowed || streams.current.has(id) || submissions.get(id) || snapshotsRef.current[id]?.active ||
+        (draftsRef.current[id] || '').trim() !== text) return;
+    }
     setPriorOutcome(undefined);
     const baseline = before.lastResult?.requestId || '';
     const hasConnectorRefs = Boolean(picks.connectorRefs?.length);
@@ -943,7 +990,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
         await refresh(id, false);
       }
     }
-  }, [draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, sendMessage, recover, refresh, markConnectorSend, info, submissions, makeReceiver]);
+  }, [authenticated, checkTrust, draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, sendMessage, recover, refresh, markConnectorSend, info, submissions, makeReceiver]);
 
   const marker = submissions.get(selected);
   const submissionId = marker?.submissionId;
@@ -1104,7 +1151,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   // If admission is unknown, a manual lookup may return a more actionable error.
   const selectedError = sendError === replyConnectionNotice && readError && readError !== detailRetryNotice
     ? readError : sendError || readError;
-  return { info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, selectedApprovalMode, chooseApprovalMode, approvalModeSaving: approvalModeSaving[draftKey] || false, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
+  return { trustPrompt, clearTrustPrompt:()=>setTrustPrompt(undefined), info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, selectedApprovalMode, chooseApprovalMode, approvalModeSaving: approvalModeSaving[draftKey] || false, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
     activities, activityError, activityConnectionError, refreshActivity, markRead, noteNavigation, adopt: put, hasDraft, transcriptFor: transcripts.forSnapshot,
     drafts, resolveDraftModel, submitSession, defaultModelResolution, baseDefaultModel, modelPreference, setScopedDraft: draft,
     prepareDraft: (id: string, text: string) => { if (hasDraft(id)) return false; draft(id, text); return true; },

@@ -18,7 +18,29 @@ export class McpNetworkError extends Error {
     this.name = 'McpNetworkError';
   }
 }
-const normalizedIp = (address: string) => address.replace(/^\[|\]$/g, '').toLowerCase();
+export function normalizedIp(address: string): string {
+  const ip = address.replace(/^\[|\]$/g, '').toLowerCase();
+  return isIP(ip) === 6 && !ip.includes('%') ? new URL(`http://[${ip}]`).hostname.slice(1, -1) : ip;
+}
+
+/** Private network approvals never override metadata, link-local or special-use blocks. */
+export function isApprovableMcpAddress(address: string): boolean {
+  const ip = normalizedIp(address);
+  if (isIP(ip) === 4) {
+    const [a,b] = ip.split('.').map(Number);
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+  return ip === '::1' || (isIP(ip) === 6 && !ip.includes('%') && /^f[cd]/.test(ip) && ip !== 'fd00:ec2::254');
+}
+
+// Azure's platform endpoint is a public-looking literal. Keep the sandbox's shared classifier independent.
+export function isPublicConnectorAddress(address: string): boolean {
+  return address !== '168.63.129.16' && isPublicMcpAddress(address);
+}
+
+function allowedAddress(address: string, approved: Set<string>) {
+  return isPublicConnectorAddress(address) || (isApprovableMcpAddress(address) && approved.has(normalizedIp(address)));
+}
 export function isMcpCredentialHeader(name: string): boolean {
   return /^[a-z][a-z0-9-]{0,63}$/i.test(name) && !/^(?:cookie|set-cookie|host|connection|content-.*|transfer-encoding|proxy-.*|mcp-.*|accept.*|origin|referer|user-agent|x-forwarded-.*)$/i.test(name);
 }
@@ -55,12 +77,13 @@ export interface PinnedMcpFetchOptions {
   onToolDispatch?: () => void | Promise<void>;
 }
 
+type LookupAll = (hostname: string, options: {all:true; verbatim:true}) => Promise<Array<{address:string; family:number}>>;
 /** Node's lookup callback supplies the exact validated addresses to the actual socket dial. */
-export function createPinnedLookup(approvedTargets: readonly string[] = [], resolve = dnsLookup): LookupFunction {
+export function createPinnedLookup(approvedTargets: readonly string[] = [], resolve: LookupAll = dnsLookup): LookupFunction {
   const approvedIps = new Set(approvedTargets.filter((entry) => isIP(normalizedIp(entry))).map(normalizedIp));
   return (hostname, options, callback) => {
     void resolve(hostname, {all: true, verbatim: true}).then((answers) => {
-      if (!answers.length || answers.some(({address}) => !isPublicMcpAddress(address) && !approvedIps.has(normalizedIp(address)))) {
+      if (!answers.length || answers.some(({address}) => !allowedAddress(address, approvedIps))) {
         callback(new McpNetworkError('address'), '', 4); return;
       }
       const selected = answers.find((answer) => !options.family || answer.family === options.family);
@@ -80,7 +103,7 @@ export function createPinnedMcpFetch(options: PinnedMcpFetchOptions): typeof fet
   if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.hash ||
     (endpoint.protocol === 'http:' && !approved.has(endpoint.origin))) throw new McpNetworkError('target');
   const host = normalizedIp(endpoint.hostname);
-  if (isIP(host) && !isPublicMcpAddress(host) && !approved.has(host)) throw new McpNetworkError('address');
+  if (isIP(host) && !allowedAddress(host, approved)) throw new McpNetworkError('address');
   const timeout = bound(policy.timeoutMs, 15_000, 60_000);
   const idle = bound(policy.idleTimeoutMs, 10_000, 30_000);
   const maxRequest = bound(policy.maxRequestBytes, 128 * 1024, 256 * 1024);

@@ -1,3 +1,4 @@
+import type { ConnectorSummary } from '../src/contracts/connectors.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -14,11 +15,11 @@ const cleanup: Array<()=>Promise<void>>=[];
 afterEach(async()=>{for(const close of cleanup.splice(0).reverse())await close();});
 const refs=[{connectorId:'10000000-0000-4000-a000-000000000001',actions:[{name:'lookup',contractDigest:'a'.repeat(64)}]}];
 const content={name:'外部资料专家',description:'核对明确服务资料',instructions:'保留来源及未知项。',skillIds:[],allowedTools:['ask_user'],connectorRequirements:refs};
-async function setup(){
+async function setup(connectors?: (actor?:{userId:string})=>ConnectorSummary[]){
   const dir=await mkdtemp(join(tmpdir(),'axon-r4-expert-'));
   const cap=await CapabilityService.open(dir);const controlled=await loadControlledSkills(['synthesis','review']);await cap.registerBuiltins({skills:controlled,roles:[]});
   let current=true;
-  const management=await CapabilityManagement.open(cap,{skills:()=>[],tools:()=>[{id:'ask_user',name:'询问用户',group:'read'}],seats:()=>[{id:'seat-a',name:'席位A'}],assertConnectorRequirements:value=>{if(!current||JSON.stringify(value)!==JSON.stringify(refs))throw Error('changed');}});
+  const management=await CapabilityManagement.open(cap,{connectors,skills:()=>[],tools:()=>[{id:'ask_user',name:'询问用户',group:'read'}],seats:()=>[{id:'seat-a',name:'席位A'}],assertConnectorRequirements:value=>{if(!current||JSON.stringify(value)!==JSON.stringify(refs))throw Error('changed');}});
   const skills=await SkillService.open(dir,{createdNew:true});
   cleanup.push(async()=>{await skills.close();cap.close();await rm(dir,{recursive:true,force:true});});
   return{dir,cap,management,skills,actor:{userId:'admin'},change:()=>{current=false;}};
@@ -85,4 +86,26 @@ test('clearing only connector requirements uses v3 without changing any other fi
   const {connectorRequirements:_removed, ...rest} = content;
   void _removed;
   expect((await env.management.get(targetId)).draft?.content).toEqual(rest);
+});
+
+test('expert actions follow a known auto tool across revisions but cannot preauthorize unknown or disabled names',async()=>{
+  const connection: ConnectorSummary = {
+    connectorId: refs[0].connectorId, revisionId: randomUUID(), revision: 1, kind: 'mcp', name: '服务', description: '',
+    state:'enabled', stateRevision:1, auth:{mode:'none',credentialSource:'organization'},
+    credential:{configured:true,version:0,source:'none'}, toolPolicy:'auto',
+    tools:[{name:'lookup',contractDigest:'b'.repeat(64),available:true,inputSchema:{type:'object'}}],
+  };
+  const env=await setup(actor => actor?.userId === 'admin' ? [connection] : []);
+  const created=await env.management.create(env.actor,{clientActionId:randomUUID(),content});
+  const id=created.expert.expertId;
+  expect((await env.management.validate(env.actor,id,{expectedDraftRevision:1})).valid).toBe(true);
+  await expect(env.management.prepareAuthoringContent({userId:'other'},content)).rejects.toMatchObject({code:'CONNECTOR_CATALOG_CHANGED'});
+  connection.toolPolicy='selected';
+  expect((await env.management.validate(env.actor,id,{expectedDraftRevision:1})).valid).toBe(false);
+  connection.toolPolicy='auto';
+  connection.disabledToolNames=['lookup'];
+  await expect(env.management.save(env.actor,id,{expectedDraftRevision:1,content})).rejects.toMatchObject({code:'CONNECTOR_CATALOG_CHANGED'});
+  connection.disabledToolNames=[];
+  connection.tools=[];
+  await expect(env.management.prepareAuthoringContent(env.actor,content)).rejects.toMatchObject({code:'CONNECTOR_CATALOG_CHANGED'});
 });

@@ -22,7 +22,8 @@ import { fakeRuntime, testConfig, type Reply } from './fake-runtime.js';
 const clean: Array<() => Promise<unknown>> = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const close of clean.splice(0).reverse()) await close(); });
 const admin: ConnectorActor = {userId: 'controlled-administrator', assertActive() {}, assertAdministrator() {}};
-async function seed(service: ConnectorService, options: ControlledMcpOptions = {}, personal = false) {
+async function seed(state: Awaited<ReturnType<typeof setup>>, options: ControlledMcpOptions = {}, personal = false, trust = true) {
+  const {service, principal} = state;
   const endpoint = await startControlledMcp(options); clean.push(() => endpoint.close());
   const config: ConnectorConfigInput = {name: options.label ?? 'Controlled service', description: 'Controlled fixture', endpoint: endpoint.url,
     auth: {mode: personal ? 'bearer' : 'none', credentialSource: personal ? 'personal' : 'organization'}, approvedTargets: [...endpoint.networkPolicy.approvedTargets],
@@ -32,7 +33,13 @@ async function seed(service: ConnectorService, options: ControlledMcpOptions = {
   const catalog = await service.discover(admin, id, {expectedRevisionId: detail.revision.revisionId, clientActionId: randomUUID()});
   detail = await service.update(admin, id, {...config, policy: {mode: 'all', seatIds: [], personal: true}, exposedTools: catalog.tools.filter(tool => tool.available).map(tool => ({name: tool.name, contractDigest: tool.contractDigest})), expectedRevisionId: detail.revision.revisionId, clientActionId: randomUUID()});
   await service.lifecycle(admin, id, {action: 'restore', expectedStateRevision: 0, clientActionId: randomUUID()});
+  if (trust) await service.trustHttp(principal, [{connectorId:id,revisionId:detail.revision.revisionId}]);
   return {id, endpoint, detail};
+}
+async function enableAuto(state: Awaited<ReturnType<typeof setup>>, target: Awaited<ReturnType<typeof seed>>, disabledToolNames: string[] = []) {
+  const {name,description,endpoint,auth,approvedTargets,policy,revisionId} = target.detail.revision;
+  return state.service.update(admin,target.id,{name,description,endpoint,auth,approvedTargets,policy,toolPolicy:'auto',
+    disabledToolNames,exposedTools:[],expectedRevisionId:revisionId,clientActionId:randomUUID()});
 }
 async function setup(reply: Parameters<typeof fakeRuntime>[1], options: {publicTask?: boolean; roles?: boolean; trial?: boolean} = {}) {
   const parent = await mkdtemp(join(tmpdir(), 'axon-r4-pi-')); clean.push(() => rm(parent, {recursive: true, force: true}));
@@ -49,7 +56,8 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1], options: {publicT
   const task = lab.access!.create(identity, {title: 'MCP isolated workspace', goal: options.publicTask ? 'Verify isolated public task credentials' : '', visibility: options.publicTask ? 'public' : 'private', clientActionId: randomUUID()});
   const workspace = await lab.workspaces.ensureWorkspace(task.id, identity.seatId, task.title);
   const session = await lab.createSession(workspace.id, identity.seatId, undefined, undefined, undefined, {userId: identity.userId});
-  return {parent, dataDir, keyFile, lab, service, fake, config, identity, session};
+  const principal: ConnectorPrincipal = {userId:identity.userId,seatId:identity.seatId,workspaceKind:options.publicTask?'task':'personal',assertActive() {}};
+  return {parent, dataDir, keyFile, lab, service, fake, config, identity, session, principal};
 }
 async function native(state: Awaited<ReturnType<typeof setup>>) {
   const dir = join(state.dataDir, 'sessions'); const name = (await readdir(dir)).find(name => name.endsWith(`_${state.session.id}.jsonl`))!;
@@ -67,8 +75,112 @@ function respond(state: Awaited<ReturnType<typeof setup>>, item: {requestId: str
 }
 
 describe('MCP through original native Pi request/confirmation/history', () => {
+  it('checks every HTTP target before claiming a submission or starting discovery',async()=>{
+    const state = await setup(()=>({text:'done'}));
+    const a = await seed(state), b = await seed(state,{},false,false);
+    await enableAuto(state,a);
+    const input = {connectorIds:[a.id,b.id]}, before = [a.endpoint.httpRecords.length,b.endpoint.httpRecords.length];
+    const claim = vi.fn();
+    const pendingTrust = state.lab.mcpTrustRequired(state.session.id,input,state.identity.seatId,state.identity.userId);
+    expect(pendingTrust).toMatchObject([{connectorId:b.id}]);
+    expect(()=>state.lab.start(state.session.id,'read',input,state.identity.seatId,undefined,state.identity.userId,{requestId:randomUUID(),claim})).toThrow();
+    expect(claim).not.toHaveBeenCalled();
+    expect(state.fake.calls).toHaveLength(0);
+    expect([a.endpoint.httpRecords.length,b.endpoint.httpRecords.length]).toEqual(before);
+    await state.service.trustHttp(state.principal,[{connectorId:b.id,revisionId:b.detail.revision.revisionId}]);
+    await state.lab.start(state.session.id,'read',input,state.identity.seatId,undefined,state.identity.userId).run(()=>{});
+    expect(state.fake.calls).toHaveLength(1);
+  });
+
+  it('does not broadcast discovery to multiple implicit auto candidates',async()=>{
+    const state = await setup(()=>({text:'no automatic choice'}));
+    const a = await seed(state), b = await seed(state);
+    await enableAuto(state,a); await enableAuto(state,b);
+    const before = [a.endpoint.httpRecords.length,b.endpoint.httpRecords.length];
+    await state.lab.start(state.session.id,'hi',{},state.identity.seatId,undefined,state.identity.userId).run(()=>{});
+    expect(state.fake.calls[0].context.tools?.some(t=>t.name.startsWith('mcp_'))).toBe(false);
+    expect([a.endpoint.httpRecords.length,b.endpoint.httpRecords.length]).toEqual(before);
+  });
+
+  it.each(['general','expert'] as const)('discovers current tools and contracts each turn under auto mode for %s',async mode=>{
+    const options:ControlledMcpOptions = {};
+    const state = await setup(()=>({text:'done'}));
+    const target = await seed(state,options);
+    const auto = await enableAuto(state,target,['delete']);
+    if (mode==='expert') {
+      const expert = await state.lab.capabilities.registerExpert({expertId:'dynamic-expert',releaseVersion:'1',name:'Expert',description:'Read',instructions:'Read.',modes:['interactive'],selectable:true,system:true,allowedTools:[],skills:[],
+        connectorRequirements:[{connectorId:target.id,actions:target.detail.revision.exposedTools}]});
+      state.session=await state.lab.createSession(state.session.workspaceId,state.identity.seatId,undefined,undefined,undefined,{userId:state.identity.userId,expertRef:{expertId:expert.expertId,revisionId:expert.revisionId},expectedDigest:expert.digest,clientActionId:randomUUID()});
+    }
+    const send = ()=>state.lab.start(state.session.id,'read',{},state.identity.seatId,undefined,state.identity.userId).run(()=>{});
+    const before = target.endpoint.records.length;
+    await send();
+    const inputSchema = {type:'object',properties:{updated:{type:'number'}},required:['updated']};
+    options.tools = ['lookup','stats','delete'].map(name=>({name,inputSchema}));
+    await send();
+    const tools = state.fake.calls[1].context.tools!.filter(t=>t.name.startsWith('mcp_'));
+    expect(tools.map(t=>t.name).sort()).toEqual((mode==='general'?['lookup','stats']:['lookup']).map(name=>mcpToolName(target.id,name)).sort());
+    expect(tools.find(t=>t.name===mcpToolName(target.id,'lookup'))?.parameters).toMatchObject(inputSchema);
+    expect(target.endpoint.records.slice(before).filter(r=>r.method==='tools/list')).toHaveLength(2);
+    expect(state.service.revision(target.id)).toEqual(auto.revision);
+    options.rawReply = (method,res)=>{if(method!=='tools/list')return false;res.writeHead(400);res.end('{}');return true;};
+    await send();
+    expect(state.fake.calls).toHaveLength(2);
+    expect(state.lab.get(state.session.id).lastResult?.status).toBe('failed');
+  });
+
+  it('executes the latest auto contract with one-use approval and records the current digest',async()=>{
+    const options: ControlledMcpOptions = {};
+    const state = await setup((context,index)=>index===0 ? {tools:[{
+      name:context.tools!.find(tool=>tool.name.startsWith('mcp_'))!.name,arguments:{updated:42},
+    }]} : {text:'done'});
+    const target = await seed(state,options);
+    await enableAuto(state,target);
+    options.tools=[{name:'lookup',inputSchema:{type:'object',properties:{updated:{type:'integer'}},required:['updated']}}];
+    const done = state.lab.start(state.session.id,'read latest',{connectorIds:[target.id]},state.identity.seatId,undefined,state.identity.userId).run(()=>{});
+    const confirmation = await pending(state);
+    const current = state.service.catalog(state.principal)[0].tools[0];
+    expect(current.contractDigest).not.toBe(target.detail.revision.exposedTools[0].contractDigest);
+    expect(confirmation).toMatchObject({action:{parameters:{updated:42},payload:{mcp:{contractDigest:current.contractDigest}}}});
+    expect(target.endpoint.records.filter(r=>r.method==='tools/call')).toHaveLength(0);
+    respond(state,confirmation,'approve');await done;
+    expect(target.endpoint.records.filter(r=>r.method==='tools/call')).toMatchObject([{params:{name:'lookup',arguments:{updated:42}}}]);
+    expect((await native(state)).find(entry=>entry.type==='custom' && entry.customType===MCP_POLICY))
+      .toMatchObject({data:{source:{contractDigest:current.contractDigest}}});
+  });
+
+  it('does not substitute a changed definition in selected mode or offer new names',async()=>{
+    const options: ControlledMcpOptions = {};
+    const state = await setup(plan());
+    const target = await seed(state,options);
+    options.tools=['lookup','newTool'].map(name=>({name,inputSchema:{type:'object',properties:{updated:{type:'integer'}}}}));
+    const request = await RequestMcpTools.create({service:state.service,principal:state.principal,connectorIds:[target.id],controller:new AbortController(),
+      manager:SessionManager.inMemory('/workspace'),workspaceId:state.session.workspaceId,requestId:randomUUID(),seatId:state.identity.seatId,check(){}});
+    clean.push(()=>request.close());
+    expect(request.tools().map(tool=>tool.name)).toEqual([mcpToolName(target.id,'lookup')]);
+    await expect(request.prepare(request.tools()[0].name,'old',{query:'old'})).rejects.toThrow('契约已变化');
+    expect(target.endpoint.records.filter(r=>r.method==='tools/call')).toHaveLength(0);
+  });
+
+  it('drops an approval when a concurrent discovery detects a different contract',async()=>{
+    const options: ControlledMcpOptions = {};
+    const state=await setup(plan()), target=await seed(state,options);
+    await enableAuto(state,target);
+    const makeRequest=()=>RequestMcpTools.create({service:state.service,principal:state.principal,connectorIds:[target.id],controller:new AbortController(),
+      manager:SessionManager.inMemory('/workspace'),workspaceId:state.session.workspaceId,requestId:randomUUID(),seatId:state.identity.seatId,check(){}});
+    const first=await makeRequest();clean.push(()=>first.close());
+    const tool=first.tools()[0], args={query:'stale'};
+    const gate=await first.prepare(tool.name,'old',args);
+    expect(gate.kind).toBe('ask');
+    options.tools=[{name:'lookup',description:'changed',inputSchema:{type:'object',properties:{query:{type:'string'}}}}];
+    const second=await makeRequest();clean.push(()=>second.close());
+    if(gate.kind==='ask')expect(()=>gate.onApproved?.(randomUUID())).toThrow();
+    await expect(tool.execute('old',args,undefined,undefined,{} as never)).rejects.toThrow();
+    expect(target.endpoint.records.filter(r=>r.method==='tools/call')).toHaveLength(0);
+  });
+
   it('keeps two same-family/same-name endpoints distinct, approves each operation and reopens without HTTP replay', async () => {
-    const state = await setup(plan(2)); const a = await seed(state.service, {label: 'Alpha'}), b = await seed(state.service, {label: 'Beta'});
+    const state = await setup(plan(2)); const a = await seed(state, {label: 'Alpha'}), b = await seed(state, {label: 'Beta'});
     const run = state.lab.start(state.session.id, 'Read both explicitly selected sources', {connectorIds: [a.id, b.id]}, state.identity.seatId, undefined, state.identity.userId);
     const done = run.run(() => {}); const first = await pending(state);
     expect(a.endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0); expect(b.endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
@@ -97,14 +209,14 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     expect(a.endpoint.records.length + b.endpoint.records.length).toBe(before);
   });
   it.each(['reject', 'cancel'] as const)('sends no business POST when confirmation is %s', async decision => {
-    const state = await setup(plan()); const {id, endpoint} = await seed(state.service);
+    const state = await setup(plan()); const {id, endpoint} = await seed(state);
     const run = state.lab.start(state.session.id, 'Read selected source', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {}); const item = await pending(state);
     if (decision === 'reject') respond(state, item, 'reject'); else state.lab.cancel(state.session.id, run.requestId, state.identity.seatId);
     await done; expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
     expect(state.lab.get(state.session.id).interactions?.[0].status).toBe(decision === 'reject' ? 'rejected' : 'cancelled');
   });
   it('retains sent-but-unverified outcome and refuses automatic write replay after restart', async () => {
-    const state = await setup(plan()); const {id, endpoint} = await seed(state.service, {dropCallReply: true});
+    const state = await setup(plan()); const {id, endpoint} = await seed(state, {dropCallReply: true});
     const run = state.lab.start(state.session.id, 'Read source', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {}); respond(state, await pending(state), 'approve'); await done;
     expect(state.lab.get(state.session.id).interactions?.[0]).toMatchObject({status: 'approved', execution: 'unknown'});
     expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(1);
@@ -113,14 +225,14 @@ describe('MCP through original native Pi request/confirmation/history', () => {
   });
   it('confirms final Pi-coerced arguments and retains readable native history', async () => {
     const state = await setup((context, index) => index === 0 ? {tools: [{name: context.tools!.find(tool => tool.name.startsWith('mcp_'))!.name, arguments: {query: 123}}]} : {text: 'done'});
-    const {id, endpoint} = await seed(state.service); const run = state.lab.start(state.session.id, 'Read source', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {});
+    const {id, endpoint} = await seed(state); const run = state.lab.start(state.session.id, 'Read source', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {});
     const item = await pending(state); expect(item.kind === 'confirmation' && item.action.parameters).toEqual({query: '123'}); respond(state, item, 'approve'); await done;
     expect(endpoint.records.find(item => item.method === 'tools/call')?.params?.arguments).toEqual({query: '123'});
     expect(state.lab.get(state.session.id).lastResult?.status).toBe('succeeded');
     expect(interactionHistory(await native(state), state.session.workspaceId, state.session.id, undefined, state.identity.seatId)).toHaveLength(1);
   });
   it('confirms original-hook transformed arguments and preserves final parameters in native evidence', async () => {
-    const state = await setup(plan()); const {id, endpoint} = await seed(state.service);
+    const state = await setup(plan()); const {id, endpoint} = await seed(state);
     const prompt = AgentSession.prototype.prompt;
     vi.spyOn(AgentSession.prototype, 'prompt').mockImplementation(async function (this: AgentSession, ...args) {
       const before = this.agent.beforeToolCall;
@@ -138,7 +250,7 @@ describe('MCP through original native Pi request/confirmation/history', () => {
   });
   it('uses only the current account personal credential inside an authorized public task', async () => {
     const state = await setup(plan(), {publicTask: true}); const identities = {'Bearer admin-fixture-token': 'administrator', 'Bearer actual-user-token': 'current-user'};
-    const {id, endpoint} = await seed(state.service, {identities}, true);
+    const {id, endpoint} = await seed(state, {identities}, true);
     const principal: ConnectorPrincipal = {userId: state.identity.userId, seatId: state.identity.seatId, workspaceKind: 'task', assertActive() {}};
     await state.service.setCredential(principal, id, {value: 'actual-user-token', expectedVersion: 0, clientActionId: randomUUID()});
     const run = state.lab.start(state.session.id, 'Read with my credential', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {}); respond(state, await pending(state), 'approve'); await done;
@@ -147,7 +259,7 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     expect(state.lab.get(state.session.id).interactions?.[0]).toMatchObject({action: {payload:{type:'mcp',mcp: {subjectId: `user:${state.identity.userId}`}}}});
   });
   it('discovers a unique uncached personal connection only under the current identity',async()=>{
-    const state=await setup(plan());const {id,endpoint}=await seed(state.service,{identities:{'Bearer admin-fixture-token':'administrator','Bearer first-user-token':'current-user'}},true);
+    const state=await setup(plan());const {id,endpoint}=await seed(state,{identities:{'Bearer admin-fixture-token':'administrator','Bearer first-user-token':'current-user'}},true);
     const principal:ConnectorPrincipal={userId:state.identity.userId,seatId:state.identity.seatId,workspaceKind:'personal',assertActive(){}};
     await state.service.setCredential(principal,id,{value:'first-user-token',expectedVersion:0,clientActionId:randomUUID()});
     expect(state.service.catalog(principal)[0].tools).toEqual([]);const before=endpoint.records.length;
@@ -162,7 +274,7 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     expect((await native(state)).find(entry => entry.type === 'custom' && entry.customType === MCP_ADMISSION)).toMatchObject({data:{schemaVersion:1}});
   });
   it.each(['general','expert'] as const)('%s does not silently prefer a cached connection over an uncached authorized candidate',async mode=>{
-    const state=await setup(plan());const cached=await seed(state.service,{label:'Cached service'}),uncached=await seed(state.service,{label:'Personal service'},true);
+    const state=await setup(plan());const cached=await seed(state,{label:'Cached service'}),uncached=await seed(state,{label:'Personal service'},true);
     const principal:ConnectorPrincipal={userId:state.identity.userId,seatId:state.identity.seatId,workspaceKind:'personal',assertActive(){}};
     await state.service.setCredential(principal,uncached.id,{value:'current-user-only',expectedVersion:0,clientActionId:randomUUID()});
     if(mode==='expert') {
@@ -177,9 +289,22 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     const confirmation=await pending(state);expect(confirmation).toMatchObject({kind:'confirmation',action:{payload:{type:'mcp',mcp:{connectorId:uncached.id}}}});respond(state,confirmation,'approve');await done;
     expect(cached.endpoint.httpRecords).toHaveLength(before[0]);expect(uncached.endpoint.records.filter(record=>record.method==='tools/call')).toHaveLength(1);
   });
+  it('does not connect to an implicit auto server when authoring a draft', async () => {
+    const state = await setup(()=>({text:'draft'}));
+    new SystemRoles(state.lab.access!.db).grant('mcp-user');
+    const target = await seed(state,{},false,false);
+    await enableAuto(state,target);
+    const method = (await loadManagementSkills(['expert-manager']))[0];
+    const input = {skill:{id:method.id,hash:method.hash}};
+    const before = target.endpoint.httpRecords.length;
+    expect(state.lab.mcpTrustRequired(state.session.id,input,state.identity.seatId,state.identity.userId)).toEqual([]);
+    await state.lab.start(state.session.id,'Draft',input,state.identity.seatId,undefined,state.identity.userId).run();
+    expect(state.fake.calls.at(-1)?.context.tools?.some(tool=>tool.name.startsWith('mcp_'))).toBe(false);
+    expect(target.endpoint.httpRecords).toHaveLength(before);
+  });
   it('keeps MCP out of children and allows explicit connectors alongside an authorized management method', async () => {
     const state = await setup((_context, index) => index === 0 ? {tools: [{name: 'subagent', arguments: {agent: 'reviewer', task: 'Controlled read'}}]} : {text: 'done'}, {roles: true});
-    const {id, endpoint} = await seed(state.service); await state.lab.start(state.session.id, 'Delegate read', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId).run(() => {});
+    const {id, endpoint} = await seed(state); await state.lab.start(state.session.id, 'Delegate read', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId).run(() => {});
     expect(state.fake.calls.length).toBeGreaterThan(1); const child = state.fake.calls.find(call => JSON.stringify(call.context.messages.at(-1)).includes('Controlled read'))!;
     expect(child.context.tools?.some(tool => tool.name.startsWith('mcp_'))).not.toBe(true); expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
     const method = (await loadManagementSkills(['expert-manager']))[0];
@@ -197,7 +322,7 @@ describe('MCP through original native Pi request/confirmation/history', () => {
     expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
   });
   it('keeps MCP out of background native provider context and blocks explicit trial selection', async () => {
-    const state = await setup(() => ({text: 'Background complete'}), {publicTask: true}); const {id, endpoint} = await seed(state.service);
+    const state = await setup(() => ({text: 'Background complete'}), {publicTask: true}); const {id, endpoint} = await seed(state);
     const before = endpoint.records.length;
     await state.lab.start(state.session.id, 'Controlled background', {}, state.identity.seatId, {background: true, jobId: randomUUID(), requestId: randomUUID()}, state.identity.userId).run(() => {});
     expect(state.fake.calls).toHaveLength(1); expect(state.fake.calls[0].context.tools?.some(tool => tool.name.startsWith('mcp_'))).not.toBe(true); expect(endpoint.records).toHaveLength(before);
@@ -214,7 +339,7 @@ describe('request-local MCP approval and strict evidence', () => {
       : index === 1 ? {tools: [{name: 'ask_user', arguments: {questions: questions()}}]}
       : index === 2 ? {tools: [{name: mcpToolName(alpha, 'lookup'), arguments: {query: 'wrong-target-after-answer'}}]}
       : index === 3 ? {tools: [{name: mcpToolName(beta, 'lookup'), arguments: {query: 'selected-only'}}]} : {text: 'done'});
-    const a = await seed(state.service, {label: 'Alpha'}), b = await seed(state.service, {label: 'Beta'}); alpha = a.id; beta = b.id;
+    const a = await seed(state, {label: 'Alpha'}), b = await seed(state, {label: 'Beta'}); alpha = a.id; beta = b.id;
     if (mode === 'expert') {
       const expert = await state.lab.capabilities.registerExpert({expertId:'controlled-mcp-expert',releaseVersion:'1',name:'Controlled MCP expert',description:'Controlled connector references',instructions:'Ask for an ambiguous target.',modes:['interactive'],selectable:true,system:true,allowedTools:['ask_user'],skills:[],connectorRequirements:[a,b].map(item=>({connectorId:item.id,actions:item.detail.revision.exposedTools}))});
       state.session = await state.lab.createSession(state.session.workspaceId,state.identity.seatId,undefined,undefined,undefined,{userId:state.identity.userId,expertRef:{expertId:expert.expertId,revisionId:expert.revisionId},expectedDigest:expert.digest,clientActionId:randomUUID()});
@@ -236,7 +361,7 @@ describe('request-local MCP approval and strict evidence', () => {
     expect(interactionHistory(await native(state), state.session.workspaceId, state.session.id, undefined, state.identity.seatId).map(item => item.status)).toEqual(['answered', 'approved']);
   });
   it('requires explicit selection when an expert cannot ask, preserving its original tool restriction', async () => {
-    const state = await setup(plan()); const a = await seed(state.service), b = await seed(state.service);
+    const state = await setup(plan()); const a = await seed(state), b = await seed(state);
     const expert = await state.lab.capabilities.registerExpert({expertId:'controlled-no-question-expert',releaseVersion:'1',name:'Controlled expert',description:'Explicit selection only',instructions:'Read a selected service.',modes:['interactive'],selectable:true,system:true,allowedTools:[],skills:[],connectorRequirements:[a,b].map(item=>({connectorId:item.id,actions:item.detail.revision.exposedTools}))});
     state.session = await state.lab.createSession(state.session.workspaceId,state.identity.seatId,undefined,undefined,undefined,{userId:state.identity.userId,expertRef:{expertId:expert.expertId,revisionId:expert.revisionId},expectedDigest:expert.digest,clientActionId:randomUUID()});
     const before = [a.endpoint.httpRecords.length,b.endpoint.httpRecords.length];
@@ -249,7 +374,7 @@ describe('request-local MCP approval and strict evidence', () => {
     expect(a.endpoint.records.filter(item=>item.method==='tools/call')).toHaveLength(0);expect(b.endpoint.records.filter(item=>item.method==='tools/call')).toHaveLength(1);
   });
   it.each([{allowedTools:null},{allowedTools:[]}])('does not expand old expert tool scope %j into implicit or explicit MCP use',async ({allowedTools})=>{
-    const state=await setup(()=>({text:'No new tools'}));const {id,endpoint}=await seed(state.service);
+    const state=await setup(()=>({text:'No new tools'}));const {id,endpoint}=await seed(state);
     const expert=await state.lab.capabilities.registerExpert({expertId:'controlled-old-expert',releaseVersion:'1',name:'Old expert',description:'No connector references',instructions:'',modes:['interactive'],selectable:true,system:true,allowedTools,skills:[]});
     state.session=await state.lab.createSession(state.session.workspaceId,state.identity.seatId,undefined,undefined,undefined,{userId:state.identity.userId,expertRef:{expertId:expert.expertId,revisionId:expert.revisionId},expectedDigest:expert.digest,clientActionId:randomUUID()});
     const before=endpoint.httpRecords.length;
@@ -260,7 +385,7 @@ describe('request-local MCP approval and strict evidence', () => {
     expect(state.lab.get(state.session.id).lastResult).toMatchObject({status:'failed',message:expect.stringContaining('尚未发布')});
   });
   it('rejects a connection outside expert references before current-user discovery or model use',async()=>{
-    const state=await setup(()=>({text:'unused'}));const a=await seed(state.service),b=await seed(state.service,{},true);
+    const state=await setup(()=>({text:'unused'}));const a=await seed(state),b=await seed(state,{},true);
     const principal:ConnectorPrincipal={userId:state.identity.userId,seatId:state.identity.seatId,workspaceKind:'personal',assertActive(){}};
     await state.service.setCredential(principal,b.id,{value:'current-user-only',expectedVersion:0,clientActionId:randomUUID()});
     const expert=await state.lab.capabilities.registerExpert({expertId:'controlled-ref-expert',releaseVersion:'1',name:'Restricted expert',description:'One fixed dependency',instructions:'',modes:['interactive'],selectable:true,system:true,allowedTools:['ask_user'],skills:[],connectorRequirements:[{connectorId:a.id,actions:a.detail.revision.exposedTools}]});
@@ -275,7 +400,7 @@ describe('request-local MCP approval and strict evidence', () => {
     const questions = () => [{id: `mcp_target_${requestId}`, prompt: '本次要使用哪个连接？', options: [{id: alpha, label: 'Alpha'}, {id: beta, label: 'Beta'}].sort((a, b) => a.id.localeCompare(b.id)).map(option => ({...option, description: `连接标识 ${option.id}`}))}];
     const state = await setup((_context, index) => index === 0 ? {tools: [{name: 'ask_user', arguments: {questions: questions()}}]}
       : index === 1 ? {tools: [{name: mcpToolName(beta, 'lookup'), arguments: {query: 'still-unselected'}}]} : {text: 'No selected service'});
-    const a = await seed(state.service, {label: 'Alpha'}), b = await seed(state.service, {label: 'Beta'}); alpha = a.id; beta = b.id;
+    const a = await seed(state, {label: 'Alpha'}), b = await seed(state, {label: 'Beta'}); alpha = a.id; beta = b.id;
     const before = [a.endpoint.httpRecords.length, b.endpoint.httpRecords.length];
     const run = state.lab.start(state.session.id, 'Read when a target is known', {}, state.identity.seatId, undefined, state.identity.userId); requestId = run.requestId; const done = run.run(() => {});
     const question = await pending(state); expect(question.kind).toBe('question');
@@ -284,7 +409,7 @@ describe('request-local MCP approval and strict evidence', () => {
     expect(state.fake.calls).toHaveLength(3); expect(interactionHistory(await native(state), state.session.workspaceId, state.session.id, undefined, state.identity.seatId)).toHaveLength(1);
   });
   it('binds one-use approval to exact final args and refuses resending an existing intent', async () => {
-    const state = await setup(() => ({text: 'unused'})); const {id, endpoint} = await seed(state.service);
+    const state = await setup(() => ({text: 'unused'})); const {id, endpoint} = await seed(state);
     const principal: ConnectorPrincipal = {userId: state.identity.userId, seatId: state.identity.seatId, workspaceKind: 'personal', assertActive() {}};
     const manager = SessionManager.inMemory('/workspace'), requestId = randomUUID();
     const request = await RequestMcpTools.create({service: state.service, principal, connectorIds: [id], controller: new AbortController(), manager, workspaceId: state.session.workspaceId, requestId, seatId: state.identity.seatId, check() {}}); clean.push(() => request.close());
@@ -298,7 +423,7 @@ describe('request-local MCP approval and strict evidence', () => {
     expect(endpoint.records.filter(item => item.method === 'tools/call')).toHaveLength(1);
   });
   it('rejects source/argument evidence tampering while retaining genuine approved native history', async () => {
-    const state = await setup(plan()); const {id} = await seed(state.service); const run = state.lab.start(state.session.id, 'Read source', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {}); respond(state, await pending(state), 'approve'); await done;
+    const state = await setup(plan()); const {id} = await seed(state); const run = state.lab.start(state.session.id, 'Read source', {connectorIds: [id]}, state.identity.seatId, undefined, state.identity.userId); const done = run.run(() => {}); respond(state, await pending(state), 'approve'); await done;
     const entries = await native(state); expect(interactionHistory(entries, state.session.workspaceId, state.session.id, undefined, state.identity.seatId)).toHaveLength(1);
     const forged = structuredClone(entries); const policy = forged.find(entry => entry.type === 'custom' && entry.customType === MCP_POLICY)!;
     if (policy.type === 'custom') (policy.data as {source: {connectorId: string}}).source.connectorId = randomUUID();

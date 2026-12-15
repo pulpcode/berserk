@@ -15,14 +15,27 @@
 .connector-editor-tabs button[aria-current="page"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .connector-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 16px; min-width: 0; }
 .connector-form label, .connector-credential label { display: grid; gap: 7px; font-size: 13px; }
-.connector-form input:not([type="checkbox"]), .connector-form select, .connector-form textarea, .connector-credential input, .connector-detail-panel select { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 9px 10px; background: var(--surface); color: var(--text); font: inherit; }
+.connector-form input:not([type="checkbox"]):not([type="radio"]), .connector-form select, .connector-form textarea, .connector-credential input, .connector-detail-panel select { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--control-radius); padding: 9px 10px; background: var(--surface); color: var(--text); font: inherit; }
 .connector-form .connector-checkbox, .connector-seat-choices label { display: flex; align-items: center; gap: 8px; }
+.connector-form input:is([type="checkbox"], [type="radio"]) { width: 16px; min-height: 16px; height: 16px; padding: 0; flex: 0 0 16px; accent-color: var(--accent); }
+.connector-form:has(.connector-discovery) { padding-top: 0; }
+.connector-discovery > .connector-tool-heading { margin-top: 4px; }
+.connector-discovery > .connector-risk { margin-bottom: 18px; }
+.connector-form .connector-risk { color: var(--warning); background: var(--warning-soft); padding: 10px 14px; border-radius: 8px; line-height: 1.7; font-size: 13px; overflow-wrap: anywhere; }
+.connector-risk .dialog-actions { margin-top: 12px; }
+.connector-form .connector-policy { display: flex; gap: 18px; flex-wrap: wrap; }
+.connector-policy legend { padding: 0; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.connector-discovery fieldset p, .connector-discovery .connector-tool-heading small { font-size: 12px; margin: 0; line-height: 1.7; color: var(--muted); }
+.connector-discovery fieldset .connector-tool-heading { margin: 0; }
+.connector-disabled-tools { font-size: 13px; overflow-wrap: anywhere; }
+.connector-disabled-tools > div { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 10px; }
+.connector-disabled-tools button { flex-shrink: 0; }
 .connector-network { margin-top: 5px; }
 .connector-network > summary { cursor: pointer; margin-bottom: 12px; font-size: 13px; }
 .connector-network p, .connector-credential > p, .connector-discovery > p { color: var(--muted); font-size: 12px; line-height: 1.8; }
 .connector-tool-heading h3, .connector-credential h3 { margin: 0; font-size: 15px; }
 .connector-tool-heading button { display: inline-flex; align-items: center; gap: 6px; }
-.connector-tool-choice { display: flex !important; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.connector-tool-choice { display: flex; gap: 8px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
 .connector-tool-choice > input { margin-top: 4px; }
 .connector-tool-choice > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .connector-tool-choice strong, .connector-tool-choice small { display: block; line-height: 1.7; }

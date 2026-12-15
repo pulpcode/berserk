@@ -16,7 +16,21 @@ Read before editing `apps/axon/src/connectors`, original business connection con
 
 The module tables are `r4_connections`, revisions, bindings, credentials, catalogs, actions, audit, intents, legacy and `r4_connector_meta` version1. The capabilities database user_version remains2. Fixed bindings have durable unique slots `information`, `situation`, `simulation-control`, `ingress`; disable/rename cannot release or reclassify a slot. Generic inbound channels with omitted optional systemId retain their exact sourceId without inventing a business mapping.
 
+### MCP 策略与首次信任接口
+
+- 管理员调用 `POST /api/admin/connections/:connectorId/network-preview`，请求体含 expectedRevisionId。返回 approvedTargets、requiresConfirmation、http、loopback、privateAddresses。仅解析目标。需要新增许可时，管理员确认后按当前修订 PUT，服务端重验地址后才允许发现。
+- `POST /api/sessions/:id/mcp-trust` 接受可选 connectorIds。仅返回待确认项的 connectorId、revisionId、name、credentialSource。确认调用 `POST /api/connectors/trust-http`，提交 workspaceId 及 connections 数组，每项只有 connectorId、revisionId。主体从登录态取得。全组事务校验，任何过期修订都回滚。
+- 在 R4 库追加 `r4_http_trust(connection_id,principal)`，联合主键，不保存密钥或端点。修改 MCP 地址、认证模式、凭证来源或请求头名时，同一事务删除该连接的信任并撤销旧凭证。修改名称、切换工具策略、单纯轮换凭证不重置 HTTP 信任。存量连接首次使用 HTTP 也需要确认。
+
 ## 3. Contracts
+
+### 工具授权
+
+- 新建界面显式提交 `toolPolicy: auto` 和可选 disabledToolNames，exposedTools 为空。每次实际使用都以当前凭证发现可用工具，按原名排除禁用项。同名新契约在新一轮自动生效，改名视为新增。专家只跟随声明过的名称。管理端引用必须来自当前身份的真实可用目录。运行时不得改写组织策略。
+- `toolPolicy: selected` 或缺字段的旧修订继续按 exposedTools 的名称和摘要过滤。空名单保持为空。不可用项始终排除。策略互斥，变更时写新修订。审批只绑定本次实际契约，已检测到变化时不能用旧批准发送。
+- 主机在提交回执占用前及远程发现前检查当前账号信任。网页预检之前不得清空草稿。多个隐式候选包含自动模式时，通用助手引导从输入区选择，不广播发现。管理技能未明确选连接时跳过隐式发现。HTTP 信任、目标选择和逐次执行确认相互独立。
+- 固定目标保留拨号校验。私网例外仅限已核对的 RFC1918、回环及允许的 IPv6 ULA。元数据、链路本地及不可批准的保留地址即使有旧许可也不能放行。DNS 新增未批准私网 IP 需重新测试。
+
 
 ### Identity, credentials and network
 
@@ -30,9 +44,9 @@ The fixed-target fetch pins validated DNS addresses at the actual Node socket lo
 
 ### Foreground Pi, selection and history
 
-Use native sequential custom tools, original ask_user/operation confirmation/cancel and SessionManager history. Register no live MCP in authoring, child, trial or background sessions. General allowedTools:null retains original native meaning; separate current MCP admission is mandatory. Professional expert connector requirements intersect current exposed action contracts and use policy; old experts gain none automatically.
+Use native sequential custom tools, original ask_user/operation confirmation/cancel and SessionManager history. Register no live MCP in child, trial or background sessions. Management methods require explicit MCP selection. General allowedTools:null retains original native meaning; separate current MCP admission is mandatory. Professional expert connector requirements intersect current exposed action contracts and use policy; old experts gain none automatically.
 
-An explicit message reference fixes permitted targets for the submitted request. An unselected message resolves its own candidates from current authority. A unique authorized candidate may resolve for that request. Multiple implicit candidates with current usable subject catalogs require the exact host-owned target question through the original ask_user. If a subject catalog is missing or the expert excludes ask_user, preparation instead requires explicit selection through the existing composer, with zero network/model calls. Count all authorized configured candidates, including uncached personal ones, so cached A never becomes a false unique target while uncached B exists. Check expert requirement membership and exposed action contracts before any authenticated discovery. Only a same-request actual answer to that question fixes a target. An unanswered/skipped/forged choice permits no HTTP tool dispatch. Explicit multi-selection supports intentional cross-source work; per-call confirmation still fixes each target and no failure fallback/broadcast is allowed.
+An explicit message reference fixes permitted targets for the submitted request. An unselected message resolves its own candidates from current authority. A unique authorized candidate may resolve for that request. Multiple implicit selected-policy candidates with current usable subject catalogs require the exact host-owned target question through the original ask_user. If a subject catalog is missing or the expert excludes ask_user, preparation instead requires explicit selection through the existing composer, with zero network/model calls. Count all authorized configured candidates, including uncached personal ones, so cached A never becomes a false unique target while uncached B exists. Check expert requirement membership and exposed action contracts before any authenticated discovery. Only a same-request actual answer to that question fixes a target. An unanswered/skipped/forged choice permits no HTTP tool dispatch. Explicit multi-selection supports intentional cross-source work; per-call confirmation still fixes each target and no failure fallback/broadcast is allowed.
 
 Before every external call, show connection/account/tool and final validated/hook-transformed parameters in the original confirmation. The one-use approval binds request/tool call/source/config/catalog/credential subject/version and final argument digest. Recheck immediately before dispatch. Target answer is never operation approval.
 
@@ -54,7 +68,8 @@ Reuse capability-center search/cards/Panel and normal composer/reference control
 | Missing external encryption key | CONNECTOR_KEY_UNAVAILABLE, never plaintext fallback |
 | Wrong account/seat/workspace, disabled new admission | Auth/current-scope rejection or CONNECTOR_NOT_FOUND |
 | Stale revision/state/credential/action input | CONNECTOR_CONFLICT, original input preserved |
-| Changed remote schema or missing approved exposure | CONNECTOR_CATALOG_CHANGED, no business args sent |
+| HTTP 首次未确认 / 许可目标变化 / 特殊地址 | CONNECTOR_HTTP_TRUST_REQUIRED / CONNECTOR_NETWORK_CHANGED / CONNECTOR_ADDRESS_BLOCKED |
+| Changed selected-mode schema or missing approved exposure | CONNECTOR_CATALOG_CHANGED, no business args sent |
 | Ambiguous/skipped target or missing operation approval | No dispatch; AskUser cannot substitute for approval |
 | Legacy session-level selection cached in browser | Discard its Connector IDs and preserve other draft fields |
 | Explicit input persisted before response was lost | Restore the historical reference and keep the next draft empty of submitted references |
@@ -76,7 +91,11 @@ Cover v1 and v2 reopen, duplicate or mismatched v2 source rejection, draft reloa
 
 Use stopped full-root and external-config/key/credential backup inventories for dry-run/apply/crash re-entry/pairing tamper/rollback tests. Completed reapply also validates pairing and every backup component; do not require the active R4 root to remain identical to the initial migration snapshot. Real Ark model, controlled HTTP fixtures, real public third-party MCP and user acceptance are separate evidence. The user explicitly excluded Microsoft Learn from R4. Its earlier2025-06-18 counteroffer remains historical failed evidence, not a pending request to extend protocol support. Do not add Microsoft Learn registration or probes. Cloudflare's public documentation MCP is a verified modern target; temporary local proxy exceptions used in probes never become product defaults. Record directory/context bytes, cold/warm assembly, first-call/cancel samples without latency promises.
 
+覆盖 connectors-network-approval、connectors-store、connectors-experts、pi/mcp-runtime 及桌面 connectors.spec。验证未信任时零请求、账号隔离、重启和换址、热缓存后新契约、禁用优先、拒绝未知专家动作、取消保留草稿。
+
 ## 7. Wrong vs Correct
+
+禁止用管理页目录代表所有用户，或在 tools/call 才首次询问信任。先按本轮全体目标核对确认，再按实际身份发现、过滤及逐次批准。
 
 Wrong: `if (expert.allowedTools===null) registerEveryMcp(); fetch(modelUrl,{Authorization:otherSeatToken});` or silently resend after a lost reply.
 

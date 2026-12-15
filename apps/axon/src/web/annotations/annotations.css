@@ -262,9 +262,3 @@
 .annotation-conflict-radios button[aria-checked=true] { color:var(--accent); border-color:var(--accent); background:var(--accent-soft,#edf3ef); font-weight:600; }
 
 /* In-page non-blocking Confirm Dialog */
-.annotation-confirm-dialog { max-width:380px; width:calc(100% - 32px); padding:0; border:1px solid var(--line); border-radius:12px; background:var(--surface,#fff); color:var(--ink); box-shadow:0 16px 40px #182e2438; }
-.annotation-confirm-dialog::backdrop { background:#0f1f1847; }
-.annotation-confirm-body { padding:16px; }
-.annotation-confirm-body h3 { margin:0 0 8px; font-size:15px; }
-.annotation-confirm-body p { margin:0 0 14px; color:var(--muted); font-size:13px; line-height:1.55; }
-.annotation-confirm-actions { display:flex; justify-content:flex-end; gap:8px; }

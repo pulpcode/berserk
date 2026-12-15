@@ -100,3 +100,59 @@ test('policy and auth enums reject coerced shapes and fixed adapters retain thei
   await expect(generic.service.setCredential(actor,'legacy-ingress',{value:'too-short',expectedVersion:1,clientActionId:randomUUID()},true,'generic')).rejects.toMatchObject({code:'INVALID_CONNECTOR_INPUT'});
   expect(generic.service.resolveLegacy({sourceId:'generic'}).token).toBe('original-inbound-token-at-least-24');
 });
+
+test('HTTP trust is per account, survives restart and renames, and is invalidated on transport change',async()=>{
+  const {root,service} = await setup();
+  const input=config({endpoint:'http://127.0.0.1:9000/mcp',approvedTargets:['http://127.0.0.1:9000','127.0.0.1']});
+  const id=await enable(service,input),alice=user(),bob=user('bob');
+  const [notice]=service.trustRequired([id],alice);
+  expect(notice).toEqual({connectorId:id,revisionId:service.revision(id).revisionId,name:input.name,credentialSource:'none'});
+  expect(()=>service.admit(id,alice)).toThrow(/HTTP/);
+  const second=await enable(service,input);
+  expect(()=>service.trustHttp(alice,[notice,{connectorId:second,revisionId:randomUUID()}])).toThrow();
+  expect(service.trustRequired([id],alice)).toHaveLength(1);
+  service.trustHttp(alice,[notice]);
+  service.close();
+  const reopened=await ConnectorService.open(root);services.push(reopened);
+  expect(reopened.trustRequired([id],bob)).toHaveLength(1);
+  expect(reopened.trustRequired([id],user('alice','personal'))).toEqual([]);
+  const revision=reopened.revision(id);
+  const updated={...input,name:'Renamed',policy:revision.policy,exposedTools:revision.exposedTools};
+  await reopened.update(actor,id,{...updated,expectedRevisionId:revision.revisionId,clientActionId:randomUUID()});
+  expect(reopened.admit(id,alice).revision.name).toBe('Renamed');
+  for (const endpoint of ['http://127.0.0.1:9000/other',input.endpoint]) {
+    await reopened.update(actor,id,{...updated,endpoint,approvedTargets:[],exposedTools:[],
+      expectedRevisionId:reopened.revision(id).revisionId,clientActionId:randomUUID()});
+    expect(()=>reopened.trustHttp(alice,[notice])).toThrow();
+    expect(()=>reopened.admit(id,alice)).toThrow(/HTTP/);
+  }
+});
+
+test('switching an auto MCP endpoint invalidates stored credentials and cannot silently drop policy',async()=>{
+  const parent=await mkdtemp(join(tmpdir(),'axon-mcp-trust-'));roots.push(parent);
+  const keyFile=join(parent,'keys.json');
+  await writeFile(keyFile,JSON.stringify({activeKeyId:'v1',keys:{v1:randomBytes(32).toString('base64')}}),{mode:0o600});
+  const {service}=await setup({keyFile});
+  const input=config({toolPolicy:'auto',disabledToolNames:['delete'],auth:{mode:'bearer',credentialSource:'personal'}});
+  const created=await service.create(actor,{...input,clientActionId:randomUUID()});
+  const {connectorId:id,revisionId}=created.revision;
+  const current={...input,policy:{...input.policy,personal:true}};
+  await service.update(actor,id,{...current,expectedRevisionId:revisionId,clientActionId:randomUUID()});
+  await service.lifecycle(actor,id,{action:'restore',expectedStateRevision:0,clientActionId:randomUUID()});
+  const alice=user('alice','personal');
+  await service.setCredential(alice,id,{value:'local-test-only',expectedVersion:0,clientActionId:randomUUID()});
+  const update={...current,expectedRevisionId:service.revision(id).revisionId,clientActionId:randomUUID()};
+  await expect(service.update(actor,id,{...update,toolPolicy:undefined,disabledToolNames:undefined})).rejects.toThrow();
+  await service.update(actor,id,{...update,endpoint:'https://other.example/mcp'});
+  expect(service.credentialStatus(id,alice)).toMatchObject({configured:false,version:2});
+  expect(()=>service.admit(id,alice)).toThrow(/凭证/);
+  expect(service.trustRequired([id],alice)).toEqual([]);
+});
+
+test('rejects conflicting MCP tool policies and preserves legacy empty selections',()=>{
+  expect(validateConnectorConfig(config())).toEqual(config());
+  for(const extra of [{toolPolicy:'bogus'},{toolPolicy:'auto',exposedTools:[{name:'x',contractDigest:tool.contractDigest}]},
+    {toolPolicy:'selected',disabledToolNames:['x']},{toolPolicy:'auto',disabledToolNames:['x','x']}]) {
+    expect(()=>validateConnectorConfig({...config(),...extra})).toThrow();
+  }
+});

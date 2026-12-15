@@ -39,6 +39,14 @@ export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, sc
     return { seatId, userId, actorId: userId ? `user:${userId}` : `seat:${seatId}`, authorize };
   }
 
+  app.post<{Params:SessionParams;Body:Pick<ComposerSelection,'connectorIds'>}>(`${base}/mcp-trust`, {schema:{
+    params: scope.params({id:uuid}), querystring,
+    body:{type:'object',additionalProperties:false,properties:{connectorIds:messageProperties.connectorIds}},
+  }}, request => {
+    const {seatId,userId}=owner(request,request.params.id);
+    return userId ? lab.mcpTrustRequired(request.params.id,request.body,seatId,userId) : [];
+  });
+
   app.post<{Params: SessionParams; Body: SubmissionBody}>(`${base}/submissions`, { schema: {
     params: scope.params({ id: uuid }), querystring, body: { type: 'object', additionalProperties: false,
       properties: { ...messageProperties, submissionId: uuid }, required: ['text', 'submissionId'] },

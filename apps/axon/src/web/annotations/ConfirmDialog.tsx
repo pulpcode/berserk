@@ -1,3 +1,4 @@
+import './confirm-dialog.css';
 import { useEffect, useId, useRef } from 'react';
 
 export interface ConfirmRequest {
@@ -7,6 +8,7 @@ export interface ConfirmRequest {
   cancelLabel?: string;
   danger?: boolean;
   onConfirm: () => void;
+  onDismiss?: () => void;
 }
 
 export function ConfirmDialog({ request, onCancel }: {
@@ -41,6 +43,7 @@ export function ConfirmDialog({ request, onCancel }: {
 
   function dismiss() {
     onCancel();
+    request?.onDismiss?.();
   }
 
   function confirm() {

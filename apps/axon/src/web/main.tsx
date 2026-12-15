@@ -1,3 +1,4 @@
+import { ConfirmDialog } from './annotations/ConfirmDialog';
 import { usePromptSuggestion, usePromptSuggestionPreference } from './usePromptSuggestion';
 import { PromptSuggestion } from './PromptSuggestion';
 import { useWorkActivity, useWorkActivityPreference } from './useWorkActivity';
@@ -654,6 +655,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
       <WorkspaceNavigation personalOnly={personalOnly} readOnly={!canCollaborate} taskMode={!!identity} createWorkspace={() => { if (!canLeaveModels()) return; rememberPosition(); setWorkspaceForm(true); setWorkspaceError(''); }} taskMeta={taskMeta} publicAllowed={identity?.createPublicTask} createTask={visibility=>{ if (canLeaveModels()) setTaskPanel({visibility}); }} informationTaskId={view==='task_information'?informationTaskId:undefined} workspaces={navigationWorkspaces} activities={chat.activities} unread={chat.unread} workspaceId={chat.workspaceId} selected={chat.selected} activityView={view !== 'chat'} loading={chat.loading} creating={chat.creating} createSession={id => { if (canLeaveModels()) void newChat(undefined, id); }} enterWorkspace={id => { if (canLeaveModels()) enterWorkspace(id); }} selectSession={id => { if (canLeaveModels()) selectSession(id); }} />
     </ApplicationSidebar>
 
+    <ConfirmDialog request={chat.trustPrompt} onCancel={chat.clearTrustPrompt} />
     <div className="app-content" inert={sidebarOpen || undefined}>
       {(directory.error || chat.activityError) && <DirectoryStatus connectionError={directory.connectionError || chat.activityConnectionError} taskError={Boolean(directory.error)} activityError={Boolean(chat.activityError)} retry={() => { directory.refresh(); return chat.refreshActivity().catch(() => {}); }} />}
     <main hidden={view === 'information'} className="workspace" inert={sidebarOpen || undefined}>

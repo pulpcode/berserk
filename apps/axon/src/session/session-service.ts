@@ -11,7 +11,7 @@ import { childPrompt, inlineSubagentText, subagentTool, SubagentRuntime, type De
 import { enrichDiscoveredModels, lookupBuiltinModelSpec } from '../pi/model-specs.js';
 import { RequestMcpTools } from '../pi/mcp-tools.js';
 import { MCP_ADMISSION_V2, mcpConnectorReferences, readMcpAdmission } from '../pi/mcp-history.js';
-import type { ConnectorReference } from '../contracts/connectors.js';
+import { allowsConnectorTool, type ConnectorPrincipal, type ConnectorReference } from '../contracts/connectors.js';
 import type { ConnectorService } from '../connectors/service.js';
 import { loadManagementSkills, managementSkillKind } from '../authoring/management-skills.js';
 import { AuthoringService, type AuthoringContext } from '../authoring/service.js';
@@ -136,6 +136,11 @@ export interface PreprocessInput {
 }
 export interface PreprocessReference { jobId: string; sessionId: string; directory: string; streamEpochId?: string; requestId?: string; contextPrincipal?: Extract<ContextPrincipal,{kind:'service'}> }
 interface RequestModel { id: string; config: LabConfig; runtime: ModelRuntime; version: string }
+interface McpTargets {
+  connectorIds: string[];
+  pendingTarget?: boolean;
+  selectExplicitly?: boolean;
+}
 export interface Active {
   liveTurn?: LiveTurn;
   uiRender?: RequestUiRender;
@@ -151,6 +156,7 @@ export interface Active {
   effectiveTools?: string[];
   skillActivationLocks?: Map<string, Promise<void>>;
   mcp?: RequestMcpTools;
+  mcpTargets?: McpTargets;
   authoring?: AuthoringIntent;
   authoringAccess?: AuthoringContext;
   approvalEngine?: ApprovalEngine;
@@ -374,14 +380,14 @@ export class SessionService {
         const assertActive = () => requireCapabilityAdministrator(lab,actor);
         return lab.connectors.list({...actor,assertActive,assertAdministrator:assertActive}).filter(item=>item.kind==='mcp').map(item=>{
           const revision=lab.connectors!.revision(item.connectorId);
-          return {...item,tools:item.tools.filter(tool=>revision.exposedTools.some(action=>action.name===tool.name&&action.contractDigest===tool.contractDigest))};
+          return {...item,tools:item.tools.filter(tool=>tool.available && allowsConnectorTool(revision,tool))};
         });
       },
       assertConnectorRequirements: refs => {
         if (!lab.connectors && refs.length) throw new RequestError('CONNECTOR_UNAVAILABLE','连接器模块不可用。',409);
         for (const ref of refs) {
           const revision=lab.connectors!.revision(ref.connectorId);
-          if (revision.kind!=='mcp' || ref.actions.some(action=>!revision.exposedTools.some(current=>current.name===action.name&&current.contractDigest===action.contractDigest))) throw new RequestError('CONNECTOR_CATALOG_CHANGED','连接器动作契约已变化，请重新核对专家引用。',409);
+          if (revision.kind!=='mcp' || ref.actions.some(action=>!allowsConnectorTool(revision,action))) throw new RequestError('CONNECTOR_CATALOG_CHANGED','连接器动作契约已变化，请重新核对专家引用。',409);
         }
       },
       seats: () => lab.access?.businessSeats().map(({id,name}) => ({id,name})) ?? [],
@@ -1688,20 +1694,10 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
       customTools.push(active.uiRender.tool());
     }
     if (!role && !active.background && !active.service && this.executionMode !== 'trial' && this.connectors && active.actorUserId && this.access) {
-      const userId = active.actorUserId;
-      const workspace = this.workspaces.get(record.workspaceId,record.seatId);
-      const task = this.access.get(workspace.taskSpaceId,record.seatId);
-      const connectorPrincipal = {userId,seatId:record.seatId,workspaceKind:task.visibility === 'private' ? 'personal' as const : 'task' as const,assertActive:authorizeRequest};
+      const connectorPrincipal = this.mcpPrincipal(record,active.actorUserId,authorizeRequest);
       const requirements = active.expert?.connectorRequirements;
-      let pendingTarget=!active.input?.connectorIds?.length && (requirements?.length ?? 0)>1;
-      let connectorIds = active.input?.connectorIds?.length ? active.input.connectorIds : requirements?.map(ref=>ref.connectorId) ?? [];
-      if (!connectorIds.length && active.expert?.expertId === GENERAL_EXPERT_ID) {
-        const candidates = this.connectors.catalog(connectorPrincipal).filter(item=>item.kind==='mcp' && item.credential.configured && this.connectors!.revision(item.connectorId).exposedTools.length>0);
-        if (candidates.length>1 && candidates.some(item=>!item.tools.some(tool=>tool.available))) throw new RequestError('CONNECTOR_TARGET_REQUIRED','有多个获准连接，请先在输入区的连接器选择中明确所需服务。',409);
-        if (candidates.length === 1) connectorIds = [candidates[0].connectorId];
-        else if (candidates.length > 1 && candidates.length<=8) {connectorIds=candidates.map(item=>item.connectorId);pendingTarget=true;}
-        else if(candidates.length>8) connectorGuidance.push('外部服务候选较多，请用户先从输入区连接器选择中明确所需服务；不要猜测、广播或故障改投。');
-      }
+      const {connectorIds,pendingTarget,selectExplicitly} = active.mcpTargets ?? {connectorIds:[]};
+      if (selectExplicitly) connectorGuidance.push('外部服务有多个候选，请用户先从输入区连接器中选择所需服务。不要猜测、广播或故障改投。');
       if (connectorIds.length) {
         if (active.expert?.expertId !== GENERAL_EXPERT_ID && !requirements) throw new RequestError('CONNECTOR_EXPERT_REQUIREMENT','当前专家尚未发布此连接器能力引用，请选择通用助手或更新专家。',409);
         if (pendingTarget && active.expert?.allowedTools && !active.expert.allowedTools.includes('ask_user')) throw new RequestError('CONNECTOR_TARGET_REQUIRED','当前专家不能提问选择连接，请先在输入区的连接器选择中明确所需服务。',409);
@@ -2158,6 +2154,41 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     return methods;
   }
 
+  private mcpPrincipal(record:RecordState,userId:string,assertActive:()=>void):ConnectorPrincipal {
+    const workspace = this.workspaces.get(record.workspaceId,record.seatId);
+    const task = this.access!.get(workspace.taskSpaceId,record.seatId);
+    return {userId,seatId:record.seatId,workspaceKind:task.visibility==='private'?'personal':'task',assertActive};
+  }
+
+  // Freeze this turn's implicit targets before claiming it. Never switch a submitted
+  // request to a different service because the configured catalog changed meanwhile.
+  private resolveMcpTargets(record:RecordState,input:ComposerSelection,principal:ConnectorPrincipal):McpTargets {
+    const expert = record.expert ?? this.generalExpert;
+    if (input.connectorIds?.length) return {connectorIds:[...input.connectorIds]};
+    // Management drafts can reference connector metadata without contacting remote services.
+    if (input.authoring || (input.skill && managementSkillKind(input.skill.id))) return {connectorIds:[]};
+    const required = expert.connectorRequirements?.map(ref=>ref.connectorId) ?? [];
+    if (required.length || expert.expertId!==GENERAL_EXPERT_ID) return {connectorIds:required,pendingTarget:required.length>1};
+    const candidates = this.connectors!.catalog(principal)
+      .filter(item=>item.kind==='mcp' && item.credential.configured)
+      .map(item=>this.connectors!.revision(item.connectorId))
+      .filter(revision=>revision.toolPolicy==='auto' || revision.exposedTools.length>0);
+    // A live catalog cannot populate the implicit target question without broadcasting.
+    if (candidates.length>8 || (candidates.length>1 && candidates.some(item=>item.toolPolicy==='auto'))) {
+      return {connectorIds:[],selectExplicitly:true};
+    }
+    return {connectorIds:candidates.map(item=>item.connectorId),pendingTarget:candidates.length>1};
+  }
+
+  mcpTrustRequired(id:string,input:ComposerSelection,seatId:string,userId:string) {
+    if (!this.connectors || !this.access || this.executionMode==='trial') return [];
+    const record = this.record(id,seatId);
+    this.access.assertCanUseWorkspace(record.seatId);
+    const principal = this.mcpPrincipal(record,userId,()=>this.access!.assertCanUseWorkspace(record.seatId));
+    const {connectorIds} = this.resolveMcpTargets(record,input,principal);
+    return connectorIds.length ? this.connectors.trustRequired(connectorIds,principal) : [];
+  }
+
   start(id: string, text: string, input: ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] } = {}, seatId?: string, internal?: BackgroundRequestOptions, actorUserId?: string, admission?: {requestId: string; claim: () => void}): { requestId: string; run: (listener?: Listener, options?: { blockDeltas: boolean }) => Promise<void> } {
     if (this.settingsUpdating) throw settingsBusy();
     const record = this.record(id, seatId);
@@ -2198,6 +2229,11 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
 
       const annotationContext = this.annotations.automaticContext(active.annotationActor, id);
       if (!methodKind && annotationContext) active.selections = {annotationContext};
+    }
+    if (!internal && this.executionMode!=='trial' && this.connectors && actorUserId && this.access) {
+      const principal = this.mcpPrincipal(record,actorUserId,()=>this.access!.assertCanUseWorkspace(record.seatId));
+      active.mcpTargets = this.resolveMcpTargets(record,input,principal);
+      if (active.mcpTargets.connectorIds.length) this.connectors.assertTrusted(active.mcpTargets.connectorIds,principal);
     }
     // No await between the durable claim and occupying the session. A failed claim
     // must not cancel other work, bind legacy history, or acquire execution resources.
