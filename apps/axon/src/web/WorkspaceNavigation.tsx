@@ -85,8 +85,8 @@ function useSessionHover() {
   useEffect(() => {
     const dismissOutside = (event: Event) => {
       if (event.target instanceof Element && event.target.closest('.session-hover-card')) return;
-      // Tab may scroll the newly focused row into view before its delayed card opens.
-      if (event.type === 'scroll' && !warm.current && pendingAnchor.current?.matches(':focus-visible')) return;
+      // A scroll event may arrive after the pointer or keyboard has reached the row.
+      if (event.type === 'scroll' && !warm.current && pendingAnchor.current?.matches(':hover, :focus-visible')) return;
       hide();
     };
     const dismissKey = (event: KeyboardEvent) => { if (event.key === 'Escape') hide(); };

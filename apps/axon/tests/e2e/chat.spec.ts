@@ -417,6 +417,7 @@ test('窄屏指令对照、键盘保存、IME 与只读 Skill', async ({ page })
     await expect(page.getByLabel('最新内容（只读）')).toHaveText('键盘保存约定');
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     expect(await page.getByRole('complementary', { name: '项目资料' }).evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
+    await expect(page.getByRole('button', { name: '查看最新内容' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
     await expect(page.getByRole('complementary', { name: '项目资料' })).toHaveCount(0);
@@ -856,7 +857,7 @@ test('新建对话页内选空间，离开不创建，项目加号同页且首�
 });
 
 async function openDefaultModelSettings(page: Page) {
-  await page.getByRole('list', { name: '平台列表', exact: true }).getByRole('button', { name: /含系统默认/ }).click();
+  await page.getByRole('list', { name: '平台列表', exact: true }).getByRole('button', { name: /默认/ }).click();
   await page.getByRole('listitem').filter({ has: page.getByText('系统默认', { exact: true }) })
     .getByRole('button', { name: /^编辑模型 / }).click();
 }
@@ -865,20 +866,19 @@ test('模型设置只修改所属平台和模型，保存后更新对话模型�
   const mock = await mockApi(page);
   try {
     await page.goto('/');
-    const trigger = page.getByRole('button', { name: '设置', exact: true });
+    const trigger = page.getByRole('button', { name: '模型管理', exact: true });
     await trigger.click();
     await openDefaultModelSettings(page);
-    const modal = page.getByRole('dialog', { name: '设置', exact: true });
+    const editor = page.getByRole('region', { name: '编辑模型', exact: true });
     await expect(page.getByLabel('模型 ID')).toHaveValue('deepseek-flash');
-    await expect(modal.getByLabel('API Key', { exact: true })).toHaveCount(0);
+    await expect(editor.getByLabel('API Key', { exact: true })).toHaveCount(0);
     await page.getByLabel('模型 ID').fill('deepseek-test');
     await page.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(modal.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
     expect(mock.modelWrites).toHaveLength(1);
     expect(mock.modelWrites[0].platformId).toBe('default');
     expect(mock.modelWrites[0].apiKey).toBeUndefined();
-    await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
+    await page.getByRole('button', { name: '会话 A', exact: true }).click();
     await expect(page.getByRole('button', { name: '选择模型', exact: true })).toContainText('deepseek-test');
     await trigger.click();
     await openDefaultModelSettings(page);
@@ -889,39 +889,40 @@ test('模型设置只修改所属平台和模型，保存后更新对话模型�
 test('模型配置读取可重试，冲突和失败保留填写内容并要求读取后手动保存', async ({ page }) => {
   const mock = await mockApi(page);
   try {
-    mock.modelFaults.read = true;
     await page.goto('/');
-    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '模型管理', exact: true }).click();
+    await expect(page.getByRole('list', { name: '平台列表' })).toBeVisible();
+    mock.modelFaults.read = true;
     await openDefaultModelSettings(page);
-    const modal = page.getByRole('dialog', { name: '设置', exact: true });
-    await expect(modal.getByRole('alert')).toContainText('暂时无法读取模型配置');
+    const editor = page.getByRole('region', { name: '编辑模型', exact: true });
+    await expect(editor.getByRole('alert')).toContainText('暂时无法读取模型配置');
     mock.modelFaults.read = false;
-    await modal.getByRole('button', { name: '重试', exact: true }).click();
+    await editor.getByRole('button', { name: '重试', exact: true }).click();
     await page.getByLabel('模型 ID').fill('my-draft-model');
     mock.modelFaults.conflict = true;
-    await modal.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('你填写的内容仍保留');
+    await editor.getByRole('button', { name: '保存配置', exact: true }).click();
+    await expect(editor.getByRole('alert')).toContainText('你填写的内容仍保留');
     await expect(page.getByLabel('模型 ID')).toHaveValue('my-draft-model');
-    await expect(modal.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
-    await modal.getByRole('button', { name: '查看最新配置', exact: true }).click();
-    await expect(modal.getByLabel('最新模型配置')).toContainText('deepseek-flash');
+    await expect(editor.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
+    await editor.getByRole('button', { name: '查看最新配置', exact: true }).click();
+    await expect(editor.getByLabel('最新模型配置')).toContainText('deepseek-flash');
     await expect(page.getByLabel('模型 ID')).toHaveValue('my-draft-model');
     expect(mock.modelWrites).toHaveLength(1);
     mock.modelFaults.conflict = false;
     mock.modelFaults.busy = true;
-    await modal.getByRole('button', { name: '按最新版本保存', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('仍有会话正在回复');
+    await editor.getByRole('button', { name: '按最新版本保存', exact: true }).click();
+    await expect(editor.getByRole('alert')).toContainText('仍有会话正在回复');
     await expect(page.getByLabel('模型 ID')).toHaveValue('my-draft-model');
     mock.modelFaults.busy = false;
     mock.modelFaults.write = true;
-    await modal.getByRole('button', { name: '按最新版本保存', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('模型配置保存失败');
-    await expect(modal.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
+    await editor.getByRole('button', { name: '按最新版本保存', exact: true }).click();
+    await expect(editor.getByRole('alert')).toContainText('模型配置保存失败');
+    await expect(editor.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
     expect(mock.modelWrites).toHaveLength(3);
     mock.modelFaults.write = false;
-    await modal.getByRole('button', { name: '查看最新配置', exact: true }).click();
-    await modal.getByRole('button', { name: '按最新版本保存', exact: true }).click();
-    await expect(modal.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
+    await editor.getByRole('button', { name: '查看最新配置', exact: true }).click();
+    await editor.getByRole('button', { name: '按最新版本保存', exact: true }).click();
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
     expect(mock.modelWrites).toHaveLength(4);
     expect(mock.modelWrites.at(-1)?.model).toBe('my-draft-model');
   } finally { await mock.close(); }
@@ -956,7 +957,7 @@ test('跨项目创建失败可见，切换会话保护后续选择，手机新�
     await expect(page.getByText('new-2 的回复', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: '打开会话列表' }).click();
     await page.getByRole('button', { name: '设置', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '平台列表', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: '个人默认模型', exact: true })).toBeVisible();
     mock.finish('new-2');
     // Wait for the browser's terminal state, not merely an unread value that was already absent.
     await expect(page.locator('.composer-stop')).toHaveCount(0);
@@ -986,14 +987,14 @@ test('未知模型参数阻止发送并保留历史草稿，补填后不自动�
     await expect(page.getByText('仍能查看的原始历史')).toBeVisible();
     await expect(input).toHaveValue('等待模型配置的草稿');
     expect(mock.counts.sends).toBe(0);
-    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '模型管理', exact: true }).click();
     await openDefaultModelSettings(page);
     await expect(page.getByLabel('上下文容量（token）')).toBeEmpty();
     await page.getByLabel('上下文容量（token）').fill('32768');
     await page.getByLabel('最大输出能力（token）').fill('8192');
     await page.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(page.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
+    await page.getByRole('button', { name: '会话 A', exact: true }).click();
     await expect(input).toHaveValue('等待模型配置的草稿');
     await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled();
     expect(mock.counts.sends).toBe(0);
@@ -1003,40 +1004,41 @@ test('未知模型参数阻止发送并保留历史草稿，补填后不自动�
   } finally { await mock.close(); }
 });
 
-test('容量参数来源、模型切换清空与冲突草稿保护，375px高级设置可用', async ({ page }) => {
+test('修改模型 ID 后保留容量并提示核对，冲突时保留高级压缩参数', async ({ page }) => {
   const mock = await mockApi(page);
   try {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
     await page.getByRole('button', { name: '打开会话列表' }).click();
-    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '模型管理', exact: true }).click();
     await openDefaultModelSettings(page);
-    const modal = page.getByRole('dialog', { name: '设置', exact: true });
+    const editor = page.getByRole('region', { name: '编辑模型', exact: true });
     await expect(page.getByLabel('上下文容量（token）')).toHaveValue('1000000');
     await expect(page.getByLabel('最大输出能力（token）')).toHaveValue('393216');
-    await expect(modal.getByText(/来源：已核对的模型规格/).first()).toBeVisible();
+    await expect(editor.getByLabel('模型 ID', { exact: true })).toHaveValue('deepseek-flash');
     await page.getByLabel('模型 ID').fill('private-model');
-    await expect(page.getByLabel('上下文容量（token）')).toBeEmpty();
-    await expect(page.getByLabel('最大输出能力（token）')).toBeEmpty();
+    await expect(editor.getByText(/模型标识已变更，已保留下方填写的容量参数/)).toBeVisible();
+    await expect(page.getByLabel('上下文容量（token）')).toHaveValue('1000000');
+    await expect(page.getByLabel('最大输出能力（token）')).toHaveValue('393216');
     await page.getByLabel('上下文容量（token）').fill('32768');
     await page.getByLabel('最大输出能力（token）').fill('8192');
-    await modal.getByText('高级压缩参数', { exact: true }).click();
+    await editor.getByText('高级压缩参数', { exact: true }).click();
     await page.getByLabel('压缩预留量（token）').fill('8192');
     await page.getByLabel('近期原文保留量（token）').fill('8192');
-    await expect(modal.getByRole('button', { name: '关闭面板' })).toBeVisible();
+    await expect(editor.getByRole('button', { name: '保存配置' })).toBeVisible();
     await page.screenshot({ path: '/tmp/berserk-compaction-settings-mobile.png' });
     mock.modelFaults.conflict = true;
     await page.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('你填写的内容仍保留');
-    await modal.getByRole('button', { name: '查看最新配置' }).click();
-    await expect(modal.getByLabel('最新模型配置')).toContainText('1000000');
+    await expect(editor.getByRole('alert')).toContainText('你填写的内容仍保留');
+    await editor.getByRole('button', { name: '查看最新配置' }).click();
+    await expect(editor.getByLabel('最新模型配置')).toContainText('1000000');
     await expect(page.getByLabel('上下文容量（token）')).toHaveValue('32768');
     await expect(page.getByLabel('近期原文保留量（token）')).toHaveValue('8192');
     expect(mock.modelWrites).toHaveLength(1);
-    expect(await modal.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
+    expect(await editor.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
     mock.modelFaults.conflict = false;
     await page.getByRole('button', { name: '按最新版本保存' }).click();
-    await expect(page.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
     expect(mock.modelWrites.at(-1)).toMatchObject({ contextWindow: 32768, maxOutputTokens: 8192, compactionReserveTokens: 8192, compactionKeepRecentTokens: 8192 });
   } finally { await mock.close(); }
 });
@@ -1627,9 +1629,10 @@ test('交付文件卡分组有序、默认折叠四项、固定下载且各宽�
     // A narrow desktop window keeps one readable column without page overflow.
     await page.setViewportSize({ width: 800, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Read both rows in the same frame so scroll anchoring cannot move one measurement.
+    await expect.poll(() => cards.evaluateAll(([first, second]) =>
+      second.getBoundingClientRect().top - first.getBoundingClientRect().top)).toBeGreaterThan(20);
     const narrowFirst = (await cards.nth(0).boundingBox())!;
-    const narrowSecond = (await cards.nth(1).boundingBox())!;
-    expect(narrowSecond.y).toBeGreaterThan(narrowFirst.y + 20);
     const narrowSingle = (await single.boundingBox())!;
     expect(narrowSingle.width).toBeLessThanOrEqual(narrowFirst.width + 1);
     await page.screenshot({ path: testInfo.outputPath('file-cards-800.png'), fullPage: true });
