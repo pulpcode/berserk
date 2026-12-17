@@ -90,3 +90,11 @@
 .situation-map-feedback { position:absolute; bottom:86px; right:10px; max-width:min(350px,calc(100% - 60px)); max-height:100px; overflow:auto; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:#fffffff2; color:#34483f; font-size:12px; line-height:1.5; }
 .situation-map-feedback p { margin:0; }
 .situation-map-feedback button { min-height:28px; margin:4px 0; padding:2px 8px; font-size:12px; }
+
+.situation-toolbar .map-workspace-controls { margin-left:2px; padding-left:5px; border-left:1px solid var(--line); }
+.map-workspace-controls > .map-dock-button { display:inline-flex; align-items:center; gap:5px; min-height:var(--control-height-compact); padding:5px 9px; font-size:12px; white-space:nowrap; }
+.map-workspace-controls > .map-dock-button > svg { color:var(--accent); }
+.map-popout { display:flex; flex-direction:column; width:100vw; height:100dvh; min-height:0; }
+.map-popout > [role=status], .map-reconnect { padding:8px 14px; background:var(--surface,#fff); border-bottom:1px solid var(--line); }
+.map-reconnect { position:fixed; z-index:100; top:8px; left:50%; transform:translateX(-50%); box-shadow:0 3px 14px #182e2426; }
+.open-situation-map[data-detached=true] { background:var(--accent-soft); color:var(--accent); }

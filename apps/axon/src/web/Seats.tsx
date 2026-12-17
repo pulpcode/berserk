@@ -1,3 +1,4 @@
+import { isMapPopout } from './situation/popout-protocol';
 import { LoadingIndicator } from './LoadingIndicator';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, CircleAlert, Eye, EyeOff, Info, Lock, UserRound } from 'lucide-react';
@@ -7,7 +8,7 @@ import type { AppInfo } from '../contracts/index';
 import { api, ApiContext, createApiClient } from './api';
 
 export interface TestSeat { id: string; name: string }
-export interface SeatView { intelOnly?: boolean; identity?: AccountIdentity; logout?: () => void; logoutError?: string; active: boolean; seatId?: string; seats: TestSeat[]; switchSeat: (id: string) => void }
+export interface SeatView { identityKey: string; intelOnly?: boolean; identity?: AccountIdentity; logout?: () => void; logoutError?: string; active: boolean; seatId?: string; seats: TestSeat[]; switchSeat: (id: string) => void }
 
 function Connecting({ error, retry }: { error: string; retry: () => void }) {
   return <main className="bootstrap-message">
@@ -28,6 +29,17 @@ function TestSeats({ children }: { children: (view: SeatView) => ReactNode }) {
     api<AppInfo>('/api/info').then(value => {
       if (!current) return;
       let saved = ''; try { saved = sessionStorage.getItem('axon.test-seat') || ''; } catch { /* In-memory selector remains usable. */ }
+      if (isMapPopout()) {
+        const requested = new URLSearchParams(location.search).get('seatId');
+        if (requested && !value.testSeats?.some(item => item.id === requested)) {
+          setError('地图对应的测试席位已不可用，请从主工作区重新打开。');
+          return;
+        }
+        if (requested) {
+          saved = requested;
+          try { sessionStorage.setItem('axon.test-seat', requested); } catch { /* Use this seat in memory. */ }
+        }
+      }
       const seat = value.testSeats?.find(item => item.id === saved)?.id || value.defaultSeatId || value.testSeats?.[0]?.id || '';
       setInfo(value); setSelected(seat); setVisited([seat]); setError('');
     }).catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : '无法读取服务信息。'); });
@@ -40,7 +52,7 @@ function TestSeats({ children }: { children: (view: SeatView) => ReactNode }) {
     setSelected(id); setVisited(previous => previous.includes(id) ? previous : [...previous, id]);
     try { sessionStorage.setItem('axon.test-seat', id); } catch { /* Keep selection in memory. */ }
   };
-  return visited.map(id => <div key={id} hidden={selected !== id} inert={selected !== id || undefined} data-seat={id || 'single'}><ApiContext.Provider value={clients.get(id)!}>{children({ intelOnly: info.intelOnly, active: selected === id, seatId: id || undefined, seats: info.testSeats || [], switchSeat })}</ApiContext.Provider></div>);
+  return visited.map(id => <div key={id} hidden={selected !== id} inert={selected !== id || undefined} data-seat={id || 'single'}><ApiContext.Provider value={clients.get(id)!}>{children({ identityKey: `test:${id}`, intelOnly: info.intelOnly, active: selected === id, seatId: id || undefined, seats: info.testSeats || [], switchSeat })}</ApiContext.Provider></div>);
 }
 
 
@@ -99,7 +111,7 @@ export function Seats({children}:{children:(view:SeatView)=>ReactNode}) {
   }
   if (!state) return <Connecting error={error} retry={() => { setError(''); setReload(value => value + 1); }} />;
   if(state.mode==='test')return <TestSeats>{children}</TestSeats>;
-  if(state.identity && client)return <ApiContext.Provider key={state.viewId} value={client}>{children({active:true,intelOnly:state.intelOnly,identity:state.identity,seatId:state.identity.seatId,seats:state.seats || [],switchSeat:()=>{},logout:()=>void logout(),logoutError:error})}</ApiContext.Provider>;
+  if(state.identity && client)return <ApiContext.Provider key={state.viewId} value={client}>{children({identityKey:state.viewId || `login:${state.identity.userId}:${state.identity.seatId}`,active:true,intelOnly:state.intelOnly,identity:state.identity,seatId:state.identity.seatId,seats:state.seats || [],switchSeat:()=>{},logout:()=>void logout(),logoutError:error})}</ApiContext.Provider>;
   return <main className="login-page">
     <svg className="login-backdrop" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <g fill="none" stroke="currentColor" strokeWidth="1">

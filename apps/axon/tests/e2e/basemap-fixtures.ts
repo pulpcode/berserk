@@ -1,12 +1,15 @@
 import { readFile } from 'node:fs/promises';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { Map as LibreMap } from 'maplibre-gl';
 
 declare global { interface Window { __basemapTestMap?: LibreMap } }
 /** Capture the actual map in the dev-transformed module, without a product debug API. */
-export async function captureMap(page: Page) {
+export async function captureMap(page: Page | BrowserContext) {
   await page.route('**/src/web/situation/MapCanvas.tsx*', async route => {
-    const response = await route.fetch();
+    const headers = { ...route.request().headers() };
+    delete headers['if-none-match'];
+    delete headers['if-modified-since'];
+    const response = await route.fetch({ headers });
     const source = await response.text();
     const body = source.replace(/map\.current\s*=\s*instance\s*;/, '$& globalThis.__basemapTestMap = instance;');
     if (body === source) throw new Error('MapCanvas capture point not found');
@@ -21,7 +24,7 @@ export async function mapSnapshot(page: Page) {
       annotationSources:Object.fromEntries(Object.entries(map.getStyle().sources).filter(([id])=>id.startsWith('annotation:')))};
   });
 }
-export async function localVectorTiles(page: Page, fixture: 'basemap-vector.pbf' | 'basemap-road-hierarchy.pbf' = 'basemap-vector.pbf') {
+export async function localVectorTiles(page: Page | BrowserContext, fixture: 'basemap-vector.pbf' | 'basemap-road-hierarchy.pbf' = 'basemap-vector.pbf') {
   const body=await readFile(new URL(`../fixtures/${fixture}`,import.meta.url));
   let requests=0,fail=false,delay=0;
   await page.route('**/basemap-vector/**',async route=>{requests++;if(delay)await new Promise(resolve=>setTimeout(resolve,delay));if(fail)return route.fulfill({status:503,body:'offline'});return route.fulfill({contentType:'application/x-protobuf',body});});

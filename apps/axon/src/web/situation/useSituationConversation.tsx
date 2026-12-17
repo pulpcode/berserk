@@ -8,6 +8,7 @@ import { randomUUID } from '../random-uuid';
 import { Panel } from '../Resources';
 import type { useChat } from '../useChat';
 import { refKey } from './evidence';
+import { guardMapNavigation } from './popout';
 
 type MapConversationOptions = {
   enabled: boolean;
@@ -36,18 +37,20 @@ export function useSituationConversation({
   const [mapCreationError, setMapCreationError] = useState('');
   const [mapCreating, setMapCreating] = useState(false);
   const [mapWorkspace, setMapWorkspace] = useState('');
+  function referenceError(message: string) {
+    onError(message);
+    return message;
+  }
   function referenceMapObject(item: SituationObject) {
-    if (!enabled || !canCollaborate) return;
+    if (!enabled || !canCollaborate) return '当前账号不能引用地图对象。';
     if (view === 'chat' && busy) {
-      onError('正在执行时只能排队文本，请等待回复完成后引用地图对象。');
-      return;
+      return referenceError('正在执行时只能排队文本，请等待回复完成后引用地图对象。');
     }
     if (view === 'chat' && chat.workspaceId) {
       const owner = chat.resolveDraftOwner();
       const refs = chat.composerSelections.current(owner).contextRefs || [];
       if (refs.length >= 20 && !refs.some(ref => refKey(ref) === refKey(item.ref))) {
-        onError('每次最多引用 20 个地图对象。');
-        return;
+        return referenceError('每次最多引用 20 个地图对象。');
       }
       chat.composerSelections.setContextRefs(owner, [...refs, item.ref]);
       focusComposer();
@@ -66,7 +69,7 @@ export function useSituationConversation({
   }
 
   async function prepareMapConversation() {
-    if (!mapObject || !mapWorkspace || mapCreating || !canCollaborate) return;
+    if (!mapObject || !mapWorkspace || mapCreating || !canCollaborate || !guardMapNavigation()) return;
     const navigation = navigationRequestRef.current;
     setMapCreating(true); setMapCreationError('');
     try {
@@ -81,22 +84,20 @@ export function useSituationConversation({
   }
 
   function referenceAnnotation(ref: AnnotationSelection) {
-    if (!enabled) return;
+    if (!enabled) return '当前账号不能引用标注。';
     if (view === 'chat' && busy) {
-      onError('正在执行时只能排队文本，请等待回复完成后引用标注。');
-      return;
+      return referenceError('正在执行时只能排队文本，请等待回复完成后引用标注。');
     }
     const expandedSession = view === 'situation' ? new URLSearchParams(location.search).get('sessionId') : null;
     if (!expandedSession && (!chat.workspaceId || view !== 'chat')) {
-      onError('请进入对话地图引用，或基于此版本新建会话。');
-      return;
+      return referenceError('请进入对话地图引用，或基于此版本新建会话。');
     }
     const owner = expandedSession || chat.resolveDraftOwner();
     const refs = chat.composerSelections.current(owner).annotationRefs || [];
     if (refs.length >= 20) {
-      onError('每次最多引用 20 个标注选择。');
-      return;
+      return referenceError('每次最多引用 20 个标注选择。');
     }
+    if (expandedSession && expandedSession !== chat.selected && !guardMapNavigation()) return '已取消切换对话。';
     chat.composerSelections.setAnnotationRefs(owner, [...refs, ref]);
     if (expandedSession) selectSession(expandedSession);
     focusComposer();
@@ -107,6 +108,7 @@ export function useSituationConversation({
     const navigation = navigationRequestRef.current;
     const target = navigationWorkspaces.find(workspace => workspace.taskSpaceId === taskId)?.id;
     if (!target) throw new Error('当前任务不可访问。');
+    if (!guardMapNavigation()) throw new Error('已取消新建对话。');
     const workspaceId = await resolveWorkspace(target);
     const id = await chat.create(workspaceId, undefined, {useDraft:false, navigate:false, entry:`annotation:${JSON.stringify(ref)}`});
     if (!id) throw new Error('会话准备未完成。');

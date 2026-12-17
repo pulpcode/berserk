@@ -54,11 +54,14 @@ import { ComposerReferences, type ComposerReferenceHandle } from './ComposerRefe
 import type { ProcessChoices } from './ChatPresentation';
 import { LiveMessageList } from './LiveMessageList';
 import { ComposerInteractionCard, currentInteraction } from './InteractionCard';
+import { isMapPopout } from './situation/popout-protocol';
+import { guardMapNavigation } from './situation/popout';
 import { OpenSituationMap, SituationProvider, SituationWorkspace, type SituationMapHandle } from './situation/MapContext';
 import { refKey } from './situation/evidence';
 import { readSituationRoute, SituationPage } from './situation/SituationPage';
 import { useSituationConversation } from './situation/useSituationConversation';
 import './situation/situation.css';
+const SituationPopoutPage = lazy(() => import('./situation/SituationPopoutPage'));
 const ScenarioDirector = lazy(()=>import('./ScenarioDirector'));
 import './styles.css';
 import './login.css';
@@ -88,6 +91,14 @@ function routeView(formal: boolean, canCollaborate=true, personalOnly=false, int
   }
 
 function App(view: SeatView) {
+  if (isMapPopout()) {
+    if (view.intelOnly || (view.identity && !isBusinessIdentity(view.identity))) {
+      return <main className="bootstrap-message" role="alert">当前账号无法访问态势地图。</main>;
+    }
+    return view.active ? <Suspense fallback={<LoadingIndicator label="正在连接地图…" />}>
+      <SituationPopoutPage seatId={view.seatId} identityKey={view.identityKey} />
+    </Suspense> : null;
+  }
   if (view.identity && !isBusinessIdentity(view.identity)) {
     const account = view.identity;
     // This view adapter carries an account-owned storage scope, not a business seat.
@@ -99,7 +110,7 @@ function App(view: SeatView) {
   return <BusinessApp {...view} identity={view.identity} />;
 }
 
-function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, switchSeat, identity, logout, logoutError, personalOnly = false, administratorAccount }: Omit<SeatView, 'identity'> & { identity?: Identity; personalOnly?: boolean; administratorAccount?: AdministratorIdentity }) {
+function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatId, seats, switchSeat, identity, logout, logoutError, personalOnly = false, administratorAccount }: Omit<SeatView, 'identity'> & { identity?: Identity; personalOnly?: boolean; administratorAccount?: AdministratorIdentity }) {
   const { api, domId, storageKey } = useApi();
   const mapEnabled = !intelOnly && !personalOnly;
   const canCollaborate=identity?.canCollaborate!==false;
@@ -173,20 +184,47 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
   const [informationEntry,setInformationEntry]=useState(0);
   const continuous = useInformationQuery<ContinuousAccess>('/api/continuous/access', seatActive && !!identity && mapEnabled, 10000);
   const information = useInformationQuery<InformationCapabilities>('/api/information/access', seatActive && !!identity && !personalOnly, 10000);
+  const previousRoute = useRef({ url: location.href, state: history.state });
+  useLayoutEffect(() => {
+    if (seatActive) previousRoute.current = { url: location.href, state: history.state };
+  });
   useEffect(() => {
-    const pop = (event:PopStateEvent) => { if(!window.dispatchEvent(new Event('axon:before-route-pop',{cancelable:true}))){event.stopImmediatePropagation();return;} consumedSessionLink.current = ''; advanceRouteRevision(); navigationRequest.current++; noteNavigation(); const id=personalOnly ? '' : informationTaskFromLocation();setInformationTaskId(id);setView(id ? 'task_information' : routeView(!!identity,canCollaborate,personalOnly,intelOnly)); };
-    window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop);
-  }, [noteNavigation, identity,canCollaborate,personalOnly,intelOnly,advanceRouteRevision]);
+    if (!seatActive) return;
+    const pop = (event: PopStateEvent) => {
+      if (!window.dispatchEvent(new Event('axon:before-route-pop', { cancelable: true }))) {
+        event.stopImmediatePropagation();
+        return;
+      }
+      const id = personalOnly ? '' : informationTaskFromLocation();
+      const destination = id ? 'task_information' : routeView(!!identity, canCollaborate, personalOnly, intelOnly);
+      const query = new URLSearchParams(location.search);
+      const target = query.get('session');
+      const changingDraft = query.has('new') && (chat.selected || (query.get('workspace') ?? chat.workspaceId) !== chat.workspaceId);
+      if (destination === 'chat' && ((target && target !== chat.selected) || changingDraft) && !guardMapNavigation()) {
+        event.stopImmediatePropagation();
+        history.pushState(previousRoute.current.state, '', previousRoute.current.url);
+        return;
+      }
+      consumedSessionLink.current = '';
+      advanceRouteRevision();
+      navigationRequest.current++;
+      noteNavigation();
+      setInformationTaskId(id);
+      setView(destination);
+    };
+    window.addEventListener('popstate', pop);
+    return () => window.removeEventListener('popstate', pop);
+  }, [seatActive, chat.selected, chat.workspaceId, noteNavigation, identity, canCollaborate, personalOnly, intelOnly, advanceRouteRevision]);
   const { loading: chatLoading, selected: chatSelected, activities: chatActivities, select: chooseChat } = chat;
   useEffect(() => {
-    if (view !== 'chat' || chatLoading) return;
+    if (!seatActive || view !== 'chat' || chatLoading) return;
     const target = new URLSearchParams(location.search).get('session');
     if (target && target !== consumedSessionLink.current && chatActivities.some(item => item.id === target)) { consumedSessionLink.current = target; if (target !== chatSelected) chooseChat(target); }
-  }, [view, routeRevision, chatLoading, chatActivities, chatSelected, chooseChat]);
+  }, [seatActive, view, routeRevision, chatLoading, chatActivities, chatSelected, chooseChat]);
   const beginNew = chat.beginNew;
   useEffect(() => {
     const query = new URLSearchParams(location.search);
-    if (view !== 'chat' || !query.has('new') || chatLoading) { if (!query.has('new')) consumedNewRoute.current = ''; return; }
+    if (!seatActive || view !== 'chat' || !query.has('new') || chatLoading) { if (!query.has('new')) consumedNewRoute.current = ''; return; }
     const route = `${routeRevision}:${location.pathname}${location.search}`;
     if (consumedNewRoute.current !== route) {
       consumedNewRoute.current = route;
@@ -195,7 +233,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
       return;
     }
     if (chatSelected) history.replaceState(null, '', `/?session=${encodeURIComponent(chatSelected)}`);
-  }, [view, routeRevision, chatLoading, chatSelected, chat.workspaceId, chat.workspaces, beginNew]);
+  }, [seatActive, view, routeRevision, chatLoading, chatSelected, chat.workspaceId, chat.workspaces, beginNew]);
   const instructions = useInstructions();
   const workControl = useRef<WorkInboxHandle>(null);
   const [resources, setResources] = useState<Record<string, WorkspaceResources>>({});
@@ -235,7 +273,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     return () => { current = false; };
   }, [api, canCollaborate,chat.workspaceId, resourceReload]);
   async function createWorkspace() {
-    if (workspaceCreatingRef.current || !workspaceName.trim()) return;
+    if (workspaceCreatingRef.current || !workspaceName.trim() || !guardMapNavigation()) return;
     workspaceCreatingRef.current = true; setWorkspaceCreating(true); setWorkspaceError('');
     try { await chat.createWorkspace(workspaceName.trim()); history.pushState(null, '', '/'); consumedSessionLink.current = ''; navigationRequest.current++; setWorkspaceForm(false); setWorkspaceName(''); setSidebarOpen(false); setView('chat'); }
     catch (error) { setWorkspaceError(error instanceof Error ? error.message : '项目创建失败，请核对列表后重试。'); }
@@ -407,6 +445,10 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
   }, [sidebarOpen, workspaceForm, settingsOpen, taskPanel, compactionDetail]);
 
   function closeSidebar() { setSidebarOpen(false); requestAnimationFrame(() => menuButton.current?.focus()); }
+  function submitComposer() {
+    if (canQueue) void chat.inputQueue.submit(chat.selected, 'followUp');
+    else if (canSend && (chat.selected || guardMapNavigation())) void chat.send();
+  }
   function suggest(text: string) { if (!choosingNewSpace) { chat.setDraft(text); textarea.current?.focus(); } }
   const rememberPosition = useCallback(() => {
     if (view === 'chat' && scroll.current?.getClientRects().length && !loadingSession) positions.current[scrollKey] = { top: scroll.current.scrollTop, follow: follow.current };
@@ -421,6 +463,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
   function enterWorkspace(id: string) {
     if (personalOnly) { void enterPersonalWorkspace(id); return; }
     if (identity) { const task = taskFor(id); if (task) showTaskInformation(task.id, 'description'); return; }
+    if (id !== chat.workspaceId && !guardMapNavigation()) return;
     navigationRequest.current++; rememberPosition();
     const target = chat.selectWorkspace(id);
     const url = target ? `/?session=${encodeURIComponent(target)}` : '/';
@@ -443,7 +486,26 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
       setView('chat'); setSidebarOpen(false);
     } catch (reason) { if (navigation === navigationRequest.current) setCreationError(reason instanceof Error ? reason.message : '个人空间暂时无法打开，请重试。'); }
   }
+  function returnToChat() {
+    if (view === 'chat') return;
+    if (!canLeaveModels()) throw new Error('已取消返回对话。');
+    if (chat.selected) {
+      history.pushState(null, '', '/?session=' + encodeURIComponent(chat.selected));
+      navigationRequest.current++;
+      rememberPosition();
+      setView('chat');
+      setSidebarOpen(false);
+      return;
+    }
+    const url = `/?new&workspace=${encodeURIComponent(chat.workspaceId)}`;
+    consumedNewRoute.current = `${advanceRouteRevision()}:${url}`;
+    history.pushState(null, '', url);
+    navigationRequest.current++;
+    setView('chat');
+    setSidebarOpen(false);
+  }
   function selectSession(id: string) {
+    if (id !== chat.selected && !guardMapNavigation()) return;
     history.pushState(null, '', `/?session=${encodeURIComponent(id)}`);
     navigationRequest.current++;
     rememberPosition(); setView('chat'); chat.select(id); setSidebarOpen(false);
@@ -488,6 +550,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     const task = directory.tasks.find(item => item.id === taskId);
     const key = `task-home:${taskId}`;
     if (taskStarting.current || chat.creating || !task || task.state === 'archived' || task.readOnly || !chat.drafts[key]?.trim()) return;
+    if (!guardMapNavigation()) return;
     const navigation = navigationRequest.current;
     const url = location.pathname + location.search;
     taskStarting.current = true; setStartingTask(taskId);
@@ -520,6 +583,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
   }
   async function preparedAnalysis(action: BackgroundAction, originCurrent: () => boolean, sendNow = false): Promise<boolean> {
     if (!canCollaborate || !action.sessionId || !action.workspaceId || action.status !== 'completed') return false;
+    if (action.sessionId !== chat.selected && !guardMapNavigation()) return false;
     const captured = navigationRequest.current;
     const current = () => captured === navigationRequest.current && originCurrent();
     const session = await api<SessionSnapshot>(`/api/sessions/${encodeURIComponent(action.sessionId)}`);
@@ -559,6 +623,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     const existing = chat.composerSelections.current(owner);
     if (intent && (chat.drafts[owner]?.trim() || chat.attachments.current(owner).length || existing.skill || existing.agents?.length || existing.authoring || existing.connectorRefs?.length)
       && !confirm(`这个空间有未发送的草稿。保留正文和附件，并将本条消息用于${intent.targetId ? '修改' : '创建'}${intent.kind === 'expert' ? '专家' : '技能'}${intent.targetName ? '「' + intent.targetName + '」' : ''}？`)) return;
+    if (!guardMapNavigation()) return;
     rememberPosition(); let navigation = ++navigationRequest.current;
     chat.beginNew(target.startsWith('task:') ? '' : target); setView('chat'); setSidebarOpen(false); setCreationError('');
     const url = `/?new&workspace=${encodeURIComponent(target.startsWith('task:') ? '' : target)}`;
@@ -591,6 +656,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
       let id = target;
       if (id.startsWith('task:')) { const workspace = await api<Workspace>(`/api/tasks/${encodeURIComponent(id.slice(5))}/workspace`, {}); id = workspace.id; await chat.refreshActivity(); }
       if (navigation !== navigationRequest.current) return;
+      if (!guardMapNavigation()) return;
       const destination = `workspace:${id}`;
       const current = chat.composerSelections.current(destination);
       const emptyDestination = !chat.drafts[destination]?.trim() && !chat.attachments.current(destination).length && !current.skill && !current.agents?.length && !current.authoring && !current.contextRefs?.length && !current.annotationRefs?.length && !current.connectorRefs?.length;
@@ -634,6 +700,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     const selected = chat.selectedForWorkspace(workspaceId);
     if (selected) { const value = await api<SessionSnapshot>(`/api/sessions/${encodeURIComponent(selected)}`); if (value.active) throw new Error('该对话正在执行，请等待完成后选择技能。'); }
     if (navigation !== navigationRequest.current) throw new Error('页面位置已变化，请在当前空间重新选择技能。');
+    if (workspaceId !== chat.workspaceId && !guardMapNavigation()) throw new Error('已取消切换工作区。');
     navigationRequest.current++; rememberPosition(); chat.selectWorkspace(workspaceId);
     chat.composerSelections.setSkill(selected || `workspace:${workspaceId}`, skill);
     setView('chat'); setSidebarOpen(false);
@@ -648,6 +715,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     const owner = selected || `workspace:${workspaceId}`;
     const refs = chat.composerSelections.current(owner).connectorRefs || [];
     if (refs.length >= 8 && !refs.some(ref => ref.connectorId === connector.connectorId)) throw new Error('每条消息最多引用 8 个连接器。');
+    if (workspaceId !== chat.workspaceId && !guardMapNavigation()) throw new Error('已取消切换工作区。');
     navigationRequest.current++; rememberPosition(); chat.selectWorkspace(workspaceId);
     chat.composerSelections.setConnectorRefs(owner, [...refs.filter(ref => ref.connectorId !== connector.connectorId), connector]);
     setView('chat'); setSidebarOpen(false);
@@ -668,6 +736,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
       workspaceId = workspace.id;
       await chat.refreshActivity();
     }
+    if (navigation !== navigationRequest.current || !guardMapNavigation()) return;
     const session = await chat.submitSession({ workspaceId, ...selection }, 'expert');
     // Keep later navigation and all existing drafts/attachments in their original conversation.
     if (navigation === navigationRequest.current) selectSession(session.id);
@@ -677,7 +746,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     <a className="skip-link" href={`#${domId(!canCollaborate&&['work','chat'].includes(view)?'business-forbidden':view === 'chat' ? 'conversation' : view === 'work' ? 'workbench' : view === 'information' ? 'information-center' : view === 'scenario_director' ? 'scenario-director' : view === 'capabilities' ? 'capability-center' : view === 'models' ? 'model-management' : 'task-information')}`}>{view === 'chat' ? '跳至对话' : view === 'work' ? '跳至工作待办' : view === 'information' ? '跳至工作总览' : view === 'task_information' ? '跳至任务详情' : view === 'scenario_director' ? '跳至导演台' : view === 'capabilities' ? '跳至能力中心' : view === 'models' ? '跳至模型管理' : '跳至相关信息'}</a>
     {sidebarOpen && <button className="sidebar-scrim" aria-label="关闭会话列表" onClick={closeSidebar} tabIndex={-1} />}
     <ApplicationSidebar id={domId('sidebar')} sidebarRef={sidebar} closeButtonRef={closeButton} open={sidebarOpen} collapsed={sidebarCollapsed} toggleCollapsed={() => setSidebarCollapsed(value => !value)} close={closeSidebar} settingsOpen={settingsOpen} openSettings={() => setSettingsOpen(true)}>
-      {!identity && seats.length > 0 && <label className="test-seat-selector">测试席位<select aria-label="测试席位" value={seatId} onChange={event => { chat.noteNavigation(); switchSeat(event.target.value); }}>{seats.map(seat => <option key={seat.id} value={seat.id}>{seat.name}</option>)}</select></label>}
+      {!identity && seats.length > 0 && <label className="test-seat-selector">测试席位<select aria-label="测试席位" value={seatId} onChange={event => { if (guardMapNavigation(true)) { chat.noteNavigation(); switchSeat(event.target.value); } }}>{seats.map(seat => <option key={seat.id} value={seat.id}>{seat.name}</option>)}</select></label>}
       {canCollaborate&&<div className="navigation-actions">
         <button className="new-chat" title="新建对话" aria-label="新建对话" onClick={() => { if (canLeaveModels()) void newChat(); }} disabled={choosingNewSpace || chat.creating || chat.loading}><SquarePen size={20} strokeWidth={1.75} aria-hidden="true" /><span>新建对话</span></button>
       </div>}
@@ -795,7 +864,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
           {!chat.selected && <NewSession workspaces={navigationWorkspaces.filter(w => authoringDraft ? ownsPrivateSpace(taskFor(w.id)) : taskMeta?.[w.id]?.state !== 'archived')} taskMeta={taskMeta} workspaceId={chat.workspaceId} choosing={choosingNewSpace || chat.creating} choose={id => void chooseDraftSpace(id)} createPersonal={() => { if (identity) setTaskPanel({visibility:'private',startConversation:true}); else { setWorkspaceForm(true); setWorkspaceError(''); } }} createTask={!authoringDraft && !personalOnly && identity?.createPublicTask ? () => setTaskPanel({visibility:'public',startConversation:true}) : undefined} />}
           {currentCard ? <>
             <ComposerInteractionCard key={currentCard.interactionId} interaction={currentCard} submission={chat.interactionSubmissions[currentCard.interactionId]} respond={chat.respondInteraction} query={chat.queryInteraction} composerInput={textarea} dockFocus={dockFocus} focusScope={interactionFocusScope} />
-          </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); if (canQueue) void chat.inputQueue.submit(chat.selected, 'followUp'); else if (canSend) void chat.send(); }}>
+          </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); submitComposer(); }}>
             {mapEnabled && <MapReferenceChips key={chat.draftKey} sources={picks?.contextRefs || []} annotations={picks?.annotationRefs || []} removeSource={ref=>{if(!choosingNewSpace)chat.composerSelections.setContextRefs(chat.resolveDraftOwner(),(chat.composerSelections.current(chat.resolveDraftOwner()).contextRefs || []).filter(item=>refKey(item)!==refKey(ref)));}} removeAnnotation={index=>{if(!choosingNewSpace)chat.composerSelections.setAnnotationRefs(chat.resolveDraftOwner(),(chat.composerSelections.current(chat.resolveDraftOwner()).annotationRefs || []).filter((_,i)=>i!==index));}}/>}
             <ComposerReferences key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} allowManagement={canSelectManagement} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
             {attachmentList}
@@ -809,8 +878,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
               if (event.key === 'Enter' && !event.shiftKey && !composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                 event.preventDefault();
                 if (event.ctrlKey || event.metaKey) return;
-                if (canQueue) void chat.inputQueue.submit(chat.selected, 'followUp');
-                else if (canSend) void chat.send();
+                submitComposer();
               }
             }} />
             <div className="composer-toolbar"><PromptSuggestion announcement={prediction.announcement} />{fileLimits?.enabled && <><input ref={attachmentInput} className="visually-hidden" tabIndex={-1} type="file" multiple aria-label="选择附件" disabled={!composerReady} onChange={event => { uploadFiles(Array.from(event.target.files || [])); event.target.value = ''; }} /></> }<button type="button" className="icon-button attach-button" aria-label="添加文件或能力" title="添加文件或能力" disabled={!canCollaborate || choosingNewSpace || chat.loading || busy} onClick={() => referenceControl.current?.open()}><Plus size={19} /></button>{snapshot?.expert && <SessionExpertIdentity expert={snapshot.expert} source={snapshot.expertDefaultSource} />}{picks?.authoring?.targetId && <span className="selection-chip authoring-target" title={picks.authoring.targetId}><span>修改{picks.authoring.kind === 'expert' ? '专家' : '技能'}：{picks.authoring.targetName || picks.authoring.targetId}</span><button type="button" disabled={busy || choosingNewSpace} aria-label="移除修改目标" onClick={() => chat.composerSelections.setAuthoring(chat.resolveDraftOwner())}>×</button></span>}<ApprovalModePicker key={`mode:${chat.draftKey}:${seatActive}:${view}`} value={chat.selectedApprovalMode} disabled={!composerReady || busy || loadingSession || chat.approvalModeSaving} saving={chat.approvalModeSaving} choose={mode => { void chat.chooseApprovalMode(mode); }} /><ModelPicker key={`${chat.draftKey}:${seatActive}:${view}`} models={chat.models} preference={chat.modelPreference} value={chat.selectedModelId} disabled={!composerReady || busy || loadingSession || chat.modelSaving} saving={chat.modelSaving} choose={id => { void chat.chooseModel(id); }} />{composerControl}</div>
@@ -845,7 +913,15 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     {mapConversationPanel}
   </div>;
   const content = <HandoffProvider key={storageKey('axon.handoff-drafts')}>{application}</HandoffProvider>;
-  return !mapEnabled ? content : <SituationProvider control={mapControl} onOpen={handleMapOpen} onWorkConflict={handleMapWorkConflict} readOnly={!canCollaborate} annotations={canCollaborate&&annotationTaskId?{taskId:annotationTaskId,taskTitle:annotationTask?.title,openTask:()=>showTaskInformation(annotationTaskId),sessionId:view==='chat'?chat.selected || undefined:undefined,taskContext:annotationTask?.context,archived:Boolean(annotationTask?.readOnly||annotationTask?.state==='archived'),refreshKey:snapshot?.updatedAt,reference:referenceAnnotation,derive:deriveAnnotations,openSession:selectSession}:undefined} navigationKey={`${seatActive}:${view}:${chat.selected}:${informationTaskId}:${routeRevision}`} reference={referenceMapObject}>{content}</SituationProvider>;
+  return !mapEnabled ? content : <SituationProvider
+    control={mapControl} onOpen={handleMapOpen} onWorkConflict={handleMapWorkConflict}
+    active={seatActive} loading={chat.loading} identityKey={identityKey} seatId={seatId} inChat={view === 'chat'}
+    sessionId={chat.selected || undefined} workspaceId={chat.workspaceId} draftKey={chat.draftKey}
+    returnToChat={returnToChat} busy={busy || loadingSession || !composerReady || chat.resolveDraftOwner() !== chat.draftKey}
+    openTask={id => { if (!canLeaveModels()) throw new Error('已取消离开模型管理。'); showTaskInformation(id); }}
+    openSession={id => { if (!canLeaveModels()) throw new Error('已取消离开模型管理。'); selectSession(id); }}
+    derive={async (taskId, ref) => { if (!canLeaveModels()) throw new Error('已取消离开模型管理。'); return deriveAnnotations(taskId, ref); }}
+    readOnly={!canCollaborate} annotations={canCollaborate&&annotationTaskId?{taskId:annotationTaskId,taskTitle:annotationTask?.title,openTask:()=>showTaskInformation(annotationTaskId),sessionId:view==='chat'?chat.selected || undefined:undefined,taskContext:annotationTask?.context,archived:Boolean(annotationTask?.readOnly||annotationTask?.state==='archived'),refreshKey:snapshot?.updatedAt,reference:referenceAnnotation,derive:deriveAnnotations,openSession:selectSession}:undefined} navigationKey={`${seatActive}:${view}:${chat.selected}:${informationTaskId}:${routeRevision}`} reference={referenceMapObject}>{content}</SituationProvider>;
 }
 
 createRoot(document.getElementById('root')!).render(<Seats>{view => <App {...view} />}</Seats>);
