@@ -6,7 +6,10 @@ declare global { interface Window { __basemapTestMap?: LibreMap } }
 /** Capture the actual map in the dev-transformed module, without a product debug API. */
 export async function captureMap(page: Page | BrowserContext) {
   await page.route('**/src/web/situation/MapCanvas.tsx*', async route => {
-    const response = await route.fetch();
+    const headers = { ...route.request().headers() };
+    delete headers['if-none-match'];
+    delete headers['if-modified-since'];
+    const response = await route.fetch({ headers });
     const source = await response.text();
     const body = source.replace(/map\.current\s*=\s*instance\s*;/, '$& globalThis.__basemapTestMap = instance;');
     if (body === source) throw new Error('MapCanvas capture point not found');

@@ -14,7 +14,7 @@ export interface Peer {
   freeze: (locked: boolean) => void;
   finish: () => void;
 }
-type State = { phase: 'inline' | 'opening' | 'external' | 'docking' | 'reconnecting'; notice?: string };
+type State = { phase: 'inline' | 'opening' | 'external' | 'reconnecting'; notice?: string };
 export type HostOptions = {
   identityKey?: string;
   seatId?: string;
@@ -55,20 +55,6 @@ export class MapHost {
   private snapshot: Snapshot = {};
   update = (patch: Partial<Snapshot>) => { this.snapshot = { ...this.snapshot, ...patch }; };
   edit = (dirty: boolean, pending: boolean) => this.local.edit(dirty, pending);
-  inlineReady = () => {
-    if (this.state.phase !== 'docking') return;
-    if (!this.approved()) {
-      this.cancelDock();
-      return;
-    }
-    this.reset();
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.situation-side-panel [aria-label="独立窗口打开"]')?.focus());
-  };
-  private cancelDock() {
-    this.prepared = undefined;
-    this.peer?.freeze(false);
-    this.change('external', '主屏地图未就绪，已保留独立地图，请重试。');
-  }
   replaceSnapshot(snapshot: Snapshot) { this.snapshot = snapshot; }
   configure(options: HostOptions) {
     this.options = options;
@@ -204,13 +190,11 @@ export class MapHost {
     if (!this.channel) return true;
     if (this.popup?.closed) { this.closed(); return true; }
     if (!this.peer || this.state.phase !== 'external') return false;
+    if (seatChange) return this.dock();
     if (!this.approved() && !this.peer.gate.approve(window)) return false;
-    this.prepared = { peer: this.peer, version: this.peer.gate.version };
-    if (seatChange) this.dock(true);
-    else {
-      const approval = this.prepared;
-      window.setTimeout(() => { if (this.prepared === approval) this.prepared = undefined; }, 3000);
-    }
+    const approval = { peer: this.peer, version: this.peer.gate.version };
+    this.prepared = approval;
+    window.setTimeout(() => { if (this.prepared === approval) this.prepared = undefined; }, 3000);
     return true;
   }
   focus(selection: MapSelection) {
@@ -219,13 +203,17 @@ export class MapHost {
       if (this.options.inChat && !sameOwner(this.scene.binding, this.options.binding)) return true;
       this.bus?.postMessage({ ...this.address(), type: 'focus', token: ++this.token, selection });
       this.popup?.focus();
-    } else if (this.state.phase !== 'docking') this.queuedFocus = selection;
+    } else this.queuedFocus = { ...this.queuedFocus, ...selection };
     return true;
   }
   async act(peer: Peer, bindingId: string, action: Action) {
     if (peer !== this.peer || this.state.phase !== 'external' || this.scene?.bindingId !== bindingId)
       throw new Error('地图连接已变化，请重新连接。');
-    if (action.kind === 'dock') { this.dock(); return; }
+    if (action.kind === 'dock') {
+      const dialog = this.popup && !this.popup.closed && typeof this.popup.confirm === 'function' ? this.popup : window;
+      if (this.dock(dialog)) window.focus();
+      return;
+    }
     const target = this.options.binding;
     const original = this.scene.binding;
     if (original.workspaceId !== target.workspaceId || original.sessionId !== target.sessionId ||
@@ -235,22 +223,19 @@ export class MapHost {
     await this.options.action(structuredClone(action));
     window.focus();
   }
-  dock = (immediate = false) => {
-    if (!this.peer || !this.scene || this.state.phase !== 'external') return;
-    if (!this.approved() && !this.peer.gate.approve(window)) return;
-    const snapshot = structuredClone(this.peer.current()?.snapshot ?? this.scene.snapshot);
-    if (immediate || !this.options.inChat) {
+  dock = (dialog: Window = window) => {
+    if (!this.peer || !this.scene || this.state.phase !== 'external') return false;
+    if (!this.peer.gate.approve(dialog)) return false;
+    // The host can accept the snapshot even when its animation frames are suspended.
+    try {
+      const snapshot = structuredClone(this.peer.current()?.snapshot ?? this.scene.snapshot);
       this.options.restore(snapshot);
-      this.reset();
-      return;
+    } catch {
+      this.change('external', '地图状态接收失败，已保留独立窗口，请重试。');
+      return false;
     }
-    this.prepared = { peer: this.peer, version: this.peer.gate.version };
-    this.peer.freeze(true);
-    this.change('docking');
-    this.options.restore(snapshot);
-    this.timeout = window.setTimeout(() => {
-      if (this.state.phase === 'docking') this.cancelDock();
-    }, 15000);
+    this.reset();
+    return true;
   };
   retry = () => {
     if (this.popup?.closed) this.closed();

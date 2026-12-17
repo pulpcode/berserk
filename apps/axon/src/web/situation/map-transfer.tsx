@@ -37,7 +37,7 @@ export interface MapTransfer {
   initial?: MapSnapshot;
   update: (patch: Partial<MapSnapshot>) => void;
   edit: (dirty: boolean, pending: boolean) => void;
-  ready: () => void;
+  ready?: () => void;
 }
 
 // Only the conversation map participates. Other map entry points have no transfer owner.

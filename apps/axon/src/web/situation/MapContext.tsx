@@ -27,10 +27,12 @@ const MapContext=createContext<{
 }>({enabled:false,openAnalysis:()=>{},open:()=>{},reference:()=>{},openAnnotations:()=>{},annotationReference:()=>{},derive:async()=>{},openSession:()=>{},layout:'conversation',chooseLayout:()=>{}});
 export const useSituationMap=()=>useContext(MapContext);
 export function SituationProvider({children,reference,navigationKey,annotations,readOnly=false,
-  active, identityKey, seatId, inChat, sessionId, workspaceId, draftKey, busy, loading, returnToChat
+  active, identityKey, seatId, inChat, sessionId, workspaceId, draftKey, busy, loading, returnToChat,
+  openTask, openSession, derive,
 }:{
   active?:boolean; identityKey?:string; seatId?:string; inChat?:boolean; sessionId?:string;
   workspaceId?:string; draftKey?:string; busy?:boolean; loading?:boolean; returnToChat?:()=>void;
+  openTask?:(taskId:string)=>void; openSession?:(id:string)=>void; derive?:(taskId:string,ref:AnnotationRef)=>Promise<void>;
   readOnly?:boolean;children:ReactNode;reference:(item:SituationObject)=>void|string;navigationKey:string;annotations?:{taskId:string;taskTitle?:string;openTask?:()=>void;sessionId?:string;taskContext?:TaskContext;archived?:boolean;refreshKey?:string;reference:(ref:AnnotationSelection)=>void|string;derive:(taskId:string,ref:AnnotationRef)=>Promise<void>;openSession:(id:string)=>void}}) {
   const [selection,setSelection]=useState<MapSelection>();
   const trigger=useRef<HTMLElement|null>(null);
@@ -41,18 +43,23 @@ export function SituationProvider({children,reference,navigationKey,annotations,
   const pendingRestore = useRef<{ owner: string; snapshot: Snapshot } | undefined>(undefined);
   const owner = JSON.stringify([workspaceId, sessionId || draftKey]);
   const resume = useRef<(() => void) | undefined>(undefined);
-  const latest = useRef({ owner, inChat, reference, annotations, busy, loading });
+  const latest = useRef({ owner, inChat, reference, annotations, busy, loading, openTask, openSession, derive });
   useLayoutEffect(() => {
-    latest.current = { owner, inChat, reference, annotations, busy, loading };
+    latest.current = { owner, inChat, reference, annotations, busy, loading, openTask, openSession, derive };
     if (inChat && !loading) resume.current?.();
     const task = annotations && {
       taskId: annotations.taskId, taskTitle: annotations.taskTitle, sessionId: annotations.sessionId,
       taskContext: annotations.taskContext, archived: annotations.archived, refreshKey: annotations.refreshKey,
     };
     async function action(request: Action) {
-      if (request.kind === 'session') return annotations?.openSession(request.id);
-      if (request.kind === 'task') return annotations?.openTask?.();
-      if (request.kind === 'derive') return annotations?.derive(request.taskId, request.ref);
+      const currentTarget = latest.current;
+      if (request.kind === 'session') { (currentTarget.openSession ?? currentTarget.annotations?.openSession)?.(request.id); return; }
+      if (request.kind === 'task') {
+        if (request.taskId && currentTarget.openTask) currentTarget.openTask(request.taskId);
+        else currentTarget.annotations?.openTask?.();
+        return;
+      }
+      if (request.kind === 'derive') return (currentTarget.derive ?? currentTarget.annotations?.derive)?.(request.taskId, request.ref);
       if (!inChat) {
         if (resume.current) throw new Error('正在返回对话，请稍候。');
         await new Promise<void>((resolve, reject) => {
@@ -132,13 +139,13 @@ export function SituationProvider({children,reference,navigationKey,annotations,
     locate:focusItem=>changeAnalysis(state=>({...state,visible:true,selected:focusItem,focusItem,focusRequest:state.focusRequest+1})),
   }:undefined;
   const openAnalysis=(result:SpatialResult)=>reveal({analysis:{result,visible:true,focusRequest:(current?.analysis?.focusRequest || 0)+1}});
-  const panel=current && !detached ?<MapTransferContext.Provider value={{ initial: current.restored, update: host.update, edit: host.edit, ready: host.inlineReady }}>
+  const panel=current && !detached ?<MapTransferContext.Provider value={{ initial: current.restored, update: host.update, edit: host.edit }}>
     {notice && <div role="status">{notice}</div>}
     {phase === 'opening' && <div role="status">正在打开独立地图窗口…</div>}
     <Suspense fallback={<LoadingIndicator label="正在打开地图…" />}>{annotations
     ? <AnnotationWorkspace key={`${navigationKey}:${annotations.taskId}:${annotations.sessionId || ''}`} {...annotations} analysis={analysis} workspaceControls={workspaceControls} initial={current.annotation} focusRequest={current.annotationFocusRequest} sourceInitial={current.source} sourceFocusRequest={current.sourceFocusRequest} reference={annotationReference} sourceReference={sourceReference}/>
     : <SituationView readOnly={readOnly} key={navigationKey} analysis={analysis} workspaceControls={workspaceControls} initial={current.source} focusRequest={current.sourceFocusRequest} reference={sourceReference}/>}</Suspense></MapTransferContext.Provider>:undefined;
-  return <MapContext.Provider value={{enabled:true,opening:phase==='opening' || phase==='docking',dock:detached ? () => host.dock() : undefined,openAnalysis,open:item=>reveal({source:item}),reference:sourceReference,openAnnotations:item=>reveal({annotation:item}),annotationReference,derive:annotations?.derive || (async()=>{}),openSession:annotations?.openSession || (()=>{}),layout,chooseLayout,panel}}>
+  return <MapContext.Provider value={{enabled:true,opening:phase==='opening',dock:detached ? () => host.dock() : undefined,openAnalysis,open:item=>reveal({source:item}),reference:sourceReference,openAnnotations:item=>reveal({annotation:item}),annotationReference,derive:annotations?.derive || (async()=>{}),openSession:annotations?.openSession || (()=>{}),layout,chooseLayout,panel}}>
     {detached && notice && <div className="map-reconnect" role="status">{notice}</div>}
     {phase === 'reconnecting' && <div className="map-reconnect" role="status">正在重新连接地图…
       <button onClick={host.retry}>重试连接</button>

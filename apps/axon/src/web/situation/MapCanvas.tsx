@@ -21,6 +21,7 @@ function rememberedView(key: string, fallback: BasemapView): BasemapView {
 setWorkerUrl(workerUrl);
 export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, closeAnalysisPanel, objects, sourceTimes, selected, config, select, annotations, unavailable, focusRequest, deferFocus }: { analysis?:AnalysisMapState; analysisPanel?: HTMLElement | null; analysisPanelOpen?: boolean; closeAnalysisPanel?: () => void; deferFocus?:boolean; focusRequest?: number | string; unavailable?: () => void; annotations?: AnnotationMapState; objects: SituationObject[]; sourceTimes:Record<string,string>; selected?: string; config: MapConfig; select: (key: string) => void }) {
   const transfer = useContext(MapTransferContext);
+  const [attempt, setAttempt] = useState(0);
   const [initial] = useState(transfer?.initial);
   const transferRef = useRef(transfer);
   useLayoutEffect(() => { transferRef.current = transfer; }, [transfer]);
@@ -168,7 +169,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       annotationRuntime.restore();
       update();
       reportCamera();
-      transferRef.current?.ready();
+      transferRef.current?.ready?.();
     });
     instance.on('load',update);
     instance.on('zoomend',()=>sourceLabels.update(latest.current.objects,latest.current.selected,latest.current.sourceTimes,!latest.current.annotations?.edit || latest.current.annotations.edit.paused));
@@ -186,7 +187,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     });
     const resize = new ResizeObserver(() => instance.resize()); resize.observe(container.current);
     return () => { disposed=true;updater.current=()=>{}; resize.disconnect(); sourceLabels.destroy(); analysisRuntime.destroy(); annotationRuntime.destroy(); basemapRuntime.destroy(); basemap.current=undefined; instance.remove(); map.current=undefined; };
-  }, [initial]);
+  }, [initial, attempt]);
   useEffect(()=>{basemap.current?.update(basemapConfig,view);},[basemapConfig,view]);
   useEffect(()=>{updater.current();},[analysis,analysisPanel,analysisPanelOpen,closeAnalysisPanel,objects,sourceTimes,selected,annotations,focusRequest,deferFocus]);
   const attributions=useMemo(()=>{
@@ -202,7 +203,10 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     <div className="situation-basemap-switch" role="group" aria-label="底图视图">{basemapViews.map(option=><button key={option.id} type="button" aria-pressed={view===option.id} onClick={()=>chooseView(option.id)}>{option.label}</button>)}</div>
     <div className="situation-attribution" aria-label="底图署名">{attributions.map((item,index)=><a key={`${index}:${item.url}`} href={item.url} target="_blank" rel="noreferrer">{item.text}</a>)}</div>
     {(error || symbolError || status.errors.length>0 || status.notices.length>0) && <div className="situation-map-feedback" role="status">
-      {error || <>{symbolError&&<p>{symbolError}</p>}{status.errors.map(message=><p key={message}>{message}</p>)}{status.errors.length>0&&<button type="button" onClick={()=>basemap.current?.retry()}>重试底图</button>}{status.notices.map(message=><p key={message}>{message}</p>)}</>}
+      {error ? <>{error}{initial && <button type="button" onClick={() => {
+        setError('');
+        setAttempt(value => value + 1);
+      }}>重试加载地图</button>}</> : <>{symbolError&&<p>{symbolError}</p>}{status.errors.map(message=><p key={message}>{message}</p>)}{status.errors.length>0&&<button type="button" onClick={()=>basemap.current?.retry()}>重试底图</button>}{status.notices.map(message=><p key={message}>{message}</p>)}</>}
     </div>}
     {status.loading && !error && !symbolError && !status.errors.length && !status.notices.length && <div className="situation-map-feedback"><LoadingIndicator label="正在加载底图…" /></div>}
   </div>;

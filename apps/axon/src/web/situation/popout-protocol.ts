@@ -32,7 +32,7 @@ export type Action =
   | { kind: 'annotation'; selection: AnnotationSelection }
   | { kind: 'derive'; taskId: string; ref: AnnotationRef }
   | { kind: 'session'; id: string }
-  | { kind: 'task' }
+  | { kind: 'task'; taskId?: string }
   | { kind: 'dock' };
 
 export type Address = { bindingId: string; popupId: string; hostId: string };

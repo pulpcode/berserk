@@ -303,3 +303,147 @@ test('来源对象的选择、引用和定位可跨窗往返', async ({ page, co
   await dock(page).click();
   await expect(details(page)).toContainText(object.name);
 });
+
+test('主屏处于非对话页时，副屏仍可派生新会话并准确跳回绑定任务', async ({ page, workspace }) => {
+  await openMap(page);
+  const popup = await detach(page);
+  await button(popup, '版本与发布').click();
+  await popup.getByLabel('发布名称').fill('用于派生的发布版');
+  await button(popup, '发布此保存修订').click();
+  await expect(popup.getByText(/已发布「用于派生的发布版」/)).toBeVisible();
+  await popup.locator('.annotation-browser > summary').click();
+  await button(popup, '添加发布版参考').click();
+  await expect(popup.getByText('已加入图层参考')).toBeVisible();
+  await button(popup, '图层与对象').click();
+
+  await button(page, '工作待办').click();
+  await expect(button(page, '工作待办')).toHaveAttribute('aria-pressed', 'true');
+
+  await popup.getByRole('button', { name: /更多操作：参考标注 用于派生的发布版/ }).click();
+  await button(popup, '新会话继续标注').click();
+  await expect(page).toHaveURL(/\/\?session=/);
+  const derivedSessionId = new URL(page.url()).searchParams.get('session')!;
+  expect(derivedSessionId).not.toBe(workspace.session.id);
+  await expect(popup).toHaveURL(new RegExp(derivedSessionId));
+  await expect(popup.locator('.annotation-heading')).toContainText('尚未创建草稿');
+
+  await button(page, '新建对话').click();
+  await expect(popup.getByRole('button', { name: '进入任务选择会话', exact: true })).toBeVisible();
+  await button(page, '工作待办').click();
+  await expect(button(page, '工作待办')).toHaveAttribute('aria-pressed', 'true');
+  await button(popup, '进入任务选择会话').click();
+  await expect(page).toHaveURL(/\/tasks\/[^/]+\/information\?tab=information/);
+});
+
+test('副屏收回在副屏就地确认，浏览器后退取消保留原地址与未保存编辑', async ({ page, workspace }) => {
+  await page.locator('.group-sessions .session-item:not(.selected)').first().click();
+  await expect(page).toHaveURL(new RegExp(workspace.second.id));
+  await page.locator('.group-sessions .session-item:not(.selected)').first().click();
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await openMap(page);
+  const popup = await detach(page);
+  await edit(popup);
+
+  const popupDialogs: string[] = [];
+  popup.once('dialog', async dialog => {
+    popupDialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await button(popup, '收回地图').click();
+  expect(popupDialogs.join()).toContain('未保存');
+  await expect(map(page)).toHaveCount(0);
+  await expect(popup.getByLabel('对象名称', { exact: true })).toHaveValue('保留这个未保存的点');
+
+  const hostDialogs: string[] = [];
+  page.once('dialog', async dialog => {
+    hostDialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await page.goBack();
+  expect(hostDialogs.join()).toContain('未保存');
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await expect(popup).toHaveURL(new RegExp(workspace.session.id));
+  await expect(popup.getByLabel('对象名称', { exact: true })).toHaveValue('保留这个未保存的点');
+
+  page.once('dialog', dialog => dialog.accept());
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(workspace.second.id));
+  await expect(popup).toHaveURL(new RegExp(workspace.second.id));
+  await expect(popup.locator('.annotation-feature-form')).toHaveCount(0);
+});
+
+test('正式席位退出登录时立即清理副屏旧身份地图与未保存状态', async ({ page, workspace }) => {
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await openMap(page);
+  const popup = await detach(page);
+  await edit(popup);
+  await button(page, '设置').click();
+  page.once('dialog', dialog => dialog.accept());
+  await button(page, '退出登录').click();
+  await expect(page.getByRole('heading', { name: '登录 Axon' })).toBeVisible();
+  await expect(popup.getByRole('heading', { name: '登录 Axon' })).toBeVisible();
+  await expect(map(popup)).toHaveCount(0);
+  await expect(popup.locator('.annotation-workspace')).toHaveCount(0);
+});
+
+test('主屏暂停动画帧且无法聚焦时，副屏收回立即关窗，恢复渲染后保留视野', async ({ page, workspace }) => {
+  await openMap(page);
+  const popup = await detach(page);
+  const changed = await move(popup, 16);
+  const resume = await page.evaluateHandle(() => {
+    const { requestAnimationFrame, cancelAnimationFrame, focus } = window;
+    const deferred = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    window.focus = () => {};
+    window.requestAnimationFrame = callback => {
+      deferred.set(--id, callback);
+      return id;
+    };
+    window.cancelAnimationFrame = handle => {
+      if (!deferred.delete(handle)) cancelAnimationFrame(handle);
+    };
+    return () => {
+      Object.assign(window, { requestAnimationFrame, cancelAnimationFrame, focus });
+      deferred.forEach(callback => requestAnimationFrame(callback));
+    };
+  });
+  try {
+    await button(popup, '收回地图').click();
+    await expect.poll(() => popup.isClosed(), { timeout: 3000 }).toBe(true);
+  } finally {
+    await resume.evaluate(release => release());
+    await resume.dispose();
+  }
+  await expect(page).toHaveURL(new RegExp(workspace.session.id));
+  await expect(map(page)).toBeVisible();
+  await expect.poll(() => camera(page)).toEqual(changed);
+});
+
+for (const failure of ['地图配置加载', 'WebGL 初始化']) {
+  test(`收回后主屏${failure}失败，可重试恢复副屏最后视野`, async ({ page, workspace }) => {
+    await openMap(page);
+    const popup = await detach(page);
+    const changed = await move(popup, 16);
+    if (failure === '地图配置加载') {
+      await page.route('**/api/context/map-config', route =>
+        route.fulfill({ status: 503, json: { message: '测试地图配置暂不可用' } }), { times: 1 });
+    } else {
+      await page.evaluate(() => {
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = new Proxy(original, {
+          apply(target, canvas, args) {
+            if (args[0] !== 'webgl2') return Reflect.apply(target, canvas, args);
+            HTMLCanvasElement.prototype.getContext = original;
+            return null;
+          },
+        });
+      });
+    }
+    await button(popup, '收回地图').click();
+    await expect.poll(() => popup.isClosed()).toBe(true);
+    await button(page, '重试加载地图').click();
+    await expect(page).toHaveURL(new RegExp(workspace.session.id));
+    await expect(map(page)).toBeVisible();
+    await expect.poll(() => camera(page)).toEqual(changed);
+  });
+}

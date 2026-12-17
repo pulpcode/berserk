@@ -167,7 +167,7 @@ export default function SituationPopoutPage({ identityKey }: { identityKey: stri
           sourceReference={item => void popup.act({ kind: 'source', item })}
           reference={selection => void popup.act({ kind: 'annotation', selection })}
           openSession={id => void popup.act({ kind: 'session', id })}
-          openTask={() => void popup.act({ kind: 'task' })}
+          openTask={() => void popup.act({ kind: 'task', taskId: task.taskId })}
           derive={(taskId, ref) => popup.act({ kind: 'derive', taskId, ref })}/>
           : <SituationView {...shared} readOnly={scene.binding.readOnly} initial={selection.source} focusRequest={selection.sourceFocusRequest}
               reference={item => void popup.act({ kind: 'source', item })}/>}

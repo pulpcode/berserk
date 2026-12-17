@@ -875,6 +875,9 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
     active={seatActive} loading={chat.loading} identityKey={identityKey} seatId={seatId} inChat={view === 'chat'}
     sessionId={chat.selected || undefined} workspaceId={chat.workspaceId} draftKey={chat.draftKey}
     returnToChat={returnToChat} busy={busy || loadingSession || !composerReady || chat.resolveDraftOwner() !== chat.draftKey}
+    openTask={id => { if (!canLeaveModels()) throw new Error('已取消离开模型管理。'); showTaskInformation(id); }}
+    openSession={id => { if (!canLeaveModels()) throw new Error('已取消离开模型管理。'); selectSession(id); }}
+    derive={async (taskId, ref) => { if (!canLeaveModels()) throw new Error('已取消离开模型管理。'); return deriveAnnotations(taskId, ref); }}
     readOnly={!canCollaborate} annotations={canCollaborate&&annotationTaskId?{taskId:annotationTaskId,taskTitle:annotationTask?.title,openTask:()=>showTaskInformation(annotationTaskId),sessionId:view==='chat'?chat.selected || undefined:undefined,taskContext:annotationTask?.context,archived:Boolean(annotationTask?.readOnly||annotationTask?.state==='archived'),refreshKey:snapshot?.updatedAt,reference:referenceAnnotation,derive:deriveAnnotations,openSession:selectSession}:undefined} navigationKey={`${seatActive}:${view}:${chat.selected}:${informationTaskId}:${routeRevision}`} reference={referenceMapObject}>{application}</SituationProvider>;
 }
 

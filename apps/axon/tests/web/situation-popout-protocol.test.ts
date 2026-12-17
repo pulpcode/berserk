@@ -37,7 +37,7 @@ function open() {
   const host = new MapHost();
   const child = { opener: globalThis, closed: false, close: vi.fn(), focus: vi.fn() };
   vi.stubGlobal('window', globalThis);
-  vi.stubGlobal('requestAnimationFrame', vi.fn());
+  vi.stubGlobal('focus', vi.fn());
   vi.stubGlobal('open', vi.fn(() => child));
   vi.stubGlobal('confirm', vi.fn(() => true));
   const bus = { onmessage: vi.fn(), close: vi.fn(), postMessage: vi.fn() };
@@ -79,19 +79,118 @@ test('快速切换丢弃旧绑定操作，乱序快照不会覆盖新视野', as
   for (const revision of [3, 2, 3]) bus.onmessage({ data: { ...address, type: 'snapshot', revision, snapshot: { camera: { zoom: revision } } } });
   host.dock();
   expect(options.restore).toHaveBeenCalledWith({ camera: { zoom: 3 } });
-  expect(host.read().phase).toBe('docking');
-  host.inlineReady();
+  expect(peer.finish).toHaveBeenCalledTimes(1);
   expect(host.read().phase).toBe('inline');
 });
 
-test('收回时主屏加载失败会解除副屏冻结，保留编辑', () => {
-  const { host, peer, child } = open();
+test('同步接收失败时保留副屏编辑，重试成功后只关闭一次', () => {
+  const { host, peer, child, options } = open();
   host.ready(peer);
   peer.gate.edit(true, false);
-  host.dock();
-  vi.advanceTimersByTime(16000);
+  options.restore.mockImplementationOnce(() => { throw new Error('接收失败'); });
+  expect(host.dock()).toBe(false);
   expect(host.read().phase).toBe('external');
-  expect(peer.freeze).toHaveBeenLastCalledWith(false);
+  expect(peer.finish).not.toHaveBeenCalled();
   expect(child.close).not.toHaveBeenCalled();
   expect(peer.gate.dirty).toBe(true);
+  expect(host.dock()).toBe(true);
+  expect(host.dock()).toBe(false);
+  expect(child.close).toHaveBeenCalledTimes(1);
+  expect(peer.freeze).not.toHaveBeenCalledWith(true);
+  vi.advanceTimersByTime(16000);
+  expect(host.read().phase).toBe('inline');
+});
+
+test('主屏重载失联后支持重试与手动恢复，手动恢复后旧连接彻底失效', () => {
+  vi.useFakeTimers();
+  const saved = new Map<string, string>([['axon.map-popout.test', 'ch-reload']]);
+  const bus = { onmessage: vi.fn(), close: vi.fn(), postMessage: vi.fn() };
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('confirm', confirm);
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => saved.get(k) ?? null,
+    setItem: (k: string, v: string) => { saved.set(k, v); },
+    removeItem: (k: string) => { saved.delete(k); },
+  });
+  vi.stubGlobal('performance', { getEntriesByType: () => [{ type: 'reload' }] });
+  vi.stubGlobal('BroadcastChannel', class { constructor() { return bus; } });
+  const restore = vi.fn();
+  const host = new MapHost();
+  host.configure({ identityKey: 'test', inChat: true, binding: { readOnly: false, sessionId: 'a' }, restore, action: vi.fn() });
+  const detach = host.attach();
+  try {
+    expect(host.read().phase).toBe('reconnecting');
+    host.retry();
+    expect(bus.postMessage).toHaveBeenCalledWith({ type: 'reconnect' });
+    host.recover();
+    expect(host.read().phase).toBe('reconnecting');
+    expect(restore).not.toHaveBeenCalled();
+    confirm.mockReturnValueOnce(true);
+    host.recover();
+    expect(host.read().phase).toBe('inline');
+    expect(restore).toHaveBeenCalledWith({});
+    expect(saved.has('axon.map-popout.test')).toBe(false);
+    const lateChild = { opener: globalThis, closed: false } as unknown as Window;
+    const latePeer: Peer = { id: 'late', gate: new EditGate(), current: () => undefined, receive: vi.fn(), freeze: vi.fn(), finish: vi.fn() };
+    expect(host.connect(lateChild, 'ch-reload', 'test', latePeer)).toBe(false);
+  } finally {
+    detach();
+  }
+});
+
+test('主副屏同时刷新丢失内存快照时，按当前对话绑定重建现场', () => {
+  vi.useFakeTimers();
+  const saved = new Map<string, string>([['axon.map-popout.test', 'ch-both']]);
+  const bus = { onmessage: vi.fn(), close: vi.fn(), postMessage: vi.fn() };
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => saved.get(k) ?? null,
+    setItem: (k: string, v: string) => { saved.set(k, v); },
+    removeItem: (k: string) => { saved.delete(k); },
+  });
+  vi.stubGlobal('performance', { getEntriesByType: () => [{ type: 'reload' }] });
+  vi.stubGlobal('BroadcastChannel', class { constructor() { return bus; } });
+  const host = new MapHost();
+  host.configure({ identityKey: 'test', inChat: true, binding: { readOnly: false, sessionId: 's-now' }, restore: vi.fn(), action: vi.fn() });
+  const detach = host.attach();
+  try {
+    const child = { opener: globalThis, closed: false, close: vi.fn(), focus: vi.fn() } as unknown as Window;
+    const peer: Peer = { id: 'p2', gate: new EditGate(), current: () => undefined, receive: vi.fn(), freeze: vi.fn(), finish: vi.fn() };
+    expect(host.connect(child, 'ch-both', 'test', peer)).toBe(true);
+    expect(host.read().notice).toContain('两个窗口均已刷新');
+    const [scene] = vi.mocked(peer.receive).mock.lastCall as [Scene, Address];
+    expect(scene.binding.sessionId).toBe('s-now');
+    host.ready(peer);
+    expect(host.read().phase).toBe('external');
+  } finally {
+    detach();
+  }
+});
+
+test('准备期合并多次定位指令，收回后立即将定位交还主屏内嵌面板，副屏收回在副屏确认', async () => {
+  const { host, peer, child, bus } = open();
+  const source = { href: '/situation', ref: { systemId: 'sys', objectType: 'road', objectId: 'r1' } };
+  const annotation = { setId: 'set1', revision: 1 };
+  expect(host.focus({ source })).toBe(true);
+  expect(host.focus({ annotation })).toBe(true);
+  host.ready(peer);
+  expect(bus.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+    type: 'focus',
+    selection: { source, annotation },
+  }));
+
+  const popupConfirm = vi.fn(() => false);
+  (child as unknown as { confirm: typeof window.confirm }).confirm = popupConfirm;
+  peer.gate.edit(true, false);
+  await host.act(peer, (vi.mocked(peer.receive).mock.lastCall as [Scene, Address])[0].bindingId, { kind: 'dock' });
+  expect(popupConfirm).toHaveBeenCalledTimes(1);
+  expect(host.read().phase).toBe('external');
+
+  popupConfirm.mockReturnValueOnce(true);
+  await host.act(peer, (vi.mocked(peer.receive).mock.lastCall as [Scene, Address])[0].bindingId, { kind: 'dock' });
+  expect(host.read().phase).toBe('inline');
+  expect(child.close).toHaveBeenCalledTimes(1);
+  expect(window.focus).toHaveBeenCalledTimes(1);
+  expect(host.focus({ source })).toBe(false);
 });
