@@ -145,13 +145,16 @@ test('project switching isolates files and file panel works on narrow screens wi
   const app = await filesApi(page); app.contents.set('w1/网页.html', '<script>window.filePreviewExecuted=true</script>');
   await page.setViewportSize({ width: 375, height: 812 });
   const tools = page.locator('.workspace-header').getByRole('group', { name: '项目工具' });
-  for (const name of ['项目资料', '项目文件']) {
-    const button = tools.getByRole('button', { name, exact: true });
-    await expect(button).toBeInViewport();
-    await expect(button).toHaveAttribute('title', name);
-    await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
-    await expect(button).toHaveText('');
-  }
+  const resourceButton = tools.getByRole('button', { name: '项目资料', exact: true });
+  await expect(resourceButton).toBeInViewport();
+  await expect(resourceButton).toHaveAttribute('title', '项目资料');
+  await expect(resourceButton).toHaveAttribute('aria-controls', /resources-drawer/);
+  await expect(resourceButton).toHaveText('');
+  const filesButton = tools.getByRole('button', { name: '项目文件', exact: true });
+  await expect(filesButton).toBeInViewport();
+  await expect(filesButton).toHaveAttribute('title', '项目文件');
+  await expect(filesButton).toHaveAttribute('aria-expanded', 'false');
+  await expect(filesButton).toHaveText('');
   await tools.getByRole('button', { name: '项目文件', exact: true }).click();
   await page.getByRole('button', { name: '预览 网页.html' }).click();
   await expect(page.getByRole('region', { name: '网页.html 预览' })).toContainText('<script>');
@@ -225,4 +228,147 @@ test('pending cancellation stays owned by the project draft when opening the new
   await expect(page.locator('.session-item').filter({ hasText: '新对话' })).toHaveCount(0);
   await app.controls.releaseDelete!(); await expect(page.getByLabel('消息附件').getByRole('listitem')).toHaveCount(0);
   expect(app.sent).toHaveLength(0); expect(app.contents.size).toBe(0);
+});
+
+test('files right drawer toggles open/closed, decouples workspace upload, supports continuous references and preview subview', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const app = await filesApi(page);
+  app.contents.set('w1/方案.md', '# 处置方案\n详细内容');
+  app.contents.set('w1/清单.csv', '名称,数量\n水泵,3');
+  const toggle = page.getByRole('button', { name: '项目文件', exact: true });
+  await toggle.click();
+  const drawer = page.getByRole('complementary', { name: '项目文件', exact: true });
+  await expect(drawer).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  // Non-modal: composer stays editable while files drawer is open.
+  await composer(page).fill('请结合右侧文件整理摘要');
+  await expect(composer(page)).toHaveValue('请结合右侧文件整理摘要');
+
+  // Workspace upload inside FilesPanel saves to workspace without auto-attaching to composer draft.
+  await drawer.getByLabel('上传项目文件', { exact: true }).setInputFiles({ name: '补充资料.txt', mimeType: 'text/plain', buffer: Buffer.from('补充内容') });
+  await expect(drawer.getByRole('list', { name: '工作区上传任务' })).toContainText('补充资料.txt');
+  await expect(drawer.getByRole('list', { name: '项目文件列表' })).toContainText('补充资料.txt');
+  await expect(page.getByRole('list', { name: '消息附件' }).getByRole('listitem')).toHaveCount(0);
+
+  // Continuous multi-file referencing keeps drawer open and toggles referenced state.
+  await drawer.getByRole('button', { name: '引用 方案.md', exact: true }).click();
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole('button', { name: '取消引用 方案.md', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await drawer.getByRole('button', { name: '引用 清单.csv', exact: true }).click();
+  await expect(page.getByRole('list', { name: '消息附件' }).getByRole('listitem')).toHaveCount(2);
+
+  // Preview switches to subview, supports zoom modal, and returns to list.
+  await drawer.getByRole('button', { name: '预览 方案.md', exact: true }).click();
+  await expect(drawer.getByRole('region', { name: '方案.md 预览' })).toContainText('处置方案');
+  await drawer.getByRole('button', { name: '放大查看 方案.md', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '方案.md' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: '方案.md' })).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('button', { name: '返回列表', exact: true }).click();
+  await expect(drawer.getByRole('list', { name: '项目文件列表' })).toBeVisible();
+
+  // Clicking the header button again toggles the drawer closed.
+  await toggle.click();
+  await expect(drawer).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('project upload survives closing the drawer and switching workspaces', async ({ page }) => {
+  const app = await filesApi(page);
+  app.controls.hold = true;
+  const files = page.getByRole('button', { name: '项目文件', exact: true });
+  const queue = page.getByRole('list', { name: '工作区上传任务' });
+  await files.click();
+  await page.getByLabel('上传项目文件', { exact: true }).setInputFiles({ name: '后台.txt', mimeType: 'text/plain', buffer: Buffer.from('内容') });
+  await expect.poll(() => Boolean(app.controls.release)).toBe(true);
+  await files.click();
+  await page.getByRole('button', { name: /会话 C/ }).click();
+  await files.click();
+  await expect(page.getByRole('complementary', { name: '项目文件' })).toContainText('另一工作区');
+  await expect(queue).toHaveCount(0);
+  await app.controls.release!();
+  await files.click();
+  await page.getByRole('button', { name: /会话 A/ }).click();
+  await files.click();
+  await expect(queue).toContainText('后台.txt');
+  await expect(queue.getByRole('progressbar')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: '项目文件列表' })).toContainText('后台.txt');
+  expect(app.transfers).toEqual(['u0']);
+  expect(app.deletes).toEqual([]);
+});
+
+test('project upload checks a lost response before retry and honors explicit cancellation', async ({ page }) => {
+  const app = await filesApi(page);
+  const files = page.getByRole('button', { name: '项目文件', exact: true });
+  const input = page.getByLabel('上传项目文件', { exact: true });
+  const queue = page.getByRole('list', { name: '工作区上传任务' });
+  await files.click();
+  app.controls.loseReply = true;
+  await input.setInputFiles({ name: '核对.txt', mimeType: 'text/plain', buffer: Buffer.from('核对') });
+  await queue.getByRole('button', { name: '核对并重试' }).click();
+  await expect(queue).toContainText('已保存到工作区');
+  expect(app.transfers).toEqual(['u0']);
+  app.controls.hold = true;
+  await input.setInputFiles({ name: '取消.txt', mimeType: 'text/plain', buffer: Buffer.from('取消') });
+  await expect.poll(() => Boolean(app.controls.release)).toBe(true);
+  await files.click();
+  await files.click();
+  await queue.getByRole('button', { name: '取消上传 取消.txt' }).click();
+  await expect(queue).not.toContainText('取消.txt');
+  expect(app.deletes).toEqual(['u1']);
+  await app.controls.release!();
+  expect(app.contents.has('w1/取消.txt')).toBe(false);
+});
+
+test('desktop right drawer adapts width by container size, widens on preview, shows background upload dot and clears completed items', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const app = await filesApi(page);
+  app.contents.set('w1/说明.md', '# 桌面预览\n\n| 字段 | 数值 |\n| --- | --- |\n| 水泵 | 12 |\n');
+  app.contents.set('w1/清单.csv', '名称,数量\n水泵,12');
+  const toggle = page.getByRole('button', { name: '项目文件', exact: true });
+  const drawer = page.getByRole('complementary', { name: '项目文件', exact: true });
+
+  await toggle.click();
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toHaveCSS('position', 'static');
+  const listWidth = (await drawer.boundingBox())!.width;
+  expect(listWidth).toBeGreaterThanOrEqual(360);
+  expect((await composer(page).boundingBox())!.width).toBeGreaterThan(400);
+
+  // Preview widens comfortably on wide desktop while keeping chat usable.
+  await drawer.getByRole('button', { name: '预览 说明.md', exact: true }).click();
+  await expect(drawer.getByRole('region', { name: '说明.md 预览' })).toContainText('桌面预览');
+  await page.waitForTimeout(200);
+  const previewWidth = (await drawer.boundingBox())!.width;
+  expect(previewWidth).toBeGreaterThan(listWidth);
+  expect((await composer(page).boundingBox())!.width).toBeGreaterThan(360);
+  await drawer.getByRole('button', { name: '返回列表', exact: true }).click();
+
+  // At 960px with expanded sidebar, container width < 820px switches drawer to overlay; collapsing sidebar restores side-by-side.
+  await page.setViewportSize({ width: 960, height: 900 });
+  await expect(drawer).toHaveCSS('position', 'absolute');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: '折叠侧边栏', exact: true }).click();
+  await expect(drawer).toHaveCSS('position', 'static');
+  expect((await composer(page).boundingBox())!.width).toBeGreaterThan(300);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // Background upload indicator dot appears when closed and clearCompleted cleans finished receipts.
+  await page.setViewportSize({ width: 1280, height: 960 });
+  app.controls.hold = true;
+  await drawer.getByLabel('上传项目文件', { exact: true }).setInputFiles({ name: '大文件.txt', mimeType: 'text/plain', buffer: Buffer.from('正文') });
+  await expect.poll(() => Boolean(app.controls.release)).toBe(true);
+  await toggle.click();
+  await expect(toggle.locator('.workspace-tool-dot.is-active')).toBeVisible();
+  await expect(toggle).toHaveAttribute('title', '项目文件（后台上传中）');
+  await app.controls.release!();
+  await expect(toggle.locator('.workspace-tool-dot')).toHaveCount(0);
+  await toggle.click();
+  await expect(drawer.getByRole('list', { name: '工作区上传任务' })).toContainText('大文件.txt');
+  await drawer.getByRole('button', { name: '清空已完成', exact: true }).click();
+  await expect(drawer.getByRole('list', { name: '工作区上传任务' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
 });

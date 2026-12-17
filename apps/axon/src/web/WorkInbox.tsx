@@ -1,26 +1,16 @@
 import { LoadingIndicator } from './LoadingIndicator';
-import { randomUUID } from './random-uuid';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { ArrowLeft, Inbox, Plus, RefreshCw } from 'lucide-react';
 import type { SessionActivity, SessionSnapshot, Workspace } from '../contracts/index';
-import type { PageWorkPrepareInput, WorkAction, WorkDetail, WorkItem, WorkPrepareInput, WorkReceipt, WorkState } from '../contracts/collaboration';
+import type { WorkDetail, WorkItem, WorkReceipt } from '../contracts/collaboration';
 import { ApiFailure, useApi } from './api';
 import { Panel } from './Resources';
 import { AssignmentAttachments, HandoffFiles, WorkFilePicker } from './HandoffFiles';
 import type { TestSeat } from './Seats';
+import { useHandoffActions, workStateLabel, type AssignmentDraft } from './HandoffActions';
 
-export const workStateLabel: Record<WorkState, string> = { assigned: '待签收', working: '办理中', submitted: '待验收', returned: '已退回', completed: '已完成' };
+export { workStateLabel };
 export interface WorkInboxHandle { open: (id?: string, assignWorkspaceId?: string) => void; assign: (trigger: HTMLButtonElement) => void }
-type AssignmentDraft = { title: string; goal: string; assigneeSeatId: string; paths: string[] };
-type Persisted = { assignments: Record<string, AssignmentDraft>; paths: Record<string, string[]>; reasons: Record<string, string>; pending?: { input: PageWorkPrepareInput; operationId?: string } };
-const emptyDraft = (): Persisted => ({ assignments: {}, paths: {}, reasons: {} });
-function restore(key: string): Persisted {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(key) || 'null') as Persisted | null;
-    if (value && value.assignments && value.paths && value.reasons) return value;
-  } catch { /* Use an in-memory draft when storage is unavailable. */ }
-  return emptyDraft();
-}
 const message = (reason: unknown) => reason instanceof Error ? reason.message : '操作未完成，请查询最新状态后重试。';
 
 export function WorkInbox({ visible, control, seats, seatId, workspaces, activities, maxFiles, createSession, openSession, refreshActivity, adoptSession, embedded = false, selectedId, select, changed, refreshKey }: {
@@ -29,14 +19,7 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
   createSession: (workspaceId: string, workItemId?: string) => Promise<string | null>;
   openSession: (id: string) => void; refreshActivity: () => Promise<void>; adoptSession: (snapshot: SessionSnapshot) => void;
 }) {
-  const { api, storageKey, domId } = useApi();
-  const key = storageKey('axon.handoff-drafts');
-  const [drafts, setDrafts] = useState(() => restore(key));
-  const draftsRef = useRef(drafts);
-  const updateDrafts = useCallback((change: (current: Persisted) => Persisted) => {
-    const next = change(draftsRef.current); draftsRef.current = next; setDrafts(next);
-    try { sessionStorage.setItem(key, JSON.stringify(next)); } catch { /* Preserve drafts in memory. */ }
-  }, [key]);
+  const { api, domId } = useApi();
   const [items, setItems] = useState<WorkItem[]>([]);
   const [filter, setFilter] = useState<'mine' | 'review' | 'sent' | 'all'>('mine');
   const [localSelected, setSelected] = useState('');
@@ -46,15 +29,12 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
   const [assignWorkspaceId, setAssignWorkspaceId] = useState('');
   const [assignOpen, setAssignOpen] = useState(false);
   const assignTrigger = useRef<HTMLButtonElement>(null);
-  const [action, setAction] = useState<WorkAction>();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [needsQuery, setNeedsQuery] = useState(Boolean(drafts.pending));
-  const [queriedMissing, setQueriedMissing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
+  const navigation = useRef(0);
+  const { drafts, updateDrafts, action, confirmOpen, setConfirmOpen, needsQuery, queriedMissing, busy, setBusy, isBusy,
+    error, setError, notice, setNotice, queryAction, prepare, finishAction, dismissCompleted } = useHandoffActions({
+    navigation, onReceipt: showReceipt, onConfirm: () => setAssignOpen(false),
+  });
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [sessionChoice, setSessionChoice] = useState('');
   const [returnOpen, setReturnOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
@@ -66,7 +46,6 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
   const refreshToken = useRef(0);
   const visibleRef = useRef(visible);
   useEffect(() => { visibleRef.current = visible; }, [visible]);
-  const navigation = useRef(0);
   const seatName = (id: string) => seats.find(seat => seat.id === id)?.name || id;
   const refresh = useCallback(async () => {
     const token = ++refreshToken.current; setLoading(true);
@@ -75,7 +54,7 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
       if (token === refreshToken.current) { setItems(result); setError(''); }
     } catch (reason) { if (token === refreshToken.current) setError(message(reason)); }
     finally { if (token === refreshToken.current) setLoading(false); }
-  }, [api]);
+  }, [api, setError]);
   const readDetail = useCallback(async (id: string) => api<WorkDetail>(`/api/work-items/${encodeURIComponent(id)}`), [api]);
   useEffect(() => {
     if (!visible) return;
@@ -84,7 +63,7 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
     const focus = () => { void refresh(); };
     window.addEventListener('focus', focus);
     return () => { current = false; window.removeEventListener('focus', focus); };
-  }, [visible, refresh, api]);
+  }, [visible, refresh, api, setError]);
   useImperativeHandle(control, () => ({ open: (id, owner) => {
     navigation.current++;
     setSelected(id || ''); setDetail(undefined); setError(''); setNotice('');
@@ -93,14 +72,14 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
   }, assign: trigger => {
     assignTrigger.current = trigger;
     setAssignOpen(true);
-  } }), []);
+  } }), [setError, setNotice]);
   useEffect(() => { navigation.current++; }, [selectedId]);
   useEffect(() => {
     if (!selected || !visible) return;
     let current = true;
     readDetail(selected).then(value => { if (current) setDetail(value); }).catch((reason: unknown) => { if (current) { if (reason instanceof ApiFailure && [401, 403, 404].includes(reason.status)) setDetail(undefined); setError(message(reason)); } });
     return () => { current = false; };
-  }, [selected, visible, items, readDetail, refreshKey]);
+  }, [selected, visible, items, readDetail, refreshKey, setError]);
   async function showReceipt(receipt: WorkReceipt, capturedNavigation: number) {
     if (capturedNavigation !== navigation.current || !visibleRef.current) { await refresh(); return; }
     setSelected(receipt.workItemId); select?.(receipt.workItemId); changed?.(); setNotice(`操作已完成：${workStateLabel[receipt.state]}。`);
@@ -109,62 +88,15 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
     const value = await readDetail(receipt.workItemId);
     if (capturedNavigation === navigation.current && visibleRef.current) setDetail(value);
   }
-  async function queryAction() {
-    const pending = draftsRef.current.pending;
-    if (!pending || lock.current) return;
-    lock.current = true; setBusy(true); setError('');
-    const capturedNavigation = navigation.current;
-    try {
-      const result = await api<WorkAction>(pending.operationId ? `/api/work-actions/${encodeURIComponent(pending.operationId)}` : `/api/work-actions?${new URLSearchParams({ clientActionId: pending.input.clientActionId })}`);
-      setAction(result); updateDrafts(current => ({ ...current, pending: { ...pending, operationId: result.operationId } }));
-      setNeedsQuery(false); setQueriedMissing(false); setAssignOpen(false); setConfirmOpen(true);
-      if (result.receipt) await showReceipt(result.receipt, capturedNavigation);
-    } catch (reason) {
-      if (reason instanceof ApiFailure && reason.status === 404 && !pending.operationId) { setQueriedMissing(true); setNeedsQuery(false); setNotice('未找到本次准备结果，可以用原内容重试准备。'); }
-      else { setNeedsQuery(true); setError(`查询未完成，原内容已保留。${message(reason)}`); }
-    } finally { lock.current = false; setBusy(false); }
-  }
-  async function prepare(input: WorkPrepareInput, retry?: PageWorkPrepareInput) {
-    if (lock.current) return;
-    if (draftsRef.current.pending && !retry) { setError('还有一项操作需要核对，请先继续确认或取消本次操作。'); return; }
-    const request: PageWorkPrepareInput = retry || { ...input, clientActionId: randomUUID() };
-    updateDrafts(current => ({ ...current, pending: { input: request } }));
-    lock.current = true; setBusy(true); setError(''); setNotice(''); setAction(undefined);
-    try {
-      const result = await api<WorkAction>('/api/work-items/prepare', request);
-      setAction(result); updateDrafts(current => ({ ...current, pending: { input: request, operationId: result.operationId } }));
-      setConfirmOpen(true); setNeedsQuery(false); setQueriedMissing(false); setAssignOpen(false);
-    } catch (reason) { setNeedsQuery(true); setError(`准备结果需要核对，表单已保留。${message(reason)}`); }
-    finally { lock.current = false; setBusy(false); }
-  }
-  async function finishAction(cancel = false) {
-    if (!action || lock.current || needsQuery || action.status !== 'prepared') return;
-    lock.current = true; setBusy(true); setError('');
-    const capturedNavigation = navigation.current;
-    try {
-      if (cancel) {
-        const result = await api<WorkAction>(`/api/work-actions/${encodeURIComponent(action.operationId)}/cancel`, {});
-        setAction(result);
-        if (result.receipt) await showReceipt(result.receipt, capturedNavigation);
-        else { updateDrafts(current => ({ ...current, pending: undefined })); setConfirmOpen(false); setAction(undefined); setNotice('本次操作已取消，表单内容保留。'); }
-      } else {
-        const receipt = await api<WorkReceipt>(`/api/work-actions/${encodeURIComponent(action.operationId)}/commit`, { confirm: true });
-        setAction({ ...action, status: 'committed', receipt });
-        await showReceipt(receipt, capturedNavigation);
-      }
-    } catch (reason) { setNeedsQuery(true); setError(`结果尚未确认，请先查询结果。${message(reason)}`); }
-    finally { lock.current = false; setBusy(false); }
-  }
-  function dismissCompleted() { updateDrafts(current => ({ ...current, pending: undefined })); setAction(undefined); setConfirmOpen(false); setNeedsQuery(false); }
   const workspace = workspaces.find(item => item.taskSpaceId === detail?.taskSpaceId);
   const assignWorkspace = workspaces.find(item => item.id === assignWorkspaceId);
   const assignment = drafts.assignments[assignWorkspaceId] || { title: '', goal: '', assigneeSeatId: seats.find(seat => seat.id !== seatId)?.id || '', paths: [] };
   const changeAssignment = (value: Partial<AssignmentDraft>) => updateDrafts(current => ({ ...current, assignments: { ...current.assignments, [assignWorkspaceId]: { ...assignment, ...value } } }));
   const eligibleSessions = activities.filter(item => item.workspaceId === workspace?.id && (!item.workItemId || item.workItemId === detail?.id));
   async function beginConversation() {
-    if (!detail || !workspace || lock.current) return;
+    if (!detail || !workspace || isBusy()) return;
     navigation.current++;
-    lock.current = true; setBusy(true); setError('');
+    setBusy(true); setError('');
     const capturedNavigation = navigation.current;
     try {
       let id: string | null;
@@ -176,7 +108,7 @@ export function WorkInbox({ visible, control, seats, seatId, workspaces, activit
       await refreshActivity();
       if (capturedNavigation === navigation.current && visibleRef.current) openSession(id);
     } catch (reason) { setError(message(reason)); }
-    finally { lock.current = false; setBusy(false); }
+    finally { setBusy(false); }
   }
   function selectWork(id: string) { select?.(id); navigation.current++; setSelected(id); setDetail(undefined); setSessionChoice(''); setReturnOpen(false); setSubmitOpen(false); setError(''); setNotice(''); }
   const filtered = items.filter(item => filter === 'all' ? true : filter === 'sent' ? item.creatorSeatId === seatId : filter === 'review' ? item.creatorSeatId === seatId && item.state === 'submitted' : item.assigneeSeatId === seatId && ['assigned', 'working', 'returned'].includes(item.state));

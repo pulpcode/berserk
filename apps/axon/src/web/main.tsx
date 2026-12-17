@@ -28,7 +28,7 @@ import { useInformationQuery } from './information-ui';
 import type { BackgroundAction, InformationCapabilities } from '../contracts/background';
 import type { DelegatableAgent, SessionSnapshot } from '../contracts/index';
 import { useInstructions } from './useInstructions';
-import { Panel, Resources, CompactionPanel } from './Resources';
+import { Panel, Resources, CompactionPanel, type ResourceTab, type EditorPosition } from './Resources';
 import { WorkspaceNavigation } from './WorkspaceNavigation';
 import { NewSession } from './NewSession';
 import { CapabilityCenter, SessionExpertIdentity, SessionExpertNotice } from './CapabilityCenter';
@@ -40,8 +40,10 @@ import { ModelPicker } from './ModelPicker';
 import { ApprovalModePicker } from './ApprovalModePicker';
 import { isUsableModel } from './model-default';
 import { DirectoryStatus } from './DirectoryStatus';
-import { Attachments, FilesPanel } from './Files';
+import { Attachments, FilesPanel, useWorkspaceUploads } from './Files';
 import { LinkedWork, type WorkInboxHandle } from './WorkInbox';
+import { HandoffProvider } from './HandoffActions';
+import { WorkAssignmentDrawer } from './WorkAssignment';
 import { TaskPanel, useTasks } from './Tasks';
 import { isBusinessIdentity, type AdministratorIdentity, type Identity, type TaskSpace } from '../contracts/access';
 import type { Workspace } from '../contracts/index';
@@ -52,7 +54,7 @@ import { ComposerReferences, type ComposerReferenceHandle } from './ComposerRefe
 import type { ProcessChoices } from './ChatPresentation';
 import { LiveMessageList } from './LiveMessageList';
 import { ComposerInteractionCard, currentInteraction } from './InteractionCard';
-import { OpenSituationMap, SituationProvider, SituationWorkspace } from './situation/MapContext';
+import { OpenSituationMap, SituationProvider, SituationWorkspace, type SituationMapHandle } from './situation/MapContext';
 import { refKey } from './situation/evidence';
 import { readSituationRoute, SituationPage } from './situation/SituationPage';
 import { useSituationConversation } from './situation/useSituationConversation';
@@ -108,8 +110,41 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
   const chat = useChat(canCollaborate, Boolean(identity), seatActive && view === 'chat');
   const suggestionPreference = usePromptSuggestionPreference();
   const workActivityPreference = useWorkActivityPreference();
-  const [workPanelOpen, setWorkPanelOpen] = useState(false);
+  type ChatDrawer = 'work' | 'assign' | 'files' | 'resources';
+  const [chatDrawer, setChatDrawer] = useState<ChatDrawer | null>(null);
+  const resourceOpen = chatDrawer === 'resources';
+  const resourceButton = useRef<HTMLButtonElement>(null);
+  const resourcePositions = useRef(new Map<string, EditorPosition>());
+  const [resourceTabs, setResourceTabs] = useState<Record<string, ResourceTab>>({});
+  function selectResourceTab(tab: ResourceTab) {
+    setResourceTabs(previous => ({ ...previous, [chat.workspaceId]: tab }));
+  }
+  function openInstructions() {
+    selectResourceTab('指令');
+    setChatDrawer('resources');
+    mapControl.current?.close();
+  }
+  const workPanelOpen = chatDrawer === 'work';
+  const assignDrawerOpen = chatDrawer === 'assign';
+  const filesOpen = chatDrawer === 'files';
   const workPanelButton = useRef<HTMLButtonElement>(null);
+  const assignButton = useRef<HTMLButtonElement>(null);
+  const filesButton = useRef<HTMLButtonElement>(null);
+  const mapControl = useRef<SituationMapHandle>(null);
+  const toggleChatDrawer = (target: ChatDrawer) => {
+    const next = chatDrawer === target ? null : target;
+    setChatDrawer(next);
+    if (next === 'work') mapControl.current?.prepareForWorkPanel();
+    else if (next) mapControl.current?.close();
+  };
+  const handleMapOpen = useCallback((canCoexistWithWork: boolean) => {
+    setChatDrawer(current => {
+      return current === 'work' && canCoexistWithWork ? current : null;
+    });
+  }, []);
+  const handleMapWorkConflict = useCallback(() => {
+    setChatDrawer(current => current === 'work' ? null : current);
+  }, []);
   const noteNavigation = chat.noteNavigation;
   const navigationRequest = useRef(0);
   const consumedSessionLink = useRef('');
@@ -166,13 +201,13 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
   const [resources, setResources] = useState<Record<string, WorkspaceResources>>({});
   const [resourceErrors, setResourceErrors] = useState<Record<string, string>>({});
   const [resourceReload, setResourceReload] = useState(0);
-  const [resourceOpen, setResourceOpen] = useState(false);
-  const [filesOpen, setFilesOpen] = useState(false);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [choosingNewSpace, setChoosingNewSpace] = useState(false);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const fileLimits = chat.info?.files;
   const composerReady = canCollaborate && !choosingNewSpace && !chat.loading && Boolean(chat.workspaceId) && (!identity||Boolean(currentTask)) && !currentTask?.readOnly && currentTask?.state!=='archived';
+  const workspaceUploads = useWorkspaceUploads(chat.workspaceId, composerReady && Boolean(fileLimits?.enabled), fileLimits?.maxFileBytes || 0);
+  const filesUploadStatus = workspaceUploads.uploads.some(item => item.status === 'failed') ? 'failed' : workspaceUploads.uploads.some(item => item.status === 'uploading') ? 'uploading' : 'idle';
   const attachmentItems = chat.attachments.all[chat.draftKey] || [];
   const blockedAttachments = attachmentItems.some(item => item.status !== 'ready');
   const uploadFiles = (files: File[]) => { if (composerReady && fileLimits?.enabled && chat.workspaceId) chat.attachments.add(chat.resolveDraftOwner(), chat.workspaceId, files, fileLimits); };
@@ -290,7 +325,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     invalidated: Boolean(busy || richDraft || currentCard || pendingInputs.length || intakeWorking || intakeUncertain || currentTask?.readOnly
       || currentTask?.state === 'archived' || selectedActivity?.lastResult?.status && selectedActivity.lastResult.status !== 'succeeded'
       || selectedActivity?.lastResult?.requestId && snapshot?.lastResult?.requestId && selectedActivity.lastResult.requestId !== snapshot.lastResult.requestId),
-    blocked: Boolean(referenceOpen || sidebarOpen || resourceOpen || filesOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail || authoringManagement || draggingFiles),
+    blocked: Boolean(referenceOpen || sidebarOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail || authoringManagement || draggingFiles),
   });
   const workActivity = useWorkActivity({ sessionId: chat.selected, modelId: chat.selectedModelId, activities: chat.activities,
     identityActive: seatActive && canCollaborate, visible: seatActive && view === 'chat' && workPanelOpen, enabled: workActivityPreference.enabled });
@@ -310,9 +345,9 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     && selectedActivity?.lastResult?.requestId === result.requestId && selectedActivity.lastResult.status === 'succeeded' ? result.requestId : undefined;
   const markVisibleRead = useCallback(() => {
     const element = scroll.current;
-    if (!readableResultId || !seatActive || view !== 'chat' || sidebarOpen || resourceOpen || filesOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail || loading || loadingSession || !element || !element.getClientRects().length || document.visibilityState !== 'visible' || !document.hasFocus()) return;
+    if (!readableResultId || !seatActive || view !== 'chat' || sidebarOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail || loading || loadingSession || !element || !element.getClientRects().length || document.visibilityState !== 'visible' || !document.hasFocus()) return;
     if (element.scrollHeight - element.scrollTop - element.clientHeight <= 32) markRead(selectedId, readableResultId);
-  }, [readableResultId, seatActive, view, sidebarOpen, resourceOpen, filesOpen, workspaceForm, settingsOpen, taskPanel, compactionDetail, loading, selectedId, markRead, loadingSession]);
+  }, [readableResultId, seatActive, view, sidebarOpen, workspaceForm, settingsOpen, taskPanel, compactionDetail, loading, selectedId, markRead, loadingSession]);
   const alignScroll = useCallback(() => {
     if (!seatActive) return;
     if (view !== 'chat') { renderedScrollKey.current = ''; return; }
@@ -357,7 +392,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
   }, []);
   useEffect(() => { if (sidebarOpen) closeButton.current?.focus(); }, [sidebarOpen]);
   useEffect(() => {
-    if (!sidebarOpen || resourceOpen || filesOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail) return;
+    if (!sidebarOpen || workspaceForm || settingsOpen || taskPanel || compactionDetail) return;
     const keyboard = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { setSidebarOpen(false); requestAnimationFrame(() => menuButton.current?.focus()); }
       if (event.key !== 'Tab') return;
@@ -369,7 +404,7 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     };
     document.addEventListener('keydown', keyboard);
     return () => document.removeEventListener('keydown', keyboard);
-  }, [sidebarOpen, resourceOpen, filesOpen, workspaceForm, settingsOpen, taskPanel, compactionDetail]);
+  }, [sidebarOpen, workspaceForm, settingsOpen, taskPanel, compactionDetail]);
 
   function closeSidebar() { setSidebarOpen(false); requestAnimationFrame(() => menuButton.current?.focus()); }
   function suggest(text: string) { if (!choosingNewSpace) { chat.setDraft(text); textarea.current?.focus(); } }
@@ -681,12 +716,12 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
         </>}
         {view === 'chat' && <span className="workspace-name" title={chat.workspace?.name}>{chat.workspace?.name}</span>}
         {canCollaborate && view === 'chat' && <div className="workspace-tools" role="group" aria-label="项目工具">
-          <button ref={workPanelButton} className="icon-button workspace-tool" aria-label="工作面板" title="工作面板" aria-expanded={workPanelOpen} aria-controls={domId('work-activity-panel')} onClick={() => setWorkPanelOpen(value => !value)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="5.5" cy="6.5" r="3" /><circle cx="5.5" cy="17.5" r="3" /><path d="M13 6.5h8M13 17.5h8" /></svg></button>
+          <button ref={workPanelButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="工作面板" title="工作面板" aria-expanded={workPanelOpen} aria-controls={domId('work-activity-panel')} onClick={() => toggleChatDrawer('work')}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="5.5" cy="6.5" r="3" /><circle cx="5.5" cy="17.5" r="3" /><path d="M13 6.5h8M13 17.5h8" /></svg></button>
           {mapEnabled && <OpenSituationMap disabled={!chat.workspaceId || chat.loading}/>}
           {personalOnly && currentTask && <button className="icon-button workspace-tool" aria-label="空间说明" title="空间说明" onClick={() => setTaskPanel({task:currentTask,visibility:'private'})}><BookOpen size={20} aria-hidden="true" /></button>}
-          {!personalOnly&&seats.length > 0 && (!identity || currentTask?.visibility==='public') && <button className="icon-button workspace-tool" aria-label="分派工作" title="分派工作" disabled={!composerReady} onClick={() => showWork(undefined, chat.workspaceId)}><Workflow size={20} strokeWidth={1.75} aria-hidden="true" /></button>}
-          {fileLimits?.enabled && <button className="icon-button workspace-tool" aria-label="项目文件" title="项目文件" onClick={() => setFilesOpen(true)} disabled={!chat.workspaceId} aria-haspopup="dialog" aria-expanded={filesOpen}><FolderOpen size={20} strokeWidth={1.75} aria-hidden="true" /></button>}
-          <button className="icon-button workspace-tool" aria-label="项目资料" title="项目资料" onClick={() => setResourceOpen(true)} disabled={!chat.workspaceId} aria-haspopup="dialog" aria-expanded={resourceOpen}><BookOpen size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+          {!personalOnly&&seats.length > 0 && (!identity || currentTask?.visibility==='public') && <button ref={assignButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="分派工作" title="分派工作" aria-expanded={assignDrawerOpen} aria-controls={domId('work-assign-drawer')} disabled={!composerReady} onClick={() => toggleChatDrawer('assign')}><Workflow size={20} strokeWidth={1.75} aria-hidden="true" /></button>}
+          {fileLimits?.enabled && <button ref={filesButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="项目文件" title={filesOpen || filesUploadStatus === 'idle' ? '项目文件' : filesUploadStatus === 'failed' ? '项目文件（有上传未完成）' : '项目文件（后台上传中）'} onClick={() => toggleChatDrawer('files')} disabled={!chat.workspaceId} aria-expanded={filesOpen} aria-controls={domId('files-drawer')}><FolderOpen size={20} strokeWidth={1.75} aria-hidden="true" />{!filesOpen && filesUploadStatus !== 'idle' && <span className={`workspace-tool-dot ${filesUploadStatus === 'failed' ? 'is-danger' : 'is-active'}`} aria-hidden="true" />}</button>}
+          <button ref={resourceButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="项目资料" title="项目资料" onClick={() => toggleChatDrawer('resources')} disabled={!chat.workspaceId} aria-controls={domId('resources-drawer')} aria-expanded={resourceOpen}><BookOpen size={20} strokeWidth={1.75} aria-hidden="true" /></button>
         </div>}
       </header>
 
@@ -745,8 +780,8 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
           {(chat.modelsError || chat.modelError) && <div className="notice error-notice" role="alert"><CircleAlert size={16} aria-hidden="true" /><span>{chat.modelsError || chat.modelError}</span><button onClick={() => { void chat.refreshModels().catch(() => {}); if (chat.selected) void chat.refresh(chat.selected); }}>重新读取模型</button></div>}
           {!snapshot?.active && !snapshot?.recoveryWarning && snapshot?.lastResult?.status === 'interrupted' && <div className="notice" role="status"><CircleAlert size={17} aria-hidden="true" /><span>{snapshot.lastResult.message || '上次处理已中断，已保存内容保留，可继续发送消息。'}</span></div>}
           {snapshot?.recoveryWarning && <div className="notice error-notice" role="alert"><CircleAlert size={17} aria-hidden="true" /><span>{snapshot.recoveryWarning}</span><button onClick={() => void newChat()}>新建对话</button></div>}
-          {chat.instructionChanges.length > 0 && <div className="notice instruction-notice" role="status"><Check size={16} aria-hidden="true" /><span>{chat.instructionChanges.some(change => change.status === 'updated') ? '项目指令已保存，下次发送时生效。' : '项目指令已核对，内容未变化。'}</span><button onClick={() => setResourceOpen(true)}>查看指令</button></div>}
-          {snapshot?.lastResult?.instructionOutcomeUncertain && <div className="notice error-notice" role="alert"><span>指令更新结果尚未确认，请查看最新内容核对；停止回复不会撤销已经保存的文件。</span><button onClick={() => setResourceOpen(true)}>核对指令</button></div>}
+          {chat.instructionChanges.length > 0 && <div className="notice instruction-notice" role="status"><Check size={16} aria-hidden="true" /><span>{chat.instructionChanges.some(change => change.status === 'updated') ? '项目指令已保存，下次发送时生效。' : '项目指令已核对，内容未变化。'}</span><button data-chat-drawer-control onClick={openInstructions}>查看指令</button></div>}
+          {snapshot?.lastResult?.instructionOutcomeUncertain && <div className="notice error-notice" role="alert"><span>指令更新结果尚未确认，请查看最新内容核对；停止回复不会撤销已经保存的文件。</span><button data-chat-drawer-control onClick={openInstructions}>核对指令</button></div>}
           {chat.priorOutcome && <div className="notice" role="status"><span>{chat.priorOutcome}</span></div>}
           {chat.connectionNotice && !error && <div className="notice" role="status"><span>{chat.connectionNotice}</span><button onClick={() => void chat.refresh(chat.selected)}>查询状态</button>{chat.endUncertainLookup && <button onClick={chat.endUncertainLookup}>已核对，恢复草稿</button>}</div>}
           {error && <div className="notice error-notice" role="alert"><CircleAlert size={17} aria-hidden="true" /><span>{error}</span><button onClick={() => void (chat.selected && chat.info ? chat.refresh(chat.selected) : chat.bootstrap())}>查询状态</button></div>}
@@ -788,7 +823,12 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
         </div>
       </div>
       </div>
-      {workPanelOpen && <WorkActivityPanel id={domId('work-activity-panel')} sessionId={chat.selected} seatId={seatId} visible={seatActive && view === 'chat'} personalOnly={personalOnly || seats.length === 0} tasks={directory.tasks} workspaces={chat.workspaces} seats={seats} activity={workActivity} enabled={workActivityPreference.enabled} close={() => { setWorkPanelOpen(false); workPanelButton.current?.focus(); }} openWork={id => showWork(id)} />}
+      {workPanelOpen && <WorkActivityPanel id={domId('work-activity-panel')} sessionId={chat.selected} seatId={seatId} visible={seatActive && view === 'chat'} personalOnly={personalOnly || seats.length === 0} tasks={directory.tasks} workspaces={chat.workspaces} seats={seats} activity={workActivity} enabled={workActivityPreference.enabled} close={() => { setChatDrawer(null); workPanelButton.current?.focus(); }} openWork={id => showWork(id)} />}
+      {assignDrawerOpen && !personalOnly && seats.length > 0 && (!identity || currentTask?.visibility === 'public') && composerReady && chat.workspace && <WorkAssignmentDrawer key={chat.workspace.id} id={domId('work-assign-drawer')} workspace={chat.workspace} seats={seats} seatId={seatId!} maxFiles={fileLimits?.maxAttachments || 20} close={() => { setChatDrawer(null); assignButton.current?.focus(); }} openWork={id => showWork(id)} refreshActivity={chat.refreshActivity} />}
+      {resourceOpen && chat.workspaceId && <Resources id={domId('resources-drawer')}
+        tab={resourceTabs[chat.workspaceId] || '指令'} selectTab={selectResourceTab} positions={resourcePositions}
+        key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} resources={currentResources && !canSelectManagement ? { ...currentResources, skills: currentResources.skills.filter(skill => !isManagementSkill(skill.id)) } : currentResources} resourceError={resourceErrors[chat.workspaceId]} reloadResources={() => setResourceReload(value => value + 1)} instructions={instructions} close={() => { setChatDrawer(null); resourceButton.current?.focus(); }} />}
+      {filesOpen && fileLimits?.enabled && chat.workspaceId && <FilesPanel key={chat.workspaceId} id={domId('files-drawer')} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} close={() => { setChatDrawer(null); filesButton.current?.focus(); }} canUpload={composerReady && Boolean(fileLimits?.enabled)} canReference={composerReady && !choosingNewSpace} queue={workspaceUploads} executionAvailable={Boolean(fileLimits?.executionAvailable)} referencedPaths={new Set(attachmentItems.filter(item => item.workspaceId === chat.workspaceId && item.status === 'ready' && item.path).map(item => item.path!))} refreshKey={attachmentItems.filter(item => item.status === 'ready').map(item => item.id).join(',')} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 20)} unreference={filePath => { const existing = attachmentItems.find(item => item.workspaceId === chat.workspaceId && item.path === filePath); if (existing && !choosingNewSpace) void chat.attachments.remove(chat.draftKey, existing); }} />}
       </div>}
       </SituationWorkspace>
     </main>
@@ -796,17 +836,16 @@ function BusinessApp({ intelOnly = false, active: seatActive, seatId, seats, swi
     {!personalOnly && <InformationCenter continuous={continuous.data} discussion={{ tasks: directory.tasks, workspaces: chat.workspaces, prepared: preparedAnalysis, openSession: id => void openInformationSession(id) }} seats={seats} identity={identity} savedTask={directory.saved} openTask={showTaskInformation} visible={seatActive && view === 'information'} capabilities={information.data} refreshAccess={information.refresh} tasks={directory.tasks} openSession={id => void openInformationSession(id)} navigationError={informationNavigationError} clearNavigationError={() => setInformationNavigationError(undefined)} openWork={showWork} />}
     </SituationWorkspace>
     </div>
-    {filesOpen && <FilesPanel key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} close={() => setFilesOpen(false)} upload={uploadFiles} executionAvailable={Boolean(fileLimits?.executionAvailable)} attachments={attachmentList} refreshKey={attachmentItems.filter(item => item.status === 'ready').map(item => item.id).join(',')} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 20)} />}
     {isAdministrator && authoringManagement?.kind === 'expert' && <CapabilityManagement key={authoringManagement.targetId} expertId={authoringManagement.targetId} openExpert={targetId => setAuthoringManagement(prior => prior ? { ...prior, targetId } : undefined)} close={() => setAuthoringManagement(undefined)} changed={() => {}} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
     {isAdministrator && authoringManagement?.kind === 'skill' && <SkillManagement key={authoringManagement.targetId} skillId={authoringManagement.targetId} initialTab={authoringManagement.created ? 'policy' : 'files'} expectedDraftDigest={authoringManagement.created ? authoringManagement.draftDigest : undefined} close={() => setAuthoringManagement(undefined)} changed={() => {}} copy={id => { void copyManagedSkill(id); }} authoring={intent => { setAuthoringManagement(undefined); newChat(intent); }} />}
     {settingsOpen && <SettingsPanel models={chat.models} modelPreference={canCollaborate ? chat.modelPreference : undefined} workActivity={canCollaborate ? workActivityPreference : undefined} suggestions={canCollaborate ? suggestionPreference : undefined} identity={administratorAccount || identity} logout={logout} logoutError={logoutError} close={() => setSettingsOpen(false)} />}
-    {resourceOpen && <Resources key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} resources={currentResources && !canSelectManagement ? { ...currentResources, skills: currentResources.skills.filter(skill => !isManagementSkill(skill.id)) } : currentResources} resourceError={resourceErrors[chat.workspaceId]} reloadResources={() => setResourceReload(value => value + 1)} instructions={instructions} close={() => setResourceOpen(false)} />}
     {compactionDetail && <CompactionPanel key={`${compactionDetail.sessionId}:${compactionDetail.entryId}`} {...compactionDetail} close={() => setCompactionDetail(undefined)} />}
     {canCollaborate&&taskPanel && identity && <TaskPanel personalOnly={personalOnly} key={taskPanel.task?.id || taskPanel.visibility} identity={identity} showInformation={showTaskInformation} {...taskPanel} close={()=>setTaskPanel(undefined)} saved={task=>{directory.saved(task);void chat.refreshActivity();if(taskPanel.startConversation)void chooseDraftSpace(`task:${task.id}`, false, ownsPrivateSpace(task));}}/>}
     {workspaceForm && <Panel title="新建项目" close={() => setWorkspaceForm(false)}><form className="workspace-form" onSubmit={event => { event.preventDefault(); void createWorkspace(); }}><label htmlFor="workspace-name">项目名称</label><input id="workspace-name" value={workspaceName} maxLength={60} required onChange={event => setWorkspaceName(event.target.value)} placeholder="例如：方案讨论" /><p className="resource-help">每个项目拥有独立的指令、资料和会话。</p>{workspaceError && <p className="resource-error" role="alert">{workspaceError}</p>}<button className="primary-action" disabled={workspaceCreating || !workspaceName.trim()} type="submit">{workspaceCreating ? '创建中…' : '创建项目'}</button></form></Panel>}
     {mapConversationPanel}
   </div>;
-  return !mapEnabled ? application : <SituationProvider readOnly={!canCollaborate} annotations={canCollaborate&&annotationTaskId?{taskId:annotationTaskId,taskTitle:annotationTask?.title,openTask:()=>showTaskInformation(annotationTaskId),sessionId:view==='chat'?chat.selected || undefined:undefined,taskContext:annotationTask?.context,archived:Boolean(annotationTask?.readOnly||annotationTask?.state==='archived'),refreshKey:snapshot?.updatedAt,reference:referenceAnnotation,derive:deriveAnnotations,openSession:selectSession}:undefined} navigationKey={`${seatActive}:${view}:${chat.selected}:${informationTaskId}:${routeRevision}`} reference={referenceMapObject}>{application}</SituationProvider>;
+  const content = <HandoffProvider key={storageKey('axon.handoff-drafts')}>{application}</HandoffProvider>;
+  return !mapEnabled ? content : <SituationProvider control={mapControl} onOpen={handleMapOpen} onWorkConflict={handleMapWorkConflict} readOnly={!canCollaborate} annotations={canCollaborate&&annotationTaskId?{taskId:annotationTaskId,taskTitle:annotationTask?.title,openTask:()=>showTaskInformation(annotationTaskId),sessionId:view==='chat'?chat.selected || undefined:undefined,taskContext:annotationTask?.context,archived:Boolean(annotationTask?.readOnly||annotationTask?.state==='archived'),refreshKey:snapshot?.updatedAt,reference:referenceAnnotation,derive:deriveAnnotations,openSession:selectSession}:undefined} navigationKey={`${seatActive}:${view}:${chat.selected}:${informationTaskId}:${routeRevision}`} reference={referenceMapObject}>{content}</SituationProvider>;
 }
 
 createRoot(document.getElementById('root')!).render(<Seats>{view => <App {...view} />}</Seats>);

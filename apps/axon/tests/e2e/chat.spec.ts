@@ -291,12 +291,13 @@ test('Agent 更新期间保留草稿，冲突可查看、人工合并，再次�
     const draft = page.getByLabel(/^你的草稿/);
     await expect(draft).toHaveValue('默认工作区：使用中文回答');
     await draft.fill('使用中文回答\n先给结论');
+    await page.getByRole('tab', { name: '资料', exact: true }).click();
     await page.getByRole('button', { name: '关闭面板' }).click();
     await expect(open).toBeFocused();
     await page.getByRole('textbox', { name: '发送消息' }).fill('记住引用来源');
     await page.getByRole('button', { name: '发送消息', exact: true }).click();
     await expect(page.getByText('项目指令已保存，下次发送时生效。', { exact: true })).toBeVisible();
-    await open.click();
+    await page.getByRole('button', { name: '查看指令', exact: true }).click();
     await expect(draft).toHaveValue('使用中文回答\n先给结论');
     await page.getByRole('button', { name: '保存指令', exact: true }).click();
     await expect(page.getByText('项目指令已更新，本次保存未完成，你的修改已保留。')).toBeVisible();
@@ -399,8 +400,10 @@ test('窄屏指令对照、键盘保存、IME 与只读 Skill', async ({ page })
     const draft = page.getByLabel(/^你的草稿/);
     await expect(draft).toBeVisible();
     await expect(page.getByText('尊重事实，说明来源。', { exact: true })).toHaveCount(1);
+    await page.getByRole('tab', { name: 'Skill' }).click();
     await page.getByRole('button', { name: /资料综合写作/ }).click();
     await expect(page.getByText('综合多个来源，区分事实和建议。', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: '指令' }).click();
     await draft.fill('键盘保存约定');
     await draft.dispatchEvent('compositionstart');
     await draft.press('Control+s');
@@ -413,10 +416,10 @@ test('窄屏指令对照、键盘保存、IME 与只读 Skill', async ({ page })
     await page.getByRole('button', { name: '查看最新内容' }).click();
     await expect(page.getByLabel('最新内容（只读）')).toHaveText('键盘保存约定');
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-    expect(await page.getByRole('dialog').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
+    expect(await page.getByRole('complementary', { name: '项目资料' }).evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: '项目资料' })).toHaveCount(0);
     await expect(page.locator('main.workspace')).not.toHaveAttribute('inert');
     expect(mock.counts.puts).toHaveLength(1);
   } finally { await mock.close(); }
@@ -1661,7 +1664,7 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     }
     await expect(projects.locator('.workspace-entry')).toHaveCount(32);
     await expect(projects.locator('.workspace-entry:visible')).toHaveCount(0);
-    await expect(page.locator('.sidebar button:visible')).toHaveCount(4);
+    await expect(page.locator('.sidebar button:visible')).toHaveCount(5);
     await expect(page.getByRole('button', { name: '新建项目', exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: '进入项目：默认工作区', exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: '进入项目：另一工作区', exact: true })).toBeHidden();
@@ -1673,6 +1676,8 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: '能力中心', exact: true })).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: '模型管理', exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: '设置', exact: true })).toBeFocused();
     await page.getByRole('button', { name: '设置', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -1683,7 +1688,7 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     const resources = tools.getByRole('button', { name: '项目资料', exact: true });
     await expect(resources).toBeVisible();
     await expect(resources).toHaveAttribute('title', '项目资料');
-    await expect(resources).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(resources).toHaveAttribute('aria-controls', /resources-drawer/);
     await expect(resources).toHaveText('');
     await expect(resources.locator('svg')).toBeVisible();
     await expect(page.getByRole('complementary', { name: '会话与资料' }).getByRole('button', { name: '项目资料', exact: true })).toHaveCount(0);
@@ -1691,7 +1696,7 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     const toolsBox = (await tools.boundingBox())!;
     expect(toolsBox.x).toBeGreaterThan(headerBox.x + headerBox.width / 2);
     await resources.click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: '项目资料' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(resources).toBeFocused();
     await page.getByRole('button', { name: '新建对话', exact: true }).click();
@@ -2057,4 +2062,104 @@ test('并行子任务组在桌面会话与地图窄面板保留展开状态，�
     await page.reload();
     await expect(group.getByRole('status')).toHaveText(/已完成 2\/3 · 失败 1/);
   } finally { await mock.close(); }
+});
+
+test('项目资料侧栏与对话并用，恢复标签和编辑位置，展开对照与查阅 Skill', async ({ page, context }) => {
+  const mock = await mockApi(page);
+  try {
+    await context.grantPermissions(['clipboard-write', 'clipboard-read']);
+    await page.goto('/');
+    const open = page.getByRole('button', { name: '项目资料', exact: true });
+    const drawer = page.getByRole('complementary', { name: '项目资料', exact: true });
+    const draft = drawer.getByLabel(/^你的草稿/);
+    const composer = page.getByRole('textbox', { name: '发送消息' });
+    const tab = (name: string) => drawer.getByRole('tab', { name, exact: true });
+    await open.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await composer.fill('对照项目指令');
+    await draft.fill('核对并保留这段草稿');
+    await draft.dispatchEvent('compositionstart');
+    await draft.press('Control+s');
+    expect(mock.counts.puts).toHaveLength(0);
+    await draft.dispatchEvent('compositionend');
+    await draft.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(2, 6));
+    await drawer.getByRole('button', { name: '查看最新内容' }).click();
+    const latest = drawer.getByLabel('最新内容（只读）');
+    await expect(latest).toBeVisible();
+    const width = (await drawer.boundingBox())!.width;
+    await drawer.getByRole('button', { name: '展开项目资料' }).click();
+    await expect.poll(async () => (await drawer.boundingBox())!.width).toBeGreaterThan(width);
+    const send = (await page.getByRole('button', { name: '发送消息', exact: true }).boundingBox())!;
+    expect(send.x + send.width).toBeLessThanOrEqual((await drawer.boundingBox())!.x);
+    await page.screenshot({ path: test.info().outputPath('resources-compare.png') });
+    expect((await latest.boundingBox())!.x).toBeGreaterThan((await draft.boundingBox())!.x);
+    await drawer.getByRole('button', { name: '还原项目资料' }).click();
+    await tab('资料').click();
+    await drawer.getByRole('searchbox').fill('brief');
+    await drawer.getByRole('button', { name: '复制引用 ID brief' }).click();
+    await expect(drawer.getByRole('status')).toContainText('已复制');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('brief');
+    await page.getByRole('button', { name: '工作面板', exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    await open.click();
+    await expect(tab('资料')).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: '进入项目：另一工作区', exact: true }).click();
+    await expect(tab('指令')).toHaveAttribute('aria-selected', 'true');
+    await expect(draft).toHaveValue('另一工作区：使用中文回答');
+    await page.getByRole('button', { name: '进入项目：默认工作区', exact: true }).click();
+    await expect(tab('资料')).toHaveAttribute('aria-selected', 'true');
+    await tab('资料').press('ArrowRight');
+    await expect(tab('Skill')).toBeFocused();
+    await drawer.getByRole('searchbox').fill('综合');
+    const skill = drawer.getByRole('button', { name: /资料综合写作/ });
+    await skill.click();
+    await expect(drawer.getByText('综合多个来源，区分事实和建议。')).toBeVisible();
+    await drawer.getByRole('button', { name: '返回列表' }).click();
+    await expect(skill).toBeFocused();
+    await tab('指令').click();
+    await expect(draft).toHaveValue('核对并保留这段草稿');
+    expect(await draft.evaluate((field: HTMLTextAreaElement) => [field.selectionStart, field.selectionEnd])).toEqual([2, 6]);
+    await drawer.getByText('通用指令（只读）').click();
+    await expect(drawer.getByText('尊重事实，说明来源。')).toBeVisible();
+    await page.setViewportSize({ width: 960, height: 800 });
+    await expect(drawer).toHaveCSS('position', 'absolute');
+    await expect(composer).toHaveValue('对照项目指令');
+    await drawer.getByRole('button', { name: '展开项目资料' }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await draft.press('Escape');
+    await expect(open).toBeFocused();
+    await expect(drawer).toHaveCount(0);
+    expect(mock.counts.puts).toHaveLength(0);
+  } finally { await mock.close(); }
+});
+
+test('项目资料迟到的 Skill 详情不抢焦点，指令快捷键保存仍由编辑器处理', async ({ page }) => {
+  const mock = await mockApi(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.route('**/api/workspaces/*/skills/*', async route => {
+      await pending;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: '项目资料', exact: true }).click();
+    const drawer = page.getByRole('complementary', { name: '项目资料' });
+    const skillTab = drawer.getByRole('tab', { name: 'Skill' });
+    await skillTab.click();
+    await drawer.getByRole('button', { name: /资料综合写作/ }).click();
+    await expect(drawer.getByText('正在读取 Skill…')).toBeVisible();
+    await drawer.getByRole('tab', { name: '指令' }).click();
+    const draft = drawer.getByLabel(/^你的草稿/);
+    await draft.fill('保存当前约定');
+    release();
+    await expect(drawer.getByText('综合多个来源，区分事实和建议。')).toBeAttached();
+    await expect(draft).toBeFocused();
+    await draft.press('Control+s');
+    await expect(drawer.getByText('已保存，下次发送时生效。', { exact: true })).toBeVisible();
+    expect(mock.counts.puts).toHaveLength(1);
+    await skillTab.click();
+    await expect(skillTab).toBeFocused();
+    await expect(drawer.getByRole('button', { name: '返回列表' })).toBeVisible();
+  } finally { release(); await mock.close(); }
 });

@@ -49,14 +49,23 @@ async function inbox(page: Page) {
 }
 async function assign(page: Page, title = '编制处置方案') {
   await visible(page).getByRole('button', { name: '分派工作', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('工作标题').fill(title);
-  await dialog.getByLabel('工作目标').fill('依据任务书和数据，形成方案。');
-  await dialog.getByRole('checkbox', { name: /任务书.md/ }).check();
-  await dialog.getByRole('checkbox', { name: /数据.csv/ }).check();
-  await dialog.getByRole('button', { name: '核对分派内容' }).click();
-  await expect(page.getByRole('dialog', { name: '确认交接内容' })).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('heading', { name: '本次附件：2 个' })).toBeVisible();
+  const drawer = visible(page).getByRole('complementary', { name: '分派工作', exact: true });
+  await expect(drawer).toBeVisible();
+  expect(new URL(page.url()).pathname).not.toBe('/work');
+  await drawer.getByLabel('工作标题').fill(title);
+  await drawer.getByLabel('工作目标').fill('依据任务书和数据，形成方案。');
+  await drawer.getByRole('checkbox', { name: /任务书.md/ }).check();
+  await drawer.getByRole('checkbox', { name: /数据.csv/ }).check();
+  await drawer.getByRole('button', { name: '核对分派内容' }).click();
+  await expect(drawer.getByRole('heading', { name: '确认交接内容' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: '本次附件：2 个' })).toBeVisible();
+  return drawer;
+}
+async function confirmDrawer(page: Page) {
+  const drawer = visible(page).getByRole('complementary', { name: '分派工作', exact: true });
+  await drawer.getByRole('button', { name: '确认执行交接' }).click();
+  await expect(drawer.getByRole('button', { name: '查看工作' })).toBeVisible();
+  await drawer.getByRole('button', { name: '查看工作' }).click();
 }
 async function confirm(page: Page) {
   await page.getByRole('dialog').getByRole('button', { name: '确认执行交接' }).click();
@@ -68,11 +77,12 @@ test('two seats assign fixed inputs, bind a conversation, submit, return and acc
   test.setTimeout(90000);
   const env = await setup(page);
   try {
-    await page.goto('/'); await assign(page);
-    await page.getByRole('dialog').getByRole('button', { name: '查看', exact: true }).first().click();
-    await expect(page.getByRole('region', { name: '任务书.md 固定副本预览' })).toContainText('依据这份任务书处理');
+    await page.goto('/'); const drawer = await assign(page);
+    await expect(visible(page).getByRole('textbox', { name: '发送消息' })).toBeEditable();
+    await drawer.getByRole('button', { name: '查看', exact: true }).first().click();
+    await expect(drawer.getByRole('region', { name: '任务书.md 固定副本预览' })).toContainText('依据这份任务书处理');
     await writeFile(join(env.lab.files.filesDirectory(env.workspace.id), '任务书.md'), '源文件后来修改');
-    await confirm(page);
+    await confirmDrawer(page);
     const work = env.lab.collaboration!.list({ seatId: 'test-seat' })[0]!;
     await switchSeat(page, 'seat-b'); await inbox(page);
     await visible(page).getByRole('button', { name: /编制处置方案.*待签收/ }).click();
@@ -132,10 +142,10 @@ test('two seats assign fixed inputs, bind a conversation, submit, return and acc
 test('lost commit response is queried after reload without another commit or duplicate work', async ({ page }) => {
   const env = await setup(page);
   try {
-    await page.goto('/'); await assign(page, '响应丢失验证');
+    await page.goto('/'); const drawer = await assign(page, '响应丢失验证');
     env.controls.loseCommit = true;
-    await page.getByRole('dialog').getByRole('button', { name: '确认执行交接' }).click();
-    await expect(page.getByRole('dialog').getByRole('button', { name: '查询结果' })).toBeVisible();
+    await drawer.getByRole('button', { name: '确认执行交接' }).click();
+    await expect(drawer.getByRole('button', { name: '查询结果' })).toBeVisible();
     await page.reload(); await inbox(page);
     await visible(page).getByRole('button', { name: '查询结果', exact: true }).click();
     await expect(page.getByRole('dialog').getByText('已完成：待签收', { exact: true })).toBeVisible();
@@ -151,6 +161,8 @@ test('seat switches preserve separate drafts, late Pi replies and scoped XHR upl
     const inputA = visible(page).getByRole('textbox', { name: '发送消息' });
     await inputA.fill('席位A开始处理'); await inputA.press('Enter');
     await expect(visible(page).getByRole('button', { name: '停止回复' })).toBeVisible();
+    // The stop control is already visible while the first session is being created.
+    await expect(inputA).toHaveValue('');
     await inputA.fill('A下一条草稿');
     await expect(inputA).toHaveValue('A下一条草稿');
     await switchSeat(page, 'seat-b');
@@ -179,14 +191,16 @@ test('375px forms preserve per-seat drafts, Escape restores focus and fixed prev
   try {
     await page.setViewportSize({ width: 375, height: 812 }); await page.goto('/');
     await visible(page).getByRole('button', { name: '分派工作', exact: true }).click();
-    await page.getByRole('dialog').getByLabel('工作标题').fill('小屏幕待提交的草稿');
+    const drawer = visible(page).getByRole('complementary', { name: '分派工作', exact: true });
+    await drawer.getByLabel('工作标题').fill('小屏幕待提交的草稿');
     await page.keyboard.press('Escape');
     await expect(visible(page).getByRole('button', { name: '分派工作', exact: true })).toBeFocused();
+    expect(new URL(page.url()).pathname).not.toBe('/work');
     await switchSeat(page, 'seat-b'); await switchSeat(page, 'test-seat');
     await visible(page).getByRole('complementary').getByRole('button', { name: '关闭会话列表', exact: true }).click();
     await visible(page).getByRole('button', { name: '分派工作', exact: true }).click();
-    await expect(page.getByRole('dialog').getByLabel('工作标题')).toHaveValue('小屏幕待提交的草稿');
-    await expect(page.getByRole('dialog').getByRole('checkbox', { name: /任务书.md/ })).toBeVisible();
+    await expect(drawer.getByLabel('工作标题')).toHaveValue('小屏幕待提交的草稿');
+    await expect(drawer.getByRole('checkbox', { name: /任务书.md/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('handoff-mobile.png') });
   } finally { await env.close(); }
@@ -198,17 +212,17 @@ test('lost preparation response resolves by client action ID without another pre
   try {
     await page.goto('/');
     await visible(page).getByRole('button', { name: '分派工作', exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('工作标题').fill('核对准备结果');
-    await dialog.getByLabel('工作目标').fill('先查询，不重做。');
+    const drawer = visible(page).getByRole('complementary', { name: '分派工作', exact: true });
+    await drawer.getByLabel('工作标题').fill('核对准备结果');
+    await drawer.getByLabel('工作目标').fill('先查询，不重做。');
     env.controls.losePrepare = true;
-    await dialog.getByRole('button', { name: '核对分派内容' }).click();
-    await expect(dialog.getByRole('button', { name: '查询结果' })).toBeVisible();
-    await dialog.getByRole('button', { name: '查询结果' }).click();
-    await expect(page.getByRole('dialog', { name: '确认交接内容' })).toBeVisible();
+    await drawer.getByRole('button', { name: '核对分派内容' }).click();
+    await expect(drawer.getByRole('button', { name: '查询结果' })).toBeVisible();
+    await drawer.getByRole('button', { name: '查询结果' }).click();
+    await expect(drawer.getByRole('heading', { name: '确认交接内容' })).toBeVisible();
     expect(env.controls.prepares).toBe(1);
     expect(env.paths.some(path => path.includes('/work-actions?clientActionId='))).toBe(true);
-    await confirm(page);
+    await confirmDrawer(page);
     expect(env.controls.commits).toBe(1);
     expect(env.lab.collaboration!.list({ seatId: 'test-seat' })).toHaveLength(1);
   } finally { await env.close(); }
@@ -219,17 +233,17 @@ test('text-only assignment shows zero actual attachments in confirmation and rec
   try {
     await page.goto('/');
     await visible(page).getByRole('button', { name: '分派工作', exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('工作标题').fill('核对实际附件');
-    await dialog.getByLabel('工作目标').fill('随附两份文件：任务书.md、数据.csv。请按要求修订。');
-    await dialog.getByRole('button', { name: '核对分派内容' }).click();
-    const attachments = dialog.getByRole('region', { name: '本次附件', exact: true });
+    const drawer = visible(page).getByRole('complementary', { name: '分派工作', exact: true });
+    await drawer.getByLabel('工作标题').fill('核对实际附件');
+    await drawer.getByLabel('工作目标').fill('随附两份文件：任务书.md、数据.csv。请按要求修订。');
+    await drawer.getByRole('button', { name: '核对分派内容' }).click();
+    const attachments = drawer.getByRole('region', { name: '本次附件', exact: true });
     await expect(attachments).toContainText('本次附件：0 个');
     await expect(attachments).toContainText('本次未附文件；在工作说明中写路径不会自动交接文件。');
-    const description = dialog.locator('.work-confirmation > p').first();
+    const description = drawer.locator('.work-confirmation > p').first();
     expect((await attachments.boundingBox())!.y).toBeLessThan((await description.boundingBox())!.y);
-    await expect(dialog.getByRole('button', { name: '确认执行交接' })).toBeEnabled();
-    await confirm(page);
+    await expect(drawer.getByRole('button', { name: '确认执行交接' })).toBeEnabled();
+    await confirmDrawer(page);
     await switchSeat(page, 'seat-b'); await inbox(page);
     await visible(page).getByRole('button', { name: /核对实际附件.*待签收/ }).click();
     await expect(visible(page).getByRole('heading', { name: '输入资料（0 个）' })).toBeVisible();
@@ -268,5 +282,35 @@ test('one native Agent action opens the existing card and browser approval commi
     expect(env.lab.collaboration!.list({ seatId: 'seat-b' })).toHaveLength(1);
     expect(env.controls.commits).toBe(0); expect(env.controls.prepares).toBe(0);
     expect(env.paths.filter(path => path.endsWith('/response'))).toHaveLength(1);
+  } finally { await env.close(); }
+});
+
+test('assignment recovery is scoped to the original project and preserves edited drafts', async ({ page }) => {
+  const env = await setup(page);
+  try {
+    const first = await env.lab.createSession(env.workspace.id);
+    const second = await env.lab.workspaces.create('第二项目', crypto.randomUUID());
+    const other = await env.lab.createSession(second.id);
+    await page.goto('/?session=' + first.id);
+    const drawer = await assign(page);
+    const toggle = visible(page).getByRole('button', { name: '分派工作', exact: true });
+    await page.goto('/?session=' + other.id);
+    await toggle.click();
+    await expect(drawer).toContainText('第二项目');
+    await expect(drawer.getByRole('button', { name: '打开工作待办' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: '查询结果' })).toHaveCount(0);
+    await drawer.getByLabel('工作标题').fill('第二项目草稿');
+    await page.goto('/?session=' + first.id);
+    await toggle.click();
+    await drawer.getByLabel('工作标题').fill('重新编辑的标题');
+    await drawer.getByRole('button', { name: '查询结果' }).click();
+    await expect(drawer).toContainText('工作：编制处置方案');
+    await drawer.getByRole('button', { name: '确认执行交接' }).click();
+    await drawer.getByRole('button', { name: '继续分派' }).click();
+    await expect(drawer.getByLabel('工作标题')).toHaveValue('重新编辑的标题');
+    await page.goto('/?session=' + other.id);
+    await toggle.click();
+    await expect(drawer.getByLabel('工作标题')).toHaveValue('第二项目草稿');
+    expect(env.controls.commits).toBe(1);
   } finally { await env.close(); }
 });

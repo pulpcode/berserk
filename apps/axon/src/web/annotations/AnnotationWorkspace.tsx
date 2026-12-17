@@ -35,13 +35,13 @@ function formatTimestamp(value?: string): string {
 export interface AnnotationWorkspaceProps {
   analysis?: AnalysisMapState; workspaceControls?: ReactNode; taskId: string; taskTitle?: string; openTask?: () => void; sessionId?: string; taskContext?: TaskContext; compact?: boolean; archived?: boolean; refreshKey?: string;
   sourceFocusRequest?: number; focusRequest?: number; sourceInitial?: MapReference; initial?: AnnotationSelection; reference: (ref: AnnotationSelection) => void; sourceReference: (item: SituationObject) => void;
-  openSession: (id: string) => void; derive: (taskId: string, ref: AnnotationRef) => Promise<void>;
+  openSession: (id: string) => void; derive: (taskId: string, ref: AnnotationRef) => Promise<void>; onDirtyChange?: (dirty: boolean) => void;
 }
 
 export default function AnnotationWorkspace({
   analysis, workspaceControls, taskId, taskTitle, openTask, sessionId, taskContext,
   compact = false, archived = false, refreshKey, initial, sourceInitial,
-  sourceFocusRequest, focusRequest, reference, sourceReference, openSession, derive,
+  sourceFocusRequest, focusRequest, reference, sourceReference, openSession, derive, onDirtyChange,
 }: AnnotationWorkspaceProps) {
   const state = useAnnotations(taskId, sessionId, refreshKey);
   const alive = useRef(true);
@@ -196,6 +196,11 @@ export default function AnnotationWorkspace({
   if (!dirty && referenceBlockedNotice) setReferenceBlockedNotice('');
 
   useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
     const unload = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ''; } };
     window.addEventListener('beforeunload', unload);
     return () => window.removeEventListener('beforeunload', unload);
@@ -206,7 +211,7 @@ export default function AnnotationWorkspace({
     if (!dirty) return;
     const leave = (event: MouseEvent) => {
       const node = event.target as HTMLElement;
-      if (node.closest('.annotation-workspace,[data-map-layout-control],.sidebar-toggle,.group-toggle,.catalog-toggle,.composer,.composer-dock,.map-layout-controls,.evidence-map-links,.map-object-link,[aria-label="打开会话列表"],[aria-label="关闭会话列表"]')) return;
+      if (!node.closest('[data-leaves-chat],.work-activity-link') && node.closest('.annotation-workspace,[data-map-layout-control],[data-chat-drawer-control],.chat-right-drawer,.work-activity-panel,.file-preview-modal,.sidebar-toggle,.group-toggle,.catalog-toggle,.composer,.composer-dock,.map-layout-controls,.evidence-map-links,.map-object-link,[aria-label="打开会话列表"],[aria-label="关闭会话列表"]')) return;
       if (node.closest('button,a') && !window.confirm('地图仍有未保存输入。放弃这些输入并离开？')) {
         event.preventDefault(); event.stopPropagation();
       }
