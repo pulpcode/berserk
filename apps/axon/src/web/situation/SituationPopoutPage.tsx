@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { PanelRightClose } from 'lucide-react';
+import { SquareArrowDownLeft } from 'lucide-react';
 import AnnotationWorkspace from '../annotations/AnnotationWorkspace';
 import { randomUUID } from '../random-uuid';
 import SituationView from './SituationView';
@@ -144,9 +144,9 @@ export default function SituationPopoutPage({ identityKey }: { identityKey: stri
   const [popup] = useState(() => new Popup(identityKey));
   const { scene, locked, offline, notice, selection } = useSyncExternalStore(popup.subscribe, popup.read);
   useEffect(() => popup.attach(), [popup]);
-  const controls = <div className="map-workspace-controls">
-    <button type="button" className="icon-button" data-map-layout-control aria-label="收回地图" title="收回地图"
-      onClick={() => void popup.act({ kind: 'dock' })}><PanelRightClose size={18}/></button>
+  const controls = <div className="map-workspace-controls" role="group" aria-label="地图窗口控制">
+    <button type="button" className="map-dock-button" data-map-layout-control title="收回地图"
+      onClick={() => void popup.act({ kind: 'dock' })}><SquareArrowDownLeft size={16} aria-hidden="true"/>收回地图</button>
   </div>;
   const layer = selection.analysis;
   const shared = {

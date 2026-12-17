@@ -34,6 +34,7 @@ async function detach(page: Page) {
   await expect(map(page)).toHaveCount(0);
   await expect(map(popup)).toBeVisible();
   await expect(button(popup, '收回地图')).toBeEnabled();
+  await expect(button(popup, '收回地图')).toHaveText('收回地图');
   await expect(popup.getByRole('textbox', { name: '发送消息' })).toHaveCount(0);
   return popup;
 }
