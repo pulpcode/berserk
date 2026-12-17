@@ -298,7 +298,11 @@ test('来源对象的选择、引用和定位可跨窗往返', async ({ page, co
   const chip = page.getByLabel('本次引用的地图对象');
   await expect(chip).toContainText(object.ref.objectId);
   await move(popup, 12);
+  await page.setViewportSize({ width: 1150, height: 960 });
+  const work = button(page, '工作面板');
+  await work.click();
   await chip.getByRole('button').first().click();
+  await expect(work).toHaveAttribute('aria-expanded', 'true');
   await expect.poll(async () => (await camera(popup)).center).not.toEqual([120.311, 36.043]);
   await expect(page).toHaveURL(new RegExp(workspace.session.id));
   await dock(page).click();
@@ -467,7 +471,7 @@ test('外置地图与资料抽屉独立，归位恢复互斥和地图按钮切�
   await expect(page).toHaveURL(new RegExp(workspace.session.id));
 });
 
-test('外置地图归位后工作面板按桌面宽度共存', async ({ page, workspace }) => {
+test('外置地图归位不收起工作面板，点击窄对话才收起', async ({ page, workspace }) => {
   await page.setViewportSize({ width: 1680, height: 960 });
   await openMap(page);
   const popup = await detach(page);
@@ -478,7 +482,8 @@ test('外置地图归位后工作面板按桌面宽度共存', async ({ page, wo
   await expect.poll(() => popup.isClosed()).toBe(true);
   await expect(map(page)).toBeVisible();
   await expect(work).toHaveAttribute('aria-expanded', 'true');
-  await page.setViewportSize({ width: 980, height: 900 });
+  await page.getByRole('textbox', { name: '发送消息' }).click();
+  await expect(map(page)).toBeVisible();
   await expect(work).toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL(new RegExp(workspace.session.id));
 });

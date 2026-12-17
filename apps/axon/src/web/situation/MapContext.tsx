@@ -17,16 +17,13 @@ const AnnotationWorkspace=lazy(()=>import('../annotations/AnnotationWorkspace'))
 const SituationView=lazy(()=>import('./SituationView'));
 type WorkspaceLayout = 'conversation' | 'split' | 'map';
 type MapSelection = MapTargets & { restored?: Snapshot; navigationKey: string; layout: WorkspaceLayout };
-const MIN_MAP_WORK_COEXIST_CONVERSATION_WIDTH = 360;
 function splitMetrics(width: number, chatFraction: number) {
   const available = Math.max(1, width - 8);
   const narrow = width > 0 && width < 748;
   const minimum = Math.min(.5, 320 / available);
   const maximum = Math.max(minimum, 1 - 420 / available);
   const fraction = Math.min(maximum, Math.max(minimum, chatFraction));
-  const conversationWidth = fraction * available;
-  const canCoexistWithWork = width === 0 || (!narrow && conversationWidth >= MIN_MAP_WORK_COEXIST_CONVERSATION_WIDTH);
-  return { available, narrow, minimum, maximum, fraction, conversationWidth, canCoexistWithWork };
+  return { available, narrow, minimum, maximum, fraction };
 }
 const MapContext=createContext<{
   enabled: boolean; dock?: () => void; opening?: boolean;
@@ -35,15 +32,14 @@ const MapContext=createContext<{
   openAnnotations:(ref?:AnnotationSelection)=>void; annotationReference:(ref:AnnotationSelection)=>void;
   derive:(taskId:string,ref:AnnotationRef)=>Promise<void>; openSession:(id:string)=>void;
   layout:WorkspaceLayout; dirty:boolean; chooseLayout:(layout:WorkspaceLayout, restoreFocus?:boolean)=>void; panel?:ReactNode;
-  reportMetrics:(width:number, chatFraction:number)=>void;
-}>({enabled:false,openAnalysis:()=>{},open:()=>{},reference:()=>{},openAnnotations:()=>{},annotationReference:()=>{},derive:async()=>{},openSession:()=>{},layout:'conversation',dirty:false,chooseLayout:()=>{},reportMetrics:()=>{}});
+}>({enabled:false,openAnalysis:()=>{},open:()=>{},reference:()=>{},openAnnotations:()=>{},annotationReference:()=>{},derive:async()=>{},openSession:()=>{},layout:'conversation',dirty:false,chooseLayout:()=>{}});
 export const useSituationMap=()=>useContext(MapContext);
-export interface SituationMapHandle { close: () => void; prepareForWorkPanel: () => void }
+export interface SituationMapHandle { close: () => void; restoreChat: (narrow: boolean) => void }
 export function SituationProvider({children,reference,navigationKey,annotations,readOnly=false,
-  control, onOpen, onWorkConflict, active, identityKey, seatId, inChat, sessionId, workspaceId, draftKey, busy, loading, returnToChat,
+  control, onOpen, active, identityKey, seatId, inChat, sessionId, workspaceId, draftKey, busy, loading, returnToChat,
   openTask, openSession, derive,
 }:{
-  control?:Ref<SituationMapHandle>; onOpen?:(canCoexistWithWork:boolean)=>void; onWorkConflict?:()=>void;
+  control?:Ref<SituationMapHandle>; onOpen?:()=>void;
   active?:boolean; identityKey?:string; seatId?:string; inChat?:boolean; sessionId?:string;
   workspaceId?:string; draftKey?:string; busy?:boolean; loading?:boolean; returnToChat?:()=>void;
   openTask?:(taskId:string)=>void; openSession?:(id:string)=>void; derive?:(taskId:string,ref:AnnotationRef)=>Promise<void>;
@@ -51,8 +47,6 @@ export function SituationProvider({children,reference,navigationKey,annotations,
   const [selection,setSelection]=useState<MapSelection>();
   const [dirtyState,setDirtyState]=useState<{ key: string; value: boolean }>({ key: '', value: false });
   const trigger=useRef<HTMLElement|null>(null);
-  const metricsRef=useRef({ width: 0, chatFraction: .37 });
-  const canCoexistFor=(next:WorkspaceLayout)=>next==='split' && splitMetrics(metricsRef.current.width, metricsRef.current.chatFraction).canCoexistWithWork;
   const current=selection?.navigationKey===navigationKey?selection:undefined;
   const [host] = useState(() => new MapHost());
   const { phase, notice } = useSyncExternalStore(host.subscribe, host.read, host.read);
@@ -106,7 +100,7 @@ export function SituationProvider({children,reference,navigationKey,annotations,
     }
     function restore(snapshot: Snapshot) {
       if (!inChat) { pendingRestore.current = { owner, snapshot }; return; }
-      onOpen?.(canCoexistFor('split'));
+      onOpen?.();
       host.replaceSnapshot(snapshot);
       setSelection({ navigationKey, layout: 'split', restored: snapshot, analysis: snapshot.analysis });
     }
@@ -128,23 +122,15 @@ export function SituationProvider({children,reference,navigationKey,annotations,
   const layout=detached ? 'conversation' : current?.layout || 'conversation';
   const dirty=Boolean(current && dirtyState.key===navigationKey && dirtyState.value);
   const handleDirtyChange=useCallback((value:boolean)=>setDirtyState({ key: navigationKey, value }),[navigationKey]);
-  const reportMetrics=useCallback((width:number, chatFraction:number)=>{
-    metricsRef.current={ width, chatFraction };
-    if(layout!=='conversation' && width>0 && (layout==='map' || !splitMetrics(width, chatFraction).canCoexistWithWork))onWorkConflict?.();
-  },[layout,onWorkConflict]);
-  function chooseLayout(next:WorkspaceLayout, restoreFocus=true){if(layout==='conversation' && next!=='conversation'){trigger.current=document.activeElement as HTMLElement;onOpen?.(canCoexistFor(next));}else if(next!=='conversation'){onOpen?.(canCoexistFor(next));}setSelection(previous=>next==='conversation' && previous?.navigationKey!==navigationKey?previous:{...((previous?.navigationKey===navigationKey)?previous:{}),navigationKey,layout:next});if(next==='conversation' && restoreFocus)requestAnimationFrame(()=>{const target=trigger.current?.isConnected && trigger.current.getClientRects().length?trigger.current:Array.from(document.querySelectorAll<HTMLElement>('.open-situation-map')).find(button=>button.getClientRects().length);target?.focus();});}
+  function chooseLayout(next:WorkspaceLayout, restoreFocus=true){if(layout==='conversation' && next!=='conversation'){trigger.current=document.activeElement as HTMLElement;onOpen?.();}else if(next!=='conversation'){onOpen?.();}setSelection(previous=>next==='conversation' && previous?.navigationKey!==navigationKey?previous:{...((previous?.navigationKey===navigationKey)?previous:{}),navigationKey,layout:next});if(next==='conversation' && restoreFocus)requestAnimationFrame(()=>{const target=trigger.current?.isConnected && trigger.current.getClientRects().length?trigger.current:Array.from(document.querySelectorAll<HTMLElement>('.open-situation-map')).find(button=>button.getClientRects().length);target?.focus();});}
   useImperativeHandle(control,()=>({
     close:()=>{if(layout!=='conversation')chooseLayout('conversation',false);},
-    prepareForWorkPanel:()=>{
-      if(layout==='conversation')return;
-      if(canCoexistFor('split')){if(layout==='map')chooseLayout('split',false);return;}
-      chooseLayout('conversation',false);
-    },
+    restoreChat: narrow => chooseLayout(narrow ? 'conversation' : 'split', false),
   }));
   function reveal(change:Partial<MapSelection>){
     if (host.focus(change)) return;
     trigger.current=document.activeElement as HTMLElement;
-    onOpen?.(canCoexistFor('split'));
+    onOpen?.();
     setSelection(previous=>{
       const base=previous?.navigationKey===navigationKey?previous:undefined;
       return {...base,navigationKey,layout:'split',...change,
@@ -178,7 +164,7 @@ export function SituationProvider({children,reference,navigationKey,annotations,
     <Suspense fallback={<LoadingIndicator label="正在打开地图…" />}>{annotations
     ? <AnnotationWorkspace key={`${navigationKey}:${annotations.taskId}:${annotations.sessionId || ''}`} {...annotations} analysis={analysis} workspaceControls={workspaceControls} initial={current.annotation} focusRequest={current.annotationFocusRequest} sourceInitial={current.source} sourceFocusRequest={current.sourceFocusRequest} reference={annotationReference} sourceReference={sourceReference} onDirtyChange={handleDirtyChange}/>
     : <SituationView readOnly={readOnly} key={navigationKey} analysis={analysis} workspaceControls={workspaceControls} initial={current.source} focusRequest={current.sourceFocusRequest} reference={sourceReference}/>}</Suspense></MapTransferContext.Provider>:undefined;
-  return <MapContext.Provider value={{enabled:true,opening:phase==='opening',dock:detached ? () => host.dock() : undefined,openAnalysis,open:item=>reveal({source:item}),reference:sourceReference,openAnnotations:item=>reveal({annotation:item}),annotationReference,derive:annotations?.derive || (async()=>{}),openSession:annotations?.openSession || (()=>{}),layout,dirty,chooseLayout,panel,reportMetrics}}>
+  return <MapContext.Provider value={{enabled:true,opening:phase==='opening',dock:detached ? () => host.dock() : undefined,openAnalysis,open:item=>reveal({source:item}),reference:sourceReference,openAnnotations:item=>reveal({annotation:item}),annotationReference,derive:annotations?.derive || (async()=>{}),openSession:annotations?.openSession || (()=>{}),layout,dirty,chooseLayout,panel}}>
     {detached && notice && <div className="map-reconnect" role="status">{notice}</div>}
     {phase === 'reconnecting' && <div className="map-reconnect" role="status">正在重新连接地图…
       <button onClick={host.retry}>重试连接</button>
@@ -201,38 +187,34 @@ export function OpenSituationMap({ disabled = false }: { disabled?: boolean }) {
 }
 
 // Layout changes hide the existing panes; only business navigation replaces their scope.
-export function SituationWorkspace({children,active=true}:{children:ReactNode;active?:boolean}) {
+type WorkspaceProps = {children: ReactNode; active?: boolean; onChatHidden?: (mode: 'narrow' | 'maximized' | null) => void};
+export function SituationWorkspace({children,active=true,onChatHidden}:WorkspaceProps) {
   const map = useSituationMap();
   if (!map.enabled) return <div hidden={!active} className="conversation-map-workspace layout-conversation"><div className="conversation-pane">{children}</div></div>;
-  return <MapWorkspace active={active}>{children}</MapWorkspace>;
+  return <MapWorkspace active={active} onChatHidden={onChatHidden}>{children}</MapWorkspace>;
 }
-function MapWorkspace({children,active}:{children:ReactNode;active:boolean}) {
-  const {layout,panel,opening,reportMetrics}=useSituationMap();
+function MapWorkspace({children,active,onChatHidden}:WorkspaceProps) {
+  const {layout,panel,opening}=useSituationMap();
   const root=useRef<HTMLDivElement>(null);
   const [width,setWidth]=useState(0);
   const [chatFraction,setChatFraction]=useState(.37);
-  const stateRef=useRef({ width: 0, chatFraction: .37, active });
-  useEffect(()=>{ stateRef.current={ width, chatFraction, active }; },[width,chatFraction,active]);
-  const reportRef=useRef(reportMetrics);
-  useEffect(()=>{ reportRef.current=reportMetrics; },[reportMetrics]);
   useEffect(()=>{
     const element=root.current;if(!element)return;
-    const observer=new ResizeObserver(()=>{
-      const nextWidth=element.clientWidth;
-      setWidth(nextWidth);
-      if(stateRef.current.active)reportRef.current(nextWidth, stateRef.current.chatFraction);
-    });
+    const observer=new ResizeObserver(()=>setWidth(element.clientWidth));
     observer.observe(element);
     return()=>observer.disconnect();
   },[]);
   const {available,narrow,minimum,maximum,fraction}=splitMetrics(width, chatFraction);
   const split=layout==='split' && !narrow;
   const chatHidden=layout==='map' || (layout==='split' && narrow);
+  useLayoutEffect(() => {
+    onChatHidden?.(chatHidden ? (narrow ? 'narrow' : 'maximized') : null);
+    return () => onChatHidden?.(null);
+  }, [chatHidden, narrow, onChatHidden]);
   const mapHidden=layout==='conversation';
   const resize=(pixels:number)=>{
     const next=Math.min(maximum,Math.max(minimum,pixels/available));
     setChatFraction(next);
-    if(active)reportMetrics(width, next);
   };
   return <div ref={root} hidden={!active} className={`conversation-map-workspace layout-${layout}${narrow?' narrow-map-workspace':''}`} style={{'--conversation-width':`${fraction*available}px`} as CSSProperties}>
     <div className="conversation-pane" hidden={chatHidden}>{children}</div>

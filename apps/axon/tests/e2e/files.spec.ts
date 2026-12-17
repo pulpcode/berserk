@@ -372,3 +372,22 @@ test('desktop right drawer adapts width by container size, widens on preview, sh
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
 });
+
+test('项目文件与工作面板独立，切换资料只替换文件', async ({ page }) => {
+  await filesApi(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('工作面板').click();
+  await button('项目文件').click();
+  await expect(button('工作面板')).toHaveAttribute('aria-expanded', 'true');
+  await expect(button('项目文件')).toHaveAttribute('aria-expanded', 'true');
+  await page.setViewportSize({ width: 1800, height: 960 });
+  const composer = page.getByRole('textbox', { name: '发送消息' });
+  await composer.click();
+  await expect(button('工作面板')).toHaveAttribute('aria-expanded', 'true');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await button('项目资料').click();
+  await expect(button('项目文件')).toHaveAttribute('aria-expanded', 'false');
+  await expect(button('工作面板')).toHaveAttribute('aria-expanded', 'true');
+  await button('收起工作面板').click();
+  await expect(button('项目资料')).toHaveAttribute('aria-expanded', 'true');
+});

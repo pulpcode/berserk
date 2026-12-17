@@ -2103,7 +2103,18 @@ test('项目资料侧栏与对话并用，恢复标签和编辑位置，展开�
     await expect(drawer.getByRole('status')).toContainText('已复制');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('brief');
     await page.getByRole('button', { name: '工作面板', exact: true }).click();
+    const work = page.getByRole('complementary', { name: '工作面板' });
+    await expect(drawer).toBeVisible();
+    await expect(work).toBeVisible();
+    await expect(drawer.getByRole('searchbox')).toHaveValue('brief');
+    await drawer.getByRole('searchbox').click();
+    await expect(work).toBeVisible();
+    await composer.click();
+    await expect(work).toBeHidden();
+    await expect(composer).toBeFocused();
+    await open.click();
     await expect(drawer).toHaveCount(0);
+    await expect(work).toBeHidden();
     await open.click();
     await expect(tab('资料')).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: '进入项目：另一工作区', exact: true }).click();
