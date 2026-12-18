@@ -138,7 +138,9 @@ export class CapabilityTrials {
   }
   private config(m: LabConfig, id: string, needsFiles: boolean): LabConfig {
     // Explicit allowlist: no production auth, seats, agent paths or data directory.
-    return { ...(m.intelOnly ? {intelOnly: true} : {}), provider: m.provider, model: m.model, baseUrl: m.baseUrl, apiKey: m.apiKey, thinkingMode: m.thinkingMode,
+    return { ...(m.intelOnly ? {intelOnly: true} : {}), provider: m.provider, model: m.model, baseUrl: m.baseUrl, apiKey: m.apiKey,
+      authMode: m.authMode, httpConfirmed: m.httpConfirmed, api: m.api, input: m.input, platformCompat: m.platformCompat, compat: m.compat,
+      thinkingMode: m.thinkingMode, thinkingLevels: m.thinkingLevels, defaultThinkingLevel: m.defaultThinkingLevel, thinkingLevelMap: m.thinkingLevelMap,
       contextWindow: m.contextWindow, maxOutputTokens: m.maxOutputTokens, compactionReserveTokens: m.compactionReserveTokens,
       compactionKeepRecentTokens: m.compactionKeepRecentTokens, contextSource: m.contextSource, outputSource: m.outputSource, contextReady: m.contextReady,
       dataDir: join(this.path(id), 'data'), seatId: 'trial-seat', port: 4310, listenHost: '127.0.0.1',

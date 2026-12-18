@@ -328,3 +328,131 @@ test('personal account activity stays private and logout/relogin never restores 
     await logout(); await login('甲'); expect(analyses).toBe(3); expect(businessReads).toBe(0);
   } finally { await page.goto('about:blank'); await page.unrouteAll({ behavior: 'wait' }); await app.close(); await rm(dir, { recursive: true, force: true }); }
 });
+
+test('desktop three-column layout keeps work independent of tools and preserves active drafts', async ({ page }) => {
+  const state = await setup(page);
+  try {
+    const workButton = page.getByRole('button', { name: '工作面板', exact: true });
+    const assignButton = page.getByRole('button', { name: '分派工作', exact: true });
+    const mapPanel = page.getByRole('complementary', { name: '地图工作区', exact: true });
+    const assignDrawer = page.getByRole('complementary', { name: '分派工作', exact: true });
+
+    // Wide desktop (1440x960, sidebar expanded): work panel and split map coexist with readable controls.
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await state.open();
+    await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
+    await expect(mapPanel).toBeVisible();
+    await expect(panel(page)).toBeVisible();
+    expect((await box(page).boundingBox())!.width).toBeGreaterThanOrEqual(240);
+    expect((await panel(page).boundingBox())!.width).toBeGreaterThanOrEqual(240);
+    expect((await mapPanel.boundingBox())!.width).toBeGreaterThanOrEqual(420);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    const resources = page.getByRole('button', { name: '项目资料', exact: true });
+    await resources.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).getByRole('button', { name: '收起工作面板' })).toBeVisible();
+    await expect(mapPanel).toBeHidden();
+    await expect(resources).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
+    await expect(resources).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel(page)).toBeVisible();
+    await expect(mapPanel).toBeVisible();
+
+    // Restoring a maximized map preserves the work panel without another toggle.
+    await page.getByRole('button', { name: '放大地图', exact: true }).click();
+    await expect(panel(page)).toBeHidden();
+    await page.getByRole('button', { name: '还原地图', exact: true }).click();
+    await expect(panel(page)).toBeVisible();
+    await page.getByRole('button', { name: '放大地图', exact: true }).click();
+    await workButton.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(mapPanel).toBeVisible();
+
+    // The map takes the entire workspace only when both columns cannot fit.
+    await page.setViewportSize({ width: 960, height: 900 });
+    await expect(panel(page)).toBeHidden();
+    await expect(mapPanel).toBeVisible();
+    await workButton.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(mapPanel).toBeHidden();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
+    await expect(mapPanel).toBeVisible();
+    await expect(panel(page)).toBeVisible();
+    await box(page).click();
+    await expect(panel(page)).toBeHidden();
+    await expect(box(page)).toBeFocused();
+    await expect(mapPanel).toBeVisible();
+    await workButton.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(mapPanel).toBeVisible();
+
+    // Opening map preserves active composer message and assignment draft; Escape restores focus to trigger.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await box(page).fill('继续核对道路封控方案');
+    await assignButton.click();
+    await expect(assignDrawer).toBeVisible();
+    await assignDrawer.getByLabel('工作标题').fill('核对封控点位');
+    await expect(panel(page)).toBeVisible();
+    await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
+    await expect(mapPanel).toBeVisible();
+    await expect(assignDrawer).toHaveCount(0);
+    await expect(box(page)).toHaveValue('继续核对道路封控方案');
+    await assignButton.click();
+    await expect(mapPanel).toBeHidden();
+    await expect(assignDrawer.getByLabel('工作标题')).toHaveValue('核对封控点位');
+    await page.keyboard.press('Escape');
+    await expect(assignButton).toBeFocused();
+  } finally { await state.close(); }
+});
+
+test('工作面板按实际对话列 912px 边界响应点击，切换宽度不重开', async ({ page }) => {
+  const state = await setup(page);
+  try {
+    const chat = page.locator('.chat-work-main:visible');
+    const width = () => chat.evaluate(el => el.getBoundingClientRect().width);
+    const base = page.viewportSize()!.width - await width();
+    await state.open();
+    for (const target of [911, 912, 911]) {
+      await page.setViewportSize({ width: base + target, height: 900 });
+      await expect.poll(width).toBe(target);
+      await expect(panel(page)).toBeVisible();
+      await panel(page).getByRole('heading').first().click();
+      await expect(panel(page)).toBeVisible();
+      if (target === 912) {
+        await box(page).click();
+        await expect(panel(page)).toBeVisible();
+      }
+    }
+    await page.locator('.conversation-scroll:visible').click({ position: { x: 8, y: 10 } });
+    await expect(panel(page)).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(panel(page)).toBeHidden();
+    await state.open();
+    await box(page).press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(page.getByRole('button', { name: '工作面板', exact: true })).toBeFocused();
+  } finally { await state.close(); }
+});
+
+test('地图分隔条改变工作面板收起条件，保持地图与对话草稿', async ({ page }) => {
+  const state = await setup(page);
+  try {
+    await page.setViewportSize({ width: 1800, height: 960 });
+    await box(page).fill('待核对');
+    await state.open();
+    await page.getByRole('button', { name: '打开态势地图', exact: true }).click();
+    const splitter = page.getByRole('separator', { name: '调整对话与地图宽度' });
+    await splitter.press('End');
+    await box(page).click();
+    await expect(panel(page)).toBeVisible();
+    await splitter.press('Home');
+    await expect(panel(page)).toBeVisible();
+    await box(page).click();
+    await expect(panel(page)).toBeHidden();
+    await expect(box(page)).toHaveValue('待核对');
+    await page.getByRole('button', { name: '收起态势地图', exact: true }).click();
+    await expect(panel(page)).toBeHidden();
+  } finally { await state.close(); }
+});

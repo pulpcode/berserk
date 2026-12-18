@@ -10,7 +10,7 @@ function record(value: unknown, keys: string[]): Record<string, unknown> { if (!
 function text(value: unknown, max: number, empty = false): string { if (typeof value !== 'string' || value.length > max || !empty && !value.trim()) throw connectorInvalid(); return value; }
 export function validateConnectorPolicy(value: unknown): ConnectorPolicy { const raw = record(value, ['mode', 'seatIds', 'personal']); if (typeof raw.mode !== 'string' || !['none', 'all', 'seats'].includes(raw.mode) || typeof raw.personal !== 'boolean' || !Array.isArray(raw.seatIds) || raw.seatIds.length > 100 || raw.seatIds.some(id => typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id) || id.startsWith('account-')) || new Set(raw.seatIds).size !== raw.seatIds.length || raw.mode !== 'seats' && raw.seatIds.length) throw connectorInvalid(); return structuredClone(raw) as unknown as ConnectorPolicy; }
 export function validateConnectorConfig(value: unknown): ConnectorConfigInput {
-  const raw = record(value, ['name','description','endpoint','auth','approvedTargets','policy','exposedTools']);
+  const raw = record(value, ['name','description','endpoint','auth','approvedTargets','policy','exposedTools','toolPolicy','disabledToolNames']);
   const name = text(raw.name, 128), description = text(raw.description, 2000, true), endpoint = text(raw.endpoint, 2048);
   let url: URL; try { url = new URL(endpoint); } catch { throw connectorInvalid(); }
   if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw connectorInvalid();
@@ -24,5 +24,14 @@ export function validateConnectorConfig(value: unknown): ConnectorConfigInput {
   if (!Array.isArray(raw.exposedTools) || raw.exposedTools.length > 256) throw connectorInvalid();
   const exposedTools = raw.exposedTools.map(item => { const tool = record(item, ['name','contractDigest']); const name = text(tool.name, 256), contractDigest = text(tool.contractDigest, 64); if (!/^[a-f0-9]{64}$/.test(contractDigest)) throw connectorInvalid(); return {name,contractDigest}; });
   if (new Set(exposedTools.map(tool => tool.name)).size !== exposedTools.length) throw connectorInvalid();
-  return {name,description,endpoint:url.href,auth:structuredClone(auth) as unknown as ConnectorConfigInput['auth'],approvedTargets,policy:validateConnectorPolicy(raw.policy),exposedTools};
+  const {toolPolicy, disabledToolNames} = raw;
+  if (toolPolicy !== undefined && toolPolicy !== 'auto' && toolPolicy !== 'selected') throw connectorInvalid();
+  if (toolPolicy === 'auto' && exposedTools.length) throw connectorInvalid();
+  if (disabledToolNames !== undefined && (!Array.isArray(disabledToolNames) || disabledToolNames.length > 256 ||
+    (toolPolicy !== 'auto' && disabledToolNames.length) || new Set(disabledToolNames).size !== disabledToolNames.length)) throw connectorInvalid();
+  const selection = {
+    ...(toolPolicy === undefined ? {} : {toolPolicy}),
+    ...(disabledToolNames === undefined ? {} : {disabledToolNames: disabledToolNames.map(item => text(item, 256))}),
+  } satisfies Pick<ConnectorConfigInput,'toolPolicy'|'disabledToolNames'>;
+  return {...selection,name,description,endpoint:url.href,auth:structuredClone(auth) as unknown as ConnectorConfigInput['auth'],approvedTargets,policy:validateConnectorPolicy(raw.policy),exposedTools};
 }

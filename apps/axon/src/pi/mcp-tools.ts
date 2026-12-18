@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { defineTool, type SessionManager, type ToolDefinition } from '@earendil-works/pi-coding-agent';
 import type { TSchema } from 'typebox';
+import { allowsConnectorTool } from '../contracts/connectors.js';
 import type { ConnectorAdmission, ConnectorPrincipal, ConnectorRequirement, ConnectorDiscovery } from '../contracts/connectors.js';
 import type { QuestionInteraction } from '../contracts/index.js';
 import type { McpSource, McpCallEvidence } from '../contracts/mcp.js';
@@ -35,25 +36,45 @@ export class RequestMcpTools {
     const request = new RequestMcpTools(options);
     try {
       if (!options.connectorIds.length || options.connectorIds.length > 8 || new Set(options.connectorIds).size !== options.connectorIds.length) throw new RequestError('INVALID_INPUT','请选择至多8个不同的连接器。');
-      for (const connectorId of options.connectorIds) {
+      options.service.assertTrusted(options.connectorIds,options.principal);
+      // Validate the whole selection before contacting even the first service.
+      const targets = options.connectorIds.map(connectorId => {
         options.check();
         const required = options.requirements?.find(ref=>ref.connectorId===connectorId);
         if (options.requirements && !required) throw new RequestError('CONNECTOR_EXPERT_REQUIREMENT','所选连接器不在当前专家发布的能力引用中。',403);
-        const admission = await options.service.admit(connectorId,options.principal);
+        const admission = options.service.admit(connectorId,options.principal);
         if (admission.revision.kind !== 'mcp') throw new RequestError('CONNECTOR_UNAVAILABLE','业务连接继续通过原业务工具使用。',409);
-        const exposures=required?.actions ?? admission.revision.exposedTools;
-        if (exposures.some(exposure=>!admission.revision.exposedTools.some(open=>open.name===exposure.name&&open.contractDigest===exposure.contractDigest))) throw new RequestError('CONNECTOR_CATALOG_CHANGED','专家引用的工具已停止开放或契约发生变化。',409);
-        const cached = options.service.discovery(admission,options.principal);
-        if (!cached && options.pendingTarget) throw new RequestError('CONNECTOR_TARGET_REQUIRED','有多个获准连接，请先在输入区的连接器选择中明确所需服务。',409);
+        const auto = admission.revision.toolPolicy==='auto';
+        if (required && (auto
+          ? !required.actions.some(action=>allowsConnectorTool(admission.revision,action))
+          : required.actions.some(action=>!allowsConnectorTool(admission.revision,action)))) {
+          throw new RequestError('CONNECTOR_CATALOG_CHANGED','专家引用的工具已停止开放或契约发生变化。',409);
+        }
+        const cached = auto ? undefined : options.service.discovery(admission,options.principal);
+        if (options.pendingTarget && !cached?.tools.some(tool=>tool.available && allowsConnectorTool(admission.revision,tool))) {
+          throw new RequestError('CONNECTOR_TARGET_REQUIRED','有多个获准连接，请先在输入区的连接器选择中明确所需服务。',409);
+        }
+        return {connectorId,required,admission,auto,cached};
+      });
+      for (const {connectorId,required,admission,auto,cached} of targets) {
+        options.check();
+        options.service.assertAdmission(admission,options.principal);
         const session = new RemoteMcpSession({url:admission.revision.endpoint,headers:admission.headers,
           networkPolicy:{approvedTargets:admission.revision.approvedTargets},signal:options.controller.signal});
         request.sessions.push(session);
         const catalog = cached ?? await session.discover();
         if (!cached) {request.discovered.set(session,catalog);options.service.recordDiscovery(admission,options.principal,catalog);}
         options.check();options.service.assertAdmission(admission,options.principal);
-        for (const exposure of exposures) {
-          const remote = catalog.tools.find(tool => tool.name === exposure.name && tool.contractDigest === exposure.contractDigest && tool.available);
-          if (!remote) throw new RequestError('CONNECTOR_CATALOG_CHANGED','连接器工具或协议已变化，请由管理员重新发现并核对开放工具。',409);
+        const tools = auto
+          ? catalog.tools.filter(tool=>tool.available && allowsConnectorTool(admission.revision,tool)
+            && (!required || required.actions.some(action=>action.name===tool.name)))
+          : (required?.actions ?? admission.revision.exposedTools).map(exposure=>{
+              const remote = catalog.tools.find(tool=>tool.name===exposure.name && tool.contractDigest===exposure.contractDigest && tool.available);
+              if (!remote) throw new RequestError('CONNECTOR_CATALOG_CHANGED','连接器工具或协议已变化，请由管理员重新发现并核对开放工具。',409);
+              return remote;
+            });
+        if (!tools.length) throw new RequestError('CONNECTOR_UNAVAILABLE','所选连接器尚未开放可用工具。',409);
+        for (const remote of tools) {
           const name = mcpToolName(connectorId,remote.name);
           const source: McpSource = {connectorId,revisionId:admission.revision.revisionId,connectionName:admission.revision.name,
             accountLabel:admission.revision.auth.credentialSource === 'personal' ? '本人凭证' : admission.revision.auth.mode === 'none' ? '无需凭证' : '组织凭证',
@@ -68,7 +89,6 @@ export class RequestMcpTools {
           request.admitted.set(name,{admission,session,source,tool});
         }
       }
-      if (!request.admitted.size) throw new RequestError('CONNECTOR_UNAVAILABLE','所选连接器尚未开放可用工具。',409);
       return request;
     } catch (error) { await request.close();throw error; }
   }
@@ -126,6 +146,13 @@ export class RequestMcpTools {
   private check(item: AdmittedTool): void {
     this.options.controller.signal.throwIfAborted();this.options.check();
     this.options.service.assertAdmission(item.admission,this.options.principal);
+    // An overlapping discovery may invalidate the approved definition. Never substitute
+    // that newer definition into a call built with an older schema and arguments.
+    if (item.admission.revision.toolPolicy==='auto' &&
+      !this.options.service.exposedTools(item.admission,this.options.principal).some(tool=>
+        tool.name===item.source.toolName && tool.contractDigest===item.source.contractDigest)) {
+      throw new RequestError('CONNECTOR_CATALOG_CHANGED','工具契约已变化，请重新发送请求。',409);
+    }
   }
   private async invoke(name: string,toolCallId: string,args: Record<string,unknown>,signal?: AbortSignal): Promise<Result> {
     const item = this.admitted.get(name)!;

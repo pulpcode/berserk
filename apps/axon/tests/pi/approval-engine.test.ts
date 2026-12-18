@@ -65,3 +65,48 @@ describe('interaction queue',()=>{
     const last=queue.run(async()=>{order.push('last');});controller.abort(new Error('cancelled'));await rejected;await Promise.resolve();expect(order).toEqual(['first']);hold.resolve();await Promise.all([first,last]);expect(order).toEqual(['first','first-finished','last']);
   });
 });
+
+describe('sandbox network approval', () => {
+  const input = {
+    toolCallId: 'call', parameters: {}, protocol: 'http' as const, host: 'service.example.com',
+    port: 8080, method: 'GET', targetKind: 'private' as const, resolvedAddresses: ['10.1.2.3', '10.1.2.4'],
+  };
+  it('binds session grants to the endpoint, address class and canonical private answer set', async () => {
+    const { engine, invocation, review } = fixture('auto');
+    const decide = (target: Parameters<ApprovalEngine['evaluateNetworkEgress']>[0]) => engine.evaluateNetworkEgress(target, invocation);
+    await decide({ ...input, allowRule: { ruleId: 'network.allowed_domain', reason: 'trusted' } });
+    expect(review.mock.calls[0][0].action).toMatchObject({
+      description: expect.stringContaining('明文'),
+      payload: { targetKind: 'private', resolvedAddresses: input.resolvedAddresses, sessionKey: 'network:http://service.example.com:8080' },
+    });
+    expect(await decide({ ...input, resolvedAddresses: ['10.1.2.4', '10.1.2.3', '10.1.2.4'] })).toMatchObject({ allowed: true });
+    expect(review).toHaveBeenCalledTimes(1);
+    await decide({ ...input, protocol: 'https', method: 'CONNECT' });
+    expect(review.mock.calls[1][0].action.description).toContain('隧道');
+    await decide({ ...input, port: 9090 });
+    await decide({ ...input, host: 'other.example.com' });
+    await decide({ ...input, resolvedAddresses: ['10.1.2.3'] });
+    await decide({ ...input, targetKind: 'public', resolvedAddresses: ['1.1.1.1'] });
+    await decide({ ...input, targetKind: 'public', resolvedAddresses: ['8.8.8.8'] });
+    expect(review).toHaveBeenCalledTimes(6);
+    await decide(input);
+    expect(review).toHaveBeenCalledTimes(7);
+    expect(await decide({ ...input, denyRule: { ruleId: 'network.blocked_domain', reason: 'blocked' } })).toMatchObject({ allowed: false });
+  });
+  it.each(['plan', 'non_interactive'] as const)('blocks local targets before trust or allow rules in %s', async mode => {
+    const { engine, store, invocation, review } = fixture(mode);
+    const matches = vi.spyOn(store, 'matches').mockResolvedValue(true);
+    const result = await engine.evaluateNetworkEgress({ ...input, allowRule: { ruleId: 'network.allowed_domain', reason: 'trusted' } }, invocation);
+    expect(result.allowed).toBe(false);
+    expect(matches).not.toHaveBeenCalled();
+    expect(review).not.toHaveBeenCalled();
+  });
+  it('requires resolved addresses and never reuses one-time approval', async () => {
+    const { engine, invocation, review } = fixture('auto');
+    review.mockImplementation(async item => ({ ...item, status: 'approved', approvedScope: 'once' }));
+    expect((await engine.evaluateNetworkEgress({ ...input, resolvedAddresses: [] }, invocation)).allowed).toBe(false);
+    await engine.evaluateNetworkEgress(input, invocation);
+    await engine.evaluateNetworkEgress(input, invocation);
+    expect(review).toHaveBeenCalledTimes(2);
+  });
+});

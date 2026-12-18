@@ -309,7 +309,7 @@
   font-size: 12px;
   line-height: 1.5;
 }
-.model-test-result > span { flex: 1; min-width: 0; }
+.model-test-result > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .model-test-result.is-ok {
   background: var(--accent-soft);
   color: var(--accent-text);

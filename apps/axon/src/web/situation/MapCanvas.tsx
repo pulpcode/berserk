@@ -1,6 +1,7 @@
 import { ensureSourceSymbols, sourcePointSymbols } from './source-symbols';
 import { LoadingIndicator } from '../LoadingIndicator';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MapTransferContext } from './map-transfer';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Info } from 'lucide-react';
 import { Map, NavigationControl, GeoJSONSource, LngLatBounds, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
@@ -21,11 +22,28 @@ function rememberedView(key: string, fallback: BasemapView): BasemapView {
 }
 setWorkerUrl(workerUrl);
 export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, closeAnalysisPanel, objects, sourceTimes, selected, config, select, annotations, unavailable, focusRequest, deferFocus }: { analysis?:AnalysisMapState; analysisPanel?: HTMLElement | null; analysisPanelOpen?: boolean; closeAnalysisPanel?: () => void; deferFocus?:boolean; focusRequest?: number | string; unavailable?: () => void; annotations?: AnnotationMapState; objects: SituationObject[]; sourceTimes:Record<string,string>; selected?: string; config: MapConfig; select: (key: string) => void }) {
+  const transfer = useContext(MapTransferContext);
+  const [attempt, setAttempt] = useState(0);
+  const [initial] = useState(transfer?.initial);
+  const transferRef = useRef(transfer);
+  useLayoutEffect(() => { transferRef.current = transfer; }, [transfer]);
   const {storageKey}=useApi(), preferenceKey=storageKey('berserk.basemap-view','user-preference');
   const basemapConfig=useMemo(()=>normalizeMapConfig(config),[config]);
-  const [preference,setPreference]=useState(()=>({key:preferenceKey,view:rememberedView(preferenceKey,basemapConfig.defaultView)}));
+  const [preference,setPreference]=useState(()=>({key:preferenceKey,view:initial?.basemap ?? rememberedView(preferenceKey,basemapConfig.defaultView)}));
   if(preference.key!==preferenceKey)setPreference({key:preferenceKey,view:rememberedView(preferenceKey,basemapConfig.defaultView)});
   const view=preference.view;
+  const updateSnapshot = transfer?.update;
+  useLayoutEffect(() => { updateSnapshot?.({ basemap: view }); }, [updateSnapshot, view]);
+  useEffect(() => {
+    if (!updateSnapshot) return;
+    const syncView = (event: StorageEvent) => {
+      if (event.key === preferenceKey && isBasemapView(event.newValue)) {
+        setPreference({ key: preferenceKey, view: event.newValue });
+      }
+    };
+    window.addEventListener('storage', syncView);
+    return () => window.removeEventListener('storage', syncView);
+  }, [preferenceKey, updateSnapshot]);
   const [status,setStatus]=useState<BasemapStatus>({loading:true,errors:[],notices:[]});
   const basemap=useRef<ReturnType<typeof createBasemapRuntime> | undefined>(undefined);
   const chooseView=(view:BasemapView)=>{setPreference({key:preferenceKey,view});try{localStorage.setItem(preferenceKey,view);}catch{/* Retain the choice in memory when storage is unavailable. */}};
@@ -41,13 +59,27 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       const probe=document.createElement('canvas').getContext('webgl2');
       if(!probe)throw new Error('WebGL unavailable');
       probe.getExtension('WEBGL_lose_context')?.loseContext();
-      instance = new Map({ container: container.current, style: { version: 8, sources: {}, layers: [{ id: 'basemap:background', type: 'background', paint: { 'background-color': '#eef1f4' } }, { id: BUSINESS_ANCHOR, type: 'background', paint: { 'background-opacity': 0 } }] }, center: [0,0], zoom: 1, attributionControl: false });
+      instance = new Map({ container: container.current, style: { version: 8, sources: {}, layers: [{ id: 'basemap:background', type: 'background', paint: { 'background-color': '#eef1f4' } }, { id: BUSINESS_ANCHOR, type: 'background', paint: { 'background-opacity': 0 } }] }, ...(initial?.camera ?? { center: [0,0] as [number, number], zoom: 1 }), attributionControl: false });
     } catch { let alive=true;queueMicrotask(()=>{if(alive){setError('地图暂不可用，请通过图层与对象查看与引用。');latest.current.unavailable?.();}});return()=>{alive=false;}; }
-    map.current = instance;fitted.current='';
+    map.current = instance;
+    const reportCamera = () => {
+      if (disposed || !transferRef.current) return;
+      const { lng, lat } = instance.getCenter();
+      const zoom = instance.getZoom();
+      if (!lng && !lat && zoom <= 2) return;
+      transferRef.current.update({ camera: {
+        center: [lng, lat], zoom, bearing: instance.getBearing(), pitch: instance.getPitch(),
+      } });
+    };
+    instance.on('moveend', reportCamera);
+    // Initial data may arrive after style.load. Only consume the original focus requests.
+    const restored = !!initial?.camera;
+    const first = latest.current;
+    fitted.current = restored ? JSON.stringify([first.selected || 'all', first.focusRequest || 0]) : '';
     const analysisRuntime=createAnalysisRuntime(instance,()=>latest.current.analysis);
-    let analysisFocus="";
+    let analysisFocus = restored && first.analysis ? JSON.stringify([first.analysis.result.resultRef, first.analysis.focusRequest]) : '';
     let dismissedAnalysisPanelFocus="";
-    let analysisSelection: string | undefined;
+    let analysisSelection = restored ? first.analysis?.selected : undefined;
     const sourceHitLayers=['business:symbols','business:point-halo','business:resources','business:roads','business:areas','business:execution-tracks'];
     const querySourceHits=(point:{x:number;y:number})=>{
       const available=sourceHitLayers.filter(id=>instance.getLayer(id));
@@ -83,6 +115,10 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       sourceLabels.update(latest.current.objects,latest.current.selected,latest.current.sourceTimes,!latest.current.annotations?.edit || latest.current.annotations.edit.paused);
       const analysis=latest.current.analysis;
       const nextAnalysisFocus=analysis?JSON.stringify([analysis.result.resultRef,analysis.focusRequest]):'';
+      if (!analysis) {
+        analysisFocus = '';
+        dismissedAnalysisPanelFocus = '';
+      }
       if(analysis && nextAnalysisFocus!==analysisFocus){
         // Wait for the existing object panel to open before measuring its occupied map area.
         if(!latest.current.annotations?.edit && latest.current.analysisPanelOpen===false && dismissedAnalysisPanelFocus!==nextAnalysisFocus)return;
@@ -134,6 +170,8 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       basemapRuntime.update(latest.current.basemapConfig,latest.current.view);
       annotationRuntime.restore();
       update();
+      reportCamera();
+      transferRef.current?.ready?.();
     });
     instance.on('load',update);
     instance.on('zoomend',()=>sourceLabels.update(latest.current.objects,latest.current.selected,latest.current.sourceTimes,!latest.current.annotations?.edit || latest.current.annotations.edit.paused));
@@ -151,7 +189,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     });
     const resize = new ResizeObserver(() => instance.resize()); resize.observe(container.current);
     return () => { disposed=true;updater.current=()=>{}; resize.disconnect(); sourceLabels.destroy(); analysisRuntime.destroy(); annotationRuntime.destroy(); basemapRuntime.destroy(); getMapDeclutter(instance).destroy(); basemap.current=undefined; instance.remove(); map.current=undefined; };
-  }, []);
+  }, [initial, attempt]);
   useEffect(()=>{basemap.current?.update(basemapConfig,view);},[basemapConfig,view]);
   useEffect(()=>{updater.current();},[analysis,analysisPanel,analysisPanelOpen,closeAnalysisPanel,objects,sourceTimes,selected,annotations,focusRequest,deferFocus]);
   const attributions=useMemo(()=>{
@@ -171,6 +209,14 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
         <div className="map-toast is-error">
           <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
           <div className="map-toast-body"><p>{error}</p></div>
+          {initial && (
+            <div className="map-toast-actions">
+              <button type="button" onClick={() => {
+                setError('');
+                setAttempt(value => value + 1);
+              }}>重试加载地图</button>
+            </div>
+          )}
         </div>
       ) : <>
         {symbolError && (

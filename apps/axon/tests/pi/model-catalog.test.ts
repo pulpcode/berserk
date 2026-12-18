@@ -36,7 +36,7 @@ async function addModel(app: App, changes: Partial<ModelSettingsUpdate> = {}) {
     expectedVersion: catalog.version, ...changes,
   } });
   expect(saved.statusCode, saved.payload).toBe(201);
-  expect(saved.payload).not.toContain('apiKey');
+  expect(saved.payload).not.toMatch(/"apiKey"\s*:/);
   expect(saved.payload).not.toContain('second-test-key-NEVER-LEAK');
   return saved.json<ModelProfile>();
 }
@@ -83,7 +83,7 @@ it.each([1, 2])('keeps legacy schema v%s as the default and persists a second pr
   expect(catalog.models.find(model => model.id === 'default')).toMatchObject({ model: legacy.model, baseUrl: legacy.baseUrl, version: second.version });
   expect(catalog.version).toBe(second.version); expect(catalog.version).not.toBe(initial.version);
   expect((await stat(settingsPath)).mode & 0o777).toBe(0o600);
-  expect(JSON.parse(await readFile(settingsPath, 'utf8'))).toMatchObject({ schemaVersion: 8, defaultModelId: 'default', version: catalog.version });
+  expect(JSON.parse(await readFile(settingsPath, 'utf8'))).toMatchObject({ schemaVersion: 9, defaultModelId: 'default', version: catalog.version });
   await app.close();
   const restored = await SessionService.create({ ...config, apiKey: 'different-environment-key' }); cleanup.push(() => restored.close());
   expect(restored.modelCatalog()).toEqual(catalog);
@@ -111,6 +111,7 @@ it('migrates a schema 7 directory, fixes new conversation models, and keeps hist
   const settingsPath = join(dir, 'model-settings.json');
   const settings = JSON.parse(await readFile(settingsPath, 'utf8'));
   delete settings.defaultModelId;
+  for (const platform of settings.platforms) delete platform.authMode;
   const legacy = JSON.stringify({ ...settings, schemaVersion: 7 });
   await writeFile(settingsPath, legacy);
 
@@ -132,7 +133,7 @@ it('migrates a schema 7 directory, fixes new conversation models, and keeps hist
   expect(catalog.defaultModelId).toBe(second.id);
   expect((await upgraded.inject('/api/models')).json<ModelChoices>().defaultModelId).toBe(second.id);
   expect((await upgraded.inject('/api/settings/model')).json().model).toBe(second.model);
-  expect(JSON.parse(await readFile(settingsPath, 'utf8'))).toMatchObject({ schemaVersion: 8, defaultModelId: second.id, version: catalog.version });
+  expect(JSON.parse(await readFile(settingsPath, 'utf8'))).toMatchObject({ schemaVersion: 9, defaultModelId: second.id, version: catalog.version });
   expect(lab.get(legacySession.id).modelId).toBe('default');
   expect(lab.get(earlier.id).modelId).toBe('default');
   const retry = await upgraded.inject({ method: 'POST', url: '/api/sessions', payload: { clientActionId } });
@@ -326,9 +327,14 @@ it('supports single-model deletion, preserves default edit isolation, and runs r
   expect(() => lab.start(legacySession.id, '模型已删除')).toThrow(/已不存在/);
 
   // Platform connection test auto-probes standard models endpoints when modelsPath is unset (Option A).
+  const fetchDirectory = vi.fn().mockRejectedValue(new TypeError('fetch failed', {
+    cause: Object.assign(new Error('lookup failed'), { code: 'ENOTFOUND' }),
+  }));
+  vi.stubGlobal('fetch', fetchDirectory);
   const autoProbed = await app.inject({ method: 'POST', url: `/api/settings/platforms/${second.platformId}/test` });
   expect(autoProbed.statusCode, autoProbed.payload).toBe(200);
-  expect(autoProbed.json()).toMatchObject({ ok: false, category: 'network' });
+  expect(autoProbed.json()).toMatchObject({ ok: false, category: 'dns' });
+  expect(fetchDirectory).toHaveBeenCalledExactlyOnceWith('https://second-model.invalid/v1/models', expect.anything());
 
   // Configure modelsPath + test one-step enabled import.
   const withPath = await app.inject({ method: 'PUT', url: `/api/settings/platforms/${second.platformId}`, payload: {

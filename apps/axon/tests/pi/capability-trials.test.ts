@@ -77,6 +77,18 @@ describe('R2 isolated draft trials using the native Pi loop', () => {
     expect(manager.getEntries().find(e => e.type === 'custom' && e.customType === EXECUTION_MANIFEST)).toMatchObject({ data: { mode: 'trial', digest: expert.digest } });
   });
 
+  it('preserves a confirmed anonymous model in the isolated trial runtime', async () => {
+    const env = await setup();
+    const connection = { authMode: 'none', apiKey: '', httpConfirmed: true, api: 'anthropic-messages', baseUrl: 'http://localhost:11434' } as const;
+    Object.assign(env.options.modelConfig(), connection);
+    const expert = await fixed();
+    const trial = prepared(expert);
+    await env.service.start(actor, { trial, expert });
+    expect((await env.service.wait(actor, trial.trialId)).trial.status).toBe('succeeded');
+    expect(env.configs[0]).toMatchObject(connection);
+    expect(env.configs[0].auth).toBeUndefined();
+  });
+
   it('executes a v3 fixed delegated revision with synthetic context and per-call files', async () => {
     const member = expertRevision({ expertId: 'trial-member', name: '草稿核查', description: '读取样例',
       releaseVersion: 'pinned', instructions: 'PINNED-TRIAL-CHILD', modes: ['delegated'], selectable: false, system: false,

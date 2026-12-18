@@ -207,7 +207,7 @@ describe('local API with real Pi sessions', () => {
 describe('server-only configuration', () => {
   it('defaults to the explicitly selected model and rejects credentials in endpoint URLs', () => {
     expect(loadConfig({LAB_AUTH_MODE:'test',})).toMatchObject({ provider: 'deepseek', model: 'deepseek-flash', baseUrl: 'https://api.deepseek.com', apiKey: '' });
-    for (const endpoint of ['http://api.deepseek.com', 'https://user:password@api.deepseek.com', 'https://api.deepseek.com?key=secret']) {
+    for (const endpoint of ['ftp://api.deepseek.com', 'http://@localhost', 'http://user:password@localhost', 'https://user:password@api.deepseek.com', 'https://api.deepseek.com?key=secret']) {
       expect(() => loadConfig({LAB_AUTH_MODE:'test', LLM_BASE_URL: endpoint })).toThrow(/HTTPS/);
     }
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});

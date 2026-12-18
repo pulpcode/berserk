@@ -7,7 +7,8 @@ import type { AnnotationMapState } from '../annotations/map-runtime';
 import { createPortal } from 'react-dom';
 import './canvas-workspace.css';
 import { AlertCircle, AlertTriangle, Building2, ChevronDown, Crosshair, Droplets, Hexagon, Layers, MapPin, Route, Truck, X } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MapTransferContext } from './map-transfer';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ContextCatalog, ContextQueryResult, MapConfig, SituationObject, SituationQueryParams, ContextRef, InformationDetail } from '../../contracts/context';
 import type { TaskContext } from '../../contracts/access';
 import { checkResponse, useApi } from '../api';
@@ -76,13 +77,16 @@ export default function SituationView({
   sourceVisibility, floating = false, selectSource, focusRequest, refreshToken, treeFilter, externalSelect, onSourceSnapshot,
 }: SituationViewProps) {
   void _toolbarTarget;
+  const transfer = useContext(MapTransferContext);
+  const [restored] = useState(transfer?.initial?.situation);
+  const updateSnapshot = transfer?.update;
   const root = useRef<HTMLElement>(null);
   const sourceTrigger = useRef<HTMLButtonElement | null>(null);
   const detailClose = useRef<HTMLButtonElement>(null);
   const [localPanel, setLocalPanel] = useState<HTMLElement | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(restored?.panelOpen ?? false);
   const panelButton = useRef<HTMLButtonElement>(null);
-  const [localSourceVisible, setLocalSourceVisible] = useState(true);
+  const [localSourceVisible, setLocalSourceVisible] = useState(restored?.sourceVisible ?? true);
   const [locateRequest, setLocateRequest] = useState(0);
   const visible = sourceVisibility ? sourceVisible : localSourceVisible;
   const setSourceVisible = sourceVisibility || setLocalSourceVisible;
@@ -92,11 +96,11 @@ export default function SituationView({
   const [catalog, setCatalog] = useState<ContextCatalog>();
   const [config, setConfig] = useState<MapConfig>();
   const [setupError, setSetupError] = useState('');
-  const [source, setSource] = useState(initial?.ref.systemId || '');
-  const [area, setArea] = useState('');
-  const [all, setAll] = useState(!taskMode);
+  const [source, setSource] = useState(restored?.source ?? initial?.ref.systemId ?? '');
+  const [area, setArea] = useState(restored?.area ?? '');
+  const [all, setAll] = useState(restored?.all ?? !taskMode);
   const [revision, setRevision] = useState(0);
-  const [selected, setSelected] = useState(initial ? refKey(initial.ref) : '');
+  const [selected, setSelected] = useState(restored?.selected ?? (initial ? refKey(initial.ref) : ''));
   const [sourceState, setSourceState] = useState<{ key: string; values: Record<string, SourceResult> }>();
   const [errorState, setErrorState] = useState<{ key: string; values: Record<string, string> }>();
   const [busy, setBusy] = useState(false);
@@ -122,19 +126,27 @@ export default function SituationView({
     return () => { active = false; };
   }, [annotationSelected]);
 
-  const [layers, setLayers] = useState<string[]>(sourceCategories.map(([kind]) => kind));
+  const [layers, setLayers] = useState<string[]>(restored?.layers ?? sourceCategories.map(([kind]) => kind));
   const generation = useRef(0);
   const contextKey = JSON.stringify(taskContext || null);
   const taskQuery = taskId ? `?taskId=${encodeURIComponent(taskId)}` : '';
   const stableContext = useMemo(() => JSON.parse(contextKey) as TaskContext | undefined, [contextKey]);
-  const initialKey = JSON.stringify(initial || null);
+  const restoringReference = !initial && !focusRequest && !!restored?.initial;
+  const initialKey = JSON.stringify((restoringReference ? restored.initial : initial) || null);
   const referenceKey = JSON.stringify([initialKey, focusRequest || 0]);
   const stableInitial = useMemo(
     () => referenceKey === dismissedInitial ? undefined : JSON.parse(initialKey) as MapReference | undefined,
     [initialKey, referenceKey, dismissedInitial],
   );
+  useLayoutEffect(() => {
+    updateSnapshot?.({
+      situation: {
+        source, area, all, sourceVisible: visible, layers, selected, initial: stableInitial ?? undefined, panelOpen,
+      },
+    });
+  }, [updateSnapshot, source, area, all, visible, layers, selected, stableInitial, panelOpen]);
   useEffect(() => {
-    if (!stableInitial) return;
+    if (!stableInitial || restoringReference) return;
     let active = true;
     queueMicrotask(() => {
       if (active) {
@@ -148,7 +160,7 @@ export default function SituationView({
       }
     });
     return () => { active = false; };
-  }, [stableInitial, setSourceVisible]);
+  }, [stableInitial, setSourceVisible, restoringReference]);
 
   const scopeKey = JSON.stringify({ taskId, source, area, all, contextKey, initial: stableInitial });
   const sources = useMemo(() => sourceState?.key === scopeKey ? sourceState.values : {}, [sourceState, scopeKey]);
@@ -264,7 +276,9 @@ export default function SituationView({
       <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
       <div className="map-toast-body"><p>{sourceError}</p></div>
       <div className="map-toast-actions">
-        <button type="button" onClick={() => setRevision(value => value + 1)} disabled={busy}>重试来源</button>
+        <button type="button" onClick={() => setRevision(value => value + 1)} disabled={busy}>
+          {setupError && transfer?.initial && !config ? '重试加载地图' : '重试来源'}
+        </button>
       </div>
     </div>
   );
@@ -331,7 +345,14 @@ export default function SituationView({
   const analysisFocus = analysis?.focusRequest;
   const latestOpenPanel = useRef(openPanel);
   useLayoutEffect(() => { latestOpenPanel.current = openPanel; });
+  const restoringAnalysis = useRef(!!restored);
   useEffect(() => {
+    // Suppress only the initial restore. Clearing and reopening the same result
+    // can reuse its original focus counter and must open the panel again.
+    if (restoringAnalysis.current) {
+      restoringAnalysis.current = false;
+      return;
+    }
     if (!analysisRef) return;
     let active = true;
     queueMicrotask(() => { if (active) latestOpenPanel.current(); });

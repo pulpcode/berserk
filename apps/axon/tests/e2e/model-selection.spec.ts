@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -458,6 +459,101 @@ test('an administrator can prepare disabled Kimi entries without a key while a l
     await expect(legacy.getByRole('button', { name: '账户', exact: true })).toBeVisible();
     expect(env.fake.calls).toHaveLength(0);
   } finally {await env.close();await context.close();}
+});
+
+test('HTTP risk stays with the saved target and an unauthenticated directory works without user warnings', async ({ page, browser }) => {
+  const env = await setup();
+  const member = await browser.newPage();
+  await env.attach(page); await env.attach(member);
+  const requests: string[] = [];
+  let listAvailable = true;
+  const service = createServer((req, res) => {
+    requests.push(req.headers.authorization || req.headers['x-api-key'] ? 'unexpected credential' : req.url!);
+    res.writeHead(listAvailable ? 200 : 404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ data: [{ id: 'local-test-model' }] }));
+  });
+  try {
+    await new Promise<void>(resolve => service.listen(0, '127.0.0.1', resolve));
+    const address = service.address();
+    if (!address || typeof address === 'string') throw new Error('Missing test service port');
+    const baseUrl = `http://127.0.0.1:${address.port}/v1`;
+    await loginAdministrator(page, env.administratorId);
+    await openModelManagement(page);
+    await page.getByRole('button', { name: '添加平台', exact: true }).click();
+    await page.getByRole('button', { name: /自定义配置/ }).click();
+    const name = page.getByLabel('平台名称', { exact: true });
+    const url = page.getByLabel('API 地址', { exact: true });
+    const auth = page.getByLabel('认证方式', { exact: true });
+    const risk = page.getByRole('checkbox', { name: /HTTP 连接风险/ });
+    const save = page.getByRole('button', { name: '保存连接', exact: true });
+    const key = page.getByLabel('API Key', { exact: true });
+    await name.fill('本机平台');
+    await url.fill('http://ollama:11434/v1');
+    await page.getByLabel('服务商标识', { exact: true }).fill('local-platform');
+    await expect(auth).toHaveValue('apiKey');
+    await key.fill('test-only-key');
+    await expect(page.getByText(/API Key 也会通过此连接发送/)).toBeVisible();
+    await expect(save).toBeDisabled();
+    await risk.check();
+    await url.fill(baseUrl);
+    await expect(risk).not.toBeChecked();
+    await expect(page.getByText(/Axon 服务所在的环境/)).toBeVisible();
+    await risk.check();
+    await auth.selectOption('none');
+    await expect(key).toHaveCount(0);
+    await expect(risk).not.toBeChecked();
+    await expect(save).toBeDisabled();
+    await risk.check();
+    const submitted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/settings/platforms'));
+    await save.click();
+    expect((await submitted).postDataJSON()).not.toHaveProperty('apiKey');
+    await expect(page.getByText('无需认证', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '立即获取模型', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '测试连接', exact: true }).click();
+    await expect(page.locator('.model-test-result.is-ok')).toContainText('/v1/models');
+    await page.getByRole('button', { name: '获取模型', exact: true }).click();
+    await page.getByRole('checkbox', { name: /local-test-model/ }).check();
+    await page.getByRole('button', { name: '添加所选模型 (1)', exact: true }).click();
+    await expect(page.getByRole('button', { name: '编辑模型 local-test-model', exact: true })).toBeVisible();
+    expect(requests).toEqual(['/v1/models', '/v1/models']);
+    const model = env.lab.modelCatalog().models.find(item => item.model === 'local-test-model')!;
+    await login(member, 'member');
+    await selector(member).click();
+    await expect(option(member, model.id)).not.toContainText(/HTTP|未加密/i);
+    await chooseModel(member, model.id);
+    await expect(selector(member)).toHaveAttribute('data-model-id', model.id);
+    await expect(member.getByText(/HTTP 连接风险/)).toHaveCount(0);
+
+    const toggle = page.getByRole('switch', { name: '启用或停用平台 本机平台', exact: true });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('button', { name: '编辑连接', exact: true }).click();
+    await expect(auth).toHaveValue('none');
+    await expect(risk).toBeChecked();
+    await name.fill('本机平台更名');
+    await expect(risk).toBeChecked();
+    await page.route('**/api/settings/platforms/*', route => route.fulfill({
+      status: 409, json: { error: { code: 'MODEL_SETTINGS_CONFLICT', message: '平台已被修改。' } },
+    }), { times: 1 });
+    await save.click();
+    await page.getByRole('button', { name: '查看最新配置', exact: true }).click();
+    await expect(risk).not.toBeChecked();
+    await expect(save).toBeDisabled();
+    await risk.check();
+    await save.click();
+    await expect(page.getByRole('heading', { name: '本机平台更名' })).toBeVisible();
+    listAvailable = false;
+    await page.getByRole('button', { name: '获取模型', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('404');
+    await page.getByRole('button', { name: '改为手动填写', exact: true }).click();
+    await expect(page.getByLabel('模型 ID', { exact: true })).toBeVisible();
+  } finally {
+    service.close();
+    await member.close();
+    await env.close();
+  }
 });
 
 test('directory candidates can be saved selectively with optional one-step readiness and failures preserve manual entry', async ({ page }) => {

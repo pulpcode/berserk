@@ -3,6 +3,11 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 
+import {
+  normalizedIp, isOrdinaryPrivateAddress as isApprovableMcpAddress,
+  isPublicServiceAddress as isPublicConnectorAddress, isPublicAddress as isPublicMcpAddress,
+} from '../network-address.js';
+
 export interface McpNetworkPolicy {
   /** Exact origins permit HTTP; exact IP literals permit private addresses at this fixed endpoint. */
   approvedTargets?: readonly string[];
@@ -18,29 +23,16 @@ export class McpNetworkError extends Error {
     this.name = 'McpNetworkError';
   }
 }
-const normalizedIp = (address: string) => address.replace(/^\[|\]$/g, '').toLowerCase();
+
+export { normalizedIp, isApprovableMcpAddress, isPublicConnectorAddress, isPublicMcpAddress };
+
+function allowedAddress(address: string, approved: Set<string>) {
+  return isPublicConnectorAddress(address) || (isApprovableMcpAddress(address) && approved.has(normalizedIp(address)));
+}
 export function isMcpCredentialHeader(name: string): boolean {
   return /^[a-z][a-z0-9-]{0,63}$/i.test(name) && !/^(?:cookie|set-cookie|host|connection|content-.*|transfer-encoding|proxy-.*|mcp-.*|accept.*|origin|referer|user-agent|x-forwarded-.*)$/i.test(name);
 }
 
-/** Fail closed for special-use IPv4 and IPv6; IPv4-mapped IPv6 cannot bypass the IPv4 rules. */
-export function isPublicMcpAddress(address: string): boolean {
-  address = normalizedIp(address);
-  if (isIP(address) === 4) {
-    const [a, b, c] = address.split('.').map(Number);
-    return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 0 || b === 168 || (b === 88 && c === 99))) ||
-      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) || (a === 203 && b === 0 && c === 113));
-  }
-  if (isIP(address) !== 6 || address.includes('%')) return false;
-  // Only global-unicast 2000::/3. Exclude documentation, transition and protocol-assignment ranges.
-  const [firstText, secondText] = address.split(':');
-  const first = Number.parseInt(firstText, 16);
-  const second = Number.parseInt(secondText || '0', 16);
-  return first >= 0x2000 && first <= 0x3fff &&
-    !(first === 0x2001 && (second <= 0x1ff || second === 0xdb8)) && first !== 0x2002 && first !== 0x3fff;
-}
 function bound(value: number | undefined, fallback: number, maximum: number): number {
   if (value === undefined) return fallback;
   if (!Number.isSafeInteger(value) || value <= 0 || value > maximum) throw new McpNetworkError('limit');
@@ -55,12 +47,13 @@ export interface PinnedMcpFetchOptions {
   onToolDispatch?: () => void | Promise<void>;
 }
 
+type LookupAll = (hostname: string, options: {all:true; verbatim:true}) => Promise<Array<{address:string; family:number}>>;
 /** Node's lookup callback supplies the exact validated addresses to the actual socket dial. */
-export function createPinnedLookup(approvedTargets: readonly string[] = [], resolve = dnsLookup): LookupFunction {
+export function createPinnedLookup(approvedTargets: readonly string[] = [], resolve: LookupAll = dnsLookup): LookupFunction {
   const approvedIps = new Set(approvedTargets.filter((entry) => isIP(normalizedIp(entry))).map(normalizedIp));
   return (hostname, options, callback) => {
     void resolve(hostname, {all: true, verbatim: true}).then((answers) => {
-      if (!answers.length || answers.some(({address}) => !isPublicMcpAddress(address) && !approvedIps.has(normalizedIp(address)))) {
+      if (!answers.length || answers.some(({address}) => !allowedAddress(address, approvedIps))) {
         callback(new McpNetworkError('address'), '', 4); return;
       }
       const selected = answers.find((answer) => !options.family || answer.family === options.family);
@@ -80,7 +73,7 @@ export function createPinnedMcpFetch(options: PinnedMcpFetchOptions): typeof fet
   if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.hash ||
     (endpoint.protocol === 'http:' && !approved.has(endpoint.origin))) throw new McpNetworkError('target');
   const host = normalizedIp(endpoint.hostname);
-  if (isIP(host) && !isPublicMcpAddress(host) && !approved.has(host)) throw new McpNetworkError('address');
+  if (isIP(host) && !allowedAddress(host, approved)) throw new McpNetworkError('address');
   const timeout = bound(policy.timeoutMs, 15_000, 60_000);
   const idle = bound(policy.idleTimeoutMs, 10_000, 30_000);
   const maxRequest = bound(policy.maxRequestBytes, 128 * 1024, 256 * 1024);

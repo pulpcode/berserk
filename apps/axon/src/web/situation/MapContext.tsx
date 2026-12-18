@@ -1,6 +1,9 @@
+import { MapHost } from './popout';
+import { MapTransferContext } from './map-transfer';
+import type { Action, MapSelection as MapTargets, Snapshot } from './popout-protocol';
 import { LoadingIndicator } from '../LoadingIndicator';
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Map as MapIcon, MapPin, Maximize2, Minimize2, X } from 'lucide-react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useSyncExternalStore, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { Map as MapIcon, MapPin, ExternalLink, Maximize2, Minimize2, X } from 'lucide-react';
 import type { SituationObject } from '../../contracts/context';
 import type { AnnotationSelection, AnnotationRef } from '../../contracts/annotations';
 import type { TaskContext } from '../../contracts/access';
@@ -13,24 +16,121 @@ import { annotationMapEntries, spatialMapEntries, messageReferences, verifiedRef
 const AnnotationWorkspace=lazy(()=>import('../annotations/AnnotationWorkspace'));
 const SituationView=lazy(()=>import('./SituationView'));
 type WorkspaceLayout = 'conversation' | 'split' | 'map';
-type MapSelection = { analysis?: { result: SpatialResult; visible: boolean; selected?: string; focusItem?: string; focusRequest: number }; navigationKey: string; source?: MapReference; annotation?: AnnotationSelection; sourceFocusRequest?: number; annotationFocusRequest?: number; layout: WorkspaceLayout };
+type MapSelection = MapTargets & { restored?: Snapshot; navigationKey: string; layout: WorkspaceLayout };
+function splitMetrics(width: number, chatFraction: number) {
+  const available = Math.max(1, width - 8);
+  const narrow = width > 0 && width < 748;
+  const minimum = Math.min(.5, 320 / available);
+  const maximum = Math.max(minimum, 1 - 420 / available);
+  const fraction = Math.min(maximum, Math.max(minimum, chatFraction));
+  return { available, narrow, minimum, maximum, fraction };
+}
 const MapContext=createContext<{
-  enabled: boolean;
+  enabled: boolean; dock?: () => void; opening?: boolean;
   openAnalysis:(result:SpatialResult)=>void;
   open:(reference?:MapReference)=>void; reference:(item:SituationObject)=>void;
   openAnnotations:(ref?:AnnotationSelection)=>void; annotationReference:(ref:AnnotationSelection)=>void;
   derive:(taskId:string,ref:AnnotationRef)=>Promise<void>; openSession:(id:string)=>void;
-  layout:WorkspaceLayout; chooseLayout:(layout:WorkspaceLayout)=>void; panel?:ReactNode;
-}>({enabled:false,openAnalysis:()=>{},open:()=>{},reference:()=>{},openAnnotations:()=>{},annotationReference:()=>{},derive:async()=>{},openSession:()=>{},layout:'conversation',chooseLayout:()=>{}});
+  layout:WorkspaceLayout; dirty:boolean; chooseLayout:(layout:WorkspaceLayout, restoreFocus?:boolean)=>void; panel?:ReactNode;
+}>({enabled:false,openAnalysis:()=>{},open:()=>{},reference:()=>{},openAnnotations:()=>{},annotationReference:()=>{},derive:async()=>{},openSession:()=>{},layout:'conversation',dirty:false,chooseLayout:()=>{}});
 export const useSituationMap=()=>useContext(MapContext);
-export function SituationProvider({children,reference,navigationKey,annotations,readOnly=false}:{readOnly?:boolean;children:ReactNode;reference:(item:SituationObject)=>void;navigationKey:string;annotations?:{taskId:string;taskTitle?:string;openTask?:()=>void;sessionId?:string;taskContext?:TaskContext;archived?:boolean;refreshKey?:string;reference:(ref:AnnotationSelection)=>void;derive:(taskId:string,ref:AnnotationRef)=>Promise<void>;openSession:(id:string)=>void}}) {
+export interface SituationMapHandle { close: () => void; restoreChat: (narrow: boolean) => void }
+export function SituationProvider({children,reference,navigationKey,annotations,readOnly=false,
+  control, onOpen, active, identityKey, seatId, inChat, sessionId, workspaceId, draftKey, busy, loading, returnToChat,
+  openTask, openSession, derive,
+}:{
+  control?:Ref<SituationMapHandle>; onOpen?:()=>void;
+  active?:boolean; identityKey?:string; seatId?:string; inChat?:boolean; sessionId?:string;
+  workspaceId?:string; draftKey?:string; busy?:boolean; loading?:boolean; returnToChat?:()=>void;
+  openTask?:(taskId:string)=>void; openSession?:(id:string)=>void; derive?:(taskId:string,ref:AnnotationRef)=>Promise<void>;
+  readOnly?:boolean;children:ReactNode;reference:(item:SituationObject)=>void|string;navigationKey:string;annotations?:{taskId:string;taskTitle?:string;openTask?:()=>void;sessionId?:string;taskContext?:TaskContext;archived?:boolean;refreshKey?:string;reference:(ref:AnnotationSelection)=>void|string;derive:(taskId:string,ref:AnnotationRef)=>Promise<void>;openSession:(id:string)=>void}}) {
   const [selection,setSelection]=useState<MapSelection>();
+  const [dirtyState,setDirtyState]=useState<{ key: string; value: boolean }>({ key: '', value: false });
   const trigger=useRef<HTMLElement|null>(null);
   const current=selection?.navigationKey===navigationKey?selection:undefined;
-  const layout=current?.layout || 'conversation';
-  function chooseLayout(next:WorkspaceLayout){if(layout==='conversation' && next!=='conversation')trigger.current=document.activeElement as HTMLElement;setSelection(previous=>next==='conversation' && previous?.navigationKey!==navigationKey?previous:{...((previous?.navigationKey===navigationKey)?previous:{}),navigationKey,layout:next});if(next==='conversation')requestAnimationFrame(()=>{const target=trigger.current?.isConnected && trigger.current.getClientRects().length?trigger.current:Array.from(document.querySelectorAll<HTMLElement>('.open-situation-map')).find(button=>button.getClientRects().length);target?.focus();});}
+  const [host] = useState(() => new MapHost());
+  const { phase, notice } = useSyncExternalStore(host.subscribe, host.read, host.read);
+  const detached = phase === 'external' || phase === 'reconnecting';
+  const pendingRestore = useRef<{ owner: string; snapshot: Snapshot } | undefined>(undefined);
+  const owner = JSON.stringify([workspaceId, sessionId || draftKey]);
+  const resume = useRef<(() => void) | undefined>(undefined);
+  const latest = useRef({ owner, inChat, reference, annotations, busy, loading, openTask, openSession, derive });
+  useLayoutEffect(() => {
+    latest.current = { owner, inChat, reference, annotations, busy, loading, openTask, openSession, derive };
+    if (inChat && !loading) resume.current?.();
+    const task = annotations && {
+      taskId: annotations.taskId, taskTitle: annotations.taskTitle, sessionId: annotations.sessionId,
+      taskContext: annotations.taskContext, archived: annotations.archived, refreshKey: annotations.refreshKey,
+    };
+    async function action(request: Action) {
+      const currentTarget = latest.current;
+      if (request.kind === 'session') { (currentTarget.openSession ?? currentTarget.annotations?.openSession)?.(request.id); return; }
+      if (request.kind === 'task') {
+        if (request.taskId && currentTarget.openTask) currentTarget.openTask(request.taskId);
+        else currentTarget.annotations?.openTask?.();
+        return;
+      }
+      if (request.kind === 'derive') return (currentTarget.derive ?? currentTarget.annotations?.derive)?.(request.taskId, request.ref);
+      if (!inChat) {
+        if (resume.current) throw new Error('正在返回对话，请稍候。');
+        await new Promise<void>((resolve, reject) => {
+          const timer = window.setTimeout(() => {
+            resume.current = undefined;
+            reject(new Error('返回原对话超时，请重试。'));
+          }, 10000);
+          resume.current = () => {
+            window.clearTimeout(timer);
+            resume.current = undefined;
+            resolve();
+          };
+          try { returnToChat?.(); }
+          catch (error) {
+            window.clearTimeout(timer);
+            resume.current = undefined;
+            reject(error);
+          }
+        });
+      }
+      const target = latest.current;
+      if (target.owner !== owner || !target.inChat || target.loading || readOnly) throw new Error('请返回原对话后重试。');
+      if (target.busy) throw new Error('正在执行时只能排队文本，请等待回复完成后引用地图对象。');
+      const error = request.kind === 'source' ? target.reference(request.item)
+        : request.kind === 'annotation' ? target.annotations?.reference(request.selection) : undefined;
+      if (typeof error === 'string') throw new Error(error);
+    }
+    function restore(snapshot: Snapshot) {
+      if (!inChat) { pendingRestore.current = { owner, snapshot }; return; }
+      onOpen?.();
+      host.replaceSnapshot(snapshot);
+      setSelection({ navigationKey, layout: 'split', restored: snapshot, analysis: snapshot.analysis });
+    }
+    host.configure({ identityKey, seatId, inChat, loading, binding: { workspaceId, sessionId, draftKey, task, readOnly }, action, restore });
+    if (inChat && pendingRestore.current) {
+      if (pendingRestore.current.owner === owner) restore(pendingRestore.current.snapshot);
+      pendingRestore.current = undefined;
+    }
+  });
+  useLayoutEffect(() => {
+    if (active) return host.attach();
+  }, [host, active, identityKey]);
+  useLayoutEffect(() => {
+    if (!current && phase === 'inline') {
+      host.replaceSnapshot({});
+      host.edit(false, false);
+    } else if (current && !detached) host.update({ analysis: current.analysis });
+  }, [host, current, detached, phase]);
+  const layout=detached ? 'conversation' : current?.layout || 'conversation';
+  const dirty=Boolean(current && dirtyState.key===navigationKey && dirtyState.value);
+  const handleDirtyChange=useCallback((value:boolean)=>setDirtyState({ key: navigationKey, value }),[navigationKey]);
+  function chooseLayout(next:WorkspaceLayout, restoreFocus=true){if(layout==='conversation' && next!=='conversation'){trigger.current=document.activeElement as HTMLElement;onOpen?.();}else if(next!=='conversation'){onOpen?.();}setSelection(previous=>next==='conversation' && previous?.navigationKey!==navigationKey?previous:{...((previous?.navigationKey===navigationKey)?previous:{}),navigationKey,layout:next});if(next==='conversation' && restoreFocus)requestAnimationFrame(()=>{const target=trigger.current?.isConnected && trigger.current.getClientRects().length?trigger.current:Array.from(document.querySelectorAll<HTMLElement>('.open-situation-map')).find(button=>button.getClientRects().length);target?.focus();});}
+  useImperativeHandle(control,()=>({
+    close:()=>{if(layout!=='conversation')chooseLayout('conversation',false);},
+    restoreChat: narrow => chooseLayout(narrow ? 'conversation' : 'split', false),
+  }));
   function reveal(change:Partial<MapSelection>){
+    if (host.focus(change)) return;
     trigger.current=document.activeElement as HTMLElement;
+    onOpen?.();
     setSelection(previous=>{
       const base=previous?.navigationKey===navigationKey?previous:undefined;
       return {...base,navigationKey,layout:'split',...change,
@@ -46,6 +146,7 @@ export function SituationProvider({children,reference,navigationKey,annotations,
   const sourceReference=(item:SituationObject)=>{reference(item);afterReference();};
   const annotationReference=(ref:AnnotationSelection)=>{annotations?.reference(ref);afterReference();};
   const workspaceControls=<div className="map-workspace-controls" role="group" aria-label="地图窗口控制">
+    <button type="button" className="icon-button" data-map-layout-control aria-label="独立窗口打开" title="独立窗口打开" onClick={host.open}><ExternalLink size={18} aria-hidden="true"/></button>
     <button type="button" className="icon-button" aria-label={layout==='map'?'还原地图':'放大地图'} title={layout==='map'?'还原地图':'放大地图'} data-map-layout-control onClick={()=>chooseLayout(layout==='map'?'split':'map')}>{layout==='map'?<Minimize2 size={18} aria-hidden="true"/>:<Maximize2 size={18} aria-hidden="true"/>}</button>
     <button type="button" className="icon-button" aria-label="关闭态势地图" title="关闭态势地图" data-map-layout-control onClick={()=>chooseLayout('conversation')}><X size={18} aria-hidden="true"/></button>
   </div>;
@@ -57,41 +158,64 @@ export function SituationProvider({children,reference,navigationKey,annotations,
     locate:focusItem=>changeAnalysis(state=>({...state,visible:true,selected:focusItem,focusItem,focusRequest:state.focusRequest+1})),
   }:undefined;
   const openAnalysis=(result:SpatialResult)=>reveal({analysis:{result,visible:true,focusRequest:(current?.analysis?.focusRequest || 0)+1}});
-  const panel=current?<Suspense fallback={<LoadingIndicator label="正在打开地图…" />}>{annotations
-    ? <AnnotationWorkspace key={`${navigationKey}:${annotations.taskId}:${annotations.sessionId || ''}`} {...annotations} analysis={analysis} workspaceControls={workspaceControls} initial={current.annotation} focusRequest={current.annotationFocusRequest} sourceInitial={current.source} sourceFocusRequest={current.sourceFocusRequest} reference={annotationReference} sourceReference={sourceReference}/>
-    : <SituationView readOnly={readOnly} key={navigationKey} analysis={analysis} workspaceControls={workspaceControls} initial={current.source} focusRequest={current.sourceFocusRequest} reference={sourceReference}/>}</Suspense>:undefined;
-  return <MapContext.Provider value={{enabled:true,openAnalysis,open:item=>reveal({source:item}),reference:sourceReference,openAnnotations:item=>reveal({annotation:item}),annotationReference,derive:annotations?.derive || (async()=>{}),openSession:annotations?.openSession || (()=>{}),layout,chooseLayout,panel}}>{children}</MapContext.Provider>;
+  const panel=current && !detached ?<MapTransferContext.Provider value={{ initial: current.restored, update: host.update, edit: host.edit }}>
+    {notice && <div role="status">{notice}</div>}
+    {phase === 'opening' && <div role="status">正在打开独立地图窗口…</div>}
+    <Suspense fallback={<LoadingIndicator label="正在打开地图…" />}>{annotations
+    ? <AnnotationWorkspace key={`${navigationKey}:${annotations.taskId}:${annotations.sessionId || ''}`} {...annotations} analysis={analysis} workspaceControls={workspaceControls} initial={current.annotation} focusRequest={current.annotationFocusRequest} sourceInitial={current.source} sourceFocusRequest={current.sourceFocusRequest} reference={annotationReference} sourceReference={sourceReference} onDirtyChange={handleDirtyChange}/>
+    : <SituationView readOnly={readOnly} key={navigationKey} analysis={analysis} workspaceControls={workspaceControls} initial={current.source} focusRequest={current.sourceFocusRequest} reference={sourceReference}/>}</Suspense></MapTransferContext.Provider>:undefined;
+  return <MapContext.Provider value={{enabled:true,opening:phase==='opening',dock:detached ? () => host.dock() : undefined,openAnalysis,open:item=>reveal({source:item}),reference:sourceReference,openAnnotations:item=>reveal({annotation:item}),annotationReference,derive:annotations?.derive || (async()=>{}),openSession:annotations?.openSession || (()=>{}),layout,dirty,chooseLayout,panel}}>
+    {detached && notice && <div className="map-reconnect" role="status">{notice}</div>}
+    {phase === 'reconnecting' && <div className="map-reconnect" role="status">正在重新连接地图…
+      <button onClick={host.retry}>重试连接</button>
+      <button onClick={host.recover}>在主屏恢复最近视图</button></div>}
+    {children}</MapContext.Provider>;
 }
 
-export function OpenSituationMap({disabled=false}:{disabled?:boolean}) {
-  const {layout,chooseLayout}=useSituationMap();
-  return <button type="button" className="icon-button workspace-tool open-situation-map" aria-label="打开态势地图" title="打开态势地图" aria-expanded={layout!=='conversation'} data-map-layout-control disabled={disabled} onClick={()=>{if(layout==='conversation')chooseLayout('split');}}><MapIcon size={20} strokeWidth={1.75} aria-hidden="true"/></button>;
+export function OpenSituationMap({ disabled = false }: { disabled?: boolean }) {
+  const { layout, dirty, chooseLayout, dock, opening } = useSituationMap();
+  const expanded = layout !== 'conversation';
+  const label = dock ? '收回态势地图（已在独立窗口打开）' : expanded ? '收起态势地图' : '打开态势地图';
+  const warn = !dock && !expanded && dirty;
+  return <button type="button" className="icon-button workspace-tool open-situation-map"
+    aria-label={label} title={warn ? '打开态势地图（有未保存标绘）' : label}
+    data-detached={!!dock} aria-expanded={expanded} data-map-layout-control disabled={disabled || opening}
+    onClick={dock ?? (() => chooseLayout(expanded ? 'conversation' : 'split', false))}>
+    <MapIcon size={20} strokeWidth={1.75} aria-hidden="true"/>
+    {warn && <span className="workspace-tool-dot is-warning" aria-hidden="true"/>}
+  </button>;
 }
 
 // Layout changes hide the existing panes; only business navigation replaces their scope.
-export function SituationWorkspace({children,active=true}:{children:ReactNode;active?:boolean}) {
+type WorkspaceProps = {children: ReactNode; active?: boolean; onChatHidden?: (mode: 'narrow' | 'maximized' | null) => void};
+export function SituationWorkspace({children,active=true,onChatHidden}:WorkspaceProps) {
   const map = useSituationMap();
   if (!map.enabled) return <div hidden={!active} className="conversation-map-workspace layout-conversation"><div className="conversation-pane">{children}</div></div>;
-  return <MapWorkspace active={active}>{children}</MapWorkspace>;
+  return <MapWorkspace active={active} onChatHidden={onChatHidden}>{children}</MapWorkspace>;
 }
-function MapWorkspace({children,active}:{children:ReactNode;active:boolean}) {
-  const {layout,panel}=useSituationMap();
+function MapWorkspace({children,active,onChatHidden}:WorkspaceProps) {
+  const {layout,panel,opening}=useSituationMap();
   const root=useRef<HTMLDivElement>(null);
   const [width,setWidth]=useState(0);
   const [chatFraction,setChatFraction]=useState(.37);
   useEffect(()=>{
     const element=root.current;if(!element)return;
-    const observer=new ResizeObserver(()=>setWidth(element.clientWidth));observer.observe(element);
+    const observer=new ResizeObserver(()=>setWidth(element.clientWidth));
+    observer.observe(element);
     return()=>observer.disconnect();
   },[]);
-  const available=Math.max(1,width-8);
-  const narrow=width>0 && width<748;
-  const minimum=Math.min(.5,320/available),maximum=Math.max(minimum,1-420/available);
-  const fraction=Math.min(maximum,Math.max(minimum,chatFraction));
+  const {available,narrow,minimum,maximum,fraction}=splitMetrics(width, chatFraction);
   const split=layout==='split' && !narrow;
   const chatHidden=layout==='map' || (layout==='split' && narrow);
+  useLayoutEffect(() => {
+    onChatHidden?.(chatHidden ? (narrow ? 'narrow' : 'maximized') : null);
+    return () => onChatHidden?.(null);
+  }, [chatHidden, narrow, onChatHidden]);
   const mapHidden=layout==='conversation';
-  const resize=(pixels:number)=>setChatFraction(Math.min(maximum,Math.max(minimum,pixels/available)));
+  const resize=(pixels:number)=>{
+    const next=Math.min(maximum,Math.max(minimum,pixels/available));
+    setChatFraction(next);
+  };
   return <div ref={root} hidden={!active} className={`conversation-map-workspace layout-${layout}${narrow?' narrow-map-workspace':''}`} style={{'--conversation-width':`${fraction*available}px`} as CSSProperties}>
     <div className="conversation-pane" hidden={chatHidden}>{children}</div>
     <div className="map-splitter" role="separator" aria-label="调整对话与地图宽度" aria-orientation="vertical" aria-valuemin={Math.round(minimum*100)} aria-valuemax={Math.round(maximum*100)} aria-valuenow={Math.round(fraction*100)} aria-valuetext={`对话 ${Math.round(fraction*100)}%，地图 ${Math.round((1-fraction)*100)}%`} tabIndex={split?0:-1} hidden={!split} data-map-layout-control
@@ -100,7 +224,7 @@ function MapWorkspace({children,active}:{children:ReactNode;active:boolean}) {
       onPointerUp={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}}
       onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();resize(event.key==='Home'?320:event.key==='End'?available-420:fraction*available+(event.key==='ArrowLeft'?-24:24));}}
     ><span/></div>
-    {active && <aside className="situation-side-panel" aria-label="地图工作区" hidden={mapHidden}>
+    {active && <aside inert={opening} className="situation-side-panel" aria-label="地图工作区" hidden={mapHidden}>
       {narrow && <p className="map-narrow-hint">窗口较窄，关闭地图即可返回对话。</p>}
       {panel}
     </aside>}

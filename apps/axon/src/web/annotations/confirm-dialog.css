@@ -1,0 +1,41 @@
+.annotation-confirm-dialog {
+  max-width: 396px;
+  width: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+.annotation-confirm-dialog::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(2px);
+}
+.annotation-confirm-body {
+  padding: 18px 20px;
+}
+.annotation-confirm-body h3 {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+}
+.annotation-confirm-body p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.annotation-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.annotation-confirm-actions button {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}

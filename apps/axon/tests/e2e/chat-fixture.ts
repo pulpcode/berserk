@@ -86,6 +86,9 @@ export async function mockApi(page: Page, frontendOrigin?: string) {
       { id: 'plan', title: '协作方案参考', description: '方案结构与编制要点' },
     ], limits: { agentRunTimeoutMs: null, httpIdleTimeoutMs: 300000, llmRequestTimeoutMs: null, maxOutputTokens: modelSettings.maxOutputTokens } });
     if (path === '/api/models') return json({ defaultModelId: 'default', models: [{ id: 'default', provider: modelSettings.provider, model: modelSettings.model, configured: modelSettings.configured, contextReady: modelSettings.contextReady, contextWindow: modelSettings.contextWindow, maxOutputTokens: modelSettings.maxOutputTokens }] });
+    if (path === '/api/settings/models' && request.method === 'GET' && modelFaults.read) {
+      return json({ error: { code: 'SERVER_ERROR', message: '暂时无法读取模型配置' } }, 503);
+    }
     if (path === '/api/settings/models' && request.method === 'GET') return json({ version: modelSettings.version, defaultModelId: 'default', models: [{ ...modelSettings, id: 'default' }], platforms: [{ id: 'default', name: 'DeepSeek', provider: modelSettings.provider, baseUrl: modelSettings.baseUrl, api: 'openai-completions', configured: modelSettings.configured, enabled: true, version: modelSettings.version }] });
     let body = '';
     if (request.method !== 'GET') for await (const chunk of request) body += chunk;

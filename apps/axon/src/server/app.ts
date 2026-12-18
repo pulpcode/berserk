@@ -246,6 +246,7 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
   const platformBody = {type:'object',additionalProperties:false,required:['name','provider','baseUrl','api','expectedVersion'],properties:{
     name:{type:'string',minLength:1,maxLength:100},provider:{type:'string',minLength:1,maxLength:80},baseUrl:{type:'string',minLength:1,maxLength:2048},
     api:{type:'string',enum:['openai-completions','anthropic-messages']},modelsPath:{type:'string',maxLength:301},apiKey:{type:'string',maxLength:4096},
+    authMode:{type:'string',enum:['apiKey','none']},httpConfirmed:{type:'boolean'},
     enabled:{type:'boolean'},compat:{type:'object'},expectedVersion:{type:'string',format:'uuid'},
   }};
   app.get(`${scope.base}/settings/platforms`, {preHandler:requireModelSettings,schema:{querystring:settingsQuery}},async()=>({version:lab.modelCatalog().version,platforms:lab.modelCatalog().platforms}));

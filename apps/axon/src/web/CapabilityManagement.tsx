@@ -1,3 +1,4 @@
+import { matchesConnectorAction } from '../contracts/connectors';
 import type { DraftAuthoringIntent } from './useComposerSelections';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, MessageSquare, RefreshCw } from 'lucide-react';
@@ -399,7 +400,7 @@ function ExpertEditor({ detail, initialTab, catalog, candidates, dirtyChanged, c
             {enabledConnectors.map(connection => <div className="management-tool-group" key={connection.connectorId}>
               <h4>{connection.name}</h4>
               {connection.tools.filter(tool => tool.available).map(tool => {
-                const checked = content.connectorRequirements?.some(ref => ref.connectorId === connection.connectorId && ref.actions.some(action => action.name === tool.name && action.contractDigest === tool.contractDigest)) || false;
+                const checked = content.connectorRequirements?.some(ref => ref.connectorId === connection.connectorId && ref.actions.some(action => matchesConnectorAction(connection, action, tool))) || false;
                 return <label className="management-check" key={`${tool.name}:${tool.contractDigest}`}>
                   <input type="checkbox" checked={checked} disabled={delegated && !interactive && !checked} onChange={event => {
                     const previous = content.connectorRequirements || [];
@@ -411,7 +412,7 @@ function ExpertEditor({ detail, initialTab, catalog, candidates, dirtyChanged, c
                 </label>;
               })}
             </div>)}
-            {content.connectorRequirements?.flatMap(ref => ref.actions.filter(action => !(catalog.connectors || []).some(connection => connection.connectorId === ref.connectorId && connection.state === 'enabled' && connection.tools.some(tool => tool.available && tool.name === action.name && tool.contractDigest === action.contractDigest))).map(action => <p key={`${ref.connectorId}:${action.name}`}>已固定但当前不可选的连接动作：{(catalog.connectors || []).find(connection => connection.connectorId === ref.connectorId)?.name || ref.connectorId} · {action.name}<button type="button" onClick={() => edit({ ...content, connectorRequirements: content.connectorRequirements?.flatMap(item => item.connectorId !== ref.connectorId ? [item] : item.actions.filter(value => value.name !== action.name).length ? [{ ...item, actions: item.actions.filter(value => value.name !== action.name) }] : []) })}>移除连接动作</button></p>))}
+            {content.connectorRequirements?.flatMap(ref => ref.actions.filter(action => !(catalog.connectors || []).some(connection => connection.connectorId === ref.connectorId && connection.state === 'enabled' && connection.tools.some(tool => matchesConnectorAction(connection, action, tool)))).map(action => <p key={`${ref.connectorId}:${action.name}`}>已固定但当前不可选的连接动作：{(catalog.connectors || []).find(connection => connection.connectorId === ref.connectorId)?.name || ref.connectorId} · {action.name}<button type="button" onClick={() => edit({ ...content, connectorRequirements: content.connectorRequirements?.flatMap(item => item.connectorId !== ref.connectorId ? [item] : item.actions.filter(value => value.name !== action.name).length ? [{ ...item, actions: item.actions.filter(value => value.name !== action.name) }] : []) })}>移除连接动作</button></p>))}
           </fieldset>
         </section>
       </fieldset>

@@ -15,7 +15,7 @@ it('applies verified preset only to the official model and endpoint, independent
   expect(loadConfig({LAB_AUTH_MODE:'test',})).toMatchObject({ ...official, contextWindow: 1000000, maxOutputTokens: 393216,
     compactionReserveTokens: 16384, compactionKeepRecentTokens: 20000, contextSource: 'preset', outputSource: 'preset', contextReady: true, apiKey: '' });
   expect(resolveModelParameters({ ...official, baseUrl: 'https://api.deepseek.com:443/v1/' })).toMatchObject({ contextReady: true });
-  for (const fields of [{ ...official, provider: 'other' }, { ...official, model: 'deepseek-chat' }, { ...official, baseUrl: 'https://proxy.invalid' }, { ...official, baseUrl: 'https://api.deepseek.com/other' }]) {
+  for (const fields of [{ ...official, baseUrl: 'http://api.deepseek.com' }, { ...official, provider: 'other' }, { ...official, model: 'deepseek-chat' }, { ...official, baseUrl: 'https://proxy.invalid' }, { ...official, baseUrl: 'https://api.deepseek.com/other' }]) {
     expect(resolveModelParameters(fields)).toMatchObject({ contextWindow: null, maxOutputTokens: null, contextReady: false, contextSource: 'unknown', outputSource: 'unknown' });
   }
   expect(loadConfig({LAB_AUTH_MODE:'test', LLM_CONTEXT_WINDOW: '8192', LLM_MAX_OUTPUT_TOKENS: '4096' })).toMatchObject({ contextWindow: 8192, maxOutputTokens: 4096,
@@ -38,7 +38,7 @@ it('reads v1 without rewriting, only supplements matching environment identity a
   expect(await readFile(path, 'utf8')).toBe(original);
   expect((await ModelSettingsStore.open({ ...env, model: 'different-model' })).info()).toMatchObject({ contextWindow: null, maxOutputTokens: null, contextReady: false });
   await store.save(store.prepare({ ...identity, expectedVersion: store.info().version }));
-  expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ schemaVersion: 8, defaultModelId: 'default', models: [expect.objectContaining({ id: 'default', contextWindow: 65536, maxOutputTokens: 8192 })] });
+  expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ schemaVersion: 9, defaultModelId: 'default', models: [expect.objectContaining({ id: 'default', contextWindow: 65536, maxOutputTokens: 8192 })] });
   expect((await ModelSettingsStore.open({ ...env, contextWindow: 8192, maxOutputTokens: 1024 })).info()).toEqual(store.info());
 });
 it('v2 unknown fields never borrow environment values; changing model drops old capabilities', async () => {

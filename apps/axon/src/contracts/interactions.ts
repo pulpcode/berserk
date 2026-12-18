@@ -36,10 +36,11 @@ export interface InteractionOrigin {
   displayName?: string;
   taskSummary?: string;
 }
+export type NetworkTargetKind = 'public' | 'private' | 'loopback';
 export type ConfirmationPayload =
   | { type: 'bash'; command: string; cwd: string; destructive: boolean; writeTargets?: string[]; sessionKey?: string }
   | { type: 'file'; operation: 'write' | 'edit' | 'annotation'; path?: string; sensitiveReason?: string }
-  | { type: 'network'; host: string; port: number; protocol: 'http' | 'https'; skillId?: string; sessionKey: string }
+  | { type: 'network'; host: string; port: number; protocol: 'http' | 'https'; targetKind?: NetworkTargetKind; resolvedAddresses?: string[]; skillId?: string; sessionKey: string }
   | { type: 'handoff'; handoff: HandoffConfirmation }
   | { type: 'command'; commandReference: { id: string; contentHash: string } }
   | { type: 'authoring'; authoring: AuthoringConfirmation }

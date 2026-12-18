@@ -1,3 +1,5 @@
+import { allowsConnectorTool, type ConnectorTrustNotice, type ConnectorSelection } from '../contracts/connectors.js';
+import { validateNetworkChange } from './network-approval.js';
 import { randomUUID } from 'node:crypto';
 import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -48,6 +50,10 @@ export class ConnectorService {
         initializeConnectorSchema(db);
       }
       if (db.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok' || db.prepare('SELECT version FROM r4_connector_meta WHERE id=1').get()?.version !== 1 || db.prepare('PRAGMA foreign_key_check').all().length) throw connectorStateError();
+      // Additive for existing R4 roots. Trust is account-scoped and never stores endpoints or secrets.
+      db.exec(`CREATE TABLE IF NOT EXISTS r4_http_trust(
+        connection_id TEXT NOT NULL REFERENCES r4_connections(id), principal TEXT NOT NULL,
+        PRIMARY KEY(connection_id,principal))`);
       const service = new ConnectorService(dataDir, db, secrets, options);
       for (const row of db.prepare('SELECT id FROM r4_connections').all()) service.revision(String(row.id));
       for (const row of db.prepare('SELECT data FROM r4_connection_credentials').all()) { const c = JSON.parse(String(row.data)) as Credential; service.validateCredential(c); if (c.secret) secrets.assertKey(c.secret.keyId); }
@@ -64,7 +70,7 @@ export class ConnectorService {
   revision(id: string, revisionId?: string): ConnectorRevision {
     const asset = this.asset(id), row = this.db.prepare('SELECT * FROM r4_connection_revisions WHERE id=? AND connection_id=?').get(revisionId ?? asset.currentRevisionId, id), value = decode<ConnectorRevision>(row);
     if (!value || value.connectorId !== id || value.revisionId !== row?.id || value.revision !== row.revision || capabilityDigest(value) !== row.digest || !['mcp','legacy'].includes(value.kind)) throw connectorStateError();
-    try { const config = validateConnectorConfig(Object.fromEntries(['name','description','endpoint','auth','approvedTargets','policy','exposedTools'].map(key => [key, value[key as keyof ConnectorRevision]]))); if (capabilityDigest(config) !== capabilityDigest(Object.fromEntries(Object.keys(config).map(key => [key,value[key as keyof ConnectorRevision]])))) throw connectorStateError(); } catch { throw connectorStateError(); }
+    try { const config = validateConnectorConfig(Object.fromEntries(['name','description','endpoint','auth','approvedTargets','policy','exposedTools','toolPolicy','disabledToolNames'].map(key => [key, value[key as keyof ConnectorRevision]]))); if (capabilityDigest(config) !== capabilityDigest(Object.fromEntries(Object.keys(config).map(key => [key,value[key as keyof ConnectorRevision]])))) throw connectorStateError(); } catch { throw connectorStateError(); }
     if (value.kind === 'mcp' && value.businessSlot !== undefined || value.kind === 'legacy' && !['information','situation','simulation-control','ingress'].includes(value.businessSlot ?? '')) throw connectorStateError();
     return structuredClone(value);
   }
@@ -90,7 +96,10 @@ export class ConnectorService {
   private summary(id: string, principal: ConnectorPrincipal, management = false): ConnectorSummary {
     const revision = this.revision(id), asset = this.asset(id), subject = this.credentialSubject(revision,principal), c = this.credential(id,subject), discovery = this.readDiscovery(id,revision.revisionId,subject,c?.version ?? 0);
     const {connectorId, revisionId, kind, businessSlot, name, description, auth} = revision;
-    return {connectorId,revisionId,revision:revision.revision,kind,...(businessSlot?{businessSlot}:{}),name,description,state:asset.state,stateRevision:asset.stateRevision,auth,credential:{configured:auth.mode === 'none' || !!c && !c.revoked,version:c?.version ?? 0,source:auth.mode==='none'?'none':c?.envRef?'environment':auth.credentialSource},tools:(discovery?.tools ?? []).filter(tool => management || revision.exposedTools.some(exposed => exposed.name === tool.name && exposed.contractDigest === tool.contractDigest))};
+    return {
+      ...(revision.toolPolicy ? {toolPolicy:revision.toolPolicy} : {}),
+      ...(management && revision.disabledToolNames ? {disabledToolNames:revision.disabledToolNames} : {}),
+      connectorId,revisionId,revision:revision.revision,kind,...(businessSlot?{businessSlot}:{}),name,description,state:asset.state,stateRevision:asset.stateRevision,auth,credential:{configured:auth.mode === 'none' || !!c && !c.revoked,version:c?.version ?? 0,source:auth.mode==='none'?'none':c?.envRef?'environment':auth.credentialSource},tools:(discovery?.tools ?? []).filter(tool => management || (tool.available && allowsConnectorTool(revision,tool)))};
   }
   catalog(principal: ConnectorPrincipal): ConnectorSummary[] { this.auth(principal); return this.db.prepare('SELECT id FROM r4_connections ORDER BY id').all().flatMap(row => { const id = String(row.id); try { this.allowed(id,principal); return [this.summary(id,principal)]; } catch (error) { if (error instanceof RequestError && error.code === 'CONNECTOR_NOT_FOUND') return []; throw error; } }); }
   list(actor: ConnectorActor): ConnectorSummary[] { this.admin(actor); return this.db.prepare('SELECT id FROM r4_connections ORDER BY id').all().map(row => this.summary(String(row.id),actor,true)).filter(item=>item.businessSlot!=='ingress'||this.hasUnassignedIngress()); }
@@ -120,9 +129,89 @@ export class ConnectorService {
   private audit(actor: ConnectorPrincipal,id: string,action: string,detail: Record<string,unknown> = {}): void { const auditId=randomUUID();this.db.prepare('INSERT INTO r4_connection_audit VALUES(?,?,?)').run(auditId,id,JSON.stringify({id:auditId,connectorId:id,userId:actor.userId,action,createdAt:now(),detail})); }
   private receipt<T>(principal: ConnectorPrincipal,id: string,input: unknown,secret = false): T | undefined { actionId(id); const row = this.db.prepare('SELECT input_digest,data FROM r4_connection_actions WHERE principal=? AND id=?').get(principal.userId,id); if (!row) return; const old = String(row.input_digest), digest = secret ? this.secrets.receiptDigest(canonicalJson(input),old.split(':')[1]) : capabilityDigest(input); if (old !== digest) throw connectorConflict(); return JSON.parse(String(row.data)) as T; }
   private saveReceipt(principal: ConnectorPrincipal,id: string,input: unknown,result: unknown,secret = false): void { this.db.prepare('INSERT INTO r4_connection_actions VALUES(?,?,?,?)').run(principal.userId,id,secret?this.secrets.receiptDigest(canonicalJson(input)):capabilityDigest(input),JSON.stringify(result)); }
-  async create(actor: ConnectorActor,input: CreateConnectorInput): Promise<ConnectorDetail> { const captured = structuredClone(input); return this.lock.run(async () => { this.admin(actor); const key = {kind:'create',...captured}, old = this.receipt<ConnectorDetail>(actor,captured.clientActionId,key); if (old) return old; const {clientActionId,...raw} = captured, config = validateConnectorConfig(raw); if (config.exposedTools.length || config.policy.mode !== 'none' || config.policy.personal) throw connectorInvalid(); const id = randomUUID(), revision: ConnectorRevision = {...config,connectorId:id,revisionId:randomUUID(),revision:1,kind:'mcp',createdAt:now()}; return connectorTransaction(this.db,() => { this.admin(actor); insertConnectorRevision(this.db,revision); writeConnectorAsset(this.db,{connectorId:id,currentRevisionId:revision.revisionId,state:'disabled',stateRevision:0}); this.audit(actor,id,'created'); const result = this.detail(actor,id); this.saveReceipt(actor,clientActionId,key,result); return result; }); }); }
-  async update(actor: ConnectorActor,id: string,input: UpdateConnectorInput): Promise<ConnectorDetail> { const captured = structuredClone(input); return this.lock.run(async () => { this.admin(actor); const key = {kind:'update',id,...captured}, old = this.receipt<ConnectorDetail>(actor,captured.clientActionId,key); if (old) return old; const current = this.revision(id); if (current.revisionId !== captured.expectedRevisionId) throw connectorConflict(); const {clientActionId,expectedRevisionId:_,...raw} = captured; void _; const config = validateConnectorConfig(raw); if (current.kind === 'legacy' && (capabilityDigest(config.auth) !== capabilityDigest(current.auth) || config.exposedTools.length || capabilityDigest(config.policy) !== capabilityDigest(current.policy) || current.businessSlot === 'ingress' && config.endpoint !== current.endpoint)) throw connectorInvalid(); const transportChanged = capabilityDigest([config.endpoint,config.auth,config.approvedTargets]) !== capabilityDigest([current.endpoint,current.auth,current.approvedTargets]); if (transportChanged && config.exposedTools.length) throw new RequestError('CONNECTOR_DISCOVERY_REQUIRED','地址或认证变化后请重新发现并开放工具。',409); if (!transportChanged && config.exposedTools.length) { const c = this.credential(id,this.credentialSubject(current,actor)), discovery = this.readDiscovery(id,current.revisionId,this.credentialSubject(current,actor),c?.version ?? 0); if (!discovery || config.exposedTools.some(exposed => !discovery.tools.some(tool => tool.available && tool.name === exposed.name && tool.contractDigest === exposed.contractDigest))) throw new RequestError('CONNECTOR_DISCOVERY_REQUIRED','请先发现当前身份的真实工具目录，再选择开放工具。',409); }
-    const revision: ConnectorRevision = {...current,...config,revisionId:randomUUID(),revision:current.revision+1,createdAt:now()}; const result = connectorTransaction(this.db,() => { this.admin(actor); if (this.asset(id).currentRevisionId !== current.revisionId) throw connectorConflict(); insertConnectorRevision(this.db,revision); writeConnectorAsset(this.db,{...this.asset(id),currentRevisionId:revision.revisionId}); if (!transportChanged) this.db.prepare('INSERT INTO r4_connection_catalogs SELECT connection_id,?,subject_id,credential_version,data FROM r4_connection_catalogs WHERE connection_id=? AND revision_id=?').run(revision.revisionId,id,current.revisionId); this.audit(actor,id,'updated',{revisionId:revision.revisionId}); const value=this.detail(actor,id); this.saveReceipt(actor,clientActionId,key,value); return value; }); this.options.onPolicyChange?.({connectorId:id}); return result; }); }
+  async create(actor: ConnectorActor, input: CreateConnectorInput): Promise<ConnectorDetail> {
+    const captured = structuredClone(input);
+    return this.lock.run(async () => {
+      this.admin(actor);
+      const key = {kind:'create', ...captured};
+      const old = this.receipt<ConnectorDetail>(actor, captured.clientActionId, key);
+      if (old) return old;
+      const {clientActionId, ...raw} = captured;
+      const config = validateConnectorConfig(raw);
+      if (config.exposedTools.length || config.policy.mode !== 'none' || config.policy.personal) throw connectorInvalid();
+      await validateNetworkChange(config);
+      const id = randomUUID();
+      const revision: ConnectorRevision = {...config, connectorId:id, revisionId:randomUUID(), revision:1, kind:'mcp', createdAt:now()};
+      return connectorTransaction(this.db, () => {
+        this.admin(actor);
+        insertConnectorRevision(this.db, revision);
+        writeConnectorAsset(this.db, {connectorId:id, currentRevisionId:revision.revisionId, state:'disabled', stateRevision:0});
+        this.audit(actor,id,'created');
+        const result = this.detail(actor,id);
+        this.saveReceipt(actor,clientActionId,key,result);
+        return result;
+      });
+    });
+  }
+
+  async update(actor: ConnectorActor, id: string, input: UpdateConnectorInput): Promise<ConnectorDetail> {
+    const captured = structuredClone(input);
+    return this.lock.run(async () => {
+      this.admin(actor);
+      const key = {kind:'update', id, ...captured};
+      const old = this.receipt<ConnectorDetail>(actor, captured.clientActionId, key);
+      if (old) return old;
+      const {clientActionId, expectedRevisionId, ...raw} = captured;
+      const current = this.revision(id);
+      if (current.revisionId !== expectedRevisionId) throw connectorConflict();
+      const config = validateConnectorConfig(raw);
+      const authChanged = capabilityDigest(config.auth) !== capabilityDigest(current.auth);
+      const transportChanged = config.endpoint !== current.endpoint || authChanged;
+      if (current.kind === 'mcp') {
+        if (current.toolPolicy && !config.toolPolicy) throw connectorConflict();
+        await validateNetworkChange(config,current);
+      } else if (config.toolPolicy || config.disabledToolNames || authChanged || config.exposedTools.length ||
+        capabilityDigest(config.policy) !== capabilityDigest(current.policy) ||
+        current.businessSlot === 'ingress' && config.endpoint !== current.endpoint) {
+        throw connectorInvalid();
+      }
+      if (transportChanged && config.exposedTools.length) {
+        throw new RequestError('CONNECTOR_DISCOVERY_REQUIRED','地址或认证变化后请重新发现并开放工具。',409);
+      }
+      if (config.exposedTools.length && capabilityDigest(config.exposedTools) !== capabilityDigest(current.exposedTools)) {
+        const subject = this.credentialSubject(current,actor);
+        const discovery = this.readDiscovery(id,current.revisionId,subject,this.credential(id,subject)?.version ?? 0);
+        if (!discovery || config.exposedTools.some(exposed => !discovery.tools.some(tool =>
+          tool.available && tool.name === exposed.name && tool.contractDigest === exposed.contractDigest))) {
+          throw new RequestError('CONNECTOR_DISCOVERY_REQUIRED','请先发现当前身份的真实工具目录，再选择开放工具。',409);
+        }
+      }
+      const revision: ConnectorRevision = {...current,...config,revisionId:randomUUID(),revision:current.revision+1,createdAt:now()};
+      if (config.toolPolicy === 'selected') delete revision.disabledToolNames;
+      const result = connectorTransaction(this.db, () => {
+        this.admin(actor);
+        if (this.asset(id).currentRevisionId !== current.revisionId) throw connectorConflict();
+        insertConnectorRevision(this.db,revision);
+        writeConnectorAsset(this.db,{...this.asset(id),currentRevisionId:revision.revisionId});
+        if (transportChanged && current.kind === 'mcp') {
+          // Invalidate even if a later revision switches back to the same address.
+          this.db.prepare('DELETE FROM r4_http_trust WHERE connection_id=?').run(id);
+          this.db.prepare(`UPDATE r4_connection_credentials SET version=version+1,
+            data=json_object('version',version+1,'revoked',json('true')) WHERE connection_id=?`).run(id);
+        } else if (!transportChanged) {
+          this.db.prepare(`INSERT INTO r4_connection_catalogs
+            SELECT connection_id,?,subject_id,credential_version,data FROM r4_connection_catalogs
+            WHERE connection_id=? AND revision_id=?`).run(revision.revisionId,id,current.revisionId);
+        }
+        this.audit(actor,id,'updated',{revisionId:revision.revisionId});
+        const value = this.detail(actor,id);
+        this.saveReceipt(actor,clientActionId,key,value);
+        return value;
+      });
+      this.options.onPolicyChange?.({connectorId:id});
+      return result;
+    });
+  }
   async lifecycle(actor: ConnectorActor,id: string,input: ConnectorLifecycleInput): Promise<ConnectorDetail> { return this.lock.run(async () => { this.admin(actor); const key={kind:'lifecycle',id,...input}, old=this.receipt<ConnectorDetail>(actor,input.clientActionId,key); if(old)return old; const asset=this.asset(id); if(asset.stateRevision!==input.expectedStateRevision || !['disable','restore'].includes(input.action))throw connectorConflict(); return connectorTransaction(this.db,()=>{this.admin(actor);if(this.asset(id).stateRevision!==input.expectedStateRevision)throw connectorConflict();writeConnectorAsset(this.db,{...this.asset(id),state:input.action==='disable'?'disabled':'enabled',stateRevision:asset.stateRevision+1});this.audit(actor,id,input.action);const result=this.detail(actor,id);this.saveReceipt(actor,input.clientActionId,key,result);return result;}); }); }
   async setCredential(principal: ConnectorPrincipal,id: string,input: ConnectorCredentialInput,management=false,sourceId?: string): Promise<ConnectorCredentialStatus> { return this.changeCredential(principal,id,input,management,sourceId); }
   async revokeCredential(principal: ConnectorPrincipal,id: string,input: RevokeConnectorCredentialInput,management=false,sourceId?: string): Promise<ConnectorCredentialStatus> { return this.changeCredential(principal,id,input,management,sourceId); }
@@ -130,20 +219,49 @@ export class ConnectorService {
     const captured=structuredClone(input);return this.lock.run(async()=>{const revision=management?(this.admin(principal as ConnectorActor),this.revision(id)):this.allowed(id,principal);if(revision.auth.mode==='none'||!management&&revision.auth.credentialSource!=='personal')throw connectorMissing();if(revision.businessSlot==='ingress'&&!sourceId)throw connectorInvalid();if(sourceId&&!management)throw connectorInvalid();const subject=sourceId?this.ingressSubject(id,sourceId):this.credentialSubject(revision,principal),hasValue='value'in captured,key={kind:'credential',id,subject,...captured},old=this.receipt<ConnectorCredentialStatus>(principal,captured.clientActionId,key,hasValue);if(old)return old;const previous=this.credential(id,subject);if(!Number.isSafeInteger(captured.expectedVersion)||captured.expectedVersion!==(previous?.version??0))throw connectorConflict();if(hasValue&&(typeof captured.value!=='string'||!captured.value.trim()||captured.value.length>16384||captured.value.includes(String.fromCharCode(0))||/[\r\n]/.test(captured.value)||revision.businessSlot==='ingress'&&captured.value.length<24))throw connectorInvalid();const version=(previous?.version??0)+1,secret=hasValue?this.secrets.encrypt(captured.value,`${id}:${subject}:${version}`):undefined,credential:Credential={version,revoked:!hasValue,...(secret?{secret}:{})};const result:ConnectorCredentialStatus={configured:hasValue,version,source:revision.auth.credentialSource};connectorTransaction(this.db,()=>{if(management)this.admin(principal as ConnectorActor);else this.allowed(id,principal);if(this.revision(id).revisionId!==revision.revisionId||(this.credential(id,subject)?.version??0)!==captured.expectedVersion)throw connectorConflict();this.db.prepare('INSERT INTO r4_connection_credentials VALUES(?,?,?,?) ON CONFLICT(connection_id,subject_id) DO UPDATE SET version=excluded.version,data=excluded.data').run(id,subject,version,JSON.stringify(credential));this.audit(principal,id,hasValue?'credential_set':'credential_revoked',{subjectId:subject,version});this.saveReceipt(principal,captured.clientActionId,key,result,hasValue);});this.options.onPolicyChange?.({connectorId:id,...(subject.startsWith('user:')?{userId:principal.userId}:{})});return result;});
   }
   private token(id: string,subject: string): {value: string;version: number} { const c=this.credential(id,subject);if(!c||c.revoked)throw new RequestError('CONNECTOR_CREDENTIAL_REQUIRED','请先配置当前身份的连接凭证。',409);const value=c.secret?this.secrets.decrypt(c.secret,`${id}:${subject}:${c.version}`):(subject.startsWith('organization:')?this.options.ingressEnv??this.options.env??process.env:this.options.env??process.env)[c.envRef!]??'';if(!value||value.includes(String.fromCharCode(0))||/[\r\n]/.test(value))throw new RequestError('CONNECTOR_CREDENTIAL_REQUIRED','连接凭证不可用。',409);return{value,version:c.version}; }
-  admit(id: string,principal: ConnectorPrincipal): ConnectorAdmission { const revision=this.allowed(id,principal),subject=this.credentialSubject(revision,principal),credential=revision.auth.mode==='none'?{value:'',version:0}:this.token(id,subject),headers:Record<string,string>={};if(revision.auth.mode==='bearer')headers.Authorization=`Bearer ${credential.value}`;else if(revision.auth.mode==='api-key')headers[revision.auth.headerName!]=credential.value;return{revision,subjectId:revision.auth.mode==='none'?'anonymous':subject,credentialVersion:credential.version,headers,admittedAt:now()}; }
+  trustRequired(ids: readonly string[], principal: ConnectorPrincipal): ConnectorTrustNotice[] {
+    return ids.flatMap(id => {
+      const {endpoint, auth, revisionId, name} = this.allowed(id,principal);
+      if (!endpoint.startsWith('http:') || this.db.prepare(
+        'SELECT 1 FROM r4_http_trust WHERE connection_id=? AND principal=?'
+      ).get(id,principal.userId)) return [];
+      return [{connectorId:id,revisionId,name,credentialSource:auth.mode==='none'?'none' as const:auth.credentialSource}];
+    });
+  }
+
+  assertTrusted(ids: readonly string[], principal: ConnectorPrincipal): void {
+    if (this.trustRequired(ids,principal).length) throw new RequestError(
+      'CONNECTOR_HTTP_TRUST_REQUIRED','请先确认未加密的 HTTP 连接。',409);
+  }
+
+  trustHttp(principal: ConnectorPrincipal, connections: readonly ConnectorSelection[]): void {
+    connectorTransaction(this.db,()=>{
+      for (const {connectorId,revisionId} of connections) {
+        const current=this.allowed(connectorId,principal);
+        if (current.revisionId!==revisionId || !current.endpoint.startsWith('http:')) throw connectorConflict();
+        const result=this.db.prepare('INSERT OR IGNORE INTO r4_http_trust(connection_id,principal) VALUES(?,?)')
+          .run(connectorId,principal.userId);
+        if (result.changes) this.audit(principal,connectorId,'http_trusted',{revisionId});
+      }
+    });
+  }
+
+  admit(id: string,principal: ConnectorPrincipal): ConnectorAdmission { this.assertTrusted([id],principal);const revision=this.allowed(id,principal),subject=this.credentialSubject(revision,principal),credential=revision.auth.mode==='none'?{value:'',version:0}:this.token(id,subject),headers:Record<string,string>={};if(revision.auth.mode==='bearer')headers.Authorization=`Bearer ${credential.value}`;else if(revision.auth.mode==='api-key')headers[revision.auth.headerName!]=credential.value;return{revision,subjectId:revision.auth.mode==='none'?'anonymous':subject,credentialVersion:credential.version,headers,admittedAt:now()}; }
   assertAdmission(admission: ConnectorAdmission,principal: ConnectorPrincipal): void { const current=this.allowed(admission.revision.connectorId,principal,true);if(current.revisionId!==admission.revision.revisionId)throw connectorConflict();const subject=current.auth.mode==='none'?'anonymous':this.credentialSubject(current,principal);if(subject!==admission.subjectId)throw connectorMissing();if(current.auth.mode!=='none'&&this.token(current.connectorId,subject).version!==admission.credentialVersion)throw connectorConflict(); }
   private readDiscovery(id: string,revisionId: string,subject: string,version: number): ConnectorDiscovery | undefined { return decode<ConnectorDiscovery>(this.db.prepare('SELECT data FROM r4_connection_catalogs WHERE connection_id=? AND revision_id=? AND subject_id=? AND credential_version=?').get(id,revisionId,subject==='anonymous'?organization:subject,version)); }
   discovery(admission: ConnectorAdmission,principal: ConnectorPrincipal): ConnectorDiscovery | undefined { this.assertAdmission(admission,principal);return this.readDiscovery(admission.revision.connectorId,admission.revision.revisionId,admission.subjectId,admission.credentialVersion); }
   private async remoteDiscover(admission: ConnectorAdmission,signal?: AbortSignal): Promise<ConnectorDiscovery> { const session=this.options.remoteFactory?this.options.remoteFactory(admission,signal):new (await import('./remote.js')).RemoteMcpSession({url:admission.revision.endpoint,headers:admission.headers,networkPolicy:{approvedTargets:admission.revision.approvedTargets},signal});try{return await session.discover();}finally{await session.close();} }
-  async discoverForUse(id: string,principal: ConnectorPrincipal,signal?: AbortSignal): Promise<ConnectorDiscovery> { const admission=this.admit(id,principal),cached=this.discovery(admission,principal);if(cached)return cached;const result=await this.remoteDiscover(admission,signal);signal?.throwIfAborted();this.assertAdmission(admission,principal);this.storeDiscovery(admission,result);return result; }
+  async discoverForUse(id: string,principal: ConnectorPrincipal,signal?: AbortSignal): Promise<ConnectorDiscovery> { const admission=this.admit(id,principal),cached=this.discovery(admission,principal);if(cached && admission.revision.toolPolicy!=='auto')return cached;const result=await this.remoteDiscover(admission,signal);signal?.throwIfAborted();this.assertAdmission(admission,principal);this.storeDiscovery(admission,result);return result; }
   private storeDiscovery(admission: ConnectorAdmission,result: ConnectorDiscovery): void { if(!Array.isArray(result.tools)||result.tools.length>256||result.tools.some(tool=>typeof tool.name!=='string'||typeof tool.available!=='boolean'||!/^[a-f0-9]{64}$/.test(tool.contractDigest)))throw connectorStateError();this.db.prepare('INSERT INTO r4_connection_catalogs VALUES(?,?,?,?,?) ON CONFLICT(connection_id,revision_id,subject_id,credential_version) DO UPDATE SET data=excluded.data').run(admission.revision.connectorId,admission.revision.revisionId,admission.subjectId==='anonymous'?organization:admission.subjectId,admission.credentialVersion,JSON.stringify({...result,discoveredAt:now()})); }
   async discover(actor: ConnectorActor,id: string,input: {expectedRevisionId:string;clientActionId:string},signal?: AbortSignal): Promise<ConnectorDiscovery> { return this.lock.run(async()=>{this.admin(actor);const key={kind:'discover',id,...input},old=this.receipt<ConnectorDiscovery>(actor,input.clientActionId,key);if(old)return old;const revision=this.revision(id);if(revision.kind!=='mcp'||revision.revisionId!==input.expectedRevisionId)throw connectorConflict();const subject=this.credentialSubject(revision,actor),c=revision.auth.mode==='none'?{value:'',version:0}:this.token(id,subject),headers:Record<string,string>={};if(revision.auth.mode==='bearer')headers.Authorization=`Bearer ${c.value}`;else if(revision.auth.mode==='api-key')headers[revision.auth.headerName!]=c.value;const admission:ConnectorAdmission={revision,subjectId:revision.auth.mode==='none'?'anonymous':subject,credentialVersion:c.version,headers,admittedAt:now()},result=await this.remoteDiscover(admission,signal);this.admin(actor);signal?.throwIfAborted();if(this.revision(id).revisionId!==revision.revisionId||(revision.auth.mode!=='none'&&this.token(id,subject).version!==c.version))throw connectorConflict();connectorTransaction(this.db,()=>{this.storeDiscovery(admission,result);this.audit(actor,id,'discovered',{catalogDigest:result.digest,subjectId:subject});this.saveReceipt(actor,input.clientActionId,key,result);});return result;}); }
-  exposedTools(admission: ConnectorAdmission,principal: ConnectorPrincipal): ConnectorDiscovery['tools'] { this.assertAdmission(admission,principal);return(this.discovery(admission,principal)?.tools??[]).filter(tool=>tool.available&&admission.revision.exposedTools.some(exposed=>exposed.name===tool.name&&exposed.contractDigest===tool.contractDigest)); }
+  exposedTools(admission: ConnectorAdmission,principal: ConnectorPrincipal): ConnectorDiscovery['tools'] { this.assertAdmission(admission,principal);return(this.discovery(admission,principal)?.tools??[]).filter(tool=>tool.available&&allowsConnectorTool(admission.revision,tool)); }
   prepareIntent(principal: ConnectorPrincipal,admission: ConnectorAdmission,input: {intentId:string;requestId:string;action:string;contractDigest:string;argumentsDigest:string}): {intent: ConnectorCallIntent; newlyCreated: boolean} {
     this.assertAdmission(admission,principal);actionId(input.intentId);if(!/^[a-f0-9]{64}$/.test(input.argumentsDigest)||!this.exposedTools(admission,principal).some(tool=>tool.name===input.action&&tool.contractDigest===input.contractDigest))throw connectorMissing();const summary:ConnectorCallSummary={schemaVersion:1,connectorId:admission.revision.connectorId,revisionId:admission.revision.revisionId,connectorName:admission.revision.name,action:input.action,contractDigest:input.contractDigest,subjectId:admission.subjectId,credentialVersion:admission.credentialVersion,argumentsDigest:input.argumentsDigest},key={...summary,requestId:input.requestId},existing=this.db.prepare('SELECT * FROM r4_connection_intents WHERE id=?').get(input.intentId);if(existing){if(existing.principal!==principal.userId||existing.input_digest!==capabilityDigest(key))throw connectorConflict();return {intent:JSON.parse(String(existing.data)) as ConnectorCallIntent,newlyCreated:false};}const intent:ConnectorCallIntent={...summary,intentId:input.intentId,requestId:input.requestId,userId:principal.userId,state:'prepared',createdAt:now()};connectorTransaction(this.db,()=>{this.assertAdmission(admission,principal);this.db.prepare('INSERT INTO r4_connection_intents VALUES(?,?,?,?)').run(input.intentId,principal.userId,capabilityDigest(key),JSON.stringify(intent));});return {intent,newlyCreated:true};
   }
   intent(principal: ConnectorPrincipal,id: string): ConnectorCallIntent { this.auth(principal);const value=decode<ConnectorCallIntent>(this.db.prepare('SELECT data FROM r4_connection_intents WHERE id=? AND principal=?').get(id,principal.userId));if(!value)throw connectorMissing();return value; }
-  markSent(principal: ConnectorPrincipal,id: string,admission: ConnectorAdmission): ConnectorCallIntent { this.assertAdmission(admission,principal);return connectorTransaction(this.db,()=>{const row=this.db.prepare('SELECT * FROM r4_connection_intents WHERE id=? AND principal=?').get(id,principal.userId),intent=decode<ConnectorCallIntent>(row);if(!intent||intent.state!=='prepared'||intent.connectorId!==admission.revision.connectorId||intent.revisionId!==admission.revision.revisionId||intent.subjectId!==admission.subjectId||intent.credentialVersion!==admission.credentialVersion)throw connectorConflict();intent.state='sent';this.db.prepare('UPDATE r4_connection_intents SET data=? WHERE id=?').run(JSON.stringify(intent),id);return intent;}); }
+  markSent(principal: ConnectorPrincipal,id: string,admission: ConnectorAdmission): ConnectorCallIntent { this.assertAdmission(admission,principal);return connectorTransaction(this.db,()=>{const row=this.db.prepare('SELECT * FROM r4_connection_intents WHERE id=? AND principal=?').get(id,principal.userId),intent=decode<ConnectorCallIntent>(row);if(!intent||intent.state!=='prepared'||intent.connectorId!==admission.revision.connectorId||intent.revisionId!==admission.revision.revisionId||intent.subjectId!==admission.subjectId||intent.credentialVersion!==admission.credentialVersion)throw connectorConflict();
+    if (!this.exposedTools(admission,principal).some(tool=>tool.name===intent.action&&tool.contractDigest===intent.contractDigest)) throw connectorConflict();
+    intent.state='sent';this.db.prepare('UPDATE r4_connection_intents SET data=? WHERE id=?').run(JSON.stringify(intent),id);return intent;}); }
   recordDiscovery(admission: ConnectorAdmission,principal: ConnectorPrincipal,result: ConnectorDiscovery): void { this.assertAdmission(admission,principal);this.storeDiscovery(admission,result); }
   completeIntent(principal: Pick<ConnectorPrincipal,'userId'>,id: string,state: 'completed'|'unknown'|'cancelled'): ConnectorCallIntent { return connectorTransaction(this.db,()=>{const value=decode<ConnectorCallIntent>(this.db.prepare('SELECT data FROM r4_connection_intents WHERE id=? AND principal=?').get(id,principal.userId));if(!value)throw connectorMissing();if(value.state==='completed'||value.state==='unknown'||value.state==='cancelled')return value;if(state==='cancelled'&&value.state==='sent')state='unknown';value.state=state;value.completedAt=now();this.db.prepare('UPDATE r4_connection_intents SET data=? WHERE id=?').run(JSON.stringify(value),id);return value;}); }
   initializeLegacy(context?: ContextConfig,background?: BackgroundConfig): void { if(!this.options.createdNew)throw new RequestError('CONNECTOR_MIGRATION_REQUIRED','既有数据请先停服备份并迁移。',409);if(this.db.prepare('SELECT 1 FROM r4_connection_legacy WHERE id=1').get())return;const plan=planLegacyConnectors(context,background);if(plan.conflicts.length)throw new RequestError('CONNECTOR_LEGACY_CONFLICT',plan.conflicts.join('；'),409);applyLegacyConnectorPlan(this.db,plan); }

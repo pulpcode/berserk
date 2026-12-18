@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/frontend/index.md", "reason": "Desktop-only platform constraints and frontend specification index"}
+{"file": ".trellis/spec/frontend/map-symbols.md", "reason": "Map symbol rendering, retained draw buffers, and single MapLibre instance rules"}
+{"file": ".trellis/spec/backend/situation-map.md", "reason": "Situation map contracts, parseMapHref rules, basemap runtime isolation, and local tile E2E fixture requirement"}
+{"file": ".trellis/spec/backend/map-annotations.md", "reason": "Conversation annotation draft ownership, fixed version references, and dirty-draft protection contracts"}
+{"file": ".trellis/spec/backend/spatial-analysis.md", "reason": "In-memory SpatialResult analysis overlay layer contract"}
+{"file": ".trellis/spec/backend/task-access.md", "reason": "Formal seat login, cross-tab auth broadcast, and TestSeats session scoping"}

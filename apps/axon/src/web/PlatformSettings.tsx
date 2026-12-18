@@ -6,16 +6,29 @@ import { ApiFailure, useApi } from './api';
 
 type Draft = {
   name: string; provider: string; baseUrl: string; api: ModelApi;
+  authMode: 'apiKey' | 'none'; httpConfirmed: boolean;
   modelsPath: string; apiKey: string; enabled: boolean; compat: string;
 };
 const empty = (): Draft => ({
   name: '', provider: '', baseUrl: '', api: 'openai-completions',
+  authMode: 'apiKey', httpConfirmed: false,
   modelsPath: '', apiKey: '', enabled: true, compat: '{}',
 });
 const fromPlatform = (platform: ModelPlatform): Draft => ({
   ...empty(), ...platform, modelsPath: platform.modelsPath ?? '', apiKey: '',
+  authMode: platform.authMode ?? 'apiKey', httpConfirmed: platform.httpConfirmed ?? false,
   compat: JSON.stringify(platform.compat ?? {}, null, 2),
 });
+
+function parseEndpoint(value: string) {
+  try { return new URL(value.trim()); } catch { return undefined; }
+}
+
+function destinationChanged(before: Pick<Draft, 'api' | 'baseUrl' | 'provider'>, after: Draft) {
+  const normalize = (url: string) => (parseEndpoint(url)?.href ?? url.trim()).replace(/\/+$/, '');
+  return normalize(before.baseUrl) !== normalize(after.baseUrl)
+    || before.provider.trim() !== after.provider.trim() || before.api !== after.api;
+}
 
 export function PlatformSettings({ platform, catalogVersion, saved, edited, busy, cancel }: {
   platform?: ModelPlatform;
@@ -39,16 +52,21 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
 
   const selectedPreset = modelPlatformPresets.find(item => item.provider === presetId);
   const isCustomCreate = !platform && presetId === 'custom';
-  const destinationChanged = Boolean(
-    platform?.configured && (
-      draft.baseUrl.trim().replace(/\/+$/, '') !== platform.baseUrl.replace(/\/+$/, '')
-      || draft.provider.trim() !== platform.provider
-      || draft.api !== platform.api
-    ),
-  );
+  const current = latest ?? platform;
+  const hasKey = current?.configured && current.authMode !== 'none';
+  const needsNewKey = hasKey && destinationChanged(current, draft);
+  const endpoint = parseEndpoint(draft.baseUrl);
+  const isHttp = endpoint?.protocol === 'http:';
+  const isLoopback = /^(?:localhost\.?|127\.\d+\.\d+\.\d+|\[::1\])$/.test(endpoint?.hostname ?? '');
+  const saveDisabled = (!platform && !presetId) || saving || (conflict && !reviewed) || (isHttp && !draft.httpConfirmed);
 
   function change(field: keyof Draft, value: string | boolean) {
-    setDraft(previous => ({ ...previous, [field]: value }));
+    setDraft(previous => {
+      const next = { ...previous, [field]: value };
+      if (next.authMode !== previous.authMode || destinationChanged(previous, next)) next.httpConfirmed = false;
+      if (next.authMode === 'none') next.apiKey = '';
+      return next;
+    });
     setDirty(true);
     edited(true);
     setKeyError('');
@@ -87,13 +105,14 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
       const result = await api<ModelCatalog>('/api/settings/models');
       setVersion(result.version);
       setLatest(result.platforms?.find(item => item.id === platform?.id));
+      setDraft(previous => ({ ...previous, httpConfirmed: false }));
       setReviewed(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '平台配置读取失败。');
     }
   }
   async function save() {
-    if ((!platform && !presetId) || saving || (conflict && !reviewed)) return;
+    if (saveDisabled) return;
     let compat: ModelCompatibility;
     try {
       const value: unknown = JSON.parse(draft.compat);
@@ -112,7 +131,9 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
       enabled: draft.enabled,
       compat,
       expectedVersion: version,
-      ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
+      authMode: draft.authMode,
+      ...(isHttp ? { httpConfirmed: draft.httpConfirmed } : {}),
+      ...(draft.authMode === 'apiKey' && draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
     };
     setSaving(true); busy(true); setError(''); setKeyError('');
     try {
@@ -160,11 +181,32 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
             <strong>自定义配置</strong>
             <span className="model-protocol-pill">OpenAI / Anthropic</span>
           </div>
-          <p>手动填写任意 HTTPS 接口地址与协议类型；保存后支持自动探测目录模型。</p>
+          <p>填写 HTTP 或 HTTPS 接口地址与协议，保存后可获取模型目录。</p>
         </button>
       </div>
     </div>;
   }
+
+  const endpointFields = <>
+    <div className="settings-field">
+      <label htmlFor="platform-url">API 地址</label>
+      <input id="platform-url" type="url" required maxLength={2048} value={draft.baseUrl} onChange={event => change('baseUrl', event.target.value)} autoComplete="off" spellCheck={false} placeholder="https://api.example.com/v1" />
+      {isLoopback && <p className="resource-help" role="status">localhost 指向 Axon 服务所在的环境。同一 Docker 网络可填模型服务名，访问宿主机请使用容器可达的宿主机地址。</p>}
+    </div>
+    <div className="settings-field-grid">
+      <div className="settings-field">
+        <label htmlFor="platform-provider">服务商标识</label>
+        <input id="platform-provider" required maxLength={80} value={draft.provider} onChange={event => change('provider', event.target.value)} autoComplete="off" spellCheck={false} placeholder="例如 deepseek" />
+      </div>
+      <div className="settings-field">
+        <label htmlFor="platform-api">API 协议</label>
+        <select id="platform-api" value={draft.api} onChange={event => change('api', event.target.value)}>
+          <option value="openai-completions">OpenAI Chat Completions</option>
+          <option value="anthropic-messages">Anthropic Messages</option>
+        </select>
+      </div>
+    </div>
+  </>;
 
   return <form className="model-settings-form" onSubmit={event => { event.preventDefault(); void save(); }}>
     <fieldset disabled={saving}>
@@ -182,54 +224,32 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
         <label htmlFor="platform-name">平台名称</label>
         <input id="platform-name" required maxLength={100} value={draft.name} onChange={event => change('name', event.target.value)} placeholder="例如：DeepSeek 官方" />
       </div>
-      <div className="settings-field">
-        <label htmlFor="platform-key">API Key</label>
-        <input id="platform-key" type="password" value={draft.apiKey} onChange={event => change('apiKey', event.target.value)} maxLength={4096} autoComplete="new-password" spellCheck={false} aria-invalid={Boolean(keyError)} aria-describedby={keyError ? 'platform-key-error' : 'platform-key-status'} placeholder={platform?.configured ? '留空保留当前密钥' : '输入平台提供的密钥'} />
-        <p id="platform-key-status">{platform?.configured ? '已保存；请确保凭证符合服务商使用条款。' : '可稍后填写；请确保凭证符合服务商使用条款。'}</p>
-        {destinationChanged && !draft.apiKey.trim() && !keyError && <p className="model-form-callout model-field-callout" role="status">接口地址、服务商标识或协议已变更，保存时须重新填写对应的 API Key。</p>}
-        {keyError && <p id="platform-key-error" className="resource-error" role="alert">{keyError}</p>}
-      </div>
-      {(platform || isCustomCreate) && <>
+      {!selectedPreset && endpointFields}
+      <div className="settings-field-grid">
         <div className="settings-field">
-          <label htmlFor="platform-url">API 地址</label>
-          <input id="platform-url" type="url" required maxLength={2048} value={draft.baseUrl} onChange={event => change('baseUrl', event.target.value)} autoComplete="off" spellCheck={false} placeholder="https://api.example.com/v1" />
+          <label htmlFor="platform-auth">认证方式</label>
+          <select id="platform-auth" value={draft.authMode} onChange={event => change('authMode', event.target.value)}>
+            <option value="apiKey">API Key</option>
+            <option value="none">无需认证</option>
+          </select>
+          {draft.authMode === 'none' && hasKey && <p className="model-form-callout model-field-callout" role="status">保存后将删除该平台已保存的 API Key。</p>}
         </div>
-        <div className="settings-field-grid">
-          <div className="settings-field">
-            <label htmlFor="platform-provider">服务商标识</label>
-            <input id="platform-provider" required maxLength={80} value={draft.provider} onChange={event => change('provider', event.target.value)} autoComplete="off" spellCheck={false} placeholder="例如 deepseek" />
-          </div>
-          <div className="settings-field">
-            <label htmlFor="platform-api">API 协议</label>
-            <select id="platform-api" value={draft.api} onChange={event => change('api', event.target.value)}>
-              <option value="openai-completions">OpenAI Chat Completions</option>
-              <option value="anthropic-messages">Anthropic Messages</option>
-            </select>
-          </div>
-        </div>
-      </>}
+        {draft.authMode === 'apiKey' && <div className="settings-field">
+          <label htmlFor="platform-key">API Key</label>
+          <input id="platform-key" type="password" value={draft.apiKey} onChange={event => change('apiKey', event.target.value)} maxLength={4096} autoComplete="new-password" spellCheck={false} aria-invalid={Boolean(keyError)} aria-describedby={keyError ? 'platform-key-error' : 'platform-key-status'} placeholder={hasKey && !needsNewKey ? '留空保留当前密钥' : '输入平台提供的密钥'} />
+          <p id="platform-key-status">{hasKey ? '已保存，请确保凭证符合服务商使用条款。' : '可稍后填写，请确保凭证符合服务商使用条款。'}</p>
+          {needsNewKey && !draft.apiKey.trim() && !keyError && <p className="model-form-callout model-field-callout" role="status">接口地址、服务商标识或协议已变更，保存时须重新填写对应的 API Key。</p>}
+          {keyError && <p id="platform-key-error" className="resource-error" role="alert">{keyError}</p>}
+        </div>}
+      </div>
+      {isHttp && <div className="model-form-callout">
+        <div id="platform-http-risk">与模型服务之间的连接未加密，对话内容和工具结果可能被读取或篡改。{draft.authMode === 'apiKey' && 'API Key 也会通过此连接发送。'}</div>
+        <label className="model-check"><input type="checkbox" required aria-describedby="platform-http-risk" checked={draft.httpConfirmed} onChange={event => change('httpConfirmed', event.target.checked)} />我已了解并接受此 HTTP 连接风险</label>
+      </div>}
       <label className="model-check"><input type="checkbox" checked={draft.enabled} onChange={event => change('enabled', event.target.checked)} />启用平台</label>
       <details className="model-advanced" open={false}>
         <summary>高级连接设置</summary>
-        {selectedPreset && <>
-          <div className="settings-field">
-            <label htmlFor="platform-url">API 地址</label>
-            <input id="platform-url" type="url" required maxLength={2048} value={draft.baseUrl} onChange={event => change('baseUrl', event.target.value)} autoComplete="off" spellCheck={false} />
-          </div>
-          <div className="settings-field-grid">
-            <div className="settings-field">
-              <label htmlFor="platform-provider">服务商标识</label>
-              <input id="platform-provider" required maxLength={80} value={draft.provider} onChange={event => change('provider', event.target.value)} autoComplete="off" spellCheck={false} />
-            </div>
-            <div className="settings-field">
-              <label htmlFor="platform-api">API 协议</label>
-              <select id="platform-api" value={draft.api} onChange={event => change('api', event.target.value)}>
-                <option value="openai-completions">OpenAI Chat Completions</option>
-                <option value="anthropic-messages">Anthropic Messages</option>
-              </select>
-            </div>
-          </div>
-        </>}
+        {selectedPreset && endpointFields}
         <div className="settings-field">
           <label htmlFor="platform-models-path">模型目录路径（可选）</label>
           <input id="platform-models-path" value={draft.modelsPath} onChange={event => change('modelsPath', event.target.value)} maxLength={301} placeholder="留空自动探测，例如 /v1/models" spellCheck={false} />
@@ -246,12 +266,12 @@ export function PlatformSettings({ platform, catalogVersion, saved, edited, busy
     {conflict && <div className="settings-review">
       <p>填写内容已保留。读取最新配置并核对后再保存。</p>
       <button type="button" className="text-action" disabled={saving} onClick={() => void readLatest()}>查看最新配置</button>
-      {reviewed && <p role="status">最新平台：{latest ? `${latest.name} · ${latest.baseUrl}` : '当前尚无对应平台'}。再次保存将使用最新版本。</p>}
+      {reviewed && <p role="status">最新平台：{latest ? `${latest.name} · ${latest.baseUrl} · ${latest.authMode === 'none' ? '无需认证' : 'API Key'}` : '当前尚无对应平台'}。再次保存将使用最新版本。</p>}
     </div>}
     <div className="settings-form-footer">
       <div className="model-pane-actions">
         <button type="button" className="text-action" disabled={saving} onClick={cancel}>取消</button>
-        <button type="submit" className="primary-action" disabled={(!platform && !presetId) || saving || (conflict && !reviewed)}>{saving ? '保存中…' : '保存连接'}</button>
+        <button type="submit" className="primary-action" disabled={saveDisabled}>{saving ? '保存中…' : '保存连接'}</button>
       </div>
     </div>
   </form>;

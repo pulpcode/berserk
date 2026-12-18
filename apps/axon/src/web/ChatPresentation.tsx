@@ -3,7 +3,7 @@ import { UiRenderCard } from './result-ui/UiRenderCard';
 import type { AuthoringReceipt } from '../contracts/authoring';
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Brain, ChevronDown, ListChecks } from 'lucide-react';
-import type { ConversationTurn, DelegatableAgent, PublicMessage, RequestState, SessionSnapshot, SubagentSummary } from '../contracts/index';
+import type { ConversationTurn, DelegatableAgent, Interaction, PublicMessage, RequestState, SessionSnapshot, SubagentSummary } from '../contracts/index';
 import { indexEvidence, type EvidencePrefix } from './chat-evidence';
 import type { ChatFocusTransfer } from './useChatItemFocus';
 import Markdown from 'react-markdown';
@@ -97,6 +97,15 @@ function showTurnProcess(root: HTMLDivElement | null, requestId: string, open: b
   if (button?.hasAttribute('aria-expanded')) button.setAttribute('aria-expanded', String(open));
   button?.querySelector('svg')?.classList.toggle('expanded', open);
 }
+/** True when the owning tool call is the single unresolved approved call currently executing. */
+export function isInteractionExecuting(snapshot: SessionSnapshot, active: RequestState | null | undefined, item: Interaction): boolean {
+  if (item.kind !== 'confirmation' || item.status !== 'approved' || item.execution !== undefined) return false;
+  if (!active || active.requestId !== item.requestId || active.status === 'stopping' || active.phase !== 'tool' || active.toolName !== item.toolName) return false;
+  const activeCalls = new Set((snapshot.interactions ?? [])
+    .filter(entry => entry.kind === 'confirmation' && entry.status === 'approved' && entry.execution === undefined && entry.requestId === item.requestId && entry.toolName === item.toolName)
+    .map(entry => entry.toolCallId));
+  return activeCalls.size === 1;
+}
 type InteractionProps = ComponentProps<typeof InteractionCard>;
 export const ChatPresentation = memo(function ChatPresentation({ snapshot, active, busy, choices, canAutoCollapse, submissions, respond, query, openAuthoring, experts, artifactSessionId, onReadSubagent }: {
   experts?: DelegatableAgent[]; artifactSessionId?: string; onReadSubagent?: () => void;
@@ -140,7 +149,7 @@ export const ChatPresentation = memo(function ChatPresentation({ snapshot, activ
   const render = (item: DisplayItem) => {
     if (item.kind === 'thinking') return <Thinking key={item.key} text={item.text} running={item.running} focusKey={`${snapshot.id}:${item.key}`} focusTransfers={focusTransfers} />;
     if (item.kind === 'file') return <FileOutputCard key={item.key} file={item.file} />;
-    if (item.kind === 'interaction') return <div key={item.key} data-work-message-id={item.result?.id}><InteractionCard openAuthoring={openAuthoring} key={item.key} interaction={item.interaction} result={item.result} canRespond={item.interaction.status === 'pending' && active?.requestId === item.interaction.requestId && active.status !== 'stopping'} executing={snapshot.interactions?.filter(entry => entry.kind === 'confirmation' && entry.status === 'approved' && entry.execution === undefined && entry.requestId === item.interaction.requestId && entry.toolName === item.interaction.toolName).length === 1 && item.interaction.kind === 'confirmation' && active?.requestId === item.interaction.requestId && active.status !== 'stopping' && active.phase === 'tool' && active.toolName === item.interaction.toolName} submission={submissions[item.interaction.interactionId]} respond={respond} query={query} /></div>;
+    if (item.kind === 'interaction') return <div key={item.key} data-work-message-id={item.result?.id}><InteractionCard openAuthoring={openAuthoring} key={item.key} interaction={item.interaction} result={item.result} canRespond={item.interaction.status === 'pending' && active?.requestId === item.interaction.requestId && active.status !== 'stopping'} executing={isInteractionExecuting(snapshot, active, item.interaction)} submission={submissions[item.interaction.interactionId]} respond={respond} query={query} /></div>;
     if (item.kind === 'subagent') return renderChild(item.child);
     if (item.kind === 'subagent-group') return <section key={item.key} className={item.children.length > 1 ? 'subagent-group' : undefined} aria-label={item.children.length > 1 ? '并行子任务组' : undefined}>
       {item.children.length > 1 && <SubagentProgress>{item.children}</SubagentProgress>}{item.children.map(renderChild)}</section>;

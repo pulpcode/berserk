@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/files-execution.md","reason":"沙箱边界"}
+{"file":".trellis/spec/backend/hitl.md","reason":"审批与历史"}
+{"file":".trellis/spec/frontend/harness-lab.md","reason":"交互约定"}
+{"file":"docs/architecture/agent-network-research.md","reason":"调研依据"}

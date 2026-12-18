@@ -65,6 +65,8 @@ async function setup(streaming = false) {
 }
 async function login(page: Page, name: string) { await page.goto('/'); await page.getByLabel('席位', { exact: true }).selectOption({ label: name }); await page.getByLabel('密码', { exact: true }).fill('test-password-123'); await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible(); }
 async function connectors(page: Page) { await page.getByRole('button', { name: '能力中心', exact: true }).click(); await page.getByRole('tab', { name: '连接器', exact: true }).click(); }
+const httpTrust = (page: Page) => page.getByRole('dialog', { name: 'HTTP 连接确认', exact: true });
+const trustHttp = (page: Page) => httpTrust(page).getByRole('button', { name: '信任并继续', exact: true }).click();
 const input = (page: Page) => page.getByRole('textbox', { name: '发送消息', exact: true });
 async function expectModelOnRight(page: Page) {
   const toolbar = page.locator('.composer-toolbar:visible');
@@ -97,16 +99,60 @@ test('administrator configures, explicitly discovers, opens scope and enables se
     expect(env.writes.filter(item => item.path === '/api/admin/connections')).toHaveLength(0); expect(env.a.records).toHaveLength(initial);
     await page.getByRole('button', { name: '添加 MCP', exact: true }).click();
     await manager.getByLabel('连接名称', { exact: true }).fill('显式发现资料'); await manager.getByLabel('服务地址', { exact: true }).fill(env.a.url);
-    await manager.getByText('额外网络许可', { exact: true }).click(); await manager.getByLabel('获准的目标源站或 IP', { exact: true }).fill(`${env.a.origin}\n127.0.0.1`);
-    await manager.getByRole('button', { name: '添加连接', exact: true }).click(); await expect(manager.getByRole('status')).toContainText('尚未启用'); expect(env.a.records).toHaveLength(initial);
-    await manager.getByRole('button', { name: '工具', exact: true }).click(); await manager.getByRole('button', { name: '发现工具', exact: true }).click();
-    await expect(manager.getByRole('checkbox', { name: /lookup/ })).toBeVisible(); expect(env.a.records.length).toBeGreaterThan(initial);
-    await manager.getByRole('checkbox', { name: /lookup/ }).check(); await manager.getByRole('button', { name: '保存配置', exact: true }).click();
+    await expect(manager.getByText('额外网络许可')).toHaveCount(0);
+    await expect(manager.getByText(/HTTP 连接未加密/)).toBeVisible();
+    await manager.getByRole('button', { name: '添加连接', exact: true }).click();
+    await expect(manager.getByRole('status')).toContainText('尚未启用');
+    expect(env.a.records).toHaveLength(initial);
+    await manager.getByRole('button', { name: '工具', exact: true }).click();
+    const discover = manager.getByRole('button', { name: '测试连接并发现工具' });
+    const auto = manager.getByRole('radio', { name: '自动开放' });
+    const selected = manager.getByRole('radio', { name: '仅开放指定工具' });
+    const lookup = manager.getByRole('checkbox', { name: 'lookup' });
+    const allTools = manager.getByRole('checkbox', { name: /全选可用工具/ });
+    const save = manager.getByRole('button', { name: '保存配置', exact: true });
+    await expect(auto).toBeChecked();
+    await expect(selected).toBeDisabled();
+    await discover.click();
+    const consent = manager.getByRole('group', { name: '确认网络目标' });
+    await expect(consent).toContainText(env.a.url);
+    await expect(consent).toContainText('回环地址');
+    await page.screenshot({ path: test.info().outputPath('network-consent-1440.png') });
+    await consent.getByRole('button', { name: '取消' }).click();
+    expect(env.a.records).toHaveLength(initial);
+    await discover.click();
+    await consent.getByRole('button', { name: '信任目标并测试连接' }).click();
+    await expect(lookup).toBeChecked();
+    expect(env.a.records.length).toBeGreaterThan(initial);
+    await expect(save).toBeDisabled();
+    await page.setViewportSize({ width: 1060, height: 900 });
+    expect(await manager.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('tool-policy-1060.png') });
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await allTools.uncheck();
+    await expect(lookup).not.toBeChecked();
+    await save.click();
+    await expect(discover).toBeEnabled();
+    await discover.click();
+    await expect(manager.getByRole('status')).toContainText('已更新工具预览');
+    await expect(consent).toHaveCount(0);
+    await expect(lookup).not.toBeChecked();
+    await selected.check();
+    await expect(lookup).not.toBeChecked();
+    await auto.check();
+    await expect(lookup).not.toBeChecked();
+    await allTools.check();
+    await selected.check();
+    await expect(lookup).toBeChecked();
+    await save.click();
+    await expect(save).toBeDisabled();
+    await expect(selected).toBeChecked();
     await manager.getByRole('button', { name: '使用范围', exact: true }).click(); await manager.getByLabel('业务席位范围', { exact: true }).selectOption('all'); await manager.getByLabel('允许个人空间使用（含独立管理员）', { exact: true }).check(); await manager.getByRole('button', { name: '保存配置', exact: true }).click();
     await manager.getByRole('button', { name: '启用连接', exact: true }).click(); await expect(manager.getByRole('button', { name: '停用连接', exact: true })).toBeVisible();
     const created = env.lab.connectors!.list(env.actor).find(item => item.name === '显式发现资料')!;
+    expect(env.lab.connectors!.detail(env.actor, created.connectorId).revision).toMatchObject({ toolPolicy: 'selected', exposedTools: [{ name: 'lookup' }] });
     await manager.getByRole('button', { name: '连接配置', exact: true }).click(); await manager.getByLabel('连接名称', { exact: true }).fill('保留我的本地名称');
-    const latest = env.lab.connectors!.detail(env.actor, created.connectorId); await env.lab.connectors!.update(env.actor, created.connectorId, { ...env.base('远端更新名称'), auth: latest.revision.auth, exposedTools: latest.revision.exposedTools, policy: latest.revision.policy, expectedRevisionId: latest.revision.revisionId, clientActionId: randomUUID() });
+    const latest = env.lab.connectors!.detail(env.actor, created.connectorId); await env.lab.connectors!.update(env.actor, created.connectorId, { ...env.base('远端更新名称'), toolPolicy: latest.revision.toolPolicy, auth: latest.revision.auth, exposedTools: latest.revision.exposedTools, policy: latest.revision.policy, expectedRevisionId: latest.revision.revisionId, clientActionId: randomUUID() });
     await manager.getByRole('button', { name: '保存配置', exact: true }).click(); await expect(manager.getByRole('alert')).toContainText('已更新'); await expect(manager.getByLabel('连接名称', { exact: true })).toHaveValue('保留我的本地名称');
     await manager.getByRole('button', { name: '查看最新配置', exact: true }).click(); await expect(manager.getByRole('heading', { name: '最新配置（只读）', exact: true })).toBeVisible(); await expect(manager.getByLabel('连接名称', { exact: true })).toHaveValue('保留我的本地名称');
     await page.screenshot({ path: test.info().outputPath('connector-config-1440.png') }); await page.setViewportSize({ width: 1060, height: 900 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.screenshot({ path: test.info().outputPath('connector-config-1060.png') });
@@ -137,7 +183,19 @@ test('connector references follow the submitted message and the next turn starts
     await page.getByRole('button', { name: '添加文件或能力', exact: true }).click(); await page.getByRole('button', { name: '使用连接器', exact: true }).click();
     const picker = page.getByRole('group', { name: '可选连接器', exact: true }); await picker.getByRole('checkbox', { name: /^资料连接甲/ }).check(); await picker.getByRole('checkbox', { name: /^资料连接乙/ }).check(); await page.getByRole('button', { name: '完成选择', exact: true }).click();
     const chips = page.getByLabel('本条消息引用', { exact: true }); await expect(chips).toContainText('资料连接甲'); await expect(chips).toContainText('资料连接乙'); await expect(input(page)).toHaveValue('保留输入正文'); expect(env.fake.calls).toHaveLength(0); expect(await env.lab.list()).toHaveLength(0);
-    await page.reload(); await expect(chips).toContainText('资料连接乙'); await expect(input(page)).toHaveValue('保留输入正文'); await input(page).press('Enter'); await expect(page.getByLabel('Axon 的回复')).toContainText('合成回复已完成');
+    await page.reload(); await expect(chips).toContainText('资料连接乙'); await expect(input(page)).toHaveValue('保留输入正文'); const initial = [env.a.httpRecords.length, env.b.httpRecords.length];
+    await input(page).press('Enter');
+    await expect(httpTrust(page)).toContainText('资料连接甲');
+    await expect(httpTrust(page)).toContainText('资料连接乙');
+    await expect(httpTrust(page)).not.toContainText(env.a.origin);
+    await httpTrust(page).getByRole('button', { name: '取消', exact: true }).click();
+    await expect(input(page)).toHaveValue('保留输入正文');
+    await expect(chips).toContainText('资料连接乙');
+    expect([env.a.httpRecords.length, env.b.httpRecords.length]).toEqual(initial);
+    expect(env.fake.calls).toHaveLength(0);
+    await input(page).press('Enter');
+    await trustHttp(page);
+    await expect(page.getByLabel('Axon 的回复')).toContainText('合成回复已完成');
     await expect(chips).toHaveCount(0);
     const history = page.getByRole('group', { name: '本条消息引用的连接器', exact: true });
     await expect(history).toContainText('资料连接甲');
@@ -187,6 +245,7 @@ test('legacy choices are dropped and a lost response recovers the saved message 
     await chooseConnector(page, /^资料连接甲/);
     env.dropNextMessage();
     await input(page).press('Enter');
+    await trustHttp(page);
     const history = page.getByRole('group', { name: '本条消息引用的连接器', exact: true });
     await expect(page.getByLabel('Axon 的回复')).toContainText('合成回复已完成');
     await expect(history).toContainText('资料连接甲');
@@ -209,6 +268,7 @@ test('rejected connector input preserves a newer draft and offers explicit refer
     }, {times:1});
     await input(page).fill('原先带引用的草稿');
     await input(page).press('Enter');
+    await trustHttp(page);
     await expect(page.getByLabel('本条消息引用', { exact: true })).toHaveCount(0);
     await input(page).fill('后续新草稿');
     reject();
@@ -260,7 +320,7 @@ test('running requests freeze connector changes and library staging preserves th
   try {
     await login(page, '席位甲'); await page.goto(`/?new&workspace=${env.workspace.id}`); await expect(input(page)).toBeEnabled();
     await input(page).fill('固定连接开始处理'); await page.getByRole('button', { name: '添加文件或能力', exact: true }).click(); await page.getByRole('button', { name: '使用连接器', exact: true }).click(); await page.getByRole('group', { name: '可选连接器', exact: true }).getByRole('checkbox', { name: /^资料连接甲/ }).check(); await page.getByRole('button', { name: '完成选择', exact: true }).click();
-    env.controls.hold = true; await input(page).press('Enter'); await expect(page.getByRole('button', { name: '停止回复', exact: true })).toBeEnabled(); await expect(page.getByRole('group', { name: '本条消息引用的连接器', exact: true })).toContainText('资料连接甲'); await expect(page.getByRole('button', { name: '移除连接器资料连接甲', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '添加文件或能力', exact: true })).toBeDisabled(); await input(page).fill('保留下一条独立草稿');
+    env.controls.hold = true; await input(page).press('Enter'); await trustHttp(page); await expect(page.getByRole('button', { name: '停止回复', exact: true })).toBeEnabled(); await expect(page.getByRole('group', { name: '本条消息引用的连接器', exact: true })).toContainText('资料连接甲'); await expect(page.getByRole('button', { name: '移除连接器资料连接甲', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '添加文件或能力', exact: true })).toBeDisabled(); await input(page).fill('保留下一条独立草稿');
     const session = (await env.lab.list(env.workspace.id, 'one'))[0]; await connectors(page); await page.getByRole('button', { name: '查看连接器资料连接乙（名称较长的独立服务）', exact: true }).click(); const detail = page.locator('dialog.connector-detail-panel'); await detail.getByLabel('使用空间', { exact: true }).selectOption(env.workspace.id); await detail.getByRole('button', { name: '用于对话', exact: true }).click(); await expect(detail.getByRole('alert')).toContainText('正在执行');
     await detail.getByRole('button', { name: '关闭面板', exact: true }).click(); await page.goto(`/?session=${session.id}`); await expect(input(page)).toHaveValue('保留下一条独立草稿'); await page.getByRole('button', { name: '停止回复', exact: true }).click(); await expect(page.getByRole('button', { name: '添加文件或能力', exact: true })).toBeEnabled(); await expect(page.getByRole('group', { name: '本条消息引用的连接器', exact: true })).toContainText('资料连接甲'); await expect(page.getByLabel('本条消息引用', { exact: true })).toHaveCount(0);
     await connectors(page); await page.getByRole('button', { name: '查看连接器资料连接乙（名称较长的独立服务）', exact: true }).click(); await detail.getByLabel('使用空间', { exact: true }).selectOption(env.workspace.id); await detail.getByRole('button', { name: '用于对话', exact: true }).click(); await expect(input(page)).toHaveValue('保留下一条独立草稿'); await expect(page.getByLabel('本条消息引用', { exact: true })).toContainText('资料连接乙');
@@ -274,7 +334,7 @@ test('original live confirmation shows exact connection account tool and inert a
   const env = await setup(true); await env.attach(page);
   try {
     await login(page, '席位甲'); await page.goto(`/?new&workspace=${env.workspace.id}`); await expect(input(page)).toBeEnabled(); await page.getByRole('button', { name: '添加文件或能力', exact: true }).click(); await page.getByRole('button', { name: '使用连接器', exact: true }).click(); const picker = page.getByRole('group', { name: '可选连接器', exact: true }); await picker.getByRole('checkbox', { name: /^资料连接甲/ }).check(); await picker.getByRole('checkbox', { name: /^资料连接乙/ }).check(); await page.getByRole('button', { name: '完成选择', exact: true }).click();
-    env.controls.query = '核对 <img src=x onerror="window.untrusted=1"> 参数'; env.controls.toolName = mcpToolName(env.first.connection.connectorId, 'lookup'); await input(page).fill('仅查询资料连接甲'); await input(page).press('Enter'); const confirm = page.locator('.composer-interaction.confirmation-card'); await expect(confirm.getByRole('button', { name: '确认执行', exact: true })).toBeVisible(); await expect(confirm).toContainText('资料连接甲'); await expect(confirm).toContainText('无需凭证'); await expect(confirm).toContainText('lookup'); await expect(confirm.getByLabel('本次外发参数', { exact: true })).toHaveText(JSON.stringify({ query: env.controls.query }, null, 2)); await expect(confirm.locator('img')).toHaveCount(0); expect(env.a.records.filter(item => item.method === 'tools/call')).toHaveLength(0); expect(env.b.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
+    env.controls.query = '核对 <img src=x onerror="window.untrusted=1"> 参数'; env.controls.toolName = mcpToolName(env.first.connection.connectorId, 'lookup'); await input(page).fill('仅查询资料连接甲'); await input(page).press('Enter'); await trustHttp(page); const confirm = page.locator('.composer-interaction.confirmation-card'); await expect(confirm.getByRole('button', { name: '确认执行', exact: true })).toBeVisible(); await expect(confirm).toContainText('资料连接甲'); await expect(confirm).toContainText('无需凭证'); await expect(confirm).toContainText('lookup'); await expect(confirm.getByLabel('本次外发参数', { exact: true })).toHaveText(JSON.stringify({ query: env.controls.query }, null, 2)); await expect(confirm.locator('img')).toHaveCount(0); expect(env.a.records.filter(item => item.method === 'tools/call')).toHaveLength(0); expect(env.b.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
     await confirm.getByRole('button', { name: '拒绝', exact: true }).click(); await expect(page.getByLabel('Axon 的回复')).toContainText('合成回复已完成'); expect(env.a.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
     await env.lab.connectors!.lifecycle(env.actor, env.second.connection.connectorId, { action: 'disable', expectedStateRevision: env.second.connection.stateRevision, clientActionId: randomUUID() });
     env.controls.toolName = mcpToolName(env.first.connection.connectorId, 'lookup'); await input(page).fill('重新提出相同查询，等待本次批准'); await input(page).press('Enter'); await expect(confirm.getByRole('button', { name: '确认执行', exact: true })).toBeVisible();

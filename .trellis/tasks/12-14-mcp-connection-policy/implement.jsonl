@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/backend/connectors-r4.md", "reason": "核对远程调用、权限与修订边界"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "核对确认和编辑状态"}

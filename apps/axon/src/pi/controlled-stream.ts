@@ -1,6 +1,6 @@
 import { createAssistantMessageEventStream, type AssistantMessage, type Context, type Model, type Api, type SimpleStreamOptions } from '@earendil-works/pi-ai';
 import type { ModelRuntime } from '@earendil-works/pi-coding-agent';
-import { modelReasoning, providerPayload } from './model-runtime.js';
+import { modelReasoning, modelRequestOptions, providerPayload } from './model-runtime.js';
 import type { LabConfig } from '../server/config.js';
 import type { UsageSummary } from '../contracts/index.js';
 import { tokenUsage } from './compaction-history.js';
@@ -51,13 +51,14 @@ export function controlledStream(runtime: ModelRuntime, config: Readonly<LabConf
       if (purpose === 'compaction') usage.compactionAttempts++; else usage.replyAttempts++;
       admission?.started();
       progress();
+      const request = modelRequestOptions(config, options?.fetch);
       const upstream = runtime.streamSimple(selected, context, {
         ...options, signal: combined,
         reasoning: modelReasoning(config),
-        apiKey: config.apiKey, maxRetries: 0,
+        apiKey: request.apiKey, maxRetries: 0,
         fetch: async (input, init) => {
           transportActive = true;
-          const response = await (options?.fetch ?? globalThis.fetch)(input, init);
+          const response = await request.fetch(input, init);
           progress();
           if (!response.body) return response;
           // Count HTTP bytes (including SSE heartbeat/usage chunks), not only model text events.

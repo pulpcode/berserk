@@ -250,6 +250,8 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
         provider: target.provider,
         baseUrl: target.baseUrl,
         api: target.api,
+        authMode: target.authMode,
+        httpConfirmed: target.httpConfirmed,
         modelsPath: target.modelsPath ?? '',
         compat: target.compat ?? {},
         enabled: !target.enabled,
@@ -325,7 +327,7 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
     if (!catalog || busy || includesDefault) return;
     const related = platformModels.length ? `及其下的 ${platformModels.length} 个模型` : '';
     const history = platformModels.length ? ' 已有对话会保留，使用这些模型的对话需要改选。' : '';
-    if (!window.confirm(`删除「${target.name}」的配置${related}？已保存的 API Key 也会删除。${history}`)) return;
+    if (!window.confirm(`删除「${target.name}」的配置${related}？${target.authMode !== 'none' && target.configured ? '已保存的 API Key 也会删除。' : ''}${history}`)) return;
     setBusy(true);
     setActionError('');
     setNotice(undefined);
@@ -468,7 +470,7 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
       </div> : <p className="resource-help" role="status">正在读取平台与模型目录…</p> : !platforms.length ? <div className="model-empty-card">
         <Cpu size={24} aria-hidden="true" />
         <h2>尚未配置任何模型平台</h2>
-        <p>先添加一个平台并填写 API Key，即可拉取或添加模型供对话使用。</p>
+        <p>先添加平台并选择认证方式，即可获取或手动添加模型供对话使用。</p>
         <button type="button" className="primary-action" onClick={() => openSubview({ kind: 'add-platform' })}>
           <Plus size={16} aria-hidden="true" />添加平台
         </button>
@@ -517,7 +519,7 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
               </div>
               <div className="model-pane-actions">
                 <button type="button" className="text-action model-inline-btn" disabled={busy || Boolean(testingPlatformId) || !platform.configured}
-                  title={!platform.configured ? '请先保存 API Key 后测试连接' : '探测平台目录端点连通性与凭证有效性（零 token 费用）'}
+                  title={!platform.configured ? '请先保存 API Key 后测试连接' : '检查模型目录是否可访问，不消耗推理 Token'}
                   onClick={() => void testConnection(platform)}>
                   <Activity size={14} aria-hidden="true" />{testingPlatformId === platform.id ? '测试中…' : '测试连接'}
                 </button>
@@ -534,7 +536,9 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
 
             <dl className={platform.modelsPath ? 'model-facts-inline has-models-path' : 'model-facts-inline'}>
               <div><dt>API 地址</dt><dd><code>{platform.baseUrl}</code></dd></div>
-              <div><dt>API Key</dt><dd className={platform.configured ? 'model-fact-ok' : 'model-fact-warn'}>{platform.configured ? '已保存' : '未配置'}</dd></div>
+              {platform.authMode === 'none'
+                ? <div><dt>认证方式</dt><dd className="model-fact-ok">无需认证</dd></div>
+                : <div><dt>API Key</dt><dd className={platform.configured ? 'model-fact-ok' : 'model-fact-warn'}>{platform.configured ? '已保存' : '未配置'}</dd></div>}
               {platform.modelsPath && <div><dt>模型目录</dt><dd><code>{platform.modelsPath}</code></dd></div>}
             </dl>
 
@@ -542,7 +546,8 @@ export function ModelCatalogSettings({ saved, domId = id => id, registerLeaveGua
               {currentTest.ok ? <CheckCircle2 size={15} aria-hidden="true" /> : <CircleAlert size={15} aria-hidden="true" />}
               <span>
                 {currentTest.message}
-                {currentTest.latencyMs > 0 ? `（${currentTest.latencyMs}ms）` : ''}
+                {currentTest.resolvedPath && !currentTest.message.includes(currentTest.resolvedPath) && <code> {currentTest.resolvedPath}</code>}
+                （{currentTest.latencyMs}ms）
               </span>
               <button type="button" className="icon-button model-banner-close" aria-label="关闭测试结果" onClick={() => setTestResults(previous => {
                 const next = { ...previous }; delete next[platform.id]; return next;
