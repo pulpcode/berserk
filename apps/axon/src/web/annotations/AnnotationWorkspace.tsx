@@ -1,6 +1,7 @@
 import { LoadingIndicator } from '../LoadingIndicator';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, GitCompareArrows, Layers, Move, Plus, RefreshCw, Search, SquarePen, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, Crosshair, GitCompareArrows, Info, Layers, Move, Plus, RefreshCw, Search, SquarePen, X } from 'lucide-react';
+import '../situation/map-chrome.css';
 import type { AnalysisMapState } from '../situation/analysis-runtime';
 import { refKey, type MapReference } from '../situation/evidence';
 import type { TaskContext } from '../../contracts/access';
@@ -889,13 +890,6 @@ export default function AnnotationWorkspace({
     <section className={`annotation-workspace${compact ? ' compact' : ''}`} aria-label="地图标注工作区" onKeyDown={dismissPanel}>
       <ConfirmDialog request={confirmRequest} onCancel={() => setConfirmRequest(undefined)} />
 
-      {(state.error || localError) && <p className="resource-error" role="alert">{state.error || localError}</p>}
-      {visibleNotice && (
-        <div className="annotation-map-notice" role="status">
-          <span>{visibleNotice}</span>
-          <button type="button" className="icon-button" aria-label="关闭状态提示" onClick={clearNotice}><X size={14} aria-hidden="true" /></button>
-        </div>
-      )}
       {state.pending && !reviewingKnownConflict && (
         <div className="annotation-conflict" role="status">
           <strong>{state.pending.uncertain ? '保存结果待确认' : '保存未完成'}</strong>
@@ -933,32 +927,66 @@ export default function AnnotationWorkspace({
           </>}
         </div>
       )}
-      {initial && (initial.layerIds || initial.objectIds) && (
-        <p className="resource-help">
-          固定引用范围：{initial.objectIds ? `${initial.objectIds.length} 个对象（${groups.flatMap(group => group.version.document.layers.flatMap(layer => layer.features)).filter(feature => initial.objectIds!.includes(feature.objectId)).map(feature => feature.name).filter((name, index, names) => names.indexOf(name) === index).join('、') || '对象详情加载中'}）` : `${initial.layerIds!.length} 个图层（${initial.layerIds!.join('、')}）`}。地图保留版本内容，定位仅针对引用范围。
-        </p>
-      )}
-      {!canWrite && (
-        <div className="map-entry-context" aria-label="标绘上下文">
-          <div>
-            <strong>{taskTitle || '当前任务'}</strong>
-            <span>{archived ? '已归档 · 只读' : sessionId ? '本会话 · 只读' : '任务当前方案 · 只读'}</span>
-            <p>{archived ? '已归档任务可查看已有标绘。' : sessionId ? '当前会话不可编辑，请返回任务选择有编辑权限的会话。' : '标绘草稿保存在会话中，请进入任务选择或新建会话后编辑。'}</p>
-          </div>
-          {!archived && openTask && (
-            <button type="button" onClick={() => guardedNavigate('进入任务选择会话', openTask)}>进入任务选择会话</button>
-          )}
-        </div>
-      )}
 
       <div ref={layoutRef} className="annotation-layout">
+        {((state.error || localError) || visibleNotice || (initial && (initial.layerIds || initial.objectIds))) && (
+          <div className="annotation-floating-toasts map-toast-stack">
+            {(state.error || localError) && (
+              <div className="resource-error map-toast is-error" role="alert">
+                <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
+                <div className="map-toast-body"><p>{state.error || localError}</p></div>
+              </div>
+            )}
+            {visibleNotice && (
+              <div className="annotation-map-notice map-toast is-info" role="status">
+                <Info size={15} className="map-toast-icon" aria-hidden="true" />
+                <div className="map-toast-body"><p>{visibleNotice}</p></div>
+                <button type="button" className="icon-button" aria-label="关闭状态提示" onClick={clearNotice}><X size={14} aria-hidden="true" /></button>
+              </div>
+            )}
+            {initial && (initial.layerIds || initial.objectIds) && (
+              <div className="resource-help map-toast is-info">
+                <Info size={15} className="map-toast-icon" aria-hidden="true" />
+                <div className="map-toast-body">
+                  <p>
+                    固定引用范围：{initial.objectIds ? `${initial.objectIds.length} 个对象（${groups.flatMap(group => group.version.document.layers.flatMap(layer => layer.features)).filter(feature => initial.objectIds!.includes(feature.objectId)).map(feature => feature.name).filter((name, index, names) => names.indexOf(name) === index).join('、') || '对象详情加载中'}）` : `${initial.layerIds!.length} 个图层（${initial.layerIds!.join('、')}）`}。地图保留版本内容，定位仅针对引用范围。
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <header className="annotation-heading">
           <div className="annotation-heading-left">
+            <button
+              type="button"
+              className="map-layers-trigger"
+              ref={layersButton}
+              aria-expanded={panel === 'layers'}
+              onClick={() => { if (panel === 'layers') closePanel(); else openLayersPanel(); }}
+            >
+              <Layers size={16} strokeWidth={1.8} aria-hidden="true" />
+              <span>图层与对象</span>
+              <ChevronDown size={14} className="map-layers-chevron" aria-hidden="true" />
+            </button>
             <span className="annotation-map-status" title={sessionId ? `${taskTitle ? `${taskTitle} · ` : ''}本会话地图标注` : '任务地图标注'}>
               {state.binding?.draft ? `草稿 r${state.binding.draft.headRevision}` : sessionId ? '尚未创建草稿' : '任务当前'}
               {archived ? ' · 已归档 · 只读' : !canWrite ? ' · 只读' : ''}
               {buffer || formDirty ? ' · 未保存' : edit ? ' · 绘制中' : ''}
             </span>
+            {!canWrite && (
+              <div
+                className="map-entry-context"
+                aria-label="标绘上下文"
+                title={archived ? '已归档任务可查看已有标绘。' : sessionId ? '当前会话不可编辑，请返回任务选择有编辑权限的会话。' : '标绘草稿保存在会话中，请进入任务选择或新建会话后编辑。'}
+              >
+                <span>{archived ? '已归档 · 只读' : sessionId ? '本会话 · 只读' : '任务当前方案 · 只读'}</span>
+                {!archived && openTask && (
+                  <button type="button" onClick={() => guardedNavigate('进入任务选择会话', openTask)}>进入任务选择会话</button>
+                )}
+              </div>
+            )}
             {isolateSnapshot && (
               <button type="button" className="annotation-isolate-pill" onClick={restoreIsolate}>
                 正在独显：{isolateSnapshot.label} · 恢复显示
@@ -978,16 +1006,13 @@ export default function AnnotationWorkspace({
                 else { if (isNarrowPane && panel === 'layers') setPanel(undefined); setToolsOpen(true); }
               }}
             >
-              <SquarePen size={16} aria-hidden="true" />标绘工具
-            </button>
-            <button type="button" className="icon-button" ref={layersButton} aria-label="图层与对象" title="图层与对象" aria-expanded={panel === 'layers'} onClick={() => { if (panel === 'layers') closePanel(); else openLayersPanel(); }}>
-              <Layers size={20} strokeWidth={1.75} aria-hidden="true" />
+              <SquarePen size={15} aria-hidden="true" />标绘工具
             </button>
             <button type="button" className="icon-button" ref={managementButton} aria-label="版本与发布" title="版本与发布" aria-expanded={panel === 'management'} onClick={() => { if (panel === 'management') closePanel(); else openManagement(); }}>
-              <GitCompareArrows size={20} strokeWidth={1.75} aria-hidden="true" />
+              <GitCompareArrows size={18} strokeWidth={1.75} aria-hidden="true" />
             </button>
             <button type="button" className="icon-button" aria-label="刷新标注" title="刷新标注与来源态势" onClick={() => { setSourceRefreshToken(v => v + 1); void state.refresh(); }} disabled={state.busy}>
-              <RefreshCw size={20} strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />
             </button>
             {workspaceControls}
           </div>
@@ -1443,21 +1468,28 @@ export default function AnnotationWorkspace({
           )}
 
           {panel !== 'management' && !editorVisible && chosen && chosenGroup && chosenLayer && (
-            <section className="annotation-detail" aria-label="标注对象操作">
-              <header className="annotation-panel-heading">
-                <div className="annotation-detail-title">
-                  <span className="annotation-detail-icon" aria-hidden="true">{annotationFeatureIcon(chosen, 22)}</span>
-                  <h3>{chosen.name}</h3>
-                  {chosen.informationRole && (
-                    <span className="annotation-role-badge">
-                      {{ plan: '拟定方案', assessment: '研判', observation: '现场记录' }[chosen.informationRole]}
-                    </span>
-                  )}
+            <section className="annotation-detail map-detail-card" aria-label="标注对象操作">
+              <header className="map-detail-header">
+                <div className="map-detail-title-group">
+                  <span className="map-detail-type-icon" aria-hidden="true">{annotationFeatureIcon(chosen, 18)}</span>
+                  <div className="map-detail-title-meta">
+                    <div className="map-detail-title-row">
+                      <h3>{chosen.name}</h3>
+                      {chosen.informationRole && (
+                        <span className="map-detail-status-pill tone-info">
+                          {{ plan: '拟定方案', assessment: '研判', observation: '现场记录' }[chosen.informationRole]}
+                        </span>
+                      )}
+                    </div>
+                    <p className="map-detail-subtitle">
+                      {chosenGroup.version.title} · {annotationLabel(chosenGroup.version.ref)} · {chosenLayer.name}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
                   ref={annotationDetailClose}
-                  className="icon-button"
+                  className="icon-button map-detail-close"
                   aria-label="关闭标注对象"
                   onClick={() => {
                     setPicked(undefined);
@@ -1471,43 +1503,37 @@ export default function AnnotationWorkspace({
                 </button>
               </header>
 
-              <p className="resource-help">
-                {chosenGroup.version.title} · {annotationLabel(chosenGroup.version.ref)} · {chosenLayer.name} · {picked?.group === ownKey && canWrite ? '本会话可编辑' : '只读参考'}
-              </p>
-
-              <div className="annotation-detail-summary">
+              <dl className="map-detail-facts">
+                <div className="map-detail-fact">
+                  <dt>所属图层</dt>
+                  <dd>{chosenLayer.name}</dd>
+                </div>
+                <div className="map-detail-fact">
+                  <dt>编辑状态</dt>
+                  <dd>{picked?.group === ownKey && canWrite ? '本会话可编辑' : '只读参考'}</dd>
+                </div>
                 {chosen.style?.symbolId && (
-                  <p className="annotation-detail-symbol-line">
-                    {getMapSymbol(chosen.style.symbolId)?.name || '素材不可用'}
-                    {' · '}
-                    {getMapSymbol(chosen.style.symbolId)?.sourceKind === 'standard'
-                      ? `标准 ${getMapSymbol(chosen.style.symbolId)?.standardRef}`
-                      : '应用扩展'}
-                    {chosen.style.heading !== undefined ? ` · 真北 ${chosen.style.heading}°` : ''}
-                  </p>
+                  <div className={`map-detail-fact${chosen.style.heading === undefined ? ' is-full' : ''}`}>
+                    <dt>专业标号</dt>
+                    <dd>
+                      {getMapSymbol(chosen.style.symbolId)?.name || '素材不可用'}
+                      {' · '}
+                      {getMapSymbol(chosen.style.symbolId)?.sourceKind === 'standard'
+                        ? `标准 ${getMapSymbol(chosen.style.symbolId)?.standardRef}`
+                        : '应用扩展'}
+                    </dd>
+                  </div>
                 )}
-                {chosen.note && <p className="annotation-detail-note">{chosen.note}</p>}
-                {chosen.resource && <ResourceFacts resource={chosen.resource} />}
-              </div>
+                {chosen.style?.symbolId && chosen.style.heading !== undefined && (
+                  <div className="map-detail-fact">
+                    <dt>真北方向</dt>
+                    <dd>{chosen.style.heading}°</dd>
+                  </div>
+                )}
+              </dl>
 
-              <details className="annotation-object-info">
-                <summary>位置与扩展元数据</summary>
-                <dl>
-                  <dt>对象类型</dt>
-                  <dd>{{ point: '点', line: '线', polygon: '面', text: '文字注记' }[chosen.kind]}</dd>
-                  <dt>地理坐标</dt>
-                  <dd>{chosen.geometry.type === 'Point' ? chosen.geometry.coordinates.join(', ') : `${chosen.geometry.type === 'LineString' ? chosen.geometry.coordinates.length : chosen.geometry.coordinates[0]?.length} 个坐标点`}</dd>
-                  {chosen.sourceRefs?.length ? chosen.sourceRefs.map(ref => (
-                    <div key={JSON.stringify([ref.systemId, ref.objectType, ref.objectId])}>
-                      <dt>关联来源 · 快照，不自动跟随</dt>
-                      <dd>{ref.systemId} / {ref.objectType} / {ref.objectId}{ref.revision === undefined ? '' : ` · r${ref.revision}`}</dd>
-                    </div>
-                  )) : null}
-                  {Object.entries(chosen.attributes || {}).map(([key, value]) => (
-                    <div key={key}><dt>{key}</dt><dd>{String(value ?? '—')}</dd></div>
-                  ))}
-                </dl>
-              </details>
+              {chosen.note && <p className="annotation-detail-note">{chosen.note}</p>}
+              {chosen.resource && <ResourceFacts resource={chosen.resource} />}
 
               {referenceBlockedNotice && (
                 <div className="annotation-inline-blocked" role="status">
@@ -1516,9 +1542,12 @@ export default function AnnotationWorkspace({
                 </div>
               )}
 
-              <div className="annotation-actions annotation-detail-actions">
+              <div className="annotation-actions annotation-detail-actions map-detail-actions">
                 <button type="button" className="primary-action" onClick={() => safeReference({ ...chosenGroup.version.ref, objectIds: [chosen.objectId] })}>
                   引用到对话
+                </button>
+                <button type="button" onClick={() => locate(chosenGroup.version, chosenLayer.layerId, chosen.objectId)}>
+                  <Crosshair size={14} aria-hidden="true" />定位对象
                 </button>
                 {picked?.group === ownKey && canWrite && <>
                   <button
@@ -1570,6 +1599,25 @@ export default function AnnotationWorkspace({
                   </button>
                 )}
               </div>
+
+              <details className="annotation-object-info map-detail-meta">
+                <summary>位置与扩展元数据</summary>
+                <dl>
+                  <dt>对象类型</dt>
+                  <dd>{{ point: '点', line: '线', polygon: '面', text: '文字注记' }[chosen.kind]}</dd>
+                  <dt>地理坐标</dt>
+                  <dd>{chosen.geometry.type === 'Point' ? chosen.geometry.coordinates.join(', ') : `${chosen.geometry.type === 'LineString' ? chosen.geometry.coordinates.length : chosen.geometry.coordinates[0]?.length} 个坐标点`}</dd>
+                  {chosen.sourceRefs?.length ? chosen.sourceRefs.map(ref => (
+                    <div key={JSON.stringify([ref.systemId, ref.objectType, ref.objectId])}>
+                      <dt>关联来源 · 快照，不自动跟随</dt>
+                      <dd>{ref.systemId} / {ref.objectType} / {ref.objectId}{ref.revision === undefined ? '' : ` · r${ref.revision}`}</dd>
+                    </div>
+                  )) : null}
+                  {Object.entries(chosen.attributes || {}).map(([key, value]) => (
+                    <div key={key}><dt>{key}</dt><dd>{String(value ?? '—')}</dd></div>
+                  ))}
+                </dl>
+              </details>
             </section>
           )}
         </div>

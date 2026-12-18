@@ -85,9 +85,9 @@ export function ContinuousNotification({ deliveryId, jobId, item, visible, discu
         </div>
         <div className="detail-header-main">
           <h2 ref={heading} tabIndex={-1}>{item?.title || '重要研判提醒'}</h2>
+          {handling.data && <InboxHandlingControl key={deliveryId} id={deliveryId} initial={handling.data.handling} changed={() => { handling.refresh(); changed(); }} onHandled={onHandled} />}
         </div>
         {handling.error && <p className="resource-error" role="alert">{handling.error}</p>}
-        {handling.data && <InboxHandlingControl key={deliveryId} id={deliveryId} initial={handling.data.handling} changed={() => { handling.refresh(); changed(); }} onHandled={onHandled} />}
       </header>
       <div className="detail-body">
         <dl className="detail-meta">

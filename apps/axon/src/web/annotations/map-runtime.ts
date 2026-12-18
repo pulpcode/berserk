@@ -6,6 +6,7 @@ import type { AnnotationFeature, AnnotationVersion } from '../../contracts/annot
 import type { SituationGeometry } from '../../contracts/context';
 import { createRotationHandle, type AnnotationRotation } from './rotation-handle';
 import { BUSINESS_ANCHOR } from '../situation/basemap-style';
+import { getMapDeclutter, type ManagedLabelEntry } from '../situation/label-declutter';
 import { randomUUID } from '../random-uuid';
 import { annotationPickKey, coincidentAnnotationPoints, visibleAnnotationLayers } from './point-groups';
 import './overlap.css';
@@ -30,6 +31,8 @@ export function createAnnotationRuntime(
   let layers: string[] = []; let sources: string[] = []; let markers: Marker[] = []; let fitKey = ''; let editorKey = ''; let editor: TerraDraw | undefined; let adapter: PausableAnnotationAdapter | undefined; let rendered = ''; let disposed = false; let symbolsStarted = false;
   let pointGroups: ReturnType<typeof coincidentAnnotationPoints> = new Map();
   let countButtons: HTMLButtonElement[] = [];
+  let labelElements: HTMLSpanElement[] = [];
+  const declutterCtrl = getMapDeclutter(map);
   const canvasContainer = map.getCanvasContainer();
   const drawingClicks = new WeakSet<Event>();
   let drawingPointer: number | undefined;
@@ -55,7 +58,7 @@ export function createAnnotationRuntime(
   canvasContainer.addEventListener('pointercancel', cancelGesture, true);
   canvasContainer.addEventListener('click', captureClick, true);
   const rotation = createRotationHandle(map, () => read()?.rotation);
-  const cleanupLayers = () => { markers.forEach(marker => marker.remove()); markers = []; countButtons = []; for (const id of [...layers].reverse()) if (map.getLayer(id)) map.removeLayer(id); for (const id of sources) if (map.getSource(id)) map.removeSource(id); layers = []; sources = []; };
+  const cleanupLayers = () => { markers.forEach(marker => marker.remove()); markers = []; countButtons = []; labelElements = []; declutterCtrl.clearNamespace('annotation'); for (const id of [...layers].reverse()) if (map.getLayer(id)) map.removeLayer(id); for (const id of sources) if (map.getSource(id)) map.removeSource(id); layers = []; sources = []; };
   const clearEditor = () => { if (editor?.enabled) editor.stop(); editor = undefined; adapter = undefined; editorKey = '';  };
   const syncCenter = () => {
     const center = map.getCenter();
@@ -98,6 +101,7 @@ export function createAnnotationRuntime(
     if (rendered !== renderKey) { cleanupLayers(); rendered=renderKey;
     const visibleLayers = visibleAnnotationLayers(state?.groups ?? []);
     pointGroups = coincidentAnnotationPoints(visibleLayers, state?.selected);
+    const labelEntries: ManagedLabelEntry[] = [];
     for (const { group, layer } of visibleLayers) {
       const id = `annotation:${encodeURIComponent(group.key)}:${encodeURIComponent(layer.layerId)}`;
       const objects = layer.features.map(feature => {
@@ -162,8 +166,27 @@ export function createAnnotationRuntime(
             text.className = 'annotation-label annotation-group-label';
             text.textContent = `${groupLabel} 等 ${overlap.members.length} 项`;
             text.style.top = `${radius + 4}px`;
-            text.style.color = feature.style?.color || '#416858';
+            const color = feature.style?.color || '#416858';
+            text.style.color = color;
+            text.style.setProperty('--label-dot-color', color);
             element.append(text);
+            labelElements.push(text);
+            const selected = Boolean(state?.selected && overlap.members.some(m =>
+              m.group === state.selected!.group && m.objectId === state.selected!.objectId && (!state.selected!.layerId || state.selected!.layerId === m.layerId),
+            ));
+            const entry: ManagedLabelEntry = {
+              key: `annotation:${group.key}:${layer.layerId}:${feature.objectId}`,
+              element: text,
+              align: 'center',
+              priority: 1000 + overlap.members.length * 10,
+              selected,
+              pinned: group.key === 'preview' || unsaved,
+            };
+            text.addEventListener('mouseenter', () => { entry.hovered = true; declutterCtrl.schedule(); });
+            text.addEventListener('mouseleave', () => { entry.hovered = false; declutterCtrl.schedule(); });
+            text.addEventListener('focusin', () => { entry.hovered = true; declutterCtrl.schedule(); });
+            text.addEventListener('focusout', () => { entry.hovered = false; declutterCtrl.schedule(); });
+            labelEntries.push(entry);
           }
         } else if (label) {
           const text = document.createElement('span');
@@ -171,8 +194,25 @@ export function createAnnotationRuntime(
           const role = feature.informationRole ? { plan: '拟定 · ', assessment: '研判 · ', observation: '现场记录 · ' }[feature.informationRole] : '';
           text.textContent = `${role}${unsaved ? '未保存 · ' : ''}${label}`;
           text.style.top = `${feature.kind === 'point' ? radius + 4 : 4}px`;
-          text.style.color = feature.style?.color || '#416858';
+          const color = feature.style?.color || '#416858';
+          text.style.color = color;
+          text.style.setProperty('--label-dot-color', color);
           element.append(text);
+          labelElements.push(text);
+          const selected = Boolean(state?.selected && state.selected.group === group.key && state.selected.objectId === feature.objectId && (!state.selected.layerId || state.selected.layerId === layer.layerId));
+          const entry: ManagedLabelEntry = {
+            key: `annotation:${group.key}:${layer.layerId}:${feature.objectId}`,
+            element: text,
+            align: 'center',
+            priority: feature.kind === 'text' ? 500 : 250,
+            selected,
+            pinned: group.key === 'preview' || unsaved,
+          };
+          text.addEventListener('mouseenter', () => { entry.hovered = true; declutterCtrl.schedule(); });
+          text.addEventListener('mouseleave', () => { entry.hovered = false; declutterCtrl.schedule(); });
+          text.addEventListener('focusin', () => { entry.hovered = true; declutterCtrl.schedule(); });
+          text.addEventListener('focusout', () => { entry.hovered = false; declutterCtrl.schedule(); });
+          labelEntries.push(entry);
         }
         if (element.childNodes.length) markers.push(new Marker({element}).setLngLat(point).addTo(map));
         if (feature.kind==='line' && feature.geometry.type==='LineString' && feature.style?.lineEnd==='arrow') {
@@ -181,9 +221,19 @@ export function createAnnotationRuntime(
         }
       }
     }
+    declutterCtrl.setNamespace('annotation', labelEntries);
     }
     const drawing = Boolean(state?.edit && !state.edit.paused);
     for (const count of countButtons) count.disabled = drawing;
+    for (const label of labelElements) {
+      if (drawing) {
+        label.style.pointerEvents = 'none';
+        label.tabIndex = -1;
+      } else {
+        label.style.removeProperty('pointer-events');
+        label.tabIndex = 0;
+      }
+    }
     if (state?.fit && state.fit.key !== fitKey) {
       const points = state.fit.geometry.flatMap(geometry => geometry.type==='Point'?[geometry.coordinates]:geometry.type==='LineString'?geometry.coordinates:geometry.coordinates.flat());
       if (points.length) { const bounds=new LngLatBounds(points[0],points[0]);points.forEach(point=>bounds.extend(point));map.fitBounds(bounds,{padding:45,maxZoom:15,duration:0});fitKey=state.fit.key; }

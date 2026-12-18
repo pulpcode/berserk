@@ -1,7 +1,7 @@
 import { LoadingIndicator } from './LoadingIndicator';
 import { randomUUID } from './random-uuid';
 import { useEffect, useImperativeHandle, useRef, useState, type ComponentProps, type KeyboardEvent } from 'react';
-import { Activity, ArrowRightLeft, BellRing, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Inbox as InboxIcon, Plus, Radio, RefreshCw, ShieldCheck, Undo2, X } from 'lucide-react';
+import { Activity, ArrowRightLeft, BellRing, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Inbox as InboxIcon, Plus, Radio, RefreshCw, Search, ShieldCheck, Undo2, X } from 'lucide-react';
 import type { Identity, TaskSpace } from '../contracts/access';
 import type { Workspace } from '../contracts/index';
 import type { WorkItem } from '../contracts/collaboration';
@@ -437,7 +437,7 @@ export function Workbench({ capabilities, identity, tasks, activityWorkspaces, i
     {!isTriage && <div className="information-toolbar workbench-toolbar">
       {identity && <label>事项类型<select value={route.kind} onChange={event => navigate({ kind: event.target.value as Route['kind'], itemKind: '', offset: 0, id: '', jobId: '' }, true)}><option value="">全部类型</option><option value="work">工作交接</option><option value="information">外部信息</option><option value="continuous">重要研判提醒</option>{(capabilities?.canReviewDeliveries || list.data?.sections.delivery_review === 'available' || route.kind === 'delivery_review') && <option value="delivery_review">补充投递审批</option>}</select></label>}
       <label>关联任务<select value={route.taskId} onChange={event => navigate({ taskId: event.target.value, itemKind: '', offset: 0, id: '', jobId: '' }, true)}><option value="">全部任务</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}</select></label>
-      <label className="workbench-search-field">搜索事项<input type="search" placeholder="按标题搜索…" value={route.search} onChange={event => navigate({ search: event.target.value, itemKind: '', offset: 0, id: '', jobId: '' }, true)} /></label>
+      <label className="workbench-search-field">搜索事项<span className="toolbar-search-box"><Search size={14} aria-hidden="true" /><input type="search" placeholder="按标题搜索…" value={route.search} onChange={event => navigate({ search: event.target.value, itemKind: '', offset: 0, id: '', jobId: '' }, true)} /></span></label>
       {hasFilters && <button type="button" className="text-action workbench-clear-filters" onClick={() => navigate({ kind: '', taskId: '', search: '', itemKind: '', offset: 0, id: '', jobId: '' }, true)}>重置筛选</button>}
     </div>}
 

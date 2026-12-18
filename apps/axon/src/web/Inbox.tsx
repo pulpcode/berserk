@@ -45,17 +45,18 @@ export function Inbox({ visible, identity, tasks, workspaces, seats, prepared, o
           </div>
           <div className="detail-header-main">
             <h2 ref={detailHeading} tabIndex={-1}>{value.event.title}</h2>
+            <InboxHandlingControl key={activeId} id={activeId} initial={value.handling} changed={() => { detail.refresh(); list.refresh(); changed?.(); }} onHandled={onHandled} />
           </div>
-          <InboxHandlingControl key={activeId} id={activeId} initial={value.handling} changed={() => { detail.refresh(); list.refresh(); changed?.(); }} onHandled={onHandled} />
         </header>
         <div className="detail-body">
-          <dl className="detail-meta">
+          <dl className="detail-meta is-three-col">
             <div className="detail-meta-item"><dt>信息来源</dt><dd>{value.sourceName || value.event.sourceId}</dd></div>
+            {value.profileName && <div className="detail-meta-item"><dt>处理方案</dt><dd>{value.profileName}</dd></div>}
+            <div className="detail-meta-item"><dt>分析版本</dt><dd><code>{value.job.id.slice(0, 8)}</code></dd></div>
             <div className="detail-meta-item"><dt>送达时间</dt><dd>{informationTime(value.delivery.deliveredAt)}</dd></div>
             {value.job.endedAt && <div className="detail-meta-item"><dt>分析时间</dt><dd>{informationTime(value.job.endedAt)}</dd></div>}
-            <div className="detail-meta-item"><dt>分析版本</dt><dd><code>{value.job.id.slice(0, 8)}</code></dd></div>
-            {value.profileName && <div className="detail-meta-item"><dt>处理方案</dt><dd>{value.profileName}</dd></div>}
-            {value.taskLinks && value.taskLinks.links.some(link => link.mode !== 'exclude') && <div className="detail-meta-item"><dt>关联任务</dt><dd>{value.taskLinks.links.filter(link => link.mode !== 'exclude').map(link => link.task.title).join('、')}</dd></div>}
+            <div className="detail-meta-item"><dt>确认规则</dt><dd className="detail-meta-note">各席位分别确认，阅读不改状态</dd></div>
+            {value.taskLinks && value.taskLinks.links.some(link => link.mode !== 'exclude') && <div className="detail-meta-item is-wide"><dt>关联任务</dt><dd>{value.taskLinks.links.filter(link => link.mode !== 'exclude').map(link => link.task.title).join('、')}</dd></div>}
           </dl>
           {value.deliveryReason && <details className="information-original detail-disclosure"><summary>为何收到</summary>{value.deliveryReason.kind === 'fixed' ? <p>按来源规则固定投递给本席位。</p> : <><p>{seats.find(seat => seat.id === value.deliveryReason?.approvedBySeatId)?.name || '总体席'}批准补充投递。</p><p>{value.deliveryReason.reason}</p></>}</details>}
           <section className="detail-section"><h3>系统分析结果</h3><InformationText evidence={value.queryMessages}>{value.resultText || '此次处理没有文字答复。'}</InformationText><InformationFiles files={value.resultFiles} base={`/api/inbox/${encodeURIComponent(activeId)}/files`} /><ContextEvidence messages={value.queryMessages} /></section>
@@ -111,10 +112,7 @@ export function InboxHandlingControl({ id, initial, changed, onHandled }: { id: 
   const handlingTone = current?.state === 'pending' ? 'action' : 'done';
   const handlingLabel = current?.state === 'completed' ? '已处理' : current?.state === 'pending' ? '待处理' : '历史未登记';
   return <section className="inbox-handling" aria-label="本席位处理状态">
-    <div className="inbox-handling-info">
-      <strong className={`work-state tone-${handlingTone}`}>{handlingLabel}</strong>
-      <p>仅打开阅读不会改变处理状态；各席位分别确认。</p>
-    </div>
+    <strong className={`work-state tone-${handlingTone}`}>{handlingLabel}</strong>
     <div className="detail-actions">
       {pending ? <>
         <button disabled={busy} onClick={() => void query()}>查询处理结果</button>

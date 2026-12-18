@@ -12,7 +12,8 @@
 .expert-create-form fieldset fieldset { border: 1px solid var(--line); padding: 12px; margin: 16px 0; border-radius: 8px; min-width: 0; }
 .expert-create-form legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
 .expert-create-form label:not(.management-check) { display: grid; gap: 7px; margin: 0 0 16px; font-size: 13px; }
-.expert-create-form :is(input:not([type="checkbox"]), textarea, select) { width: 100%; min-width: 0; min-height: var(--control-height); box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.expert-create-form :is(input:not([type="checkbox"]), textarea, select) { width: 100%; min-width: 0; min-height: var(--control-height); box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background-color: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.expert-create-form select { padding-right: 28px; }
 .expert-create-form textarea { resize: vertical; line-height: 1.7; }
 
 .management-detail { min-width: 0; }
@@ -36,7 +37,8 @@
 .management-detail p, .expert-default-settings p { font-size: 13px; line-height: 1.8; }
 .management-info { padding: 12px 14px; border-radius: 8px; background: var(--faint); font-size: 13px; line-height: 1.8; }
 .management-detail label:not(.management-check), .expert-default-settings label, .management-seat-default > label { display: grid; gap: 8px; margin: 14px 0; font-size: 13px; }
-.management-detail :is(input:not([type="checkbox"]), textarea, select), .expert-default-settings select, .management-seat-default select { width: 100%; min-width: 0; min-height: var(--control-height); box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.management-detail :is(input:not([type="checkbox"]), textarea, select), .expert-default-settings select, .management-seat-default select { width: 100%; min-width: 0; min-height: var(--control-height); box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background-color: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.management-detail select, .expert-default-settings select, .management-seat-default select { padding-right: 28px; }
 .management-detail textarea { resize: vertical; line-height: 1.7; }
 
 .expert-editor > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

@@ -1,6 +1,7 @@
 import { ensureSourceSymbols, sourcePointSymbols } from './source-symbols';
 import { LoadingIndicator } from '../LoadingIndicator';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Info } from 'lucide-react';
 import { Map, NavigationControl, GeoJSONSource, LngLatBounds, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -13,6 +14,7 @@ import { activeBasemapKinds, createBasemapRuntime, type BasemapStatus } from './
 import { createAnalysisRuntime, analysisLayerIds, analysisGeometries, geometryPositions, type AnalysisMapState } from './analysis-runtime';
 import { createAnnotationRuntime, type AnnotationMapState } from '../annotations/map-runtime';
 import { createSourceLabels } from './source-labels';
+import { getMapDeclutter } from './label-declutter';
 import { executionTrailFeatures, positionNote, sourceCategory } from './map-data';
 function rememberedView(key: string, fallback: BasemapView): BasemapView {
   try {const value=localStorage.getItem(key);return isBasemapView(value)?value:fallback;} catch {return fallback;}
@@ -70,7 +72,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     const annotationRuntime=createAnnotationRuntime(instance,()=>latest.current.annotations,querySourceHits);
     const sourceLabels=createSourceLabels(instance,(key,event)=>{if(annotationRuntime.ownsDrawingClick(event))return;latest.current.annotations?.pick([]);latest.current.select(key);});
     const basemapRuntime=createBasemapRuntime(instance,setStatus);basemap.current=basemapRuntime;
-    instance.addControl(new NavigationControl(), 'bottom-left');
+    instance.addControl(new NavigationControl(), 'bottom-right');
     const update = () => {
       annotationRuntime.update();
       analysisRuntime.update();
@@ -148,7 +150,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       latest.current.select(feature?.properties?.key?String(feature.properties.key):'');
     });
     const resize = new ResizeObserver(() => instance.resize()); resize.observe(container.current);
-    return () => { disposed=true;updater.current=()=>{}; resize.disconnect(); sourceLabels.destroy(); analysisRuntime.destroy(); annotationRuntime.destroy(); basemapRuntime.destroy(); basemap.current=undefined; instance.remove(); map.current=undefined; };
+    return () => { disposed=true;updater.current=()=>{}; resize.disconnect(); sourceLabels.destroy(); analysisRuntime.destroy(); annotationRuntime.destroy(); basemapRuntime.destroy(); getMapDeclutter(instance).destroy(); basemap.current=undefined; instance.remove(); map.current=undefined; };
   }, []);
   useEffect(()=>{basemap.current?.update(basemapConfig,view);},[basemapConfig,view]);
   useEffect(()=>{updater.current();},[analysis,analysisPanel,analysisPanelOpen,closeAnalysisPanel,objects,sourceTimes,selected,annotations,focusRequest,deferFocus]);
@@ -164,9 +166,40 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
   return <div className="situation-canvas-wrap"><div ref={container} className="situation-canvas" aria-label="态势地图画布"/>
     <div className="situation-basemap-switch" role="group" aria-label="底图视图">{basemapViews.map(option=><button key={option.id} type="button" aria-pressed={view===option.id} onClick={()=>chooseView(option.id)}>{option.label}</button>)}</div>
     <div className="situation-attribution" aria-label="底图署名">{attributions.map((item,index)=><a key={`${index}:${item.url}`} href={item.url} target="_blank" rel="noreferrer">{item.text}</a>)}</div>
-    {(error || symbolError || status.errors.length>0 || status.notices.length>0) && <div className="situation-map-feedback" role="status">
-      {error || <>{symbolError&&<p>{symbolError}</p>}{status.errors.map(message=><p key={message}>{message}</p>)}{status.errors.length>0&&<button type="button" onClick={()=>basemap.current?.retry()}>重试底图</button>}{status.notices.map(message=><p key={message}>{message}</p>)}</>}
+    {(error || symbolError || status.errors.length>0 || status.notices.length>0) && <div className="situation-map-feedback map-toast-stack" role="status">
+      {error ? (
+        <div className="map-toast is-error">
+          <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
+          <div className="map-toast-body"><p>{error}</p></div>
+        </div>
+      ) : <>
+        {symbolError && (
+          <div className="map-toast is-warning">
+            <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
+            <div className="map-toast-body"><p>{symbolError}</p></div>
+          </div>
+        )}
+        {status.errors.length > 0 && (
+          <div className="map-toast is-error">
+            <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
+            <div className="map-toast-body">{status.errors.map(message => <p key={message}>{message}</p>)}</div>
+            <div className="map-toast-actions">
+              <button type="button" onClick={() => basemap.current?.retry()}>重试底图</button>
+            </div>
+          </div>
+        )}
+        {status.notices.map(message => (
+          <div key={message} className="map-toast is-info">
+            <Info size={15} className="map-toast-icon" aria-hidden="true" />
+            <div className="map-toast-body"><p>{message}</p></div>
+          </div>
+        ))}
+      </>}
     </div>}
-    {status.loading && !error && !symbolError && !status.errors.length && !status.notices.length && <div className="situation-map-feedback"><LoadingIndicator label="正在加载底图…" /></div>}
+    {status.loading && !error && !symbolError && !status.errors.length && !status.notices.length && (
+      <div className="situation-map-feedback map-toast-stack">
+        <div className="map-toast is-info"><LoadingIndicator label="正在加载底图…" /></div>
+      </div>
+    )}
   </div>;
 }

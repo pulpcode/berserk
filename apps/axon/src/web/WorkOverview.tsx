@@ -1,6 +1,6 @@
 import { LoadingIndicator } from './LoadingIndicator';
 import { useEffect, useRef } from 'react';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Search } from 'lucide-react';
 import type { TaskSpace } from '../contracts/access';
 import type { WorkOverviewItem, WorkOverviewPage } from '../contracts/workbench';
 import { InformationPagination, informationTime, useInformationQuery } from './information-ui';
@@ -62,7 +62,7 @@ export function WorkOverview({ visible, allowed, route, navigate, tasks, seats, 
       <label>任务空间<select value={route.taskId} onChange={event => navigate({ taskId: event.target.value, offset: 0, id: '' }, true)}><option value="">全部公共任务</option>{tasks.filter(task => task.visibility === 'public').map(task => <option key={task.id} value={task.id}>{task.title}</option>)}</select></label>
       <label>相关席位<select value={route.seatId} onChange={event => navigate({ seatId: event.target.value, offset: 0, id: '' }, true)}><option value="">全部席位</option>{seats.map(seat => <option key={seat.id} value={seat.id}>{seat.name}</option>)}</select></label>
       <label>工作状态<select value={route.status} onChange={event => navigate({ status: event.target.value, offset: 0, id: '' }, true)}><option value="">全部状态</option>{Object.entries(workStateLabel).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-      <label>搜索工作<input type="search" placeholder="按标题搜索…" value={route.search} onChange={event => navigate({ search: event.target.value, offset: 0, id: '' }, true)} /></label>
+      <label className="work-overview-search-field">搜索工作<span className="toolbar-search-box"><Search size={14} aria-hidden="true" /><input type="search" placeholder="按标题搜索…" value={route.search} onChange={event => navigate({ search: event.target.value, offset: 0, id: '' }, true)} /></span></label>
       <div className="work-overview-actions"><button className="icon-button" title="刷新工作" aria-label="刷新工作" onClick={refresh}><RefreshCw size={16} aria-hidden="true" /></button><div className="information-view-toggle" role="group" aria-label="席位工作展示方式"><button ref={returnFocus} aria-pressed={route.workView === 'list'} onClick={() => navigate({ workView: 'list', id: '' })}>列表</button><button aria-pressed={route.workView === 'flow'} onClick={() => navigate({ workView: 'flow', id: '' })}>泳道图</button></div></div>
     </div>
     {error && <p className="resource-error" role="alert">{!blocked && (active.data || detail.data) ? '刷新失败，当前显示上次结果。' : ''}{error}<button onClick={refresh}>重试</button></p>}

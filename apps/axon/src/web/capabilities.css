@@ -25,7 +25,7 @@
 .expert-status-filters button small { font-size: 12px; opacity: 0.85; }
 .expert-filter-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
 .expert-filter-select { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-.expert-filter-select select { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
+.expert-filter-select select { min-height: 32px; padding: 4px 28px 4px 10px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background-color: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
 .capability-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; gap: 18px; }
 .expert-card { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 22px; text-align: left; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
 .expert-card.is-archived { background: color-mix(in srgb, var(--faint) 55%, var(--surface)); }
@@ -68,9 +68,9 @@
 .capability-empty-action { margin-top: 16px; }
 .expert-collaboration-panel { width: min(520px, calc(100vw - 64px)); }
 .expert-collaboration-panel .workspace-form > p { font-size: 14px; line-height: 1.8; }
-.expert-collaboration-panel select { width: 100%; min-height: var(--control-height); border: 1px solid var(--line); border-radius: var(--control-radius); padding: 8px 10px; font: inherit; background: var(--surface); color: var(--text); }
+.expert-collaboration-panel select { width: 100%; min-height: var(--control-height); border: 1px solid var(--line-strong); border-radius: var(--control-radius); padding: 8px 28px 8px 10px; font: inherit; background-color: var(--surface); color: var(--text); }
 .expert-fixed-workspace { margin: 0; padding: 12px; background: var(--faint); border-radius: 8px; }
-.session-expert-identity { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 42%; padding: 4px 6px; color: var(--muted); font-size: 12px; line-height: 24px; }
+.session-expert-identity { display: inline-flex; align-items: center; flex: 0 1 auto; gap: 6px; min-width: 0; max-width: 42%; padding: 4px 6px; color: var(--muted); font-size: 12px; line-height: 24px; }
 .session-expert-identity > svg { flex-shrink: 0; color: var(--accent); }
 .session-expert-identity > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-expert-notice { margin-bottom: 8px; font-size: 12px; }
@@ -82,11 +82,12 @@
 .capability-admin-list small { color: var(--muted); }
 
 
-.task-expert-entry { display: flex; justify-content: flex-end; padding: 12px 32px 0; }
-.task-expert-entry button { display: inline-flex; align-items: center; gap: 8px; }
+.task-expert-entry { display: inline-flex; align-items: center; }
+.task-expert-entry button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 12px; font-size: 13px; font-weight: 500; box-shadow: var(--shadow-xs); }
+.task-heading-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
 .authoring-method-picker { display: inline-flex; min-width: 0; max-width: 140px; }
-.authoring-method-picker select { width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: inherit; font: inherit; font-size: 12px; }
+.authoring-method-picker select { width: 100%; padding: 5px 24px 5px 7px; border: 1px solid var(--line-strong); border-radius: 7px; background-color: var(--surface); color: inherit; font: inherit; font-size: 12px; }
 .authoring-target { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .authoring-confirmation { min-width: 0; display: grid; gap: 12px; }
 .authoring-confirmation details { min-width: 0; }

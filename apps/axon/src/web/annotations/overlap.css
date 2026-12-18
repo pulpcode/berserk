@@ -43,14 +43,15 @@
   width: 100%;
   min-height: 40px;
   margin: 0;
-  padding: 5px 4px;
+  padding: 6px 8px;
   border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
+  border-top: 1px solid var(--map-surface-divider);
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   font-size: 13px;
   text-align: left;
+  transition: background-color 120ms ease;
 }
 .annotation-overlap > button.annotation-overlap-row:hover,
 .annotation-overlap > button.annotation-overlap-row:focus-visible {

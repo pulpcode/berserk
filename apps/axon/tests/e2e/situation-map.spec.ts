@@ -196,3 +196,72 @@ test('basemap config refresh retains camera, business selection and hidden categ
   await page.reload();await expect(controls.getByRole('button',{name:'混合',exact:true})).toHaveAttribute('aria-pressed','true');
  }finally{await env.close();}
 });
+
+test('label declutter prevents overlap, expands on hover/selection, and detail card clears bottom controls and credits',async({page})=>{
+ await captureMap(page);await localVectorTiles(page);const env=await setup(page,false,false,basemapFixture,true);
+ try{
+  await page.setViewportSize({width:1440,height:960});
+  await page.getByRole('button',{name:'态势地图',exact:true}).click();
+  await expect(page.locator('.source-point-label').first()).toBeVisible();
+  // Compact single-row vehicle items (<= 36px) inside scrollable layers panel
+  await openContents(page);await expandSource(page);
+  await page.getByRole('button',{name:'展开车辆',exact:true}).click();
+  const vehicleHeights=await page.locator('.source-tree-objects > li > button:visible').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().height));
+  expect(vehicleHeights.length).toBe(24);
+  expect(Math.max(...vehicleHeights)).toBeLessThanOrEqual(36);
+  const panelBox=(await page.locator('.situation-content-panel').boundingBox())!;
+  const mapBox=(await page.locator('.situation-canvas').boundingBox())!;
+  expect(panelBox.y+panelBox.height).toBeLessThanOrEqual(mapBox.y+mapBox.height);
+  await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
+
+  // At scenario framed zoom (with gentle zoom-out if needed), nearby sites collapse and expanded labels must never overlap
+  await page.evaluate(()=>{const map=window.__basemapTestMap!;map.jumpTo({center:map.getCenter(),zoom:Math.max(10.8,map.getZoom()-0.4)});});
+  await expect.poll(()=>page.locator('.source-point-label.is-collapsed').count()).toBeGreaterThan(0);
+  await expect.poll(()=>page.locator('.source-point-label:not(.is-collapsed)').evaluateAll(els=>{
+    const rects=els.map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+    for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){
+      const a=rects[i]!,b=rects[j]!;
+      if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)return true;
+    }
+    return false;
+  })).toBe(false);
+
+  // Hovering a collapsed label expands it and allows selecting its member
+  const topCollapsed=page.locator('.source-point-label.is-collapsed').last();
+  const targetName=(await topCollapsed.locator('button').first().textContent())!;
+  const targetLabel=page.locator('.source-point-label').filter({has:page.getByRole('button',{name:targetName,exact:true})}).first();
+  const beforeHover=(await targetLabel.boundingBox())!;
+  await targetLabel.hover();
+  await expect.poll(async()=>(await targetLabel.boundingBox())!.width).toBeGreaterThan(beforeHover.width+16);
+  await targetLabel.getByRole('button',{name:targetName,exact:true}).click();
+  await expect(page.locator('.situation-detail')).toBeVisible();
+  await expect(targetLabel).toHaveClass(/is-selected/);
+  await expect(targetLabel).not.toHaveClass(/is-collapsed/);
+
+  // Detail card sits strictly above basemap switch, navigation controls, and attribution (1440w and 1100w)
+  for(const size of [{width:1440,height:960},{width:1100,height:720}]){
+    await page.setViewportSize(size);
+    const geometry=await page.evaluate(()=>{
+      const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+      const hit=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+      const detail=box('.situation-detail'),switcher=box('.situation-basemap-switch'),nav=box('.maplibregl-ctrl-bottom-right'),credits=box('.situation-attribution');
+      return {
+        detailAboveSwitch:detail.bottom<switcher.top,
+        detailNavOverlap:hit(detail,nav),
+        detailCreditsOverlap:hit(detail,credits),
+        switchNavOverlap:hit(switcher,nav),
+        switchCreditsOverlap:hit(switcher,credits),
+        navCreditsOverlap:hit(nav,credits),
+      };
+    });
+    expect(geometry).toEqual({
+      detailAboveSwitch:true,
+      detailNavOverlap:false,
+      detailCreditsOverlap:false,
+      switchNavOverlap:false,
+      switchCreditsOverlap:false,
+      navCreditsOverlap:false,
+    });
+  }
+ }finally{await env.close();}
+});
