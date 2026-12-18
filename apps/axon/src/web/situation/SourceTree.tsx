@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import type { SituationObject } from '../../contracts/context';
 import { LayerTreeRow } from '../annotations/LayerTree';
 import { refKey } from './evidence';
@@ -47,8 +48,17 @@ export function SourceTree({
       <LayerTreeRow name="来源态势" expanded={groupOpen} toggle={() => setExpanded(!groupOpen)} visibility={visibility} show={toggleGroup} />
       {feedback}
       <div hidden={!groupOpen}>
-        <p className="source-scope-summary" hidden={Boolean(query)}>{summary}{busy ? ' · 正在更新…' : ''}</p>
-        <details className="source-query-controls" hidden={Boolean(query)}><summary>筛选来源与范围</summary>{filters}</details>
+        <div className="source-scope-card" hidden={Boolean(query)}>
+          <p className="source-scope-summary" hidden={Boolean(query)}>{summary}{busy ? ' · 正在更新…' : ''}</p>
+          <details className="source-query-controls" hidden={Boolean(query)}>
+            <summary>
+              <SlidersHorizontal size={13} aria-hidden="true" />
+              <span>筛选来源与范围</span>
+              <ChevronDown size={14} className="source-query-chevron" aria-hidden="true" />
+            </summary>
+            <div className="source-query-body">{filters}</div>
+          </details>
+        </div>
         {groups.map(([kind, name]) => {
           const items = objects.filter(item => sourceCategory(item) === kind);
           const matchedCount = query ? items.filter(matchesQuery).length : items.length;

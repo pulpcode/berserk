@@ -141,38 +141,88 @@
   font-size: 13.5px;
 }
 
-/* Compact Source Tree inside Layers Panel (M2) */
+/* Compact Source Tree inside Layers Panel (M2 · Plan A unified inset filter card) */
+.source-scope-card {
+  margin: 4px 4px 8px;
+  border: 1px solid var(--map-surface-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-subtle) 88%, transparent);
+  overflow: hidden;
+}
+.source-scope-card[hidden] {
+  display: none;
+}
 .source-scope-summary {
-  margin: 4px 6px 4px;
+  margin: 0;
+  padding: 7px 10px;
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.source-query-controls {
-  margin: 0 4px 6px;
-  padding: 0 6px;
-  border-radius: var(--map-radius-inner);
-  background: rgb(15 23 42 / .03);
+.situation-source-tree .source-query-controls {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--map-surface-divider);
+  border-radius: 0;
+  background: transparent;
   font-size: 12px;
 }
-.source-query-controls > summary {
+.situation-source-tree .source-query-controls > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
-  padding: 7px 0;
+  padding: 7px 10px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
+  transition: background-color 140ms ease, color 140ms ease;
 }
-.source-query-controls[open] {
-  padding-bottom: 8px;
+.situation-source-tree .source-query-controls > summary::-webkit-details-marker {
+  display: none;
+}
+.situation-source-tree .source-query-controls > summary > span {
+  color: inherit;
+  font-size: inherit;
+}
+.situation-source-tree .source-query-controls > summary:hover {
+  background: rgb(15 23 42 / .04);
+  color: var(--accent-text);
+}
+.situation-source-tree .source-query-controls > summary:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
+.situation-source-tree .source-query-controls[open] > summary {
+  background: color-mix(in srgb, var(--accent-soft) 68%, transparent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.situation-source-tree .source-query-chevron {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 160ms ease, color 140ms ease;
+}
+.situation-source-tree .source-query-controls[open] > summary .source-query-chevron {
+  transform: rotate(180deg);
+  color: var(--accent-text);
+}
+.source-query-body {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--map-surface-divider);
+  background: var(--surface);
 }
 .situation-source-tree .situation-filters {
   display: grid;
-  margin: 6px 0;
+  margin: 0 0 8px;
   gap: 8px;
 }
 .situation-source-tree .situation-filters label {
   display: grid;
   gap: 4px;
+  margin: 0;
   font-size: 12px;
   color: var(--muted);
 }
@@ -181,14 +231,14 @@
   max-width: none;
   min-width: 0;
   min-height: 32px;
-  padding: 4px 8px;
+  padding: 4px 26px 4px 8px;
   border-radius: 8px;
   font-size: 12px;
 }
 .situation-source-tree .situation-actions {
   display: flex;
   gap: 6px;
-  margin: 6px 0 4px;
+  margin: 6px 0 0;
   flex-wrap: wrap;
 }
 .situation-source-tree .situation-actions button {
@@ -199,7 +249,7 @@
 }
 .situation-source-tree .resource-help {
   font-size: 11.5px;
-  margin: 4px 6px;
+  margin: 6px 0 0;
   color: var(--muted);
 }
 .situation-source-tree .source-tree-objects {
@@ -508,6 +558,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .situation-source-tree .source-query-controls > summary,
+  .situation-source-tree .source-query-chevron,
   .source-tree-objects > li > button,
   .source-point-label {
     transition: none;

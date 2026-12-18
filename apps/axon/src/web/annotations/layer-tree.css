@@ -49,6 +49,11 @@
   text-align: left;
   color: var(--text);
 }
+.annotation-tree-disclosure:hover:not(:disabled),
+.annotation-tree-disclosure:active:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
 .annotation-tree-disclosure > svg {
   color: var(--muted);
 }
@@ -228,19 +233,21 @@
   position: absolute;
   left: 9px;
   top: 50%;
+  z-index: 1;
   transform: translateY(-50%);
   color: var(--muted);
   pointer-events: none;
 }
-.annotation-workspace .annotation-tree-filter input {
+.annotation-workspace .annotation-sidebar .annotation-tree-filter input[type="search"] {
   padding: 6px 28px 6px 28px;
   font-size: 12px;
+  line-height: 1.4;
   border-radius: 9px;
   border-color: var(--map-surface-border);
-  background: rgb(15 23 42 / .035);
+  background-color: rgb(15 23 42 / .035);
 }
-.annotation-workspace .annotation-tree-filter input:focus {
-  background: #fff;
+.annotation-workspace .annotation-sidebar .annotation-tree-filter input[type="search"]:focus {
+  background-color: #fff;
 }
 .annotation-tree-filter > .icon-button {
   position: absolute;
