@@ -15,6 +15,24 @@ export const jobLabels: Record<BackgroundJobStatus | 'preparing' | 'conversation
 export const deliveryLabels = { pending: '待投递', delivered: '已送达', failed: '投递失败' };
 export function informationError(error: unknown) { return error instanceof Error ? error.message : '操作未完成，请重试。'; }
 export function informationTime(value?: string) { return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'; }
+export function relativeTime(value?: string, now = Date.now()) {
+  if (!value) return '—';
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) return '—';
+  const diff = now - time;
+  if (diff < 60_000) return '刚刚';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  const date = new Date(time);
+  const current = new Date(now);
+  const sameDay = date.getFullYear() === current.getFullYear() && date.getMonth() === current.getMonth() && date.getDate() === current.getDate();
+  if (sameDay && diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  const startOfToday = new Date(current.getFullYear(), current.getMonth(), current.getDate()).getTime();
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const dayDiff = Math.round((startOfToday - startOfDate) / 86_400_000);
+  if (dayDiff === 1) return '昨天';
+  if (date.getFullYear() === current.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日`;
+  return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`;
+}
 
 /** Poll only visible pages; old requests cannot populate a new selection or identity. */
 export function useInformationQuery<T>(path: string | undefined, visible: boolean, interval = 4000) {

@@ -127,7 +127,8 @@ test('workbench assignment selects a project, retains separate drafts and opens 
     await expect(page.locator('.workspace-header')).not.toBeVisible();
     await expect(page.locator('.header-title')).not.toContainText('工作待办');
     await expect(page.getByText('处理席位交接与外部信息，继续需要回应的对话。', { exact: true })).toHaveCount(0);
-    await expect(page.locator('.work-detail-placeholder')).toBeVisible();
+    await expect(page.locator('.work-detail-placeholder')).toHaveCount(0);
+    await expect(page.locator('.workbench-detail.is-open')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath('workbench-desktop.png') });
     const assign = page.locator('.workbench-actions').getByRole('button', { name: '分派工作', exact: true });
     const entryUrl = page.url();
@@ -149,7 +150,7 @@ test('workbench assignment selects a project, retains separate drafts and opens 
     expect(page.url()).toBe(entryUrl);
     expect(await page.evaluate(() => history.length)).toBe(historyLength);
     await page.getByRole('combobox', { name: '事项类型', exact: true }).selectOption('information');
-    await expect(page.locator('.work-detail-placeholder')).toBeVisible();
+    await expect(page.locator('.workbench-detail.is-open')).toHaveCount(0);
     await page.locator('.workbench-list').getByRole('button', { name: /待核实的道路信息/ }).click();
     await expect(page.getByRole('heading', { name: '待核实的道路信息', exact: true })).toBeVisible();
     await assign.click();
@@ -355,9 +356,17 @@ test('seat swimlane reads beyond the list page and preserves camera, filters, fo
     await expect(scene).toHaveAttribute('style', position!);
     await first.focus();
     await first.press('Enter');
-    await expect(page.getByRole('heading', { name: items[0].title, exact: true })).toBeVisible();
-    await expect(canvas).toBeHidden();
+    const drawer = page.locator('.work-swimlane-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('heading', { name: items[0].title, exact: true })).toBeVisible();
+    await expect(canvas).toBeVisible();
+    await expect(first).toHaveAttribute('aria-current', 'true');
     await expect(page.getByRole('button', { name: '进入工作详情' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(first).toBeFocused();
+    await first.press('Enter');
+    await expect(drawer).toBeVisible();
     await page.getByRole('button', { name: '返回泳道图', exact: true }).click();
     await expect(canvas).toBeVisible(); await expect(first).toBeFocused();
     await expect(scene).toHaveAttribute('style', position!);
@@ -510,4 +519,157 @@ test('late swimlane reads cannot replace a newer filter result', async ({ page }
     await expect(page.locator('.work-swimlane-work')).toHaveCount(1);
     await expect(page.locator('.work-swimlane-work')).toHaveAttribute('data-work-id', items[1].id);
   } finally { release?.(); await env.close(); }
+});
+
+test('workbench full-width queue, filter decoupling, non-modal inspector, triage mode and all-bucket grouping work together', async ({ page }) => {
+  const env = await setup(); await env.attach(page);
+  try {
+    const requestedLimits: Array<{ bucket: string; limit: string; offset: string }> = [];
+    const baseTime = Date.now() - 120_000;
+    const makeItem = (index: number, bucket: 'actionable' | 'following' | 'done' | 'legacy', kind: 'work' | 'information' | 'delivery_review' | 'continuous' = 'work') => ({
+      key: `${kind}:item-${index}`,
+      id: `item-${index}`,
+      kind,
+      title: `验证事项 ${index + 1}`,
+      state: bucket === 'done' ? 'completed' : bucket === 'following' ? 'working' : 'assigned',
+      bucket,
+      label: bucket === 'actionable' ? (kind === 'information' ? '待处理' : kind === 'delivery_review' ? '待我批准' : kind === 'continuous' ? '重要提醒' : '待签收') : bucket === 'following' ? '对方办理中' : bucket === 'done' ? '已完成' : '历史未登记',
+      source: kind === 'work' ? '席位 B → 席位 A' : '业务通知',
+      tasks: index % 2 === 0 ? [{ id: env.task.id, title: env.task.title }] : [],
+      updatedAt: new Date(baseTime - index * 60_000).toISOString(),
+      jobId: kind === 'information' || kind === 'continuous' ? `abcd1234-0000-0000-0000-${String(index).padStart(12, '0')}` : undefined,
+      analysisAt: kind === 'information' || kind === 'continuous' ? new Date(baseTime - index * 60_000).toISOString() : undefined,
+    });
+    const actionablePage = [
+      makeItem(0, 'actionable', 'work'),
+      makeItem(1, 'actionable', 'information'),
+      makeItem(2, 'actionable', 'delivery_review'),
+      makeItem(3, 'actionable', 'continuous'),
+      ...Array.from({ length: 8 }, (_, index) => makeItem(index + 4, 'actionable', 'work')),
+    ];
+    const allFirstPage = [
+      makeItem(100, 'actionable', 'work'),
+      makeItem(101, 'actionable', 'information'),
+      makeItem(102, 'following', 'work'),
+      makeItem(103, 'done', 'work'),
+      makeItem(104, 'legacy', 'information'),
+    ];
+    const allSecondPage = [
+      makeItem(200, 'done', 'work'),
+      makeItem(201, 'legacy', 'information'),
+    ];
+    await page.route('**/api/workbench/items?**', route => {
+      const params = new URL(route.request().url()).searchParams;
+      const bucket = params.get('bucket') || 'actionable';
+      const limit = params.get('limit') || '25';
+      const offset = params.get('offset') || '0';
+      requestedLimits.push({ bucket, limit, offset });
+      if (bucket === 'all') {
+        const pageItems = offset === '0' ? allFirstPage : allSecondPage;
+        return route.fulfill({ json: { items: pageItems, total: 102, offset: Number(offset), limit: Number(limit), counts: { actionable: 12, following: 1, done: 2, all: 102 }, sections: { work: 'available', information: 'available', delivery_review: 'available', continuous: 'available' }, generatedAt: new Date().toISOString() } });
+      }
+      if (bucket === 'following') {
+        return route.fulfill({ json: { items: [makeItem(102, 'following', 'work')], total: 1, offset: 0, limit: Number(limit), counts: { actionable: 12, following: 1, done: 2, all: 102 }, sections: { work: 'available', information: 'available', delivery_review: 'available', continuous: 'available' }, generatedAt: new Date().toISOString() } });
+      }
+      return route.fulfill({ json: { items: actionablePage, total: actionablePage.length, offset: 0, limit: Number(limit), counts: { actionable: 12, following: 1, done: 2, all: 102 }, sections: { work: 'available', information: 'available', delivery_review: 'available', continuous: 'available' }, generatedAt: new Date().toISOString() } });
+    });
+    await page.route('**/api/work-items/item-*', route => {
+      const id = new URL(route.request().url()).pathname.split('/').pop()!;
+      const num = Number(id.replace('item-', '')) + 1;
+      return route.fulfill({ json: { id, taskSpaceId: env.task.id, creatorSeatId: 'b', assigneeSeatId: 'a', title: `验证事项 ${num}`, goal: '验证工作详情与顶部主操作。', inputFileIds: [], state: 'assigned', revision: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), inputFiles: [], submissions: [], sessionIds: [] } });
+    });
+    await login(page);
+    // W3: Full-width queue when unselected (no redundant placeholder/summary), ≥10 rows visible at 1440x960
+    await expect(page.locator('.workbench-detail.is-open')).toHaveCount(0);
+    await expect(page.locator('.work-detail-placeholder')).toHaveCount(0);
+    await expect(page.locator('.workbench-queue-head')).toBeVisible();
+    const listBox = await page.locator('.workbench-list').boundingBox();
+    const columnsBox = await page.locator('.workbench-columns').boundingBox();
+    expect(listBox!.width).toBeGreaterThan(columnsBox!.width - 10);
+    const visibleCount = await page.locator('.workbench-list button.work-row').evaluateAll((rows, bottom) => rows.filter(row => row.getBoundingClientRect().bottom <= bottom + 2).length, listBox!.y + listBox!.height);
+    expect(visibleCount).toBeGreaterThanOrEqual(10);
+    await expect(page.locator('.workbench-list')).not.toContainText('尚未关联任务');
+    await expect(page.locator('.workbench-list')).not.toContainText('分析于');
+    await expect(page.locator('.workbench-list')).not.toContainText('abcd1234');
+    await expect(page.locator('.workbench-list .work-item-status')).toHaveCount(12);
+    await expect(page.locator('.workbench-group-heading')).toHaveCount(0);
+
+    // W5, W6 & W7: Keyboard navigation, Enter opens non-modal Inspector without mutating 事项类型 filter, Esc closes & restores focus
+    const rows = page.locator('.workbench-list button.work-row');
+    await rows.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(rows.last()).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.workbench-detail.is-open')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: '事项类型', exact: true })).toHaveValue('');
+    await expect(page.locator('.workbench-list button.work-row')).toHaveCount(12);
+    const claim = page.locator('.detail-header').getByRole('button', { name: '开始办理', exact: true });
+    await expect(claim).toBeVisible();
+    const claimBox = await claim.boundingBox();
+    expect(claimBox!.y + claimBox!.height).toBeLessThan(960);
+    // Non-modal Inspector allows clicking another row directly
+    await rows.nth(4).click();
+    await expect(page.locator('.detail-header').getByRole('heading', { name: '验证事项 5', exact: true })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: '事项类型', exact: true })).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.workbench-detail.is-open')).toHaveCount(0);
+    await expect(rows.nth(4)).toBeFocused();
+
+    // W8: Optional Focus Triage mode with top bar above card and 1-click / Escape exit
+    await page.getByRole('button', { name: '逐条处置', exact: true }).click();
+    await expect(page.locator('.workbench-triage')).toBeVisible();
+    const triageBarBox = await page.locator('.workbench-triage-bar').boundingBox();
+    const triageCardBox = await page.locator('.workbench-triage-card').boundingBox();
+    expect(triageBarBox!.y + triageBarBox!.height).toBeLessThanOrEqual(triageCardBox!.y + 2);
+    await expect(page.locator('.workbench-triage-counter')).toContainText('第 1 / 12 项待处置');
+    await page.getByRole('button', { name: '暂缓跳过', exact: true }).click();
+    await expect(page.locator('.workbench-triage-counter')).toContainText('第 2 / 12 项待处置');
+    await page.getByRole('button', { name: '退出逐条处置', exact: true }).click();
+    await expect(page.locator('.workbench-triage')).toHaveCount(0);
+    await expect(page.locator('.workbench-list')).toBeVisible();
+
+    // W4: "全部" requests limit=100, groups into 4 headings with page counts, and preserves grouping across pagination
+    await page.getByRole('button', { name: /^全部 \d/ }).click();
+    expect(requestedLimits.some(entry => entry.bucket === 'all' && entry.limit === '100' && entry.offset === '0')).toBe(true);
+    const headings = page.locator('.workbench-group-heading');
+    await expect(headings).toHaveCount(4);
+    await expect(headings.nth(0)).toContainText('需要我处理');
+    await expect(headings.nth(0)).toContainText('本页 2 条');
+    await expect(headings.nth(1)).toContainText('跟进中');
+    await expect(headings.nth(1)).toContainText('本页 1 条');
+    await expect(headings.nth(2)).toContainText('已办');
+    await expect(headings.nth(2)).toContainText('本页 1 条');
+    await expect(headings.nth(3)).toContainText('历史记录');
+    await expect(headings.nth(3)).toContainText('本页 1 条');
+    await page.getByRole('button', { name: '下一页', exact: true }).click();
+    await expect(headings).toHaveCount(2);
+    await expect(headings.nth(0)).toContainText('已办');
+    await expect(headings.nth(1)).toContainText('历史记录');
+  } finally { await env.close(); }
+});
+
+test('overview table renders semantic status chips and swimlane drawer opens participant work detail', async ({ page }) => {
+  const env = await setup(); await env.attach(page);
+  try {
+    const workspaceA = await env.lab.workspaces.ensureWorkspace(env.task.id, 'a', env.task.title);
+    const action = await env.lab.collaboration!.prepare({ seatId: 'a' }, { kind: 'assign', taskSpaceId: env.task.id, payload: { workspaceId: workspaceA.id, assigneeSeatId: 'b', title: '核查总览抽屉跳转', goal: '确认泳道抽屉可直达详情。', inputPaths: [] } }, { source: 'page', clientActionId: randomUUID() });
+    await env.lab.collaboration!.commitPage({ seatId: 'a' }, action.operationId);
+    await login(page);
+    await page.getByRole('button', { name: '工作总览', exact: true }).click();
+    const chip = page.locator('.work-overview-table .work-overview-status').first();
+    await expect(chip).toHaveText('待签收');
+    await expect(chip).toHaveClass(/tone-action/);
+    await page.getByRole('button', { name: '泳道图', exact: true }).click();
+    await expect(page.locator('.work-swimlane-seat-count').first()).toContainText('项');
+    await page.locator('.work-swimlane-work').first().click();
+    const drawer = page.locator('.work-swimlane-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('button', { name: '进入工作详情', exact: true })).toHaveClass(/primary-action/);
+    await drawer.getByRole('button', { name: '进入工作详情', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '核查总览抽屉跳转', exact: true })).toBeVisible();
+  } finally { await env.close(); }
 });
