@@ -1,0 +1,8 @@
+{"file":".trellis/spec/backend/conversation-references.md","reason":"核对选择契约、历史版本与加载事件"}
+{"file":".trellis/spec/frontend/state-management.md","reason":"核对草稿归属和状态派生"}
+{"file":".trellis/spec/frontend/chat-result-ui.md","reason":"核对结果卡片及流式展示边界"}
+{"file":".trellis/spec/backend/files-execution.md","reason":"保留文件权限和上传处理"}
+{"file":".trellis/tasks/12-18-axon-quote-references/research/map-reference.md","reason":"保留固定标绘版本"}
+{"file":".trellis/spec/backend/connectors-r4.md","reason":"保留连接器信任和恢复规则"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"前端质量与桌面验证"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"服务端契约及回归检查"}
