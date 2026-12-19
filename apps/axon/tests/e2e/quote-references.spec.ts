@@ -73,7 +73,11 @@ test('quote snapshots and comments survive switching drafts and can be submitted
   await page.locator('.quote-history summary').click();
   await expect(page.locator('.quote-history')).toContainText('15%');
   await expect(page.locator('.quote-history')).toContainText('区分统计范围');
+  await button(page,'查看历史引用 2').click();
+  await expect(page.locator('.quote-history [role=status]')).toContainText('文件已变化');
+  await expect(page.locator('.quote-editor')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('history.png') });
+  await expect(button(page,'返回原位置')).toHaveCount(0);
 });
 
 test('mixed draft shows newest two cards and keeps independent comments at desktop widths', async ({ page }, info) => {
@@ -183,7 +187,8 @@ test('native selection keeps whitespace and rejects selections spanning two mess
   await select(code);
   await button(page, '引用').click();
   await button(page, '编辑引用 1').click();
-  expect(await page.locator('.quote-excerpt').textContent()).toContain('first\n  second');
+  await expect(page.locator('.quote-inline')).toBeVisible();
+  expect(await page.evaluate(() => CSS.highlights.get('axon-quote')?.values().next().value?.toString())).toContain('first\n  second');
   await button(page, '取消').click();
   await page.locator('.message.user p').evaluate(start => {
     const end = document.querySelector('.message.assistant code')!;
@@ -204,7 +209,7 @@ test('whole reply excludes thinking, includes all visible blocks and can be sele
   await page.reload();
   await page.locator('.message.assistant .quote-message-button').click();
   await button(page, '编辑引用 1').click();
-  await expect(page.locator('.quote-excerpt')).toHaveText('北部道路\n运输能力');
+  expect(await page.evaluate(() => Array.from(CSS.highlights.get('axon-quote') || [], r => r.toString()))).toEqual(['北部道路','运输能力']);
   await button(page, '取消').click();
   const word = page.locator('.message.user p');
   const rect = (await word.boundingBox())!;
@@ -319,4 +324,159 @@ test('quick comment keeps the selected range highlighted until save or cancel', 
   await expect(page.locator('.quote-opinion')).toHaveText('核实影响');
   expect(await highlight()).toBe(false);
   expect(app.sent).toHaveLength(0);
+});
+
+test('anchors distinguish identical selections and follow presentation id into read-only history', async ({page}, info) => {
+  const app = await setup(page);
+  const message = app.sessions[0]!.messages[1]!;
+  message.text = '东线 **40%**，西线 **40%**。';
+  message.presentationId = message.id = 'request:assistant:0';
+  await page.reload();
+  const words = page.locator('.message.assistant strong');
+  for (const i of [0,1]) {
+    await select(words.nth(i));
+    await button(page,'批注').click();
+    await page.getByLabel('批注',{exact:true}).fill(i ? '核对西线' : '核对东线');
+    await button(page,'添加批注').click();
+  }
+  message.id = 'persisted-id';
+  await page.reload();
+  await expect(page.locator('.quote-marker')).toHaveCount(2);
+  await button(page,'编辑批注 1').click();
+  await button(page,'删除引用').click();
+  await expect(page.locator('.quote-marker')).toHaveCount(1);
+  await button(page,'编辑引用 1').click();
+  await expect(page.locator('.quote-inline textarea')).toHaveValue('核对西线');
+  await expect(page.locator('.quote-editor .quote-excerpt')).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('anchor-inline.png')});
+  await page.keyboard.press('Escape');
+  await button(page,'发送消息').click();
+  await expect.poll(() => app.sent.length).toBe(1);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await expect(page.locator('.quote-marker')).toHaveCount(0);
+  await page.locator('.quote-history summary').click();
+  await button(page,'查看历史引用 1').click();
+  await expect(page.locator('.quote-history-note')).toHaveText('核对西线');
+  await expect(button(page,'重新引用')).toHaveCount(0);
+  await expect(page.locator('.quote-return .quote-excerpt')).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('history-return.png')});
+  await expect(page.locator('.quote-editor textarea')).toHaveCount(0);
+  expect(await words.nth(1).evaluate(node => node.contains((CSS.highlights.get('axon-quote')?.values().next().value as Range).startContainer))).toBe(true);
+  await button(page,'返回原位置').click();
+  await expect(button(page,'查看历史引用 1')).toBeFocused();
+  message.text = '东线 **40%**，西线 **60%**。';
+  await page.reload();
+  await page.locator('.quote-history summary').click();
+  await button(page,'查看历史引用 1').click();
+  await expect(page.locator('.quote-history [role=status]')).toContainText('无法确定原文位置');
+  expect(await page.evaluate(() => CSS.highlights.has('axon-quote'))).toBe(false);
+});
+
+test('draft file anchor reopens the preview and falls back after file changes', async ({ page }, info) => {
+  const app = await setup(page);
+  await button(page, '项目文件').click();
+  await button(page, '预览 评估.md').click();
+  await select(page.locator('.markdown-preview strong'));
+  await button(page,'批注').click();
+  await page.locator('.quote-editor textarea').fill('核实文件');
+  await button(page,'添加批注').click();
+  await page.reload();
+  await button(page,'编辑引用 1').click();
+  await expect(page.locator('.markdown-preview')).toBeVisible();
+  await expect(page.locator('.quote-inline textarea')).toHaveValue('核实文件');
+  await page.screenshot({path:info.outputPath('file-anchor.png')});
+  await button(page,'取消').click();
+  app.contents.set('w1/评估.md','更新后仍为 **15%**。');
+  await button(page,'编辑引用 1').click();
+  await expect(page.locator('.quote-editor')).toContainText('文件已变化');
+  await page.screenshot({path:info.outputPath('file-fallback.png')});
+  await expect(page.locator('.quote-editor .quote-excerpt')).toHaveText('15%');
+  await expect(page.locator('.quote-marker')).toHaveCount(0);
+});
+
+test('rich text ranges round trip and history restores scroll without changing a new draft', async ({page}) => {
+  const app = await setup(page);
+  app.sessions[0]!.messages[1]!.text = '📦 北部 **下降** 40%';
+  await page.reload();
+  await select(page.locator('.message.assistant p'));
+  await button(page,'批注').click();
+  await page.locator('.quote-editor textarea').fill('核对');
+  await button(page,'添加批注').click();
+  await button(page,'发送消息').click();
+  await expect.poll(() => app.sent.length).toBe(1);
+  app.sessions[0]!.messages.splice(2,0,{id:'spacer',role:'user',text:'过渡内容\n'.repeat(120)});
+  await page.reload();
+  await input(page).fill('下一条草稿');
+  await page.locator('.quote-history summary').click();
+  const conversation = page.locator('.conversation-scroll');
+  const top = await conversation.evaluate(node => node.scrollTop);
+  expect(top).toBeGreaterThan(500);
+  await button(page,'查看历史引用 1').click();
+  await expect(page.locator('.message.assistant strong')).toBeInViewport();
+  expect(await page.evaluate(() => CSS.highlights.get('axon-quote')?.values().next().value?.toString())).toEqual('📦 北部 下降 40%');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => conversation.evaluate(node => node.scrollTop)).toBe(top);
+  await expect(input(page)).toHaveValue('下一条草稿');
+});
+
+test('a snapshot without a position never searches matching text in the conversation', async ({page}) => {
+  const app = await setup(page);
+  app.sessions[0]!.messages.push({id:'old',role:'user',text:'解释',selections:{
+    quotes:[{source:{type:'message',role:'assistant',messageId:'reply1'},text:'40%',comment:'旧意见'}],
+  }});
+  await page.reload();
+  await page.locator('.quote-history summary').click();
+  await expect(page.locator('.quote-history')).toContainText('旧意见');
+  await expect(page.locator('.quote-history .quote-excerpt')).toHaveText('40%');
+  await expect(page.locator('.quote-history [role=button], .quote-editor, .quote-marker')).toHaveCount(0);
+  await expect(page.locator('.quote-history')).not.toContainText('查看快照');
+});
+
+test('history shows the comment first and uses compact source controls in three columns', async ({page}, info) => {
+  const app = await setup(page);
+  const source = {type:'message' as const,role:'assistant' as const,messageId:'reply1'};
+  app.sessions[0]!.messages.push({id:'review',role:'user',text:'请把两条线路的情况汇总成表格。',selections:{
+    quotes:[{source,text:'北部运力预计下降 40%，建议按区域对比上月的运输数据，核实天气对道路通行的影响。'},
+      {source,text:'本周新增两条临时运输线路。',comment:'补充这两条线路的运力数据'}],
+    quoteAnchors:[1,2].map(quote=>({quote,block:0,start:0,end:10,digest:'0123456789abcdef'})),
+  }});
+  await page.setViewportSize({width:1280,height:800});
+  await page.reload();
+  await button(page,'项目文件').click();
+  const history = page.locator('.quote-history');
+  await expect(history.locator('.history-preview')).toHaveText('补充这两条线路的运力数据');
+  await history.locator('..').locator('..').screenshot({path:info.outputPath('collapsed.png')});
+  await history.locator('summary').click();
+  await expect(history).not.toContainText('助手回复');
+  await expect(history.locator('.quote-excerpt.quote-jump')).toHaveCount(2);
+  const excerpt = history.locator('.quote-excerpt').first();
+  await expect(excerpt).toHaveAttribute('title', /定位原文/);
+  await expect(history.locator('.history-entry svg')).toHaveCount(0);
+  await history.locator('..').locator('..').screenshot({path:info.outputPath('expanded-history.png')});
+  const comment = history.locator('.history-comment');
+  const body = page.locator('[data-work-message-id="review"] .message-content > p');
+  const entry = history.locator('.history-entry').last();
+  await expect(entry).toHaveCSS('border-left-width', '2px');
+  await expect(comment).toHaveCSS('font-size', '13px');
+  const original = (await entry.locator('.quote-excerpt').boundingBox())!;
+  const note = (await comment.boundingBox())!;
+  const inputText = (await body.boundingBox())!;
+  expect(note.x).toBe(original.x);
+  expect(note.x).toBeGreaterThan(inputText.x);
+  expect(note.y - original.y - original.height).toBeCloseTo(4);
+  expect(inputText.y - note.y - note.height).toBeCloseTo(16);
+  await comment.click();
+  await expect(history.getByRole('status')).toHaveCount(0);
+  await excerpt.hover();
+  const box = (await excerpt.boundingBox())!;
+  await page.mouse.move(box.x + 11, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 10, {steps:8});
+  await page.mouse.up();
+  await expect(page.locator('.quote-menu')).toBeVisible();
+  await expect(history.getByRole('status')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await excerpt.press('Enter');
+  await expect(history.getByRole('status')).toContainText('无法确定原文位置');
 });

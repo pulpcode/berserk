@@ -1,4 +1,5 @@
-import { quoteSource } from './QuoteReferences';
+import { fingerprint } from './quoteAnchors';
+import { quoteSource, useQuoteFile } from './QuoteReferences';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, File, FileArchive, FileCode, FileImage, FileSpreadsheet, FileText, Folder, Maximize2, Paperclip, RefreshCw, Search, Upload, X } from 'lucide-react';
 import Markdown from 'react-markdown';
@@ -134,7 +135,7 @@ function PreviewBody({ entry, loading, content, error }: { entry: FileEntry; loa
   if (error) return <p className="file-preview-status" role="status">{error}</p>;
   if (loading || !content) return <p className="file-preview-status" role="status">正在读取文件…</p>;
   if (content.image) return <img src={content.image} alt={entry.name} />;
-  const selection = quoteSource({ type: 'file', path: entry.path });
+  const selection = { ...quoteSource({ type: 'file', path: entry.path }), 'data-file-digest': fingerprint(content.text || '') };
   if (/\.md$/i.test(entry.name)) {
     return <div {...selection} className="markdown-preview"><Markdown remarkPlugins={[remarkGfm]} components={{ img: ({ alt }) => <span>[图片：{alt || '未加载'}]</span>, a: ({ children }) => <span>{children}</span>, table: ({ children }) => <div className="markdown-table" role="region" tabIndex={0} aria-label="文件表格，可横向滚动"><table>{children}</table></div> }}>{content.text}</Markdown></div>;
   }
@@ -305,13 +306,22 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
   const [reload, setReload] = useState(0);
   const [listState, setListState] = useState<{ key: string; listing?: FileList; error?: string }>();
   const [preview, setPreview] = useState<FileEntry>();
+  const target = useQuoteFile();
+  const [loadingTarget, setLoadingTarget] = useState<typeof target>();
+  useEffect(() => {
+    setLoadingTarget(target);
+    if (!target) return;
+    const path = target.path;
+    setPreview({ path, name: path.split('/').pop()!, kind: 'file' });
+    setReload(n => n + 1);
+  }, [target]);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
   const [copiedPath, setCopiedPath] = useState('');
   useEffect(() => {
-    drawerRef.current?.focus();
-  }, [preview]);
+    if (!target && !loadingTarget && !document.activeElement?.closest('.quote-editor')) drawerRef.current?.focus();
+  }, [preview, target, loadingTarget]);
 
   useEffect(() => {
     if (!searchInput || searchInput === search) return;
@@ -368,6 +378,9 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
   };
 
   const previewData = useFilePreview(workspaceId, preview, reload);
+  useEffect(() => {
+    if (target && target === loadingTarget && preview?.path === target.path && !previewData.loading) target.ready();
+  }, [target, loadingTarget, preview, previewData.loading]);
   const pathSegments = path ? path.split('/').filter(Boolean) : [];
 
   return <>
@@ -425,7 +438,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
               <h3>{preview.name}</h3>
               <div className="file-preview-facts">
                 <code className="file-preview-path" title={preview.path}>{preview.path}</code>
-                <span>{fileKind(preview.name).label} · {fileSize(preview.size || 0)}</span>
+                <span>{fileKind(preview.name).label}{preview.size !== undefined && ' · ' + fileSize(preview.size)}</span>
               </div>
             </div>
             <PreviewBody entry={preview} loading={previewData.loading} content={previewData.content} error={previewData.error} />

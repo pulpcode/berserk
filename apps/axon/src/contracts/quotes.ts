@@ -47,3 +47,33 @@ export function quotePrompt(text: string, quotes?: QuoteReference[]): string {
   if (!comments?.length) return text;
   return '用户逐条批注与正文（quote 为本次引文编号）：' + JSON.stringify({ comments, text });
 }
+
+// One-based position in the ordered quote list. Metadata has no authority.
+export interface QuoteAnchor {
+  quote: number;
+  block: number;
+  start: number;
+  end: number;
+  digest: string;
+  presentationId?: string;
+  whole?: true;
+}
+
+export function validQuoteAnchors(value: unknown, quotes?: QuoteReference[]): value is QuoteAnchor[] {
+  if (!quotes || !Array.isArray(value) || !value.length || value.length > quotes.length) return false;
+  const seen = new Set<number>();
+  const offset = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+  return value.every(item => {
+    if (!record(item) || !only(item, ['quote','block','start','end','digest','presentationId','whole'])
+      || !offset(item.quote) || seen.has(item.quote) || !offset(item.block) || !offset(item.start)
+      || !offset(item.end) || item.end <= item.start || typeof item.digest !== 'string'
+      || !/^[a-f0-9]{16}$/.test(item.digest)) return false;
+    const ref = quotes[item.quote - 1];
+    if (!ref || item.whole === undefined && item.end - item.start !== ref.text.length) return false;
+    seen.add(item.quote);
+    if (ref.source.type === 'file') return item.block === 0 && item.presentationId === undefined && item.whole === undefined;
+    return ref.source.type === 'message' && !!ref.source.messageId && ref.source.messageId !== 'sending-user'
+      && (item.whole === undefined || item.whole === true && !item.block && !item.start)
+      && (item.presentationId === undefined || ref.source.role === 'assistant' && visible(item.presentationId) && item.presentationId.length <= 200);
+  });
+}

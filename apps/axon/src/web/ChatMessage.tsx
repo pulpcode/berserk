@@ -43,7 +43,7 @@ export function patchLineCounts(patch?: string): { added: number; removed: numbe
   if (!lines || firstHunk === undefined || firstHunk < 0) return undefined;
   return lines.slice(firstHunk + 1).reduce((count, line) => ({ added: count.added + Number(line.startsWith('+')), removed: count.removed + Number(line.startsWith('-')) }), { added: 0, removed: 0 });
 }
-export const Message = memo(function Message({ message, text = message.text, lastTextBlock = true, active, workspaceId, focusKey, focusTransfers, evidence, finalAnswer = false, openAuthoring, experts }: { lastTextBlock?: boolean; experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: EvidencePrefix; message: PublicMessage; text?: string; active: boolean; workspaceId: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
+export const Message = memo(function Message({ quoteBlock, message, text = message.text, lastTextBlock = true, active, workspaceId, focusKey, focusTransfers, evidence, finalAnswer = false, openAuthoring, experts }: { quoteBlock?: string; lastTextBlock?: boolean; experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: EvidencePrefix; message: PublicMessage; text?: string; active: boolean; workspaceId: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
   const focusRef = useChatItemFocus<HTMLElement>(focusKey, focusTransfers);
   const [open, setOpen] = useState(false);
   if (message.role === 'tool' && message.toolName === 'subagent') return <p className="subagent-placeholder">{message.isError ? 'Agent 任务未完成，请查看回复中的说明。' : message.text || !active ? '未记录可展示的 Agent 任务详情。' : '正在准备 Agent 任务…'}</p>;
@@ -77,7 +77,7 @@ export const Message = memo(function Message({ message, text = message.text, las
   return <article data-work-message-id={message.id} ref={focusRef} className={`message ${message.role}`} aria-label={message.role === 'user' ? '你的消息' : 'Axon 的回复'}>
     <div className="message-content">{message.role === 'user' ? <>
       <div className="message-references">
-        <QuoteHistory quotes={message.selections?.quotes} resourceCount={resourceCount}>
+        <QuoteHistory anchors={message.selections?.quoteAnchors} quotes={message.selections?.quotes} resourceCount={resourceCount}>
           {message.selections?.context?.queries?.length ? <EvidenceMapLinks messages={[message]} /> : null}
           {message.selections?.annotationRefs?.length ? <AnnotationHistoryLinks message={message} /> : null}
           {!!message.attachments?.length && <ul className="message-attachments" aria-label="本条消息引用的文件">
@@ -88,7 +88,7 @@ export const Message = memo(function Message({ message, text = message.text, las
       </div>
       {message.text && <p {...quoteSource(source)}>{message.text}</p>}
     </> : <MarkdownContext.Provider value={evidence}>
-      <div {...quoteSource(source)}><ReplyMarkdown text={text} /></div>
+      <div {...quoteSource(source)} data-presentation-id={message.presentationId} data-quote-block={quoteBlock}><ReplyMarkdown text={text} /></div>
       {finalAnswer && evidence && message.requestId && <FinalMapLinks evidence={evidence} message={message} />}
     </MarkdownContext.Provider>}
     {lastTextBlock && text.trim() && <QuoteMessageButton source={source} />}</div>

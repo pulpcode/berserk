@@ -1,4 +1,4 @@
-import { quotePrompt, validQuotes } from '../contracts/quotes.js';
+import { quotePrompt, validQuotes, validQuoteAnchors } from '../contracts/quotes.js';
 import { managementSkillKind } from '../authoring/management-skills.js';
 import { validAnnotationContext, validAnnotationSelections } from './annotation-input.js';
 import { validLoadedContext } from '../context/composer.js';
@@ -75,6 +75,7 @@ export function resolveComposerSelection(input: ComposerSelection, snapshot: Res
     selected.agents = [...agents.values()];
   } else if (input.agent) selected.agent = resolveAgent(input.agent);
   if (input.quotes) selected.quotes = input.quotes;
+  if (input.quoteAnchors) selected.quoteAnchors = input.quoteAnchors;
   return selected.skill || selected.agent || selected.agents || selected.quotes ? selected : undefined;
 }
 export function composerInputText(selection: LoadedComposerSelection): string {
@@ -173,7 +174,7 @@ export function checkQuoteBudget(parts: string[], contextWindow: number, maxOutp
 export function decodeComposerInput(value: unknown, workspaceId: string, sessionId?: string, type = COMPOSER_INPUT): ComposerInputRecord {
   if (type === COMPOSER_INPUT_V10) {
     if (!object(value)) throw stateError();
-    const { quotes, originalText, ...base } = value;
+    const { quotes, originalText, quoteAnchors, ...base } = value;
     if (!validQuotes(quotes) || typeof originalText !== 'string' || originalText.trim() !== originalText) throw stateError();
     const prompt = quotePrompt(originalText, quotes);
     if (!prompt || Array.from(prompt).length > 16000) throw stateError();
@@ -185,7 +186,9 @@ export function decodeComposerInput(value: unknown, workspaceId: string, session
     } else if (!exact(base, ['workspaceId', 'sessionId', 'requestId']) || base.workspaceId !== workspaceId
       || typeof base.sessionId !== 'string' || !UUID.test(base.sessionId) || (sessionId !== undefined && base.sessionId !== sessionId)
       || typeof base.requestId !== 'string' || !UUID.test(base.requestId)) throw stateError();
-    return structuredClone(value) as unknown as ComposerInputRecord;
+    const decoded = structuredClone(value) as unknown as ComposerInputRecord;
+    if (!validQuoteAnchors(quoteAnchors, quotes)) delete decoded.quoteAnchors;
+    return decoded;
   }
   const mapInput = type === COMPOSER_INPUT_V2 || type === COMPOSER_INPUT_V3 || type === COMPOSER_INPUT_V4 || type === COMPOSER_INPUT_V5 || type === COMPOSER_INPUT_V6 || type === COMPOSER_INPUT_V7 || type === COMPOSER_INPUT_V9;
   if (![COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9].includes(type) || !object(value) || !exact(value, ['workspaceId', 'sessionId', 'requestId', 'skill', 'agent', 'context', ...(type === COMPOSER_INPUT_V9 ? ['agents'] : []), ...(mapInput ? ['annotationContext', 'annotationRefs'] : [])]) || value.workspaceId !== workspaceId
@@ -212,7 +215,7 @@ export function composerHistory(entries: SessionEntry[], workspaceId: string, se
     const input = decodeComposerInput(entry.details, workspaceId, sessionId, entry.customType);
     if (inputs.has(input.requestId) || entry.display !== false || entry.content !== recordedComposerText(input, entry.customType)) throw stateError();
     if (input.originalText !== undefined) originals?.set(input.requestId, input.originalText);
-    inputs.set(input.requestId, { ...(input.quotes ? {quotes: input.quotes} : {}), ...(input.annotationContext ? {annotationContext: input.annotationContext} : {}), ...(input.annotationRefs ? {annotationRefs: input.annotationRefs} : {}), ...(input.context ? { context: input.context } : {}), ...(input.skill ? { skill: input.skill } : {}), ...(input.agent ? { agent: input.agent } : {}), ...(input.agents ? { agents: input.agents } : {}) });
+    inputs.set(input.requestId, { ...(input.quotes ? {quotes: input.quotes, ...(input.quoteAnchors ? {quoteAnchors: input.quoteAnchors} : {})} : {}), ...(input.annotationContext ? {annotationContext: input.annotationContext} : {}), ...(input.annotationRefs ? {annotationRefs: input.annotationRefs} : {}), ...(input.context ? { context: input.context } : {}), ...(input.skill ? { skill: input.skill } : {}), ...(input.agent ? { agent: input.agent } : {}), ...(input.agents ? { agents: input.agents } : {}) });
   }
   return inputs;
 }

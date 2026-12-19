@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Ellipsis, MessageSquareText, Pencil, Quote, Trash2, X } from 'lucide-react';
-import type { QuoteReference } from '../contracts/index';
+import { Check, ChevronDown, Ellipsis, MessageSquareText, Pencil, Quote, Trash2, X } from 'lucide-react';
+import { capture, excluded, locate, reveal, sourceSelector, type Position } from './quoteAnchors';
+import { QuoteMarkers } from './QuoteMarkers';
+import type { QuoteReference, QuoteAnchor } from '../contracts/index';
 import './quote-references.css';
 
 type Source = QuoteReference['source'];
@@ -9,20 +11,21 @@ type ProviderProps = {
   scope: string;
   enabled: boolean;
   quotes?: QuoteReference[];
-  setQuotes: (quotes: QuoteReference[]) => void;
+  anchors?: QuoteAnchor[];
+  openFile?: () => void;
+  setQuotes: (quotes: QuoteReference[], anchors?: QuoteAnchor[]) => void;
   focusInput: () => void;
   children: ReactNode;
 };
-type Editor = { quote: QuoteReference; trigger: HTMLElement; fresh: boolean; range?: Range };
-type SelectionTarget = { quote: QuoteReference; element: HTMLElement; rect: DOMRect; range: Range };
-type Draft = Omit<ProviderProps, 'children' | 'quotes'> & {
+type Editor = { quote: QuoteReference; trigger: HTMLElement; fresh: boolean; range?: Range; ranges?: Range[]; anchor?: Position; history?: (reason: string) => void; restore?: () => void; review?: () => void };
+type SelectionTarget = { quote: QuoteReference; element: HTMLElement; rect: DOMRect; range: Range; anchor?: Position };
+type Draft = Omit<ProviderProps, 'children' | 'quotes' | 'setQuotes'> & {
+  file?: {path:string; scope:string; ready:()=>void};
+  setQuotes: (next: QuoteReference[], added?: Position) => void;
   quotes: QuoteReference[];
   edit: (entry: Editor) => void;
 };
 const DraftContext = createContext<Draft | null>(null);
-const sourceSelector = '[data-quote-source]';
-const excluded = 'button,input,textarea,select,summary,[role="button"],[contenteditable],[hidden],[aria-hidden="true"],[data-quote-exclude]';
-
 export function quoteSource(source: Source) {
   return { 'data-quote-source': JSON.stringify(source) };
 }
@@ -42,7 +45,12 @@ function selectionTarget(scope: string): SelectionTarget | undefined {
   const end = parent(range.endContainer);
   const element = start?.closest<HTMLElement>(sourceSelector);
   if (!element || element.closest<HTMLElement>('[data-quote-scope]')?.dataset.quoteScope !== scope) return;
-  if (end?.closest(sourceSelector) !== element || start?.closest(excluded) || end.closest(excluded)) return;
+  // The history excerpt itself doubles as a jump target and remains selectable.
+  const blocked = (node: Element) => {
+    const control = node.closest(excluded);
+    return control && !(control === element && element.matches('.quote-history .quote-jump'));
+  };
+  if (!start || end?.closest(sourceSelector) !== element || blocked(start) || blocked(end)) return;
   // A selection with valid endpoints may still span a control or another source.
   for (const node of element.querySelectorAll(excluded + ',' + sourceSelector)) {
     if (range.intersectsNode(node)) return;
@@ -50,7 +58,8 @@ function selectionTarget(scope: string): SelectionTarget | undefined {
   const text = selection.toString();
   if (!text.trim()) return;
   const rect = Array.from(range.getClientRects()).find(r => r.width && r.bottom > 0 && r.top < window.innerHeight);
-  if (rect) return { element, rect, range: range.cloneRange(), quote: { source: JSON.parse(element.dataset.quoteSource!), text } };
+  const quote = { source: JSON.parse(element.dataset.quoteSource!), text };
+  if (rect) return { element, rect, range: range.cloneRange(), quote, anchor:capture(element, quote, range) };
 }
 
 function finish(trigger: HTMLElement, focusInput: () => void) {
@@ -63,7 +72,7 @@ function finish(trigger: HTMLElement, focusInput: () => void) {
 function position(panel: HTMLElement, rect: DOMRect) {
   const { offsetWidth: width, offsetHeight: height } = panel;
   const left = rect.left + (rect.width - width) / 2;
-  const above = rect.top - height - 8;
+  const above = rect.top - height - (panel.classList.contains('quote-inline') ? 20 : 8);
   panel.style.left = Math.max(8, Math.min(left, window.innerWidth - width - 8)) + 'px';
   panel.style.top = Math.max(8, above >= 8 ? above : Math.min(rect.bottom + 8, window.innerHeight - height - 8)) + 'px';
 }
@@ -103,9 +112,9 @@ function SelectionMenu({ target, dismiss }: { target: SelectionTarget; dismiss: 
   function choose(comment: boolean) {
     dismiss();
     window.getSelection()?.removeAllRanges();
-    if (comment) draft.edit({ quote: target.quote, trigger: target.element, fresh: true, range: target.range });
+    if (comment) draft.edit({ quote: target.quote, trigger: target.element, fresh: true, range: target.range, anchor:target.anchor });
     else {
-      draft.setQuotes([...draft.quotes, target.quote]);
+      draft.setQuotes([...draft.quotes, target.quote], target.anchor);
       finish(target.element, draft.focusInput);
     }
   }
@@ -118,32 +127,46 @@ function SelectionMenu({ target, dismiss }: { target: SelectionTarget; dismiss: 
 
 function QuoteEditor({ entry, close }: { entry: Editor; close: () => void }) {
   const { quotes, setQuotes, focusInput } = useContext(DraftContext)!;
-  const { quote, trigger, fresh, range } = entry;
+  const { quote, trigger, fresh, range, history } = entry;
+  const input = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (fresh || !input.current) return;
+    input.current.style.height = 'auto';
+    input.current.style.height = input.current.scrollHeight + 2 + 'px';
+  });
   const [comment, setComment] = useState(quote.comment || '');
   const panel = useRef<HTMLDivElement>(null);
   const valid = !fresh || !!comment.trim();
   function cancel() {
     close();
+    if (history) return entry.restore?.();
+    if (entry.review) {
+      if (quote.source.type === 'file') focusInput();
+      entry.review();
+      return;
+    }
+    if (!fresh && quote.source.type === 'file' && !trigger.closest('.quote-marker')) return focusInput();
     if (trigger.isConnected) trigger.focus({ preventScroll: true });
     else focusInput();
   }
   function save() {
-    if (!valid) return;
+    if (!valid || history) return;
     const updated = { source: quote.source, text: quote.text, ...(comment.trim() && { comment: comment.trim() }) };
-    setQuotes(fresh ? [...quotes, updated] : quotes.map(item => item === quote ? updated : item));
+    setQuotes(fresh ? [...quotes, updated] : quotes.map(item => item === quote ? updated : item), entry.anchor);
     close();
+    if (!fresh && quote.source.type === 'file' && !trigger.closest('.quote-marker')) return focusInput();
     if (trigger.isConnected && (!fresh || !trigger.closest('dialog[open]'))) trigger.focus({ preventScroll: true });
     else finish(trigger, focusInput);
   }
   useLayoutEffect(() => {
     const node = panel.current!;
     const place = () => {
-      const anchor = range && trigger.contains(range.commonAncestorContainer)
+      const anchor = range && range.commonAncestorContainer.isConnected
         ? Array.from(range.getClientRects()).find(r => r.width && r.bottom > 0 && r.top < window.innerHeight)
         : trigger.getBoundingClientRect();
       if (anchor) position(node, anchor);
     };
-    if (range && CSS.highlights) CSS.highlights.set('axon-quote', new Highlight(range));
+    if (range && CSS.highlights) CSS.highlights.set('axon-quote', new Highlight(...(entry.ranges || [range])));
     place();
     const observer = new ResizeObserver(place);
     observer.observe(node);
@@ -155,23 +178,30 @@ function QuoteEditor({ entry, close }: { entry: Editor; close: () => void }) {
       window.removeEventListener('resize', place);
       document.removeEventListener('scroll', place, true);
     };
-  }, [range, trigger]);
-  return createPortal(<div ref={panel} role="dialog" aria-label="引用批注" className={'quote-float quote-editor' + (fresh ? ' quote-quick' : '')}
+  }, [range, trigger, entry.ranges]);
+  return createPortal(<div ref={panel} role={history ? 'group' : 'dialog'} aria-label={history ? '原文定位' : '引用批注'} className={'quote-float quote-editor' + (history ? ' quote-return' : fresh ? ' quote-quick' : range ? ' quote-inline' : '')}
     onKeyDown={e => {
       if (e.nativeEvent.isComposing) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
     }}>
-    {!fresh && <>
+    {!fresh && !range && <>
       <header><Quote size={15} /><span>{label(quote.source)}</span></header>
+      {!range && <small>{!entry.anchor ? '仅保留引用快照' : quote.source.type === 'file' ? '文件已变化或无法打开，显示引用快照' : '无法确定具体位置，显示引用快照'}</small>}
       <div className="quote-excerpt">{quote.text}</div>
     </>}
-    <textarea autoFocus rows={fresh ? 1 : 3} aria-label="批注" placeholder={fresh ? '添加批注…' : '针对这段内容写批注…'}
+    {history ? <>
+      {comment && <div className="quote-history-note">{comment}</div>}
+      <button autoFocus type="button" aria-label="返回原位置" onClick={cancel}>返回</button>
+    </> : <>
+    <textarea ref={input} autoFocus rows={1} aria-label="批注" placeholder={fresh ? '添加批注…' : '针对这段内容写批注…'}
       value={comment} onChange={e => setComment(e.target.value)} />
     {fresh ? <button type="button" className="quote-confirm" aria-label="添加批注"
       title="添加批注（⌘ / Ctrl + Enter）" disabled={!valid} onClick={save}><Check size={17} /></button>
-      : <footer><button type="button" onClick={cancel}>取消</button>
-        <button type="button" className="primary-action" onClick={save}>保存</button></footer>}
+      : <footer><button className="quote-delete" type="button" aria-label="删除引用" onClick={() => {
+          setQuotes(quotes.filter(q => q !== quote)); close(); focusInput();
+        }}><Trash2 size={16} /></button><button type="button" onClick={cancel}>取消</button>
+        <button type="button" className="primary-action" onClick={save}>保存</button></footer>}</>}
   </div>, trigger.closest('dialog[open]') || document.body);
 }
 
@@ -201,22 +231,76 @@ function SelectionActions() {
   return target && draft.enabled ? <SelectionMenu target={target} dismiss={dismiss} /> : null;
 }
 
-export function QuoteProvider({ children, quotes = [], ...props }: ProviderProps) {
+export function useQuoteFile() {
+  return useContext(DraftContext)?.file;
+}
+
+export function QuoteProvider({ children, quotes = [], anchors, setQuotes, ...props }: ProviderProps) {
   const [editor, edit] = useState<Editor & { scope: string }>();
-  const editing = editor && editor.scope === props.scope && props.enabled && (editor.fresh || quotes.includes(editor.quote));
+  const [file, setFile] = useState<Draft['file']>();
+  const editing = editor && editor.scope === props.scope && props.enabled && (editor.fresh || editor.history || quotes.includes(editor.quote));
   if (editor && !editing) edit(undefined);
+  if (file && (file.scope !== props.scope || !props.enabled)) setFile(undefined);
+  const close = useCallback(() => { edit(undefined); setFile(undefined); }, []);
   useEffect(() => {
-    if (!editing) return;
+    if (!editing && !file) return;
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Element && !event.target.closest('.quote-editor')) edit(undefined);
+      if (event.target instanceof Element && !event.target.closest('.quote-editor')) close();
     };
+    const cancel = (event: KeyboardEvent) => { if (file && event.key === 'Escape') close(); };
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [editing]);
-  return <DraftContext.Provider value={{ ...props, quotes, edit: entry => edit({ ...entry, scope: props.scope }) }}>
+    document.addEventListener('keydown', cancel);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', cancel);
+    };
+  }, [editing, file, close]);
+
+  function change(next: QuoteReference[], added?: Position) {
+    // Preserve object identity across deletions. An in-place edit keeps the same slot.
+    const positions = next.flatMap((item, i) => {
+      const old = quotes.indexOf(item);
+      const position = old < 0 && next.length > quotes.length ? added
+        : anchors?.find(a => a.quote === (old < 0 ? i : old) + 1);
+      return position ? [{ ...position, quote: i + 1 }] : [];
+    });
+    setQuotes(next, positions);
+  }
+  function open(entry: Editor) {
+    const { scope } = props;
+    const { quote, trigger } = entry;
+    const anchor = entry.anchor ?? anchors?.find(a => a.quote === quotes.indexOf(quote) + 1);
+    const root = trigger.closest('[data-quote-scope]') || document.querySelector('[data-quote-scope="' + CSS.escape(scope) + '"]');
+    const scroll = root?.querySelector('.conversation-scroll');
+    const top = scroll?.scrollTop ?? 0;
+    const restore = () => {
+      if (quote.source.type === 'file') props.focusInput();
+      if (scroll?.isConnected) scroll.scrollTop = top;
+      trigger.focus({preventScroll:true});
+    };
+    const show = () => {
+      if (!root?.isConnected || root.getAttribute('data-quote-scope') !== scope) return;
+      const hit = !entry.fresh && anchor ? locate(root, quote, anchor) : undefined;
+      if (entry.history && !hit) {
+        restore();
+        entry.history(quote.source.type === 'file' ? '文件已变化或无法打开' : '无法确定原文位置');
+        return;
+      }
+      if (hit) reveal(hit);
+      edit({ ...entry, scope, anchor, restore, ...(hit && {range:hit.ranges[0], ranges:hit.ranges}) });
+    };
+    if (anchor && !entry.fresh && quote.source.type === 'file' && props.openFile && !trigger.closest('dialog[open], .quote-marker')) {
+      props.openFile();
+      setFile({path:quote.source.path, scope, ready: () => { setFile(undefined); show(); }});
+    } else show();
+  }
+  return <DraftContext.Provider value={{ ...props, quotes, setQuotes:change, edit:open,
+    file: file?.scope === props.scope && props.enabled ? file : undefined }}>
     {children}
     {props.enabled && !editing && <SelectionActions key={props.scope} />}
-    {editing && <QuoteEditor entry={editor} close={() => edit(undefined)} />}
+    {props.enabled && anchors?.length ? <QuoteMarkers scope={props.scope} quotes={quotes} anchors={anchors}
+      open={(index,trigger) => open({quote:quotes[index]!, trigger, fresh:false})} /> : null}
+    {editing && <QuoteEditor entry={editor} close={close} />}
   </DraftContext.Provider>;
 }
 
@@ -234,7 +318,8 @@ export function QuoteMessageButton({ source }: { source: Extract<Source, { type:
       );
       const text = Array.from(bodies, body => body.innerText).join('\n');
       if (!text.trim()) return;
-      draft.setQuotes([...draft.quotes, { source, text }]);
+      const quote = { source, text };
+      draft.setQuotes([...draft.quotes, quote], bodies[0] && capture(bodies[0], quote));
       draft.focusInput();
     }}>
     <Quote size={14} />
@@ -294,7 +379,11 @@ function ReferenceItems({ resourceCount, renderResources, clearResources }: List
     const name = label(quote.source);
     return <div className={quote.comment ? 'quote-item quote-comment' : 'quote-item'} key={index}>
       <button type="button" aria-label={'编辑引用 ' + (index + 1)} className="quote-open" title={name + ' · ' + quote.text}
-        disabled={!draft.enabled} onClick={e => draft.edit({ quote, trigger: e.currentTarget, fresh: false })}>
+        disabled={!draft.enabled} onClick={e => {
+          if (full) close();
+          draft.edit({quote, trigger: full ? toggle.current! : e.currentTarget, fresh:false,
+            review: full ? () => setExpanded(true) : undefined});
+        }}>
         {full ? <Pencil size={15} /> : quote.comment ? <MessageSquareText size={15} /> : <Quote size={15} />}
         <span className="quote-copy">
           {full && <span className="quote-origin">{index + 1}. {name}</span>}
@@ -351,17 +440,50 @@ function ReferenceItems({ resourceCount, renderResources, clearResources }: List
   </div>;
 }
 
-export function QuoteHistory({ quotes, resourceCount, children }: {
+export function QuoteHistory({ quotes, resourceCount, children, anchors }: {
+  anchors?: QuoteAnchor[];
   quotes?: QuoteReference[]; resourceCount: number; children: ReactNode;
 }) {
+  const draft = useContext(DraftContext);
+  const [failure, setFailure] = useState<{quote:QuoteReference; reason:string}>();
   if (!quotes?.length) return <>{children}</>;
+  const count = quotes.length + resourceCount;
+  const comments = quotes.filter(q => q.comment);
+  const preview = comments.at(-1)?.comment || quotes.at(-1)!.text;
+  const summary = count + ' 项引用' + (comments.length ? ' · ' + comments.length + ' 条批注' : '');
   return <details className="quote-history">
-    <summary>{quotes.length + resourceCount} 项引用 · {quotes.filter(q => q.comment).length} 条批注</summary>
-    {quotes.map((quote, index) => <div key={index}>
-      <small>{label(quote.source)}</small>
-      <div className="quote-excerpt" {...quoteSource(quote.source)}>{quote.text}</div>
-      {quote.comment && <div {...quoteSource({ type: 'message', role: 'user' })}>{quote.comment}</div>}
-    </div>)}
+    <summary aria-label={summary}>
+      {comments.length ? <MessageSquareText size={14} /> : <Quote size={14} />}
+      <span className="history-preview">{preview}</span>
+      {count > 1 && <span className="history-count">{count} 项引用</span>}
+      <span className="history-caption">{summary}</span>
+      <ChevronDown className="history-chevron" size={15} />
+    </summary>
+    {quotes.map((quote, index) => {
+      const anchor = anchors?.find(a => a.quote === index + 1);
+      const sourceName = label(quote.source);
+      return <div key={index} className="history-entry">
+        {quote.source.type !== 'message' && <small>{sourceName}</small>}
+        {draft?.enabled && anchor ?
+          <div className="quote-excerpt quote-jump" {...quoteSource(quote.source)} role="button" tabIndex={0}
+            aria-label={'查看历史引用 ' + (index+1)} title={'定位原文 · ' + sourceName}
+            onKeyDown={e => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              e.preventDefault();
+              if (!e.repeat) e.currentTarget.click();
+            }}
+            onClick={e => {
+              const selection = window.getSelection();
+              if (e.detail && selection && !selection.isCollapsed && selection.containsNode(e.currentTarget, true)) return;
+              setFailure(undefined);
+              draft.edit({quote, trigger:e.currentTarget, fresh:false, anchor,
+                history:reason => setFailure({quote, reason})});
+            }}>{quote.text}</div>
+          : <div className="quote-excerpt" title={sourceName} {...quoteSource(quote.source)}>{quote.text}</div>}
+        {failure?.quote === quote && <small role="status">{failure.reason}</small>}
+        {quote.comment && <div className="history-comment" {...quoteSource({ type: 'message', role: 'user' })}>{quote.comment}</div>}
+      </div>;
+    })}
     {children}
   </details>;
 }

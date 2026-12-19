@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/conversation-references.md","reason":"核对选择契约、历史版本与加载事件"}
+{"file":".trellis/spec/frontend/state-management.md","reason":"核对草稿归属和状态派生"}
+{"file":".trellis/spec/frontend/chat-result-ui.md","reason":"核对结果卡片及流式展示边界"}
+{"file":".trellis/spec/backend/files-execution.md","reason":"保留文件权限和上传处理"}

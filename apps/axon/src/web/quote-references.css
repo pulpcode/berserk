@@ -136,11 +136,29 @@
   .quote-review, .quote-rail .quote-item { animation: quote-in 160ms ease-out; }
   @keyframes quote-in { from { opacity: 0; transform: translateY(5px); } }
 }
-.quote-history { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.quote-history summary { cursor: pointer; color: var(--accent); }
-.quote-history > div { margin-top: 10px; }
-.quote-history small { color: var(--muted); }
-.quote-history .quote-excerpt { margin: 3px 0; }
+.message.user .message-references:has(> .quote-history[open]):not(:last-child) { margin-bottom: 16px; }
+.message.user .message-references:has(> .quote-history):last-child { margin-bottom: 0; }
+.quote-history { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.quote-history summary {
+  display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%;
+  cursor: pointer; list-style: none; color: var(--muted); border-radius: 5px;
+}
+.quote-history summary::-webkit-details-marker { display: none; }
+.quote-history summary svg { flex: none; }
+.quote-history summary:hover, .quote-history summary:hover .history-chevron { color: var(--text); }
+.quote-history summary:focus-visible, .quote-history .quote-jump:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 2px; }
+.history-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 24em; color: var(--text); }
+.history-count, .history-caption, .quote-history small { font-size: 12px; color: var(--muted); }
+.history-count { white-space: nowrap; margin-left: 4px; }
+.quote-history:not([open]) .history-caption, .quote-history[open] :is(.history-preview,.history-count) { display: none; }
+.quote-history[open] .history-chevron { transform: rotate(180deg); }
+.quote-history .history-entry { margin-top: 12px; padding-left: 9px; border-left: 2px solid #c7cdd0; }
+.quote-history .quote-excerpt { margin: 0; border: 0; padding-left: 0; }
+.history-entry small { display: block; margin: 3px 0; }
+.quote-history .history-comment { margin-top: 4px; white-space: pre-wrap; color: var(--text); }
+.quote-history .quote-jump { cursor: pointer; user-select: text; }
+.quote-history .history-entry:has(> .quote-jump:is(:hover, :focus-visible)) { border-color: var(--accent); }
+.quote-history .quote-jump:is(:hover, :focus-visible) { color: var(--text); }
 .quote-items .context-reference-chips:empty { display: none; }
 .quote-items .context-reference-chips > span { min-width: 0; padding: 2px 4px 2px 7px; }
 .quote-items .context-reference-chips .map-object-link { display: block; min-height: 24px; padding: 0; text-align: left; }
@@ -181,3 +199,20 @@
   overflow-wrap: anywhere;
   margin: 0;
 }
+
+::highlight(axon-draft) { background-color: #d3eaff; color: #152433; }
+.quote-marker {
+  position: fixed; z-index: 12; min-height: 20px; min-width: 20px; padding: 0 5px;
+  border: 1px solid var(--surface); border-radius: 12px 12px 12px 4px;
+  background: #096fd8; color: white; font-size: 11px; line-height: 18px;
+}
+.quote-editor.quote-inline { width: 296px; border-radius: 20px; padding: 10px 12px; }
+.quote-inline textarea { resize: none; border: 0; background: transparent; padding: 4px 6px; }
+.quote-editor.quote-inline textarea:focus-visible { outline: none; box-shadow: none; }
+.quote-editor.quote-inline:has(textarea:focus-visible) { border-color: var(--accent); }
+.quote-inline footer button { border-radius: 18px; }
+.quote-editor footer .quote-delete { margin-right: auto; padding: 5px; border: none; background: transparent; }
+
+.quote-editor.quote-return { display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(320px, 90vw); padding: 5px 10px; border-radius: 14px; }
+.quote-return button { flex: none; background: transparent; border: 0; padding: 3px; color: var(--accent); font-size: 12px; }
+.quote-history-note { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6em; overflow: auto; }

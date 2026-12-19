@@ -317,9 +317,13 @@ describe('map input v5 and fixed legacy evidence', () => {
   it('binds v10 quote comments to the first native prompt, preserving map evidence and later queued text', () => {
     const record: ComposerInputRecord = {
       ...source, annotationRefs: annotation.annotationRefs, originalText: '',
-      quotes: [{ source: { type: 'message', role: 'assistant' }, text: '40%', comment: '请解释' }],
+      quotes: [{ source: { type: 'message', role: 'assistant', messageId:'reply' }, text: '40%', comment: '请解释' }],
+      quoteAnchors: [{quote:1, block:0, start:2, end:5, digest:'0123456789abcdef'}],
     };
     const evidence = recordedComposerText(record);
+    expect(evidence).toEqual(recordedComposerText({...record, quoteAnchors:undefined}));
+    const damaged = {...record, quoteAnchors:[{...record.quoteAnchors![0], start:-1}]};
+    expect(decodeComposerInput(damaged, record.workspaceId, record.sessionId, COMPOSER_INPUT_V10).quoteAnchors).toBeUndefined();
     expect(evidence).toContain(recordedComposerText({ ...record, quotes: undefined }, COMPOSER_INPUT_V6));
     const entries = native(record, COMPOSER_INPUT_V10, evidence);
     const validate = (entriesToCheck: typeof entries) => validateHistoryEvidence(entriesToCheck, record.workspaceId, record.sessionId);

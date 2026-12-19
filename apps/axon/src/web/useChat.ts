@@ -972,7 +972,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     rememberSubmitted(id, text);
     consumeAttachments(id, files); consumeSelections(id, picks);
     if ((draftsRef.current[id] || '').trim() === text) draft(id, '');
-    const messages: PublicMessage[] = [...before.messages, { id: 'sending-user', role: 'user', text, ...(picks.quotes?.length ? { selections: { quotes: picks.quotes } } : {}), ...(hasConnectorRefs ? { connectorRefs: picks.connectorRefs } : {}) }];
+    const messages: PublicMessage[] = [...before.messages, { id: 'sending-user', role: 'user', text, ...(picks.quotes?.length ? { selections: { quotes: picks.quotes, quoteAnchors: picks.quoteAnchors } } : {}), ...(hasConnectorRefs ? { connectorRefs: picks.connectorRefs } : {}) }];
     put({ ...before, messages, lastResult: null });
     if (info?.chatStreamReconnect) {
       const marker = submissions.begin(id, { text, ...inputs });

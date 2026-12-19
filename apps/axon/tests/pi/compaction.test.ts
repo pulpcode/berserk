@@ -47,7 +47,8 @@ describe('native default compaction', () => {
     const old = lab.get(session.id).messages[0]!;
     const quotes = [{ source: { type: 'message' as const, role: 'user' as const, messageId: old.id },
       text: old.text.slice(0, 16), comment: '复核原文中的数字' }];
-    const request = lab.start(session.id, '', { quotes });
+    const quoteAnchors = [{quote:1, block:0, start:0, end:quotes[0].text.length, digest:'9876543210abcdef'}];
+    const request = lab.start(session.id, '', { quotes, quoteAnchors });
     await request.run(() => {});
     const snapshot = lab.get(session.id);
     expect(snapshot.lastResult?.status).toBe('succeeded');
@@ -56,7 +57,8 @@ describe('native default compaction', () => {
     expect(JSON.stringify(reply.context.messages.at(-2))).toContain(quotes[0].text);
     expect(JSON.stringify(reply.context.messages.at(-1))).toContain(quotes[0].comment);
     expect(snapshot.messages.find(m => m.requestId === request.requestId && m.role === 'user'))
-      .toMatchObject({ text: '', selections: { quotes } });
+      .toMatchObject({ text: '', selections: { quotes, quoteAnchors } });
+    expect(JSON.stringify(reply.context.messages)).not.toContain(quoteAnchors[0].digest);
   });
 
   it('compacts before a new prompt with native output allowance, retains raw history and keeps instructions separate', async () => {

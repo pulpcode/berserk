@@ -56,7 +56,7 @@ export async function filesApi(page: Page) {
       const input = route.request().postDataJSON(); sent.push({ id, ...input });
       if (controls.failSend) { controls.failSend = false; return json({ error: { code: 'INVALID_INPUT', message: '文件不可用，请重新选择。' } }, 400); }
       const requestId = `r${sent.length}`;
-      session.messages.push({ id: `m${sent.length}`, role: 'user', text: input.text, requestId, selections: input.quotes ? { quotes: input.quotes } : undefined });
+      session.messages.push({ id: `m${sent.length}`, role: 'user', text: input.text, requestId, selections: input.quotes ? { quotes: input.quotes, quoteAnchors: input.quoteAnchors } : undefined });
       const file: FileOutput = { path: 'result.txt', name: 'result.txt', size: 18, hash: 'hash', downloadId: `d${sent.length}`, workspaceId: session.workspaceId, sessionId: id, requestId, toolCallId: `tc${sent.length}`, createdAt: '2026-09-18' };
       session.messages.push({ id: file.toolCallId, toolCallId: file.toolCallId, requestId, role: 'tool', toolName: 'file_output', text: 'server-confirmed' });
       session.fileOutputs = [...(session.fileOutputs || []), file]; session.lastResult = { requestId, status: 'succeeded' };

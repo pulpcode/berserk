@@ -118,6 +118,30 @@ it('deduplicates atomic claims from two stores, hashes ordered selections, fails
   } finally { first.close(); second.close(); }
 });
 
+it('preserves the live assistant and text block identities across Pi replay', async () => {
+  const dir = await directory();
+  const first = await server(dir);
+  const id = (await first.lab.createSession(undefined,'a')).id;
+  const request = first.lab.start(id, '展示结果', {}, 'a');
+  let liveId = '', blockId = '';
+  await request.run(event => {
+    if (event.type === 'assistant.updated') {
+      liveId = event.message.id;
+      blockId = event.message.content?.find(b => b.type === 'text')?.id || blockId;
+    }
+  }, {blockDeltas:true});
+  expect(liveId).toBe(request.requestId + ':assistant:0');
+  expect(blockId).toBeTruthy();
+  const settled = first.lab.get(id,'a').messages.find(m => m.role === 'assistant')!;
+  expect(settled.id).not.toBe(liveId);
+  expect(settled.presentationId).toBe(liveId);
+  await first.close();
+  const restored = await server(dir);
+  const replay = restored.lab.get(id,'a').messages.find(m => m.presentationId === liveId);
+  expect(replay?.id).toBe(settled.id);
+  expect(replay?.content?.find(b => b.type === 'text')?.id).toBe(blockId);
+});
+
 it('keeps quote evidence separate from comments across both transports, retry and restart', async () => {
   const dir = await directory();
   const first = await server(dir);
@@ -128,25 +152,27 @@ it('keeps quote evidence separate from comments across both transports, retry an
     { source: {type: 'message', role:'assistant'}, text:'全区下降15%', comment:'说明统计范围' },
   ];
   const post = (path: string, payload: object) => first.app.inject({url: base + path, method:'POST', payload});
-  const payload = {submissionId: randomUUID(), text:'', quotes};
+  const quoteAnchors = [{quote:1, block:0, start:0, end:quotes[0]!.text.length, digest:'0123456789abcdef'}];
+  const payload = {submissionId: randomUUID(), text:'', quotes, quoteAnchors};
   const receipt = await post('/submissions', payload);
   expect(receipt.statusCode).toBe(202);
   expect((await post('/submissions', payload)).json()).toEqual(receipt.json());
-  expect((await post('/submissions', {...payload, quotes:[...quotes].reverse()})).statusCode).toBe(409);
+  expect((await post('/submissions', {...payload, quoteAnchors:[{...quoteAnchors[0],start:1,end:1+quotes[0]!.text.length}]})).statusCode).toBe(409);
   await vi.waitFor(() => expect(first.lab.get(id,'a').lastResult?.status).toBe('succeeded'));
   const messages = first.fake.calls[0]!.context.messages;
   const evidence = JSON.stringify(messages.at(-2));
   const goal = JSON.stringify(messages.at(-1));
+  expect(messages.map(m=>JSON.stringify(m)).join('')).not.toContain(quoteAnchors[0]!.digest);
   expect(evidence).toContain('全区下降15%');
   expect(evidence).not.toContain('说明统计范围');
   expect(goal).toContain('说明统计范围');
   expect(goal).not.toContain('全区下降15%');
-  expect((await post('/messages', {text:'统一口径',quotes})).statusCode).toBe(200);
+  expect((await post('/messages', {text:'统一口径',quotes,quoteAnchors})).statusCode).toBe(200);
   expect((await post('/messages', {text:'后续问题'})).statusCode).toBe(200);
   await first.close();
   const restored = await server(dir);
   const users = restored.lab.get(id,'a').messages.filter(m=>m.role==='user');
-  expect(users).toMatchObject([{text:'', selections:{quotes}}, {text:'统一口径', selections:{quotes}}, {text:'后续问题'}]);
+  expect(users).toMatchObject([{text:'', selections:{quotes,quoteAnchors}}, {text:'统一口径', selections:{quotes,quoteAnchors}}, {text:'后续问题'}]);
   expect(users[2]?.selections?.quotes).toBeUndefined();
   expect(restored.lab.get(id,'a').title).toBe('补充基准日期');
   expect(restored.lab.list(undefined,'a')[0]?.title).toBe('补充基准日期');
@@ -157,6 +183,11 @@ it('rejects invalid sources, empty intents and oversized comments before admissi
   const id = (await first.lab.createSession(undefined,'a')).id;
   const quote = {text:'正文',source:{type:'file',path:'ok.txt'}};
   for (const route of ['messages','submissions']) {
+    const bad = {quote:1, block:0, start:0, end:2, digest:'0123456789abcdef'};
+    for (const quoteAnchors of [[bad,bad], [{...bad, start:-1}], [{...bad, quote:2}], [{...bad, permission:true}]]) {
+      const body = {text:'查阅', quotes:[quote], quoteAnchors, ...(route==='submissions'?{submissionId:randomUUID()}:{})};
+      expect((await first.app.inject({method:'POST',url:'/api/test-seats/a/sessions/'+id+'/'+route,payload:body})).statusCode).toBe(400);
+    }
     for (const item of [quote, {...quote,comment:' '}, {...quote,comment:'长'.repeat(16000)},
       {...quote,comment:'检查',source:{type:'file',path:'../bad'}}, {...quote,comment:'检查',permission:true}]) {
       const payload = {text:'',quotes:[item],...(route==='submissions'?{submissionId:randomUUID()}:{})};

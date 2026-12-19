@@ -826,7 +826,9 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
         scope={chat.draftKey}
         enabled={seatActive && composerReady && !currentCard && !loadingSession && !chatHiddenByMap}
         quotes={picks?.quotes}
-        setQuotes={quotes => chat.composerSelections.setQuotes(chat.resolveDraftOwner(), quotes)}
+        anchors={picks?.quoteAnchors}
+        openFile={fileLimits?.enabled && chat.workspaceId ? () => setChatDrawer('files') : undefined}
+        setQuotes={(quotes, anchors) => chat.composerSelections.setQuotes(chat.resolveDraftOwner(), quotes, anchors)}
         focusInput={() => {
           const input = textarea.current;
           const drawer = input?.closest('.chat-work-layout')?.querySelector('.files-drawer');
