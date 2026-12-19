@@ -4,6 +4,7 @@
   background: #fff;
   font-synthesis: none;
   --text: #252b32;
+  --text-secondary: #596572;
   --muted: #6b727d;
   --faint: #eef0f3;
   --surface: #fff;
@@ -13,6 +14,14 @@
   --danger: #9f382f;
   --warning: #866126;
   --warning-soft: #fbf7ef;
+  --quote-draft-bg: #dce8e1;
+  --quote-draft-ink: #1d3127;
+  --quote-active-bg: #bdd6c8;
+  --quote-active-ink: #162920;
+  --quote-marker-bg: var(--accent);
+  --quote-marker-ink: #ffffff;
+  --quote-border-subtle: #b5bec4;
+  --quote-border-jump: #7d9b8c;
   --control-height: 40px;
   --control-height-compact: 32px;
   --control-radius: 8px;

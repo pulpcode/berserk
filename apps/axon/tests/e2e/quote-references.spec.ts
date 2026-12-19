@@ -343,7 +343,7 @@ test('anchors distinguish identical selections and follow presentation id into r
   await page.reload();
   await expect(page.locator('.quote-marker')).toHaveCount(2);
   await button(page,'编辑批注 1').click();
-  await button(page,'删除引用').click();
+  await button(page,'移除引用').click();
   await expect(page.locator('.quote-marker')).toHaveCount(1);
   await button(page,'编辑引用 1').click();
   await expect(page.locator('.quote-inline textarea')).toHaveValue('核对西线');
@@ -479,4 +479,87 @@ test('history shows the comment first and uses compact source controls in three 
   await page.keyboard.press('Escape');
   await excerpt.press('Enter');
   await expect(history.getByRole('status')).toContainText('无法确定原文位置');
+});
+
+test('keyboard selection reaches menu, editor traps focus, outside click saves dirty comment and undo restores removal', async ({ page }) => {
+  await setup(page);
+  const paragraph = page.locator('.message.assistant p');
+  await paragraph.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+  });
+  await expect(page.locator('.quote-menu')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(button(page, '引用')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(page, '批注')).toBeFocused();
+  await page.keyboard.press('Enter');
+  const note = page.getByRole('textbox', { name: '批注' });
+  await expect(note).toBeFocused();
+  await note.fill('外部点击自动保留');
+  // Clicking outside a dirty non-modal popover saves the comment instead of losing it.
+  await page.locator('.workspace-header').click();
+  await expect(page.locator('.quote-editor')).toHaveCount(0);
+  await expect(page.locator('.quote-rail .quote-opinion')).toHaveText(['外部点击自动保留']);
+  await expect(page.locator('.quote-marker')).toHaveCount(1);
+
+  // Editor traps Tab focus within the dialog and undo restores removed annotation + marker.
+  await button(page, '编辑批注 1').click();
+  await expect(note).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(button(page, '保存')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(note).toBeFocused();
+  await button(page, '移除引用').click();
+  await expect(page.locator('.quote-list')).toHaveCount(0);
+  await expect(page.locator('.quote-marker')).toHaveCount(0);
+  await expect(page.locator('.quote-undo')).toContainText('已移除 1 条批注');
+  await button(page, '撤销').click();
+  await expect(page.locator('.quote-undo')).toHaveCount(0);
+  await expect(page.locator('.quote-rail .quote-opinion')).toHaveText(['外部点击自动保留']);
+  await expect(page.locator('.quote-marker')).toHaveCount(1);
+});
+
+test('overlapping markers merge into a picker and inline file editor stays inside the file pane', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setup(page);
+  await select(page.locator('.message.assistant strong'));
+  await button(page, '批注').click();
+  await page.getByRole('textbox', { name: '批注' }).fill('核对数字');
+  await button(page, '添加批注').click();
+  await select(page.locator('.message.assistant p'));
+  await button(page, '批注').click();
+  await page.getByRole('textbox', { name: '批注' }).fill('核对整句');
+  await button(page, '添加批注').click();
+
+  const merged = page.locator('.quote-marker-group');
+  await expect(merged).toHaveCount(1);
+  await expect(merged).toHaveText('1·2');
+  const strongBox = (await page.locator('.message.assistant strong').boundingBox())!;
+  const markerBox = (await merged.boundingBox())!;
+  expect(markerBox.x).toBeGreaterThanOrEqual(strongBox.x + strongBox.width);
+
+  await merged.click();
+  await expect(page.locator('.quote-marker-picker')).toBeVisible();
+  await page.locator('.quote-marker-picker button').nth(1).click();
+  await expect(page.locator('.quote-inline textarea')).toHaveValue('核对整句');
+  await page.keyboard.press('Escape');
+
+  await button(page, '项目文件').click();
+  await button(page, '预览 评估.md').click();
+  await select(page.locator('.file-preview .markdown-preview strong'));
+  await button(page, '批注').click();
+  await page.getByRole('textbox', { name: '批注' }).fill('文件内浮层约束');
+  await button(page, '添加批注').click();
+  await button(page, '编辑批注 3').click();
+  const drawerBox = (await page.locator('.files-drawer').boundingBox())!;
+  const barBox = (await page.locator('.files-preview-bar').boundingBox())!;
+  const editorBox = (await page.locator('.quote-inline').boundingBox())!;
+  expect(editorBox.x).toBeGreaterThanOrEqual(drawerBox.x);
+  expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(drawerBox.x + drawerBox.width + 1);
+  expect(editorBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
 });
