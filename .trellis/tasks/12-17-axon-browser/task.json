@@ -1,0 +1,28 @@
+{
+  "id": "axon-browser",
+  "name": "axon-browser",
+  "title": "Axon 网页作业与浏览器伴侣",
+  "description": "",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "bobot",
+  "assignee": "bobot",
+  "createdAt": "2026-12-17",
+  "completedAt": null,
+  "branch": "codex/axon-browser",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-17-axon-browser-r1"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
