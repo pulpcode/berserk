@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 67
-- **Last Active**: 2026-12-13
+- **Total Sessions**: 68
+- **Last Active**: 2026-12-19
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1967 | Active |
+| `journal-1.md` | ~1988 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 68 | 2026-12-19 | Axon 统一引用与可选批注 | `9b354a03` | `codex/axon-quote-references` |
 | 67 | 2026-12-13 | 完成 DooD 容器部署与 0.3.0-alpha.1 定版准备 | `2ba8406` | `feat/container-dood-deployment` |
 | 66 | 2026-12-04 | 合并聊天结果卡逐组件预览并发布到 4316 | `76b1c31`, `b6d0a46` | `main` |
 | 65 | 2026-12-03 | 态势标绘框架与组件二轮 UI 与交互优化 | `ddf0b32`, `516baad` | `codex/annotation-ui-review` |
