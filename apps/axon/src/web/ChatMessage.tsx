@@ -1,3 +1,4 @@
+import { quoteSource, QuoteHistory, QuoteMessageButton } from './QuoteReferences';
 import { messageAuthoringReceipt } from './authoring-receipt';
 import type { AuthoringReceipt } from '../contracts/authoring';
 import { createContext, memo, useContext, useMemo, useState, type ReactNode } from 'react';
@@ -42,7 +43,7 @@ export function patchLineCounts(patch?: string): { added: number; removed: numbe
   if (!lines || firstHunk === undefined || firstHunk < 0) return undefined;
   return lines.slice(firstHunk + 1).reduce((count, line) => ({ added: count.added + Number(line.startsWith('+')), removed: count.removed + Number(line.startsWith('-')) }), { added: 0, removed: 0 });
 }
-export const Message = memo(function Message({ message, text = message.text, active, workspaceId, focusKey, focusTransfers, evidence, finalAnswer = false, openAuthoring, experts }: { experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: EvidencePrefix; message: PublicMessage; text?: string; active: boolean; workspaceId: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
+export const Message = memo(function Message({ message, text = message.text, lastTextBlock = true, active, workspaceId, focusKey, focusTransfers, evidence, finalAnswer = false, openAuthoring, experts }: { lastTextBlock?: boolean; experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: EvidencePrefix; message: PublicMessage; text?: string; active: boolean; workspaceId: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
   const focusRef = useChatItemFocus<HTMLElement>(focusKey, focusTransfers);
   const [open, setOpen] = useState(false);
   if (message.role === 'tool' && message.toolName === 'subagent') return <p className="subagent-placeholder">{message.isError ? 'Agent 任务未完成，请查看回复中的说明。' : message.text || !active ? '未记录可展示的 Agent 任务详情。' : '正在准备 Agent 任务…'}</p>;
@@ -65,25 +66,31 @@ export const Message = memo(function Message({ message, text = message.text, act
       {input?.path && <><h4>路径</h4><pre>{input.path}</pre></>}
       {(input?.offset !== undefined || input?.limit !== undefined || input?.pattern) && <p className="tool-input-range">{[input.pattern && `查找：${input.pattern}`, input.offset !== undefined && `起始行：${input.offset}`, input.limit !== undefined && `行数：${input.limit}`].filter(Boolean).join(' · ')}</p>}
       {receipt && openAuthoring && <button type="button" onClick={() => openAuthoring(receipt)}>查看{receipt.kind === 'expert' ? '专家' : '技能'}详情</button>}
-      {(open || message.toolName !== 'bash') && <><h4>{message.toolName === 'bash' ? '输出' : '结果'}</h4><pre>{message.text || (toolRunning ? '等待输出…' : '没有可用的返回内容。')}</pre></>}
-      {open && !message.isError && (message.toolDetails?.patch || message.toolDetails?.diff) && <><h4>修改差异{changes && ` · 新增 ${changes.added} 行 · 删除 ${changes.removed} 行`}</h4><pre className="tool-diff">{(message.toolDetails.patch || message.toolDetails.diff || '').split('\n').map((line, index) => <span key={index} className={line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-remove' : undefined}>{line}{'\n'}</span>)}</pre></>}
+      {(open || message.toolName !== 'bash') && <><h4>{message.toolName === 'bash' ? '输出' : '结果'}</h4><pre {...(message.text ? quoteSource({ type: 'tool', title: action }) : {})}>{message.text || (toolRunning ? '等待输出…' : '没有可用的返回内容。')}</pre></>}
+      {open && !message.isError && (message.toolDetails?.patch || message.toolDetails?.diff) && <><h4>修改差异{changes && ` · 新增 ${changes.added} 行 · 删除 ${changes.removed} 行`}</h4><pre className="tool-diff" {...quoteSource({ type: 'tool', title: '修改差异' })}>{(message.toolDetails.patch || message.toolDetails.diff || '').split('\n').map((line, index) => <span key={index} className={line.startsWith('+') ? 'diff-add' : line.startsWith('-') ? 'diff-remove' : undefined}>{line}{'\n'}</span>)}</pre></>}
       {message.toolDetails?.truncated && <p className="tool-output-notice">输出已截断{message.toolDetails.fullOutputPath ? `，完整日志：${message.toolDetails.fullOutputPath}` : ''}。</p>}
     </div>
   </details>;
+  const source = { type: 'message', role: message.role, messageId: message.id } as const;
+  const resourceCount = (message.selections?.context?.refs.length ?? 0)
+    + (message.selections?.annotationRefs?.length ?? 0) + (message.attachments?.length ?? 0);
   return <article data-work-message-id={message.id} ref={focusRef} className={`message ${message.role}`} aria-label={message.role === 'user' ? '你的消息' : 'Axon 的回复'}>
     <div className="message-content">{message.role === 'user' ? <>
       <div className="message-references">
-        {message.selections?.context?.queries?.length ? <EvidenceMapLinks messages={[message]} /> : null}
-        {message.selections?.annotationRefs?.length ? <AnnotationHistoryLinks message={message} /> : null}
+        <QuoteHistory quotes={message.selections?.quotes} resourceCount={resourceCount}>
+          {message.selections?.context?.queries?.length ? <EvidenceMapLinks messages={[message]} /> : null}
+          {message.selections?.annotationRefs?.length ? <AnnotationHistoryLinks message={message} /> : null}
+          {!!message.attachments?.length && <ul className="message-attachments" aria-label="本条消息引用的文件">
+            {message.attachments.map((file, index) => <HistoricalFile key={`${workspaceId}:${file.path}:${file.hash}:${index}`} file={file} workspaceId={workspaceId} />)}
+          </ul>}
+        </QuoteHistory>
         <SelectionHistory experts={experts} selections={message.selections} connectorRefs={message.connectorRefs} />
-        {!!message.attachments?.length && <ul className="message-attachments" aria-label="本条消息引用的文件">
-          {message.attachments.map((file, index) => <HistoricalFile key={`${workspaceId}:${file.path}:${file.hash}:${index}`} file={file} workspaceId={workspaceId} />)}
-        </ul>}
       </div>
-      <p>{message.text}</p>
+      {message.text && <p {...quoteSource(source)}>{message.text}</p>}
     </> : <MarkdownContext.Provider value={evidence}>
-      <ReplyMarkdown text={text} />
+      <div {...quoteSource(source)}><ReplyMarkdown text={text} /></div>
       {finalAnswer && evidence && message.requestId && <FinalMapLinks evidence={evidence} message={message} />}
-    </MarkdownContext.Provider>}</div>
+    </MarkdownContext.Provider>}
+    {lastTextBlock && text.trim() && <QuoteMessageButton source={source} />}</div>
   </article>;
 });

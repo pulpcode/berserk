@@ -1,3 +1,4 @@
+import { quotePrompt } from '../../src/contracts/quotes.js';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentSession, SessionManager } from '@earendil-works/pi-coding-agent';
 import { SessionService } from '../../src/session/session-service.js';
 import { createApp } from '../../src/server/app.js';
-import { COMPOSER_INPUT, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V9, composerInputText, composerInputType, recordedComposerText, selectedChildInput, decodeComposerInput, composerHistory, resolveComposerSelection, type ComposerInputRecord } from '../../src/pi/composer-input.js';
+import { COMPOSER_INPUT, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V9, COMPOSER_INPUT_V10, composerInputText, composerInputType, recordedComposerText, selectedChildInput, decodeComposerInput, composerHistory, resolveComposerSelection, type ComposerInputRecord } from '../../src/pi/composer-input.js';
 import legacyInputs from './fixtures/composer-input-legacy.json';
 import v3Inputs from './fixtures/composer-input-v3.json';
 import v4Inputs from './fixtures/composer-input-v4.json';
@@ -313,6 +314,31 @@ describe('map input v5 and fixed legacy evidence', () => {
     manager.appendCustomMessageEntry(type, text, false, record);
     return JSON.parse(JSON.stringify(manager.getBranch())) as ReturnType<typeof manager.getBranch>;
   };
+  it('binds v10 quote comments to the first native prompt, preserving map evidence and later queued text', () => {
+    const record: ComposerInputRecord = {
+      ...source, annotationRefs: annotation.annotationRefs, originalText: '',
+      quotes: [{ source: { type: 'message', role: 'assistant' }, text: '40%', comment: '请解释' }],
+    };
+    const evidence = recordedComposerText(record);
+    expect(evidence).toContain(recordedComposerText({ ...record, quotes: undefined }, COMPOSER_INPUT_V6));
+    const entries = native(record, COMPOSER_INPUT_V10, evidence);
+    const validate = (entriesToCheck: typeof entries) => validateHistoryEvidence(entriesToCheck, record.workspaceId, record.sessionId);
+    expect(validate(entries)?.status).toBe('interrupted');
+    const manager = SessionManager.inMemory('/workspace');
+    const prompt = quotePrompt('', record.quotes);
+    manager.appendMessage({ role: 'user', content: [{ type: 'text', text: prompt }], timestamp: 1 });
+    manager.appendMessage({ role: 'user', content: '后续追加', timestamp: 2 });
+    const branch = manager.getBranch();
+    expect(() => validate([...entries, ...branch])).not.toThrow();
+    expect(() => validate([...entries, ...branch.slice(1)])).toThrow();
+    expect(() => validate([...entries, ...entries.slice(1), ...branch])).toThrow();
+    const forged = native({ ...record, originalText: '改写' }, COMPOSER_INPUT_V10, evidence);
+    expect(() => validate([...forged, ...branch])).toThrow();
+    manager.appendMessage({ role: 'user', content: [
+      { type: 'text', text: prompt }, { type: 'image', data: 'AA==', mimeType: 'image/png' },
+    ], timestamp: 3 });
+    expect(() => validate([...entries, ...manager.getBranch().slice(-1)])).toThrow();
+  });
   it('keeps byte-exact v1/v2 and fixed v3/v4 source/annotation/method templates from their baselines', () => {
     expect(legacyInputs.baseline).toBe('b201934a15f3cf35ba0b278fcd51c0840464560b');
     expect(v3Inputs.baseline).toBe('4c84f4f');

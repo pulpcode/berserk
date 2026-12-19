@@ -117,3 +117,52 @@ it('deduplicates atomic claims from two stores, hashes ordered selections, fails
     } finally { db.close(); }
   } finally { first.close(); second.close(); }
 });
+
+it('keeps quote evidence separate from comments across both transports, retry and restart', async () => {
+  const dir = await directory();
+  const first = await server(dir);
+  const id = (await first.lab.createSession(undefined, 'a')).id;
+  const base = '/api/test-seats/a/sessions/' + id;
+  const quotes = [
+    { source: {type: 'file', path:'reports/demo.md'}, text:'  保留缩进\n  第二行', comment:'补充基准日期' },
+    { source: {type: 'message', role:'assistant'}, text:'全区下降15%', comment:'说明统计范围' },
+  ];
+  const post = (path: string, payload: object) => first.app.inject({url: base + path, method:'POST', payload});
+  const payload = {submissionId: randomUUID(), text:'', quotes};
+  const receipt = await post('/submissions', payload);
+  expect(receipt.statusCode).toBe(202);
+  expect((await post('/submissions', payload)).json()).toEqual(receipt.json());
+  expect((await post('/submissions', {...payload, quotes:[...quotes].reverse()})).statusCode).toBe(409);
+  await vi.waitFor(() => expect(first.lab.get(id,'a').lastResult?.status).toBe('succeeded'));
+  const messages = first.fake.calls[0]!.context.messages;
+  const evidence = JSON.stringify(messages.at(-2));
+  const goal = JSON.stringify(messages.at(-1));
+  expect(evidence).toContain('全区下降15%');
+  expect(evidence).not.toContain('说明统计范围');
+  expect(goal).toContain('说明统计范围');
+  expect(goal).not.toContain('全区下降15%');
+  expect((await post('/messages', {text:'统一口径',quotes})).statusCode).toBe(200);
+  expect((await post('/messages', {text:'后续问题'})).statusCode).toBe(200);
+  await first.close();
+  const restored = await server(dir);
+  const users = restored.lab.get(id,'a').messages.filter(m=>m.role==='user');
+  expect(users).toMatchObject([{text:'', selections:{quotes}}, {text:'统一口径', selections:{quotes}}, {text:'后续问题'}]);
+  expect(users[2]?.selections?.quotes).toBeUndefined();
+  expect(restored.lab.get(id,'a').title).toBe('补充基准日期');
+  expect(restored.lab.list(undefined,'a')[0]?.title).toBe('补充基准日期');
+});
+
+it('rejects invalid sources, empty intents and oversized comments before admission', async () => {
+  const first = await server(await directory());
+  const id = (await first.lab.createSession(undefined,'a')).id;
+  const quote = {text:'正文',source:{type:'file',path:'ok.txt'}};
+  for (const route of ['messages','submissions']) {
+    for (const item of [quote, {...quote,comment:' '}, {...quote,comment:'长'.repeat(16000)},
+      {...quote,comment:'检查',source:{type:'file',path:'../bad'}}, {...quote,comment:'检查',permission:true}]) {
+      const payload = {text:'',quotes:[item],...(route==='submissions'?{submissionId:randomUUID()}:{})};
+      const response = await first.app.inject({method:'POST',url:'/api/test-seats/a/sessions/'+id+'/'+route,payload});
+      expect(response.statusCode).toBe(400);
+    }
+  }
+  expect(first.fake.calls).toHaveLength(0);
+});

@@ -5,6 +5,11 @@ import type { CommandPolicyRecord, CompactionSummary, FileOutput, InputQueueStat
 import type { FullTurnCheckpoint, TurnFrame, TurnVersion } from '../contracts/live-turn.js';
 import { appendBlockText, updateToolMessages } from '../contracts/turn-messages.js';
 
+export function firstUserTitle(messages: PublicMessage[]) {
+  const first = messages.find(message => message.role === 'user');
+  return (first?.text || first?.selections?.quotes?.find(item => item.comment)?.comment)?.slice(0, 40);
+}
+
 type PublicEvent = Exclude<StreamEvent, {snapshot: SessionSnapshot}>;
 export type TurnListener = (frame: TurnFrame, encoded: EncodedTurnFrame) => void;
 
@@ -52,7 +57,7 @@ export class LiveTurn {
 
   checkpoint(history: SessionSnapshot): FullTurnCheckpoint {
     const messages = [...history.messages, ...this.messages];
-    const snapshot: SessionSnapshot = {...history, title: messages.find(message => message.role === 'user')?.text.slice(0, 40) || history.title,
+    const snapshot: SessionSnapshot = {...history, title: firstUserTitle(messages) || history.title,
       messages, active: this.active, inputQueue: this.queue, lastResult: null, latestCompaction: this.compaction,
       subagents: [...(history.subagents ?? []), ...this.children.values()],
       fileOutputs: [...(history.fileOutputs ?? []), ...this.files.values()],

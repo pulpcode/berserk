@@ -2,7 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { createMockContextServer } from '../scripts/mock-context/server.js';
 import { ContextService } from '../src/context/service.js';
 import { loadComposerContext, validLoadedContext } from '../src/context/composer.js';
-import { composerInputText, decodeComposerInput } from '../src/pi/composer-input.js';
+import { checkQuoteBudget, composerInputText, decodeComposerInput, recordedComposerText, composerInputType, COMPOSER_INPUT_V10 } from '../src/pi/composer-input.js';
 import { randomUUID } from 'node:crypto';
 import type { StreamEvent } from '../src/contracts/index.js';
 const cleanup: Array<()=>Promise<unknown>>=[];
@@ -19,6 +19,12 @@ it('loads explicit refs only, deduplicates, and stores actual query data in comp
   const workspaceId=randomUUID(),sessionId=randomUUID(),record={workspaceId,sessionId,requestId:randomUUID(),context};
   expect(decodeComposerInput(record,workspaceId,sessionId)).toEqual(record);
   expect(composerInputText({context})).toContain('发送时加载');
+  const quoted = {...record, originalText:'核实', quotes:[{source:{type:'tool' as const,title:'执行结果'},text:'引用原文'}]};
+  expect(composerInputType(quoted)).toBe(COMPOSER_INPUT_V10);
+  expect(recordedComposerText(quoted)).toContain(recordedComposerText(record));
+  expect(decodeComposerInput(quoted, workspaceId, sessionId, COMPOSER_INPUT_V10)).toEqual(quoted);
+  expect(() => decodeComposerInput(quoted, workspaceId, sessionId)).toThrow();
+  expect(() => decodeComposerInput({...quoted, originalText:''}, workspaceId, sessionId, COMPOSER_INPUT_V10)).toThrow();
   const forged=structuredClone(context!);forged.queries[0]!.mapReferences=[{ref,href:'/evil'}];expect(validLoadedContext(forged)).toBe(false);
   const alteredQuery=structuredClone(context!);alteredQuery.queries[0]!.query={systemId:'situation',mode:'current',limit:100};expect(validLoadedContext(alteredQuery)).toBe(false);
   const alteredTime=structuredClone(context!);alteredTime.queries[0]!.queriedAt='2026-10-11';expect(validLoadedContext(alteredTime)).toBe(false);
@@ -65,4 +71,9 @@ it('derives only source-backed spatial links, keeping report revisions separate 
  expect(mapReferences(current)).toEqual([{ref,revision:current.items[0]!.revision,href:`/situation?systemId=situation&objectType=road&objectId=road-west-01&revision=${current.items[0]!.revision}`}]);
  const report:import('../src/contracts/context.js').InformationDetail={systemId:'intel',asOf:result.queriedAt,item:{reportId:'report',subjectId:'subject',revision:99,title:'报告',summary:'摘要',content:'正文',objectRefs:[ref],areaIds:[],observedAt:null,publishedAt:null,validTime:null}};
  expect(mapReferences(report)).toEqual([{ref,href:'/situation?systemId=situation&objectType=road&objectId=road-west-01'}]);
+});
+
+it('reserves output capacity before persisting oversized quote evidence', () => {
+  expect(() => checkQuoteBudget(['a'.repeat(4096)], 8192, 1024)).not.toThrow();
+  expect(() => checkQuoteBudget(['a'.repeat(32000)], 8192, 1024)).toThrow('超出模型上下文预算');
 });

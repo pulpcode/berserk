@@ -1,10 +1,11 @@
+import { quotePrompt } from '../contracts/quotes.js';
 import { ApprovalEngine, SessionApprovalStore, WebHumanReviewer, APPROVAL_MODE, POLICY_ENTRY, PLAN_REMINDER, selectedApprovalMode } from '../pi/approval-engine.js';
 import { SandboxEgressProxy, type DnsResolver } from '../execution/sandbox-network-proxy.js';
 import { matchesAnyDomainPattern, type SandboxNetworkConfig } from '../contracts/network.js';
 import { guardedTool, safetyTraits, isGuardedTool, type GuardedTool, type PolicyMeta } from '../pi/guarded-tools.js';
 import { ReadFileState } from '../pi/read-file-state.js';
 import type { InteractionOrigin, SessionApprovalMode } from '../contracts/interactions.js';
-import { LiveTurn, type TurnListener } from '../pi/live-turn.js';
+import { firstUserTitle, LiveTurn, type TurnListener } from '../pi/live-turn.js';
 import type { FullTurnCheckpoint, TurnCheckpoint, TurnFrame, TurnVersion } from '../contracts/live-turn.js';
 import { openSubagentArtifact } from '../pi/subagent-artifacts.js';
 import { childPrompt, inlineSubagentText, subagentTool, SubagentRuntime, type DelegationInput } from '../pi/subagent-runtime.js';
@@ -64,7 +65,7 @@ import type { ContextPrincipal } from '../contracts/context.js';
 import { MODEL_SELECTION, selectedModelId } from '../pi/model-selection.js';
 import { AccessStore } from '../access/store.js';
 import { openDatabase, assertDataMode } from '../access/database.js';
-import { composerInputType, agentInfo, composerHistory, recordedComposerText, resolveComposerSelection } from '../pi/composer-input.js';
+import { checkQuoteBudget, COMPOSER_INPUT_V10, decodeComposerInput, composerInputType, agentInfo, composerHistory, recordedComposerText, resolveComposerSelection } from '../pi/composer-input.js';
 import { isDeepStrictEqual } from 'node:util';
 import { sandboxInstanceId } from '../execution/host-mount.js';
 import { randomUUID, createHash } from 'node:crypto';
@@ -934,9 +935,20 @@ export class SessionService {
   private summary(record: RecordState): SessionSummary {
     const leafId = record.manager.getLeafId();
     if (record.summary?.leafId !== leafId) {
-      const firstUser = record.manager.getBranch().find(entry => entry.type === 'message' && entry.message.role === 'user');
-      const content = firstUser?.type === 'message' && firstUser.message.role === 'user' ? firstUser.message.content : '';
-      const title = typeof content === 'string' ? content : content.filter(block => block.type === 'text').map(block => block.text).join('\n');
+      let title = '';
+      let quotedTitle: string | undefined;
+      for (const entry of record.manager.getBranch()) {
+        if (entry.type === 'custom' && entry.customType === RESOURCE_ENTRY) quotedTitle = undefined;
+        if (entry.type === 'custom_message' && entry.customType === COMPOSER_INPUT_V10) {
+          const input = decodeComposerInput(entry.details, record.workspaceId, record.manager.getSessionId(), entry.customType);
+          quotedTitle = input.originalText || input.quotes?.find(item => item.comment)?.comment;
+        }
+        if (entry.type === 'message' && entry.message.role === 'user') {
+          const content = entry.message.content;
+          title = quotedTitle || (typeof content === 'string' ? content : content.filter(block => block.type === 'text').map(block => block.text).join('\n'));
+          break;
+        }
+      }
       record.summary = { leafId, value: { id: record.manager.getSessionId(), workspaceId: record.workspaceId,
         title: title.slice(0, 40) || '新会话', updatedAt: record.manager.getLeafEntry()?.timestamp || record.manager.getHeader()!.timestamp } };
     }
@@ -1090,7 +1102,7 @@ export class SessionService {
           && (entries[0].data as RequestResult).requestId === requestId && !this.externalItems(entries)) {
         const turn = this.projectEntries(record, entries.reverse(), range.end);
         record.prefix = {leafId: range.end, hasExternalAuthItems: false};
-        record.prefixTitle = range.priorTitle || turn.messages.find(message => message.role === 'user')?.text.slice(0, 40);
+        record.prefixTitle = range.priorTitle || firstUserTitle(turn.messages);
         turn.title = record.prefixTitle || '新会话';
         return {...record.lastTurnVersion, scope:'turn', baseLeaf, historyLeaf:range.end,
           status:record.result.status, turn, instructionChanges:record.result.instructionChanges};
@@ -1321,7 +1333,7 @@ export class SessionService {
     const anchor = historyLeaf !== undefined ? historyLeaf : (record.active?.liveTurn ? record.active.liveTurn.historyLeaf : record.manager.getLeafId());
     if (historyLeaf !== undefined || !record.active) {
       record.prefix = {leafId:anchor, hasExternalAuthItems:this.externalItems(entries)};
-      record.prefixTitle = turn.messages.find(m => m.role === 'user')?.text.slice(0, 40);
+      record.prefixTitle = firstUserTitle(turn.messages);
     }
     return {
       ...(!record.service && this.capabilities.sourceForSession(id) ? {expertDefaultSource:this.capabilities.sourceForSession(id)} : {}),
@@ -1341,7 +1353,8 @@ export class SessionService {
     const id = record.manager.getSessionId();
     const messages: PublicMessage[] = [];
     const history = fileHistory(entries, record.workspaceId, id);
-    const selections = composerHistory(entries, record.workspaceId, id);
+    const originals = new Map<string, string>();
+    const selections = composerHistory(entries, record.workspaceId, id, originals);
     const interrupted = new Map(unfinishedRequests(entries).filter(request => request.requestId !== record.active?.id).map(request => [request.requestId, request]));
     let requestId: string | undefined;
     let connectorRefs: ConnectorReference[] | undefined;
@@ -1380,7 +1393,8 @@ export class SessionService {
         if (pendingIndex >= 0) messages.splice(pendingIndex, 1);
       }
       if (text || projected?.content?.length || projected?.subagentToolCallIds || message.role === 'toolResult') messages.push({
-        id: entry.id, ...(requestId ? { requestId } : {}), role: message.role === 'toolResult' ? 'tool' : message.role, text, ...(projected ?? {}),
+        id: entry.id, ...(requestId ? { requestId } : {}), role: message.role === 'toolResult' ? 'tool' : message.role,
+        text: message.role === 'user' && requestId && !inputRequests.has(requestId) ? originals.get(requestId) ?? text : text, ...(projected ?? {}),
         ...(message.role === 'toolResult' ? { toolName: publicToolName(message.toolName), toolCallId: message.toolCallId, toolStatus: 'completed', toolInput: toolInputs.get(message.toolCallId)?.input, toolDetails: publicToolDetails(message.toolName, message.details, message.isError), isError: message.isError, annotationResult: extractAnnotationResult(message.details, message.toolName, message.isError, text), spatialResult, resourceResult, taskDiscovery, resultDataset, uiRender } : {}),
         ...(message.role === 'user' && requestId && !inputRequests.has(requestId) && selections.has(requestId) ? { selections: selections.get(requestId) } : {}),
         ...(message.role === 'user' && requestId && !inputRequests.has(requestId) && connectorRefs ? { connectorRefs } : {}),
@@ -1417,7 +1431,7 @@ export class SessionService {
     const interactions = interactionEvidence(entries, record.workspaceId, id, record.active?.id, record.seatId);
     const approvalMode = selectedApprovalMode(entries,record.workspaceId,id);
     record.approvalMode = approvalMode;
-    return {approvalMode,...this.turnMetadata(record), title: messages.find(m => m.role === 'user')?.text.slice(0,40) || '新会话',
+    return {approvalMode,...this.turnMetadata(record), title: firstUserTitle(messages) || '新会话',
       ...(record.intake ? {inputQueue: record.intake.state()} : {}),
       messages, active: requestState(record.active), turns: conversationTurns(entries, messages, record.active?.id),
       interactions: [...interactions.interactions,...[...record.approvalChildren?.values() ?? []].filter(child => [...subagents.values()].some(summary => summary.parentRequestId === child.parentRequestId)).flatMap(child => interactionHistory(child.record.manager.getBranch(),child.record.workspaceId,child.record.manager.getSessionId(),child.record.active?.id,child.record.seatId).map(item => ({...item,sessionId:id,requestId:child.parentRequestId})))],
@@ -2514,10 +2528,17 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
         if (active.liveTurn && connectorRefs) emit({...base, type: 'input.connectors', connectorRefs});
       }
       active.timings = { assemblyMs: performance.now() - assemblyStart, toolsMs: [] };
+      const prompt = quotePrompt(text, active.selections?.quotes);
+      const composerText = active.selections && recordedComposerText({...active.selections, requestId:active.id});
+      if (active.selections?.quotes && composerText && active.model.config.contextWindow) {
+        const parts = [session.systemPrompt, composerText, prompt];
+        if (active.files?.length) parts.push(fileReferenceText(active.files));
+        checkQuoteBudget(parts, active.model.config.contextWindow, active.model.config.maxOutputTokens ?? 0);
+      }
       if (active.files?.length) await session.sendCustomMessage({ customType: FILE_INPUT, display: false,
         content: fileReferenceText(active.files), details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, files: active.files } });
-      if (active.selections) await session.sendCustomMessage({ customType: composerInputType(active.selections), display: false,
-        content: recordedComposerText({...active.selections,requestId:active.id}), details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, ...active.selections } });
+      if (active.selections && composerText) await session.sendCustomMessage({ customType: composerInputType(active.selections), display: false,
+        content: composerText, details: { workspaceId: record.workspaceId, sessionId: id, requestId: active.id, ...active.selections, ...(active.selections.quotes ? {originalText:text} : {}) } });
       if (!active.reason) {
         // Pi emits tool_execution_end before it persists the native result. At
         // turn_end that evidence can safely update the confirmed operation's status.
@@ -2630,7 +2651,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
           receipt => { emit({...base, type: 'input.consumed', submissionId: receipt.submissionId, text: receipt.text}); });
         }
         if (!record.service) this.access?.assertCanUseWorkspace(record.seatId);
-        await session.prompt(text, { expandPromptTemplates: false });
+        await session.prompt(prompt, { expandPromptTemplates: false });
         const last = session.messages.at(-1);
         if (last?.role === 'assistant') {
           if (last.stopReason === 'error') failure = last.errorMessage || providerError('');

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DelegatableAgent } from '../../src/contracts/index';
 import { composerTrigger, filterDelegatableAgents } from '../../src/web/ComposerReferences';
-import { selectionInput, useComposerSelections } from '../../src/web/useComposerSelections';
+import { hasIntent, hasSelections, quoteLimitError, selectionInput, useComposerSelections } from '../../src/web/useComposerSelections';
 
 function mountDraft() {
   let result!: ReturnType<typeof useComposerSelections>;
@@ -29,6 +29,47 @@ const reviewer = { name: 'reviewer', hash: 'review-digest', description: '核实
 afterEach(() => vi.unstubAllGlobals());
 
 describe('useComposerSelections', () => {
+  const quote = { source: { type: 'file', path: 'reports/运输.md' }, text: '  下降 40%\n' } as const;
+  const feedback = { ...quote, comment: '注明日期' };
+
+  it('submits ordered quotes including repeated excerpts and only accepts nonempty intent', () => {
+    stubStorage();
+    const draft = mountDraft();
+    draft.setQuotes('workspace:test', [quote, feedback]);
+    draft.move('workspace:test', 'session');
+    const restored = mountDraft();
+    expect(hasSelections(restored.current('workspace:test'))).toBe(false);
+    expect(selectionInput(restored.current('session'))).toEqual({ quotes: [quote, feedback] });
+    expect(hasIntent(' ', restored.current('session'))).toBe(true);
+    expect(hasIntent(' ', { quotes: [quote, { ...quote, comment: ' ' }] })).toBe(false);
+    expect(hasIntent('核对', { quotes: [quote] })).toBe(true);
+    restored.setQuotes('session', []);
+    expect(selectionInput(mountDraft().current('session'))).toEqual({});
+  });
+
+  it('recovers a comment-only submission after reload without overwriting newer references', () => {
+    stubStorage();
+    const draft = mountDraft();
+    draft.setQuotes('session', [feedback]);
+    draft.consume('session', draft.current('session'));
+    const reloaded = mountDraft();
+    expect(hasSelections(reloaded.current('session'))).toBe(false);
+    reloaded.setQuotes('session', [quote]);
+    reloaded.recover('session', true);
+    expect(reloaded.current('session').quotes).toEqual([quote]);
+    reloaded.restore('session');
+    expect(mountDraft().current('session').quotes).toEqual([feedback]);
+  });
+
+  it('checks effective prompt characters and actual UTF-8 submission bytes before consumption', () => {
+    expect(quoteLimitError('', { quotes: [{ ...quote, comment: '测'.repeat(16000) }] }, false)).toContain('16000');
+    expect(quoteLimitError('好', { quotes: [{ ...quote, text: '测'.repeat(45000) }] }, true)).toContain('128 KiB');
+    const payload = { text: 'hi', quotes: [{ ...quote, text: '1' }] };
+    payload.quotes[0]!.text += 'a'.repeat(128 * 1024 - new TextEncoder().encode(JSON.stringify(payload)).byteLength);
+    expect(quoteLimitError('hi', { quotes: payload.quotes }, false)).toBe('');
+    expect(quoteLimitError('hi', { quotes: payload.quotes }, true)).toContain('128 KiB');
+  });
+
   it('restores a legacy single selection, persists multiple experts by session, and only submits pinned identities', () => {
     stubStorage({ 'axon.composer-selections': JSON.stringify({ one: { agent: analyst } }) });
     const draft = mountDraft();

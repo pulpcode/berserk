@@ -1,3 +1,5 @@
+import type { QuoteReference } from './quotes.js';
+export type { QuoteReference } from './quotes.js';
 import type { McpCallEvidence } from './mcp.js';
 import type { ConnectorReference } from './connectors.js';
 export type * from './prompt-suggestions.js';
@@ -353,8 +355,8 @@ export interface SkillInfo { id: string; name: string; description: string; vers
 export interface SkillFile extends SkillInfo { content: string }
 export interface AgentInfo { name: string; description: string; hash: string }
 export interface DelegatableAgent extends ExpertSummary { agent: AgentInfo }
-export interface ComposerSelection { connectorIds?: string[]; authoring?: AuthoringIntent; annotationRefs?: AnnotationSelection[]; contextRefs?: ContextRef[]; skill?: { id: string; hash: string; revisionId?: string; packageDigest?: string }; agent?: Pick<AgentInfo, 'name' | 'hash'>; agents?: Array<Pick<AgentInfo, 'name' | 'hash'>> }
-export interface LoadedComposerSelection { annotationContext?: AnnotationContext; annotationRefs?: LoadedAnnotationSelection[]; context?: LoadedContextSelection; skill?: SkillFile; agent?: AgentInfo; agents?: AgentInfo[] }
+export interface ComposerSelection { quotes?: QuoteReference[]; connectorIds?: string[]; authoring?: AuthoringIntent; annotationRefs?: AnnotationSelection[]; contextRefs?: ContextRef[]; skill?: { id: string; hash: string; revisionId?: string; packageDigest?: string }; agent?: Pick<AgentInfo, 'name' | 'hash'>; agents?: Array<Pick<AgentInfo, 'name' | 'hash'>> }
+export interface LoadedComposerSelection { quotes?: QuoteReference[]; annotationContext?: AnnotationContext; annotationRefs?: LoadedAnnotationSelection[]; context?: LoadedContextSelection; skill?: SkillFile; agent?: AgentInfo; agents?: AgentInfo[] }
 export interface WorkspaceResources { workspaceId: string; instructions: InstructionInfo[]; sources: SourceInfo[]; skills: SkillInfo[] }
 export type RequestResourcesRecord = { task?: {id:string;title:string;goal:string;visibility:'public'|'private'}; compactions?: CompactionSummary[]; usageSummary?: UsageSummary } & ({
   status: 'available'; requestId: string; workspaceId: string; instructions: InstructionFile[];

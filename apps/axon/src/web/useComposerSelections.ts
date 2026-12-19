@@ -1,6 +1,7 @@
 import type { AuthoringIntent } from '../contracts/authoring';
 import { useCallback, useRef, useState } from 'react';
-import type { AgentInfo, ComposerSelection, SkillInfo } from '../contracts/index';
+import { quotePrompt, validQuotes } from '../contracts/quotes';
+import type { AgentInfo, ComposerSelection, SkillInfo, QuoteReference } from '../contracts/index';
 import { useApi } from './api';
 import type { AnnotationSelection } from '../contracts/annotations';
 import { isAnnotationSelection } from './annotations/helpers';
@@ -12,7 +13,7 @@ export type DraftAuthoringIntent = AuthoringIntent & { targetName?: string };
 export const isManagementSkill = (id?: string) => id === 'expert-manager' || id === 'skill-creator';
 export type DraftAgent = AgentInfo & { displayName?: string };
 export const maxComposerAgents = 32;
-export interface DraftSelection { connectorRefs?: ConnectorReference[]; authoring?: DraftAuthoringIntent; skill?: SkillInfo; agents?: DraftAgent[]; contextRefs?: ContextRef[]; annotationRefs?: AnnotationSelection[] }
+export interface DraftSelection { quotes?: QuoteReference[]; connectorRefs?: ConnectorReference[]; authoring?: DraftAuthoringIntent; skill?: SkillInfo; agents?: DraftAgent[]; contextRefs?: ContextRef[]; annotationRefs?: AnnotationSelection[] }
 type SelectionMap = Record<string, DraftSelection>;
 function cleanConnectorRefs(refs: unknown[]): ConnectorReference[] {
   const validId = (id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(id);
@@ -38,17 +39,32 @@ function cleanAgents(refs: unknown[]): DraftAgent[] {
   }
   return [...selected.values()];
 }
+export function hasIntent(text: string, value?: DraftSelection) {
+  return Boolean(text.trim() || value?.quotes?.some(item => item.comment?.trim()));
+}
+
+export function quoteLimitError(text: string, inputs: ComposerSelection, reconnect: boolean): string {
+  if (!inputs.quotes?.length) return '';
+  if (Array.from(quotePrompt(text.trim(), inputs.quotes)).length > 16_000)
+    return '消息正文与批注合计过长，请缩短至 16000 字符以内（含批注编号）。';
+  // Reserve exactly the UTF-8 footprint of the receipt UUID before consuming the draft.
+  const payload = { text, ...inputs, ...(reconnect ? { submissionId: '0'.repeat(36) } : {}) };
+  return new TextEncoder().encode(JSON.stringify(payload)).byteLength > 128 * 1024
+    ? '消息超过 128 KiB，请缩短引用或减少附件后重试。' : '';
+}
+
 export function hasSelections(value?: DraftSelection): boolean {
-  return Boolean(value?.connectorRefs?.length || value?.authoring || value?.skill || value?.agents?.length || value?.contextRefs?.length || value?.annotationRefs?.length);
+  return Boolean(value?.quotes?.length || value?.connectorRefs?.length || value?.authoring || value?.skill || value?.agents?.length || value?.contextRefs?.length || value?.annotationRefs?.length);
 }
 function loadComposerSelections(key: string): SelectionMap {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) || '{}');
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     return Object.fromEntries(Object.entries(value).filter(([, item]) => item && typeof item === 'object').map(([id, item]) => {
-      const { skill, agent, agents, contextRefs, annotationRefs, authoring, connectorRefs } = item as DraftSelection & { agent?: AgentInfo };
+      const { quotes, skill, agent, agents, contextRefs, annotationRefs, authoring, connectorRefs } = item as DraftSelection & { agent?: AgentInfo };
       const restoredAgents = cleanAgents(Array.isArray(agents) ? agents : [agent]);
       return [id, {
+        ...(validQuotes(quotes) ? { quotes } : {}),
         // Legacy connectorIds were session preferences and do not opt in the next draft.
         ...(Array.isArray(connectorRefs) ? { connectorRefs: cleanConnectorRefs(connectorRefs) } : {}),
         ...(authoring && ['expert', 'skill'].includes(authoring.kind) && (authoring.targetId === undefined || typeof authoring.targetId === 'string') ? { authoring: { ...authoring, targetName: typeof authoring.targetName === 'string' ? authoring.targetName : undefined } } : {}),
@@ -62,7 +78,7 @@ function loadComposerSelections(key: string): SelectionMap {
 }
 function save(key: string, value: SelectionMap) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* Keep in-memory editing usable. */ } }
 export function selectionInput(value: DraftSelection): ComposerSelection {
-  return { ...(value.connectorRefs?.length ? { connectorIds: value.connectorRefs.map(ref => ref.connectorId) } : {}), ...(value.authoring?.targetId && value.skill?.id === (value.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator') ? { authoring: { kind: value.authoring.kind, targetId: value.authoring.targetId, baseline: value.authoring.baseline } } : {}), ...(value.annotationRefs?.length ? {annotationRefs:value.annotationRefs} : {}), ...(value.contextRefs?.length ? {contextRefs:value.contextRefs} : {}), ...(value.skill ? { skill: { id: value.skill.id, hash: value.skill.hash, ...(value.skill.revisionId ? { revisionId: value.skill.revisionId, packageDigest: value.skill.packageDigest } : {}) } } : {}), ...(value.agents?.length ? { agents: value.agents.map(({ name, hash }) => ({ name, hash })) } : {}) };
+  return { ...(value.quotes?.length ? { quotes: value.quotes } : {}), ...(value.connectorRefs?.length ? { connectorIds: value.connectorRefs.map(ref => ref.connectorId) } : {}), ...(value.authoring?.targetId && value.skill?.id === (value.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator') ? { authoring: { kind: value.authoring.kind, targetId: value.authoring.targetId, baseline: value.authoring.baseline } } : {}), ...(value.annotationRefs?.length ? {annotationRefs:value.annotationRefs} : {}), ...(value.contextRefs?.length ? {contextRefs:value.contextRefs} : {}), ...(value.skill ? { skill: { id: value.skill.id, hash: value.skill.hash, ...(value.skill.revisionId ? { revisionId: value.skill.revisionId, packageDigest: value.skill.packageDigest } : {}) } } : {}), ...(value.agents?.length ? { agents: value.agents.map(({ name, hash }) => ({ name, hash })) } : {}) };
 }
 export function useComposerSelections() {
   const { storageKey } = useApi();
@@ -77,6 +93,9 @@ export function useComposerSelections() {
   const update = useCallback((fn: (value: SelectionMap) => SelectionMap) => {
     current.current = fn(current.current); setAll(current.current); save(key, current.current);
   }, [key, setAll]);
+  const setQuotes = useCallback((owner: string, quotes: QuoteReference[]) => {
+    update(old => ({ ...old, [owner]: { ...old[owner], quotes: quotes.length ? quotes : undefined } }));
+  }, [update]);
   const setSkill = useCallback((owner: string, skill?: SkillInfo) => {
     update(old => ({ ...old, [owner]: { ...old[owner], skill, authoring: undefined } }));
   }, [update]);
@@ -96,6 +115,7 @@ export function useComposerSelections() {
     submitted.current = { ...submitted.current, [owner]: value }; save(sentKey, submitted.current);
     recoverable.current = { ...recoverable.current, [owner]: {} }; save(recoveryKey, recoverable.current); setRecovery(recoverable.current);
     update(old => ({ ...old, [owner]: {
+      ...(old[owner]?.quotes !== value.quotes ? { quotes: old[owner]?.quotes } : {}),
       ...(old[owner]?.connectorRefs !== value.connectorRefs ? { connectorRefs: old[owner]?.connectorRefs } : {}),
       ...(old[owner]?.authoring !== value.authoring ? {authoring: old[owner]?.authoring} : {}),
       ...(old[owner]?.annotationRefs !== value.annotationRefs ? {annotationRefs:old[owner]?.annotationRefs} : {}),
@@ -117,5 +137,5 @@ export function useComposerSelections() {
     const recovered = recoverable.current[owner];
     update(old => ({ ...old, [owner]: { ...(hasSelections(recovered) ? recovered : submitted.current[owner]) } }));
   }, [update]);
-  return { all, recovery, setSkill, setAgents, setAuthoring, setContextRefs, setAnnotationRefs, setConnectorRefs, move, consume, recover, restore, clearSubmitted, current: (owner: string) => current.current[owner] || {} };
+  return { all, recovery, setQuotes, setSkill, setAgents, setAuthoring, setContextRefs, setAnnotationRefs, setConnectorRefs, move, consume, recover, restore, clearSubmitted, current: (owner: string) => current.current[owner] || {} };
 }

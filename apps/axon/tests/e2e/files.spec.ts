@@ -1,73 +1,6 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
-import type { SessionSnapshot, StreamEvent } from '../../src/contracts/index';
-import type { FileOutput, Upload } from '../../src/contracts/files';
+import { expect, test, type Page } from '@playwright/test';
+import { filesApi } from './files-fixture';
 
-async function filesApi(page: Page) {
-  const sessions: SessionSnapshot[] = ['A', 'B', 'C'].map(id => ({ approvalMode: 'auto' as const, id, workspaceId: id === 'C' ? 'w2' : 'w1', title: `会话 ${id}`, updatedAt: '2026-09-18', messages: [], active: null, lastResult: null }));
-  const workspaces = [{ id: 'w1', name: '默认工作区', createdAt: '2026-09-18' }, { id: 'w2', name: '另一工作区', createdAt: '2026-09-18' }];
-  const uploads = new Map<string, Upload>(); const contents = new Map<string, string>();
-  const sent: { id: string; text: string; uploadIds?: string[]; fileRefs?: { path: string }[] }[] = [];
-  const deletes: string[] = []; const transfers: string[] = []; const statusReads: string[] = [];
-  const controls = { holdDelete: false, releaseDelete: undefined as (() => Promise<void>) | undefined, emptySecond: false, holdCreate: false, releaseCreate: undefined as (() => Promise<void>) | undefined, loseReply: false, hold: false, release: undefined as (() => Promise<void>) | undefined, fail: false, failSend: false };
-  await page.route('**/api/**', async route => {
-    const url = new URL(route.request().url()); const path = url.pathname; const method = route.request().method();
-    const json = (value: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) });
-    if (path === '/api/auth/session') return json({mode:'test'});
-    if (path === '/api/models') return json({ defaultModelId: 'default', models: [{ id: 'default', provider: 'test', model: 'deepseek-flash', configured: true, contextReady: true, contextWindow: 1000000, maxOutputTokens: 393216 }] });
-    if (path === '/api/info') return json({ model: 'deepseek-flash', configured: true, contextReady: true, files: { enabled: true, maxFileBytes: 104857600, maxAttachments: 20, executionAvailable: true }, limits: { agentRunTimeoutMs: null, httpIdleTimeoutMs: 300000, llmRequestTimeoutMs: null, maxOutputTokens: 393216 } });
-    if (path === '/api/activity') return json({ defaultWorkspaceId: 'w1', workspaces, sessions: sessions.filter(session => !controls.emptySecond || session.id !== 'C').map(session => ({ ...session, statusUpdatedAt: session.updatedAt })) });
-    if (path.includes('/resources')) return json({ workspaceId: path.split('/')[3], instructions: [], sources: [], skills: [] });
-    if (path === '/api/sessions' && method === 'POST') {
-      const session: SessionSnapshot = { approvalMode: 'auto', id: `new-${sessions.length}`, workspaceId: route.request().postDataJSON().workspaceId, title: '新对话', updatedAt: '2026-09-18', messages: [], active: null, lastResult: null };
-      sessions.push(session); if (controls.holdCreate) { controls.holdCreate = false; controls.releaseCreate = () => json(session); return; } return json(session);
-    }
-    if (path.includes('/uploads')) {
-      const workspaceId = path.split('/')[3]!; const uploadId = path.split('/')[5];
-      if (!uploadId) { const input = route.request().postDataJSON(); const upload: Upload = { uploadId: `u${uploads.size}`, workspaceId, originalName: input.name, size: input.size, status: 'pending' }; uploads.set(upload.uploadId, upload); return json(upload); }
-      const upload = uploads.get(uploadId)!;
-      if (method === 'DELETE') { deletes.push(uploadId); if (upload.status !== 'completed') upload.status = 'cancelled'; if (controls.holdDelete) { controls.holdDelete = false; controls.releaseDelete = () => json(upload); return; } return json(upload); }
-      if (method === 'GET') return json(upload);
-      transfers.push(uploadId);
-      const complete = async (request: Route) => {
-        if (controls.fail) { controls.fail = false; upload.status = 'failed'; return request.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: '上传失败，请重试。' } }) }); }
-        if (upload.status === 'cancelled') return request.abort();
-        let name = upload.originalName; if (contents.has(`${workspaceId}/${name}`)) name = `副本-${name}`;
-        Object.assign(upload, { status: 'completed', name, path: name, hash: 'hash' }); contents.set(`${workspaceId}/${name}`, request.request().postDataBuffer()?.toString() || '');
-        if (controls.loseReply) { controls.loseReply = false; return request.abort(); }
-        await request.fulfill({ contentType: 'application/json', body: JSON.stringify(upload) });
-      };
-      if (controls.hold) { controls.hold = false; controls.release = () => complete(route); return; }
-      return complete(route);
-    }
-    if (path.endsWith('/files')) {
-      const workspaceId = path.split('/')[3]!; const search = url.searchParams.get('search') || '';
-      const entries = [...contents.keys()].filter(key => key.startsWith(`${workspaceId}/`)).map(key => ({ name: key.slice(workspaceId.length + 1), path: key.slice(workspaceId.length + 1), kind: 'file', size: contents.get(key)!.length })).filter(file => file.name.includes(search));
-      return json({ path: '', entries, total: entries.length, offset: 0, limit: 50 });
-    }
-    if (path.endsWith('/files/status')) {
-      const key = `${path.split('/')[3]}/${url.searchParams.get('path')}`; statusReads.push(key);
-      return json({ state: !contents.has(key) ? 'missing' : contents.get(key) === '原文' ? 'current' : 'changed' });
-    }
-    if (path.endsWith('/files/content')) return route.fulfill({ contentType: 'text/plain', body: contents.get(`${path.split('/')[3]}/${url.searchParams.get('path')}`) || '' });
-    if (path.includes('/downloads/')) return route.fulfill({ contentType: 'application/octet-stream', headers: { 'Content-Disposition': 'attachment; filename="result.txt"' }, body: '固定交付内容' });
-    const id = path.split('/')[3]!; const session = sessions.find(item => item.id === id)!;
-    if (method === 'GET') return json(session);
-    if (path.endsWith('/messages')) {
-      const input = route.request().postDataJSON(); sent.push({ id, ...input });
-      if (controls.failSend) { controls.failSend = false; return json({ error: { code: 'INVALID_INPUT', message: '文件不可用，请重新选择。' } }, 400); }
-      const requestId = `r${sent.length}`;
-      session.messages.push({ id: `m${sent.length}`, role: 'user', text: input.text, requestId });
-      const file: FileOutput = { path: 'result.txt', name: 'result.txt', size: 18, hash: 'hash', downloadId: `d${sent.length}`, workspaceId: session.workspaceId, sessionId: id, requestId, toolCallId: `tc${sent.length}`, createdAt: '2026-09-18' };
-      session.messages.push({ id: file.toolCallId, toolCallId: file.toolCallId, requestId, role: 'tool', toolName: 'file_output', text: 'server-confirmed' });
-      session.fileOutputs = [...(session.fileOutputs || []), file]; session.lastResult = { requestId, status: 'succeeded' };
-      const events: StreamEvent[] = [{ type: 'response.started', sessionId: id, requestId }, { type: 'files.output', sessionId: id, requestId, file }, { type: 'response.completed', sessionId: id, requestId, snapshot: session }];
-      return route.fulfill({ contentType: 'text/event-stream', body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('') });
-    }
-    return json({});
-  });
-  await page.goto('/'); await expect(page.getByRole('textbox', { name: '发送消息', exact: true })).toBeVisible();
-  return { sent, deletes, uploads, transfers, controls, contents, sessions, statusReads };
-}
 const file = (name = '数据.csv') => ({ name, mimeType: 'text/csv', buffer: Buffer.from('姓名,数值\n甲,42') });
 const composer = (page: Page) => page.getByRole('textbox', { name: '发送消息', exact: true });
 const attach = (page: Page, name?: string) => page.getByLabel('选择附件', { exact: true }).setInputFiles(file(name));
@@ -131,6 +64,7 @@ test('failed upload blocks sending, explicit retry verifies status, cancelled up
   await expect(page.getByRole('listitem', { name: /已保存到工作区/ })).toBeVisible(); expect(app.transfers).toHaveLength(2);
   app.controls.hold = true; await attach(page, '另一个.csv'); await expect.poll(() => Boolean(app.controls.release)).toBe(true);
   await page.getByRole('button', { name: '取消上传 另一个.csv' }).click();
+  await expect(page.getByRole('list', { name: '附件上传任务' })).toHaveCount(0);
   await expect(page.getByRole('list', { name: '消息附件' })).not.toContainText('另一个.csv');
   expect(app.deletes).toHaveLength(1); expect(app.sent).toHaveLength(0);
   app.controls.failSend = true;

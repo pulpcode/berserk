@@ -1,0 +1,183 @@
+.quote-float {
+  position: fixed;
+  z-index: 100;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 5px 24px #152c2421, 0 1px 4px #152c2410;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 13px;
+}
+.quote-menu, .quote-menu button, .quote-editor header, .quote-editor footer, .quote-list :is(.quote-summary,.quote-remove), .quote-message-button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.quote-menu button, .quote-message-button, .quote-list button:is(.quote-open,.quote-remove,.quote-summary) {
+  border: 0;
+  background: transparent;
+  min-height: 24px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.quote-menu button { padding: 7px 10px; font-size: 13px; color: var(--text); }
+.quote-editor { width: 380px; padding: 13px; }
+.quote-editor header { color: var(--accent); overflow-wrap: anywhere; }
+.quote-editor footer { margin-top: 9px; justify-content: flex-end; }
+.quote-editor footer button { min-height: var(--control-height-compact); padding: 5px 12px; }
+.quote-editor textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  max-height: 32vh;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+::highlight(axon-quote) { background-color: #acd6ff; color: #152433; }
+.quote-editor.quote-quick {
+  display: flex;
+  align-items: flex-end;
+  width: 300px;
+  gap: 8px;
+  padding: 7px 8px 7px 16px;
+  border-radius: 23px;
+  box-shadow: 0 2px 8px #152c2414, 0 1px 3px #152c240d;
+}
+.quote-quick textarea {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: 30px;
+  max-height: min(30vh, 150px);
+  resize: none;
+  padding: 4px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  line-height: 22px;
+}
+.quote-quick .quote-confirm {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+  padding: 0;
+  border: 0;
+  background: var(--text);
+  color: var(--surface);
+}
+.quote-quick .quote-confirm:hover:not(:disabled) { background: var(--accent); }
+.quote-excerpt {
+  margin: 7px 0 12px;
+  max-height: min(136px, 20vh);
+  overflow: auto;
+  border-left: 2px solid var(--control-border-hover);
+  padding-left: 9px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.message .message-content { position: relative; }
+.quote-message-button { position: absolute; top: 100%; left: var(--reply-inset, 36px); opacity: 0; }
+.message.user .quote-message-button { left: auto; right: 0; }
+.message:hover .quote-message-button, .quote-message-button:focus-visible { opacity: 1; }
+.quote-list { flex: 0 0 100%; min-width: 0; position: relative; display: flex; align-items: center; gap: 7px; }
+.quote-items { display: flex; gap: 7px; min-width: 0; align-items: center; }
+.quote-rail { flex: 1; }
+.quote-rail[data-single] { flex: 0 1 max-content; max-width: 234px; }
+.quote-rail[data-single] :is(.quote-item, button.quote-open, .quote-copy) { flex: 0 1 auto; }
+.quote-rail[data-single] button.quote-open { padding-block: 6px; }
+.quote-rail .context-reference-chips { display: contents; }
+.quote-rail .quote-item, .composer .quote-rail .attachment.ready, .quote-rail .context-reference-chips > span { flex: 1 1 0; min-width: 0; max-width: 100%; }
+.quote-list :focus-visible { outline-offset: -2px; }
+.quote-list button.quote-summary { flex: none; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 18px; font-size: 13px; }
+.quote-list button.quote-summary:is(:hover,[aria-expanded=true]), .quote-item:hover, .quote-item:focus-within { background: var(--faint); }
+.quote-item { display: flex; align-items: flex-start; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 11px; position: relative; }
+.quote-list button.quote-open { display: flex; align-items: flex-start; gap: 7px; text-align: left; min-width: 0; flex: 1; padding: 8px 10px; font-size: 13px; line-height: 1.5; }
+.quote-open svg { flex: none; margin-top: 2px; }
+.quote-copy { min-width: 0; flex: 1; }
+.quote-snippet, .quote-origin, .quote-opinion { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+.quote-rail .quote-copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quote-opinion, .quote-snippet { color: var(--text); }
+.quote-opinion { font-weight: 550; }
+.quote-comment .quote-snippet, .quote-origin, .quote-placeholder { font-size: 12px; color: #596572; }
+.quote-rail .quote-comment .quote-snippet::before { content: '“'; }
+.quote-rail .quote-comment .quote-snippet::after { content: '”'; }
+.quote-rail button.quote-open { padding-right: 26px; }
+.quote-rail .quote-remove { position: absolute; right: 1px; top: 4px; opacity: 0; }
+.quote-item:hover .quote-remove, .quote-item:focus-within .quote-remove { opacity: 1; }
+.quote-review { position: absolute; bottom: calc(100% + 9px); left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: 0 6px 28px #152c2424; overflow: hidden; }
+.quote-review > :is(header,footer) { display: flex; flex: none; align-items: center; gap: 6px; padding: 6px 10px; color: var(--muted); font-size: 13px; }
+.quote-review header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.quote-review footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.quote-review :is(header,footer) button { border: none; background: transparent; font-size: 13px; padding: 4px 9px; min-height: 28px; }
+.quote-review :is(header,footer) button:hover { background: var(--faint); }
+.quote-details { display: block; overflow: auto; overscroll-behavior: contain; max-height: 40vh; padding: 5px; }
+.quote-details .quote-item { border: 0; margin: 2px 0; }
+.quote-details .quote-snippet { border-left: 2px solid var(--control-border-hover); padding-left: 8px; margin: 4px 0; }
+.quote-details .quote-open svg { order: 1; }
+.quote-details .quote-remove { margin-top: 4px; }
+.quote-details .context-reference-chips { max-width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .quote-review, .quote-rail .quote-item { animation: quote-in 160ms ease-out; }
+  @keyframes quote-in { from { opacity: 0; transform: translateY(5px); } }
+}
+.quote-history { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.quote-history summary { cursor: pointer; color: var(--accent); }
+.quote-history > div { margin-top: 10px; }
+.quote-history small { color: var(--muted); }
+.quote-history .quote-excerpt { margin: 3px 0; }
+.quote-items .context-reference-chips:empty { display: none; }
+.quote-items .context-reference-chips > span { min-width: 0; padding: 2px 4px 2px 7px; }
+.quote-items .context-reference-chips .map-object-link { display: block; min-height: 24px; padding: 0; text-align: left; }
+.quote-items .context-reference-chips button:last-child { flex-shrink: 0; width: 24px; min-height: 24px; padding: 3px; background: transparent; border: 0; color: var(--muted); }
+.composer .quote-items .attachment.ready { min-width: 0; padding: 2px 4px 2px 7px; }
+.composer .quote-rail :is(.attachment.ready,.context-reference-chips > span) { max-width: 100%; }
+.quote-rail :is(.attachment.ready strong,.map-reference-name) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.quote-rail :is(.attachment.ready small,.context-reference-chips small) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.composer .attachment.ready button.file-reference-detail {
+  display: block;
+  max-width: 100%;
+  min-height: 24px;
+  color: var(--text);
+  text-align: left;
+  padding: 0;
+}
+.composer .quote-items .attachment.ready:has(.file-reference-detail[aria-expanded="true"]) { max-width: 100%; }
+.composer .quote-items .attachment.ready .file-reference-detail[aria-expanded="true"] strong { white-space: normal; }
+.composer .quote-items .attachment.ready .file-reference-detail[aria-expanded="true"] ~ small {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin: 0;
+}

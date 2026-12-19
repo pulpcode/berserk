@@ -156,7 +156,7 @@ export const ChatPresentation = memo(function ChatPresentation({ snapshot, activ
     const { message } = item;
     const turn = message.requestId ? turns.get(message.requestId)?.turn : undefined;
     return <Message experts={experts} openAuthoring={openAuthoring} key={item.key} focusKey={`${snapshot.id}:${item.key}`} focusTransfers={focusTransfers}
-      message={message} text={item.blockText} finalAnswer={turn?.finalMessageId === message.id && (item.lastTextBlock ?? !message.content)}
+      message={message} text={item.blockText} lastTextBlock={item.lastTextBlock} finalAnswer={turn?.finalMessageId === message.id && (item.lastTextBlock ?? !message.content)}
       evidence={message.role === 'assistant' ? evidence.get(message) : undefined}
       workspaceId={snapshot.workspaceId} active={busy && message.requestId === active?.requestId} />;
   };
