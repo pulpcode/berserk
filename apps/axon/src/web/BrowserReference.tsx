@@ -1,0 +1,237 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Globe2, TextQuote, X } from 'lucide-react';
+import './browser-reference.css';
+import { checkResponse, useApi } from './api';
+import { randomUUID } from './random-uuid';
+
+interface Grant { scope?: 'selection' | 'document'; handle: string; title: string; domain: string }
+interface Reply extends Partial<Grant> {
+  sessionId?: string;
+  status: 'ok' | 'cancelled' | 'unavailable';
+  result?: { source: { title: string; host: string; capturedAt: string }; coverage: { nextPage?: number; partial: boolean; reason: string } };
+}
+interface Scope { page?: number; sessionId: string; viewId: string }
+type Action = 'ping' | 'pick' | 'read' | 'revoke' | 'restore' | 'bind';
+
+function bridge(scope: Scope, action: Action, signal: AbortSignal, handle?: string, label = ''): Promise<Reply> {
+  const target = window.parent;
+  const origin = target === window ? location.origin : location.ancestorOrigins?.[0];
+  if (signal.aborted || (target !== window && !/^chrome-extension:\/\/[a-p]{32}$/.test(origin || ''))) {
+    return Promise.resolve({ status: 'unavailable' });
+  }
+  const id = randomUUID();
+  return new Promise(resolve => {
+    const timeout = window.setTimeout(cancel, action === 'pick' ? 125000 : action === 'ping' ? 5000 : 15000);
+    function finish(reply: Reply) {
+      window.clearTimeout(timeout);
+      window.removeEventListener('message', receive);
+      signal.removeEventListener('abort', cancel);
+      resolve(reply);
+    }
+    function cancel() { finish({ status: 'unavailable' }); }
+    function receive(event: MessageEvent) {
+      if (event.source === target && event.origin === origin && event.data?.type === 'axon-browser-response' && event.data.id === id) finish(event.data);
+    }
+    window.addEventListener('message', receive);
+    signal.addEventListener('abort', cancel, { once: true });
+    target.postMessage({ type: 'axon-browser-request', id, action, ...scope, handle, label }, origin);
+  });
+}
+
+function grantOf(reply: Reply): Grant | undefined {
+  const { handle, domain, title } = reply;
+  if (reply.status === 'ok' && typeof handle === 'string' && typeof domain === 'string') {
+    return { handle, domain, scope: reply.scope, title: typeof title === 'string' ? title : '' };
+  }
+}
+
+export function companionSession(action: 'restore' | 'bind', viewId: string, sessionId = '', token?: string) {
+  return bridge({ sessionId, viewId }, action, new AbortController().signal, token);
+}
+
+export function useBrowserReference(sessionId: string, draft = '') {
+  const companion = location.pathname === '/browser-companion' && parent !== window;
+  const { headers, request, url } = useApi();
+  const viewId = headers['x-axon-view'];
+  const [owner, setOwner] = useState<{ sessionId: string; lifetime: AbortSignal }>();
+  const available = owner?.sessionId === sessionId && !owner.lifetime.aborted;
+  const [grant, setGrant] = useState<Grant>();
+  // WebSelection drafts can be restored after a panel reload. Keep them text-only.
+  const paused = /^网页摘录（.+）$/m.test(draft);
+  const attached = Boolean(grant && !paused);
+  const [picking, setPicking] = useState(false);
+  const [readSignal, setReadSignal] = useState<AbortSignal>();
+  const [notice, setNotice] = useState('');
+  const operation = useRef<AbortController | undefined>(undefined);
+
+  const reset = useCallback(() => {
+    operation.current?.abort();
+    operation.current = new AbortController();
+    return operation.current.signal;
+  }, []);
+  const lifetime = useRef<AbortController | undefined>(undefined);
+  const refresh = useCallback(async () => {
+    const current = lifetime.current;
+    if (!current || current.signal.aborted || !viewId || !sessionId) return;
+    const signal = reset();
+    const reply = await bridge({ sessionId, viewId }, 'ping', signal);
+    if (signal.aborted) return;
+    setOwner(reply.status === 'ok' ? { sessionId, lifetime: current.signal } : undefined);
+    setGrant(grantOf(reply));
+    setPicking(false);
+    setNotice('');
+  }, [sessionId, viewId, reset]);
+  useEffect(() => {
+    const current = new AbortController();
+    lifetime.current = current;
+    void refresh();
+    return () => {
+      current.abort();
+      operation.current?.abort();
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!grant) return;
+    const origin = companion ? location.ancestorOrigins[0] : location.origin;
+    function invalidate(event: MessageEvent) {
+      if (event.source !== parent || event.origin !== origin ||
+          event.data?.type !== 'axon-browser-invalidated' || event.data.handle !== grant?.handle) return;
+      setGrant(undefined);
+      setNotice('网页关联已失效，请重新关联。');
+    }
+    window.addEventListener('message', invalidate);
+    return () => window.removeEventListener('message', invalidate);
+  }, [companion, grant]);
+
+  async function choose(action: 'pick' | 'revoke', label: string) {
+    const signal = reset();
+    setPicking(true);
+    setNotice('');
+    const reply = await bridge({ sessionId, viewId }, action, signal, grant?.handle, label);
+    if (signal.aborted) return;
+    setPicking(false);
+    if (companion && lifetime.current && !lifetime.current.signal.aborted) {
+      setOwner({ sessionId, lifetime: lifetime.current.signal });
+    }
+    if (reply.status === 'cancelled') return;
+    const next = grantOf(reply);
+    if (action === 'revoke' && reply.status !== 'ok') {
+      setNotice('未能确认断开，请重试。');
+      return;
+    }
+    setGrant(next);
+    if (action === 'pick' && !next) setNotice('无法引用，请检查网页和扩展权限。');
+  }
+
+  const stop = useCallback(() => {
+    reset();
+    setNotice('');
+    setPicking(false);
+  }, [reset]);
+
+  const begin = useCallback((running: () => boolean) => {
+    if (!owner || owner.sessionId !== sessionId || owner.lifetime.aborted) return;
+    if (!attached || !grant || !sessionId || !viewId) {
+      // A previous turn's status must not describe this ordinary follow-up.
+      reset();
+      setNotice('');
+      return;
+    }
+    const browserReadId = randomUUID();
+    const signal = reset();
+    setNotice('等待按需读取');
+    const post = async (payload = {}) => {
+      const response = await checkResponse(await request(url('/api/sessions/' + encodeURIComponent(sessionId) + '/browser-read'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ browserReadId, ...payload }), signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+      }));
+      return await response.json() as { page?: number; state: 'waiting' | 'read' | 'done' };
+    };
+    async function poll(handle: string) {
+      let received = false;
+      const deadline = Date.now() + 120000;
+      while (!signal.aborted && Date.now() < deadline) {
+        const { state, page } = await post();
+        if (signal.aborted) return;
+        if (state === 'done' || !running()) {
+          if (!received) setNotice('本轮未读取网页');
+          return;
+        }
+        if (state === 'read') {
+          setNotice('正在读取网页…');
+          const reply = await bridge({ sessionId, viewId, page }, 'read', signal, handle);
+          if (signal.aborted) return;
+          if (!running()) {
+            setNotice('本轮已结束，未发送网页内容。');
+            return;
+          }
+          const result = reply.status === 'ok' ? reply.result : undefined;
+          await post(result ? { result } : { error: 'unavailable' });
+          if (signal.aborted) return;
+          if (!result) {
+            setGrant(undefined);
+            setNotice('网页不可用，请重新选择。');
+            return;
+          }
+          received = true;
+          const { source, coverage } = result;
+          setNotice('已读取 ' + source.title + ' · ' + source.host + ' · ' + new Date(source.capturedAt).toLocaleTimeString()
+            + (coverage.partial ? ' · 部分内容（' + coverage.reason + '）' : ''));
+          if (!coverage.nextPage) return;
+        }
+        await new Promise(resolve => window.setTimeout(resolve, 800));
+      }
+      if (!signal.aborted && !received) setNotice('等待网页读取超时，请重试。');
+    }
+    setReadSignal(signal);
+    void poll(grant.handle).catch(() => {
+      if (!signal.aborted) setNotice('网页读取连接中断，请重试。');
+    }).finally(() => { if (!signal.aborted) setReadSignal(undefined); });
+    return browserReadId;
+  }, [owner, attached, grant, sessionId, viewId, request, url, reset]);
+
+  return { refresh, reading: Boolean(readSignal && !readSignal.aborted), available, grant, attached: available && attached, picking: available && picking, notice, begin, stop, choose };
+}
+
+export function BrowserReference({ browser, companion, busy, label }: {
+  browser: ReturnType<typeof useBrowserReference>; companion: boolean; busy: boolean; label: string;
+}) {
+  const { grant, attached, picking, notice } = browser;
+  const Icon = grant?.scope === 'selection' ? TextQuote : Globe2;
+  if (!browser.available) return null;
+  const name = grant && [grant.scope === 'selection' ? '选区' : '网页', grant.title, grant.domain].filter(Boolean).join(' · ');
+  if (companion) {
+    return <div className="companion-source">
+      {grant ? <div className="source-chip" title={name}>
+        <Icon size={14} aria-hidden="true" />
+        <span>{grant.title || grant.domain}</span>
+        <small>{!attached ? '本轮暂停' : grant.scope === 'selection' ? '仅选区' : '已关联'}</small>
+        <button type="button" aria-label="断开网页授权" title="断开网页授权" disabled={picking}
+          onClick={() => void browser.choose('revoke', label)}><X size={14} aria-hidden="true" /></button>
+      </div> : <button type="button" disabled={busy || picking} onClick={() => void browser.choose('pick', label)}>
+        <Globe2 size={14} aria-hidden="true" />关联当前网页
+      </button>}
+      {(picking || notice) && <span role="status" title={notice}>{picking ? '等待确认' : notice}</span>}
+    </div>;
+  }
+  return <div className="browser-reference">
+    {!grant ? <button type="button" className="page-pick" disabled={busy || picking}
+      aria-label="@网页" title="选择要引用的网页" onClick={() => void browser.choose('pick', label)}>
+      <Globe2 size={14} aria-hidden="true" />引用网页
+    </button> : <div className="page-chip">
+      <button type="button" className="page-change" disabled={busy || picking}
+        aria-label="更换网页" title={name + ' · 点击更换网页'}
+        onClick={() => void browser.choose('pick', label)}>
+        <Icon size={14} aria-hidden="true" />
+        <span className="page-name">{grant.title || grant.domain}</span>
+        {!attached ? <span>本轮暂停</span> : grant.scope === 'selection' && <span>仅选区</span>}
+      </button>
+      <button type="button" className="page-disconnect" aria-label="断开网页授权" title="断开网页授权"
+        disabled={picking} onClick={() => void browser.choose('revoke', label)}>
+        <X size={14} aria-hidden="true" />
+      </button>
+    </div>}
+    {(picking || notice) && <span role="status">{picking ? '等待扩展确认…' : notice}</span>}
+  </div>;
+}

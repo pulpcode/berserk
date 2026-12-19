@@ -89,11 +89,11 @@ export function Seats({children}:{children:(view:SeatView)=>ReactNode}) {
       const signedIn=body as AuthSession;
       const directorPath=!signedIn.intelOnly && (location.pathname==='/director' || signedIn.identity?.controlScenarios===true);
       clearPrivateState();setPassword('');setState(signedIn);channel?.postMessage('changed');
-      history.replaceState(null,'',signedIn.identity && !isBusinessIdentity(signedIn.identity) ? '/capabilities' : directorPath?'/director':'/');
+      if (location.pathname !== '/browser-companion') history.replaceState(null,'',signedIn.identity && !isBusinessIdentity(signedIn.identity) ? '/capabilities' : directorPath?'/director':'/');
     } catch(error){setError(error instanceof Error ? error.message : '连接失败，请重试。');} finally{setBusy(false);}
   }
   async function logout() {
-    if(!window.confirm(state?.identity && !isBusinessIdentity(state.identity) ? '退出登录？尚未保存的配置修改会清除，已保存的内容不受影响。' : '退出登录？本页尚未发送的文字和附件引用会清除，已保存的内容不受影响。'))return;
+    if(location.pathname !== '/browser-companion' && !window.confirm(state?.identity && !isBusinessIdentity(state.identity) ? '退出登录？尚未保存的配置修改会清除，已保存的内容不受影响。' : '退出登录？本页尚未发送的文字和附件引用会清除，已保存的内容不受影响。'))return;
     try {const anonymous=await client!.api<AuthSession>('/api/auth/logout',{});client!.dispose();clearPrivateState();setPassword('');setState(anonymous);channel?.postMessage('changed');}
     catch(error){setError(error instanceof Error ? error.message : '退出失败，请重试。');}
   }

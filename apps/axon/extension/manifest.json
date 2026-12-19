@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Axon",
+  "version": "0.1.0",
+  "icons": { "128": "icon.png" },
+  "minimum_chrome_version": "116",
+  "homepage_url": "http://127.0.0.1:4310/",
+  "permissions": ["sidePanel", "contextMenus", "scripting", "storage", "activeTab"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "optional_permissions": ["tabs"],
+  "content_scripts": [{
+    "matches": ["http://127.0.0.1/*"],
+    "js": ["workbench.js", "handoff.js"],
+    "run_at": "document_start"
+  }],
+  "action": { "default_title": "打开 Axon" },
+  "background": { "service_worker": "background.js", "type": "module" }
+}

@@ -1,3 +1,5 @@
+import { useWebQuote } from './WebSelection';
+import { useBrowserReference } from './BrowserReference';
 import type { ConnectorTrustNotice } from '../contracts/connectors';
 import type { ConfirmRequest } from './annotations/ConfirmDialog';
 import { preloadResultCharts } from './result-ui/chart-loaders';
@@ -97,7 +99,7 @@ function needsDetailForActivity(summary: SessionActivity, current: SessionSnapsh
 }
 
 /** Interaction outcomes only advance; delayed HTTP acknowledgements may omit execution evidence. */
-export function useChat(enabled = true, authenticated = false, visible = true) {
+export function useChat(enabled = true, authenticated = false, visible = true, companion = false) {
   const { api, sendMessage, storageKey, request, url } = useApi();
   const [, changedSubmission] = useState(0);
   const [submissions] = useState(() => turnSubmissions(storageKey('berserk.turn-submissions'), request, url, () => changedSubmission(value => value + 1)));
@@ -173,7 +175,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   const workspaceRef = useRef(workspaceId);
   const navigationRevision = useRef(0);
   const noteNavigation = useCallback(() => { navigationRevision.current++; }, []);
-  const [selections, setSelections] = useState(() => stored(storageKey('berserk.selections')));
+  const [selections, setSelections] = useState(() => companion ? {} as Record<string,string> : stored(storageKey('berserk.selections')));
   const selectionsRef = useRef(selections);
   const selected = selections[workspaceId] || '';
   const draftKey = selected || `workspace:${workspaceId}`;
@@ -536,7 +538,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
           // its workspace draft. Keep that composer owner until create settles.
           if (!selectedId && (creatingRef.current === owner.id || Object.hasOwn(selectionsRef.current, owner.id))) continue;
           if (!activitiesRef.current.some(item => item.id === selectedId && item.workspaceId === owner.id)) {
-            selectForWorkspace(owner.id, activitiesRef.current.find(item => item.workspaceId === owner.id)?.id || '');
+            selectForWorkspace(owner.id, companion ? '' : activitiesRef.current.find(item => item.workspaceId === owner.id)?.id || '');
           }
         }
         setActivityError('');
@@ -550,7 +552,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     activityRequest.current = request;
     void request.finally(() => { if (activityRequest.current === request) activityRequest.current = null; }).catch(() => {});
     return request;
-  }, [api, enabled, put, refresh, selectForWorkspace, selectWorkspace]);
+  }, [api, enabled, put, refresh, selectForWorkspace, selectWorkspace, companion]);
   const refreshModels = useCallback(async () => {
     if (!enabled) return;
     if (modelListRequest.current) return modelListRequest.current;
@@ -911,15 +913,21 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     }
   },[api,authenticated,closeTrust]);
 
+  const browser = useBrowserReference(enabled && authenticated && !snapshots[selected]?.browserReadDisabled ? selected : '', drafts[draftKey] || '');
+  const webQuote = useWebQuote(drafts[draftKey] || '');
+  const { begin: beginBrowserRead, stop: stopBrowserRead } = browser;
   const send = useCallback(async (targetSessionId?: string) => {
     // Continuation may send before navigation renders; every input belongs to its explicit target.
     const key = targetSessionId || draftKey;
     const modelId = targetSessionId ? snapshotsRef.current[targetSessionId]?.modelId : selectedModelId;
     const model = modelsRef.current?.models.find(item => item.id === modelId);
-    const text = (draftsRef.current[key] || '').trim();
+    const question = (draftsRef.current[key] || '').trim();
+    const quote = !targetSessionId && companion ? webQuote.offer : undefined;
+    if (quote && (webQuote.error || webQuote.prefix.length + question.length > 16000)) return;
+    const text = quote ? webQuote.prefix + question : question;
     const files = attachments.current(key);
     const picks = composerSelections.current(key);
-    if (!info || !text || files.some(file => file.status !== 'ready') || !isUsableModel(model) || modelsError || modelErrors[key] || modelLocks.current.has(key)) return;
+    if (!info || !question || files.some(file => file.status !== 'ready') || !isUsableModel(model) || modelsError || modelErrors[key] || modelLocks.current.has(key)) return;
     const id = targetSessionId || selected || await create(undefined, undefined, { generalAssistant: isManagementSkill(picks.skill?.id) || Boolean(picks.authoring) });
     if (!id || submissions.get(id) || streams.current.has(id) || snapshotsRef.current[id]?.expert?.availability.available === false) return;
     const before = snapshotsRef.current[id];
@@ -931,8 +939,9 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
       const allowed = await checkTrust(id,before.workspaceId,selectionInput(picks).connectorIds);
       setPending(previous=>({...previous,[id]:false}));
       if (!allowed || streams.current.has(id) || submissions.get(id) || snapshotsRef.current[id]?.active ||
-        (draftsRef.current[id] || '').trim() !== text) return;
+        (draftsRef.current[id] || '').trim() !== question) return;
     }
+    if (companion && !targetSessionId && webQuote.value() !== quote) return;
     setPriorOutcome(undefined);
     const baseline = before.lastResult?.requestId || '';
     const hasConnectorRefs = Boolean(picks.connectorRefs?.length);
@@ -950,12 +959,18 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     streams.current.set(id, stream);
     setPending(previous => ({ ...previous, [id]: true }));
     setErrors(previous => ({ ...previous, [id]: '' }));
+    if (quote) {
+      webQuote.change();
+      stopBrowserRead();
+    }
     rememberSubmitted(id, text);
     consumeAttachments(id, files); consumeSelections(id, picks);
-    if ((draftsRef.current[id] || '').trim() === text) draft(id, '');
+    if ((draftsRef.current[id] || '').trim() === question) draft(id, '');
     const messages: PublicMessage[] = [...before.messages, { id: 'sending-user', role: 'user', text, ...(hasConnectorRefs ? { connectorRefs: picks.connectorRefs } : {}) }];
     put({ ...before, messages, lastResult: null });
-    const inputs = { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) };
+    const browserReadId = targetSessionId || quote ? undefined : beginBrowserRead(() =>
+      Boolean(streams.current.has(id) || submissions.get(id) || snapshotsRef.current[id]?.active));
+    const inputs = { ...(browserReadId ? { browserReadId } : {}), ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) };
     if (info?.chatStreamReconnect) {
       const marker = submissions.begin(id, { text, ...inputs });
       streams.current.delete(id);
@@ -990,7 +1005,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
         await refresh(id, false);
       }
     }
-  }, [authenticated, checkTrust, draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, sendMessage, recover, refresh, markConnectorSend, info, submissions, makeReceiver]);
+  }, [authenticated, checkTrust, draftKey, attachments, composerSelections, consumeSelections, selectedModelId, modelsError, modelErrors, selected, create, rememberSubmitted, consumeAttachments, draft, put, sendMessage, recover, refresh, markConnectorSend, info, submissions, makeReceiver, beginBrowserRead, companion, webQuote, stopBrowserRead]);
 
   const marker = submissions.get(selected);
   const submissionId = marker?.submissionId;
@@ -1128,6 +1143,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   const cancel = useCallback(async () => {
     const current = snapshotsRef.current[selected];
     if (!current?.active || current.active.status === 'stopping') return;
+    stopBrowserRead();
     const requestId = current.active.requestId;
     put({ ...current, active: { ...current.active, status: 'stopping' } });
     try {
@@ -1139,7 +1155,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
       const latest = snapshotsRef.current[selected];
       if (latest?.active?.requestId === requestId) put({ ...latest, active: { ...latest.active, status: 'responding' } });
     }
-  }, [api, put, selected]);
+  }, [api, put, selected, stopBrowserRead]);
 
   function hasDraft(id: string) {
     const selection = composerSelections.current(id);
@@ -1151,7 +1167,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
   // If admission is unknown, a manual lookup may return a more actionable error.
   const selectedError = sendError === replyConnectionNotice && readError && readError !== detailRetryNotice
     ? readError : sendError || readError;
-  return { trustPrompt, clearTrustPrompt:()=>setTrustPrompt(undefined), info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, selectedApprovalMode, chooseApprovalMode, approvalModeSaving: approvalModeSaving[draftKey] || false, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
+  return { browser, webQuote, trustPrompt, clearTrustPrompt:()=>setTrustPrompt(undefined), info, refreshInfo, models, selectedModel, selectedModelId, chooseModel, selectedApprovalMode, chooseApprovalMode, approvalModeSaving: approvalModeSaving[draftKey] || false, refreshModels, modelsError, modelError: modelErrors[draftKey] || '', modelSaving: modelSaving[draftKey] || false, sessions: sessions.filter(item => item.workspaceId === workspaceId), snapshots, selected,
     activities, activityError, activityConnectionError, refreshActivity, markRead, noteNavigation, adopt: put, hasDraft, transcriptFor: transcripts.forSnapshot,
     drafts, resolveDraftModel, submitSession, defaultModelResolution, baseDefaultModel, modelPreference, setScopedDraft: draft,
     prepareDraft: (id: string, text: string) => { if (hasDraft(id)) return false; draft(id, text); return true; },

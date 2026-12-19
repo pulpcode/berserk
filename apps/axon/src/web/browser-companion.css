@@ -1,0 +1,117 @@
+.app-shell.browser-companion {
+  display: flex;
+  flex-direction: column;
+}
+.browser-companion .app-content { flex: 1; }
+.companion-header {
+  position: relative;
+  z-index: 3;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e9eceb;
+}
+.companion-context, .companion-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.companion-title { margin-right: auto; }
+.companion-header:not(:has(.companion-title)) {
+  position: absolute; right: 4px; top: 6px; padding: 6px; border: none;
+}
+.companion-header:not(:has(.companion-title)) .companion-menu { width: min(210px, 76vw); right: 6px; }
+.companion-title {
+  text-align: left; padding: 3px 6px; border: none; border-radius: 8px;
+  font: inherit; color: inherit; background: transparent;
+}
+.companion-title span { min-width: 0; }
+.companion-title small, .companion-title strong {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.companion-title small { color: var(--muted); font-size: 11px; }
+.companion-title strong { margin-top: 2px; font-size: 14px; }
+.companion-title svg, .companion-context .icon-button { flex: none; }
+.companion-context .icon-button { width: 30px; height: 30px; padding: 5px; border-radius: 7px; }
+.companion-context button:hover:not(:disabled) { color: #236047; background: #edf6f1; }
+.companion-context .expand-error {
+  position: absolute; inset: 100% 12px auto; background: #fff5e5; color: #7f490c;
+  padding: 8px; border-radius: 6px; font-size: 13px;
+}
+.companion-menu {
+  display: grid; gap: 4px; position: absolute; top: calc(100% - 3px); right: 12px;
+  background: white; padding: 8px; width: min(220px, calc(100% - 24px)); overflow-wrap: anywhere;
+  border: 1px solid #e1e8e6; border-radius: 12px; box-shadow: 0 8px 28px #173d301a;
+}
+.companion-menu small { padding: 5px 8px; color: var(--muted); }
+.companion-menu > button { background: none; border: 0; text-align: left; padding: 8px; border-radius: 6px; }
+.companion-chooser, .companion-wait {
+  width: 100%; max-width: 460px; margin: 0 auto; min-height: 0; overflow: auto;
+  padding: 20px clamp(16px, 6vw, 28px) 24px;
+}
+.companion-chooser h1 { margin: 0; font-size: 22px; font-weight: 600; color: var(--text); }
+.companion-chooser p, .companion-wait { margin: 8px 0 24px; font-size: 13px; line-height: 1.65; color: var(--muted); }
+.companion-chooser [role=alert] { color: #a13621; }
+.companion-chooser fieldset, .companion-chooser label {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px;
+  min-width: 0; padding: 0; margin: 0; border: none;
+}
+.companion-chooser label { font-size: 13px; font-weight: 550; gap: 7px; }
+.companion-chooser select {
+  width: 100%; min-width: 0; text-overflow: ellipsis; background: white; font: inherit; font-weight: 400;
+  color: var(--text); border: 1px solid #dce3e1; padding: 10px; border-radius: 10px;
+}
+.companion-link { background: none; border: none; color: #186448; padding: 2px; }
+.browser-companion .conversation-scroll,
+.browser-companion .composer-dock { padding-inline: 12px; }
+.browser-companion .composer { border-radius: 18px; padding: 10px; gap: 0; }
+.browser-companion .composer textarea { min-height: 44px; padding: 4px 3px 6px; font-size: 14px; line-height: 1.55; }
+.browser-companion .composer-toolbar {
+  justify-content: flex-start; gap: 6px; min-width: 0; min-height: 34px; margin-top: 6px;
+}
+.browser-companion .composer-toolbar .attach-button,
+.browser-companion .composer-toolbar .send-button,
+.browser-companion .composer-toolbar .composer-stop {
+  flex: none; width: 34px; height: 34px; min-width: 34px; min-height: 34px;
+  display: grid; place-items: center; padding: 0; border-radius: 50%;
+}
+.browser-companion .composer-toolbar .attach-button { background: #f2f5f4; color: #47564f; }
+.browser-companion .composer-toolbar .attach-button:hover { background: #e3ece7; }
+.browser-companion .composer-toolbar .send-button:disabled { background: #e8eeeb; border-color: transparent; color: #718178; opacity: 1; }
+.browser-companion .composer-toolbar .model-picker {
+  flex: 1; min-width: 0; max-width: none; margin: 0; justify-content: flex-start;
+}
+.browser-companion .composer-toolbar .model-picker-trigger {
+  min-height: 30px; width: fit-content; max-width: 100%; padding: 4px 7px;
+  border-radius: 8px; text-align: left; font-size: 12px;
+}
+.browser-companion .composer-toolbar .approval-mode-picker { flex: none; margin: 0 2px 0 0; }
+.browser-companion .composer-toolbar .approval-mode-trigger {
+  gap: 2px; min-width: 0; min-height: 32px; height: 32px; padding: 0 5px; border-radius: 9px;
+}
+.browser-companion .model-picker-trigger svg { flex: none; }
+.browser-companion .composer-toolbar .send-button, .browser-companion .composer-toolbar .stop-button { margin-left: auto; }
+.browser-companion .empty-state { padding: 28px 10px; }
+.browser-companion .empty-state h1 { font-size: 19px; }
+.browser-companion .empty-state .welcome-copy { font-size: 13px; }
+
+.browser-companion .web-selection {
+  width: 100%; min-width: 0; box-sizing: border-box; margin: 0 0 8px;
+  border-radius: 10px; background: #f3f6f5; padding: 7px 9px 10px 12px;
+  color: #35473f; font-size: 13px; overflow-wrap: anywhere;
+}
+.browser-companion .composer:has(.web-selection) .companion-source { display: none; }
+.web-selection .selection-bar { display: flex; align-items: center; gap: 7px; color: #587168; font-size: 12px; }
+.web-selection .selection-bar > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-companion .web-selection blockquote {
+  max-height: 6em; line-height: 1.5; overflow: auto; white-space: pre-wrap;
+  margin: 5px 0 0; padding-left: 10px; border-left: 2px solid #7ea793;
+}
+.browser-companion .web-selection button {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; min-width: 26px; min-height: 26px; padding: 5px; background: transparent; color: inherit;
+  font: inherit; border-radius: 6px; cursor: pointer; flex: none;
+}
+.web-selection .selection-bar small { color: #557565; font-size: 11px; }
+.web-selection [role=alert] { color: #a13621; }
+.browser-companion .web-selection button:hover { background: #d4e6dc; }
+.browser-companion .web-selection button:disabled { opacity: .5; }

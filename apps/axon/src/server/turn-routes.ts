@@ -1,3 +1,4 @@
+import type { BrowserReadBody } from '../pi/browser-read.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ComposerSelection } from '../contracts/index.js';
 import { encodeTurnFrame } from '../pi/turn-frame.js';
@@ -13,7 +14,7 @@ export const chatHeartbeatMs = 15_000;
 
 type SessionParams = { id: string };
 type TurnParams = SessionParams & { requestId: string };
-type SubmissionBody = ComposerSelection & { text: string; submissionId: string; uploadIds?: string[]; fileRefs?: {path: string}[] };
+type SubmissionBody = ComposerSelection & { text: string; browserReadId?: string; submissionId: string; uploadIds?: string[]; fileRefs?: {path: string}[] };
 
 export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, scope: ReturnType<typeof apiScope>, messageProperties: Record<string, unknown>) {
   const receipts = new SubmissionReceipts(lab.config.dataDir);
@@ -38,6 +39,18 @@ export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, sc
     authorize();
     return { seatId, userId, actorId: userId ? `user:${userId}` : `seat:${seatId}`, authorize };
   }
+
+  app.post<{Params: SessionParams; Body: BrowserReadBody}>(`${base}/browser-read`, {
+    bodyLimit: 36 * 1024,
+    schema: {
+      params: scope.params({id: uuid}), querystring,
+      body: { type: 'object', additionalProperties: false, required: ['browserReadId'],
+        properties: {browserReadId: uuid, result: {type: 'object'}, error: {const: 'unavailable'}} },
+    },
+  }, request => {
+    const {seatId, userId} = owner(request, request.params.id);
+    return lab.browserRead(request.params.id, seatId, userId, request.body);
+  });
 
   app.post<{Params:SessionParams;Body:Pick<ComposerSelection,'connectorIds'>}>(`${base}/mcp-trust`, {schema:{
     params: scope.params({id:uuid}), querystring,

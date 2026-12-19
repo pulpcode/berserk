@@ -135,6 +135,7 @@ export interface SessionSnapshot extends SessionSummary {
   approvalMode: import('./interactions.js').SessionApprovalMode;
   historyLeaf?: string | null;
   expert?: SessionExpert;
+  browserReadDisabled?: boolean;
   expertDefaultSource?: 'explicit' | 'task' | 'personal' | 'seat' | 'general';
   inputQueue?: InputQueueState;
   modelId?: string;

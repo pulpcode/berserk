@@ -1,0 +1,15 @@
+body:has(#entry:not([hidden])) { display: flex; flex-direction: column; overflow: auto; }
+body:has(#entry:not([hidden])) iframe { flex: none; height: min(280px, 52vh); min-height: 250px; }
+#entry { box-sizing: border-box; width: min(100%,460px); margin: 0 auto; padding: 0 clamp(16px,6vw,28px) 20px; color: #22322d; font: 13px/1.5 system-ui; }
+#use-page { display: flex; gap: 10px; padding: 14px; border: 1px solid #dce4e0; border-radius: 12px; cursor: pointer; }
+#use-page:has(input:checked) { background: #f1f8f5; border-color: #b9d7c9; }
+#use-page input { accent-color: #186448; width: 16px; height: 16px; margin: 2px 0; flex: none; }
+#use-page span { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#web-title { margin-top: 4px; }
+#web-host, #scope-note, #recipient { color: #596863; font-size: 12px; overflow-wrap: anywhere; }
+#recipient { margin: 12px 0 4px; color: #305747; }
+#scope-note { min-height: 36px; }
+#entry button { width: 100%; padding: 11px; font: 550 14px/1.5 system-ui; border-radius: 10px; }
+#enter-chat { margin-top: 18px; background: #186448; color: #fff; }
+#enter-chat:hover:enabled { background: #104834; }
+#cancel-entry { background: transparent; margin-top: 4px; color: #406052; }

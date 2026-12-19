@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, Compass, Hand, ShieldCheck } from 'lucide-react';
+import { Check, ChevronDown, Compass, Hand, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { SessionApprovalMode } from '../contracts/index';
 
 export interface ApprovalModeOption {
@@ -40,11 +40,13 @@ export function ApprovalModePicker({
   value,
   disabled,
   saving,
+  compact = false,
   choose,
 }: {
   value: SessionApprovalMode;
   disabled: boolean;
   saving: boolean;
+  compact?: boolean;
   choose: (mode: SessionApprovalMode) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,6 +57,8 @@ export function ApprovalModePicker({
   const panelId = useId();
   const visible = open && !disabled;
   const selected = APPROVAL_MODE_OPTIONS.find(option => option.mode === value) ?? APPROVAL_MODE_OPTIONS[1];
+
+  const ModeShield = selected.mode === 'manual' ? ShieldAlert : selected.mode === 'plan' ? Shield : ShieldCheck;
 
   useLayoutEffect(() => {
     const popover = panel.current;
@@ -138,6 +142,7 @@ export function ApprovalModePicker({
         type="button"
         className="approval-mode-trigger"
         aria-label="选择审批模式"
+        aria-description={compact ? selected.label : undefined}
         data-approval-mode={selected.mode}
         title={`审批模式：${selected.label} — ${selected.description}`}
         aria-haspopup="dialog"
@@ -152,8 +157,10 @@ export function ApprovalModePicker({
           }
         }}
       >
-        <ModeIcon mode={selected.mode} />
-        <span>{selected.shortLabel}</span>
+        {compact ? <ModeShield size={17} aria-hidden="true" /> : <>
+          <ModeIcon mode={selected.mode} />
+          <span>{selected.shortLabel}</span>
+        </>}
         <ChevronDown size={13} aria-hidden="true" />
       </button>
       {saving && <span className="visually-hidden" role="status">正在切换审批模式…</span>}
