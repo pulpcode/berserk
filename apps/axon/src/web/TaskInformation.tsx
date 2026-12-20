@@ -20,12 +20,13 @@ function readTab(mapEnabled: boolean) {
   return (tab === 'situation' && mapEnabled || tab === 'information' || tab === 'description') ? tab! : params.has('eventId') || params.has('jobId') ? 'information' : 'description';
 }
 function readSelection() { const params = new URLSearchParams(location.search); return { eventId: params.get('eventId') || '', jobId: params.get('jobId') || '' }; }
-export function TaskInformation({ taskId, visible, identity, tasks, workspaces, seats, prepared, openSession, savedTask, openTask, home, headerAction }: { headerAction?: ReactNode; home: (visible: boolean, openInformation: (eventId: string, jobId: string) => void) => ReactNode; taskId: string; visible: boolean; identity: Identity; tasks: TaskSpace[]; workspaces: Workspace[]; seats: Array<{id:string;name:string}>; prepared: (action: BackgroundAction, current: () => boolean, sendNow?: boolean) => Promise<boolean>; openSession: (id: string) => void; savedTask: (task: TaskSpace) => void; openTask: (id: string) => void }) {
+export function TaskInformation({ informationEnabled, taskId, visible, identity, tasks, workspaces, seats, prepared, openSession, savedTask, openTask, home, headerAction }: { informationEnabled: boolean; headerAction?: ReactNode; home: (visible: boolean, openInformation: (eventId: string, jobId: string) => void) => ReactNode; taskId: string; visible: boolean; identity: Identity; tasks: TaskSpace[]; workspaces: Workspace[]; seats: Array<{id:string;name:string}>; prepared: (action: BackgroundAction, current: () => boolean, sendNow?: boolean) => Promise<boolean>; openSession: (id: string) => void; savedTask: (task: TaskSpace) => void; openTask: (id: string) => void }) {
   const { domId } = useApi(); const map=useSituationMap(); const readOnly=identity.canCollaborate===false;
   const [selection, setSelection] = useState(readSelection); const [search, setSearch] = useState(''); const [sourceId, setSourceId] = useState(''); const [offset, setOffset] = useState(0);
-  const [tab, setTab] = useState(() => readTab(map.enabled));
+  const [requestedTab, setTab] = useState(() => readTab(map.enabled));
+  const tab = requestedTab === 'information' && !informationEnabled ? 'description' : requestedTab;
   function changeTab(next: string) {
-    if (next === tab) return;
+    if (next === requestedTab) return;
     const query = new URLSearchParams(location.search);
     query.set('tab', next);
     history.pushState(null, '', `${location.pathname}?${query}`);
@@ -49,7 +50,7 @@ export function TaskInformation({ taskId, visible, identity, tasks, workspaces, 
   if (sourceId && !sourceChoices.has(sourceId)) sourceChoices.set(sourceId, sourceId);
   return <section id={domId('task-information')} className="information-inbox task-information" hidden={!visible} tabIndex={-1} aria-label="任务详情">
     <header className="information-heading"><div><h1>{task?.title || '任务'}</h1><p className="task-home-meta">{task?.visibility === 'private' ? '个人空间' : '任务空间'}<span className={task?.readOnly || task?.state === 'archived' ? 'is-muted' : 'is-active'}>{task?.readOnly ? '只读' : task?.state === 'archived' ? '已归档' : '进行中'}</span></p></div>{(headerAction || tab === 'information') && <div className="task-heading-actions">{headerAction}{tab === 'information' && <button onClick={() => { list.refresh(); detail.refresh(); }}><RefreshCw size={16} aria-hidden="true" />刷新相关信息</button>}</div>}</header>
-    <nav className="task-page-tabs" aria-label="任务详情页签">{([['description',task?.visibility === 'private' ? '空间说明' : '任务说明'],['information','相关信息'],['situation','态势']] as const).filter(([id]) => id !== 'situation' || map.enabled).map(([id,label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={()=>changeTab(id)}>{label}</button>)}</nav>
+    <nav className="task-page-tabs" aria-label="任务详情页签">{([['description',task?.visibility === 'private' ? '空间说明' : '任务说明'],['information','相关信息'],['situation','态势']] as const).filter(([id]) => (id !== 'situation' || map.enabled) && (id !== 'information' || informationEnabled)).map(([id,label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={()=>changeTab(id)}>{label}</button>)}</nav>
     {visible && map.enabled && tab === 'situation' && <Suspense fallback={<LoadingIndicator label="正在加载态势…" />}><>{readOnly?<SituationView taskId={taskId} readOnly taskMode taskContext={task?.context} reference={()=>{}}/>:<AnnotationWorkspace key={taskId} taskId={taskId} taskTitle={task?.title} openTask={()=>changeTab('description')} taskContext={task?.context} archived={Boolean(task?.readOnly||task?.state==='archived')} reference={map.annotationReference} sourceReference={map.reference} openSession={openSession} derive={map.derive}/>}</></Suspense>}
     <div hidden={tab !== 'description'}>{home(visible && tab === 'description', (eventId, jobId) => { select(eventId, jobId); setTab('information'); })}</div>
     <div hidden={tab !== 'information'}>

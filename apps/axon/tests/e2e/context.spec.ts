@@ -48,9 +48,16 @@ async function login(page: Page) {
 }
 
 test('task context saves generic references, open time ranges and explicit clearing without creating a workspace', async ({ page }) => {
+  const informationRequests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/tasks\/[^/]+\/information/.test(path)) informationRequests.push(path);
+  });
   const env = await setup(); await env.attach(page);
   try {
     await login(page); await page.getByRole('button', { name: '进入项目：上下文验证任务', exact: true }).click();await page.getByRole('button', { name: '任务说明', exact: true }).click();await page.getByRole('button', { name: '编辑说明', exact: true }).click();
+    await expect(page.getByRole('button', { name: '相关信息', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: '最近来报分析' })).toHaveCount(0);
     await expect(page.getByLabel('对象编号', { exact: true })).toHaveValue('001');
     await page.getByLabel('对象编号', { exact: true }).fill('');
     await page.getByRole('button', { name: '保存说明', exact: true }).click();
@@ -79,6 +86,7 @@ test('task context saves generic references, open time ranges and explicit clear
     for (const name of ['关注区域编码', '关注主题', '开始时间（含时区）']) await page.getByLabel(name).fill('');
     await page.getByRole('button', { name: '保存说明', exact: true }).click(); await expect(page.getByRole('dialog')).toBeHidden();
     expect(env.lab.access!.get(env.task.id, 'a').context).toBeUndefined();
+    expect(informationRequests).toEqual([]);
   } finally { await env.close(); }
 });
 
