@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, CornerUpLeft, Ellipsis, MessageSquareText, Pencil, Quote, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, CornerUpLeft, MessageSquareText, Pencil, Quote, Trash2, X } from 'lucide-react';
 import { capture, excluded, locate, reveal, sourceSelector, type Position } from './quoteAnchors';
 import { QuoteMarkers } from './QuoteMarkers';
 import type { QuoteReference, QuoteAnchor } from '../contracts/index';
@@ -45,6 +45,10 @@ function label(source: Source) {
   if (source.type === 'file') return source.path;
   if (source.type === 'message') return source.role === 'assistant' ? '助手回复' : '用户消息';
   return source.title;
+}
+
+function compactText(text: string) {
+  return text.trim().replace(/\s*\r?\n\s*/g, ' · ').replace(/\s+/g, ' ');
 }
 
 function selectionTarget(scope: string): SelectionTarget | undefined {
@@ -558,7 +562,8 @@ function ReferenceItems({ resourceCount, renderResources, clearResources }: List
   function item(quote: QuoteReference, index: number, full: boolean) {
     const name = label(quote.source);
     const pending = quote.source.type === 'file' && draft.pendingFile === quote.source.path;
-    return <div className={quote.comment ? 'quote-item quote-comment' : 'quote-item'} key={index} data-quote-pending={pending || undefined}>
+    const isComment = Boolean(quote.comment);
+    return <div className={isComment ? 'quote-item quote-comment' : 'quote-item'} key={index} data-quote-pending={pending || undefined}>
       <button type="button" aria-label={'编辑引用 ' + (index + 1)} aria-busy={pending || undefined} className="quote-open" title={name + ' · ' + quote.text}
         disabled={!draft.enabled} onClick={e => {
           if (full) close();
@@ -567,35 +572,34 @@ function ReferenceItems({ resourceCount, renderResources, clearResources }: List
             review: full ? () => setExpanded(true) : undefined,
           });
         }}>
-        {full ? <Pencil size={14} aria-hidden="true" />
-          : quote.comment ? <span className="quote-index" aria-hidden="true">{index + 1}</span>
-          : <Quote size={14} aria-hidden="true" />}
+        <span className={isComment ? 'quote-index is-comment' : 'quote-index'} aria-hidden="true">{index + 1}</span>
         <span className="quote-copy">
-          {full && <span className="quote-origin">{index + 1}. {name}</span>}
-          {!full && quote.comment && <span className="quote-opinion">{quote.comment}</span>}
-          <span className="quote-snippet">{quote.text}</span>
-          {full && quote.comment && <span className="quote-opinion">{quote.comment}</span>}
+          {full && <span className="quote-origin">{name}</span>}
+          {!full && !isComment && <span className="quote-origin">{name}</span>}
+          {isComment && <span className="quote-opinion">{full ? quote.comment : compactText(quote.comment!)}</span>}
+          <span className="quote-snippet">{full ? quote.text : compactText(quote.text)}</span>
         </span>
+        {full && <Pencil size={14} className="quote-edit-icon" aria-hidden="true" />}
       </button>
       <button type="button" className="quote-remove" disabled={!draft.enabled} aria-label={'移除引用 ' + (index + 1)} title="移除引用"
         onClick={() => {
           draft.removeQuote(index);
           if (total === 1) draft.focusInput();
           else (full ? panel : toggle).current?.focus({ preventScroll: true });
-        }}>{full ? <Trash2 size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}</button>
+        }}>{full ? <Trash2 size={14} aria-hidden="true" /> : <X size={13} aria-hidden="true" />}</button>
     </div>;
   }
-  const first = Math.max(0, quotes.length - 2);
   const slots = Math.max(0, 2 - quotes.length);
   return <div className="quote-list" ref={root}>
     <div className="quote-items quote-rail" data-single={total === 1 && quotes.length === 1 || undefined} inert={expanded} aria-hidden={expanded}>
-      {quotes.slice(first).map((quote, i) => item(quote, first + i, false))}
+      {quotes.slice(0, 2).map((quote, i) => item(quote, i, false))}
       {slots > 0 && (expanded && resourceCount ? <span className="quote-placeholder">{resourceCount} 项资料</span> : renderResources(slots))}
     </div>
-    <button type="button" ref={toggle} aria-expanded={expanded} className="quote-summary"
+    <button type="button" ref={toggle} aria-expanded={expanded} className={hidden ? 'quote-summary has-hidden' : 'quote-summary'}
       aria-label={(expanded ? '收起' : '查看全部') + ' · ' + summary} title={summary}
       onClick={() => expanded ? close() : setExpanded(true)}>
-      {hidden ? '+' + hidden : <Ellipsis size={16} aria-hidden="true" />}
+      <span>{hidden ? '+' + hidden : total + ' 项'}</span>
+      <ChevronUp size={13} className="quote-summary-chevron" aria-hidden="true" />
     </button>
     {expanded && <div className="quote-review" role="dialog" aria-label="审阅引用" ref={panel} tabIndex={-1}
       onKeyDown={event => {

@@ -80,12 +80,13 @@ test('quote snapshots and comments survive switching drafts and can be submitted
   await expect(button(page,'返回原位置')).toHaveCount(0);
 });
 
-test('mixed draft shows newest two cards and keeps independent comments at desktop widths', async ({ page }, info) => {
+test('mixed draft shows first two cards and keeps independent comments at desktop widths', async ({ page }, info) => {
   await setup(page);
   await restoreMapReference(page);
   await page.locator('.message.user .quote-message-button').click();
   await page.locator('.message.assistant .quote-message-button').click();
-  await expect(page.locator('.quote-item').last()).toHaveText('北部运力预计下降 40%。');
+  await expect(page.locator('.quote-item .quote-snippet').last()).toHaveText('北部运力预计下降 40%。');
+  await expect(page.locator('.quote-rail .quote-index')).toHaveText(['1', '2']);
   await input(page).fill('请统一统计口径，再修订报告。');
   await button(page, '项目文件').click();
   await button(page, '引用 评估.md').click();
@@ -98,8 +99,8 @@ test('mixed draft shows newest two cards and keeps independent comments at deskt
   }
   await expect(page.locator('.quote-summary')).toHaveAccessibleName(/7 项引用 · 3 条批注/);
   await expect(page.locator('.quote-summary')).toHaveText('+5');
-  await expect(page.locator('.quote-rail .quote-opinion')).toHaveText(['补充计算依据', '说明对发车时间的影响']);
-  await expect(page.locator('.quote-comment')).toHaveCount(2);
+  await expect(page.locator('.quote-rail .quote-index')).toHaveText(['1', '2']);
+  await expect(page.locator('.quote-rail .quote-snippet')).toHaveText(['评估运输能力', '北部运力预计下降 40%。']);
   for (const width of [1440, 1280, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     if (width === 1280) {
@@ -235,7 +236,8 @@ test('B+ review closes with Escape, preserves reading focus and clears only refe
     await button(page, '添加批注').click();
     await expect(input(page)).not.toBeFocused();
   }
-  await expect(page.locator('.quote-rail .quote-opinion')).toHaveText(['第二条', '第三条']);
+  await expect(page.locator('.quote-rail .quote-index')).toHaveText(['1', '2']);
+  await expect(page.locator('.quote-rail .quote-opinion')).toHaveText(['第一条', '第二条']);
   const toggle = page.locator('.quote-summary');
   await expect(toggle).toHaveText('+3');
   await toggle.click();
@@ -268,19 +270,19 @@ test('single text card fits its content and keeps the review control adjacent', 
     return box.width;
   };
   const short = await width();
-  expect(short).toBeLessThan(125);
+  expect(short).toBeLessThan(150);
   await page.locator('.composer').screenshot({ path: info.outputPath('single.png'), animations: 'disabled' });
   const comment = async (text: string) => {
     await button(page, '编辑引用 1').click();
     await page.getByRole('textbox', { name: '批注' }).fill(text);
     await button(page, '保存').click();
   };
-  await comment('补充计算依据');
+  await comment('补充计算依据说明');
   expect(await width()).toBeGreaterThan(short);
   await page.locator('.composer').screenshot({ path: info.outputPath('single-comment.png'), animations: 'disabled' });
   const long = '请逐条核实这些运输数据。'.repeat(12);
   await comment(long);
-  expect(await width()).toBeLessThanOrEqual(235);
+  expect(await width()).toBeLessThanOrEqual(345);
   await expect(page.locator('.quote-opinion')).toHaveCSS('text-overflow', 'ellipsis');
   await toggle.click();
   await expect(page.locator('.quote-details .quote-opinion')).toHaveText(long);
@@ -562,4 +564,64 @@ test('overlapping markers merge into a picker and inline file editor stays insid
   expect(editorBox.x).toBeGreaterThanOrEqual(drawerBox.x);
   expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(drawerBox.x + drawerBox.width + 1);
   expect(editorBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+});
+
+test('mixed plain quote and annotated quote align heights, number continuously and expose clear controls', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const app = await setup(page);
+  app.sessions[0]!.messages[1]!.text = [
+    '| 日期 | 天气 | 温度 | 降水 | 风速 |',
+    '| --- | --- | --- | --- | --- |',
+    '| 12月16日 | 阴 | -11.8～-2.9°C | 0% | 8.0 km/h |',
+    '| 12月18日 | 阴 | -8.5～3.8°C | 0% | 15.3 km/h |',
+  ].join('\n');
+  await page.reload();
+  const rows = page.locator('.message.assistant tbody tr');
+  await select(rows.nth(0));
+  await button(page, '引用').click();
+  await select(rows.nth(1));
+  await button(page, '批注').click();
+  await page.getByRole('textbox', { name: '批注' }).fill('核实降温幅度与风速变化');
+  await button(page, '添加批注').click();
+
+  const items = page.locator('.quote-rail .quote-item');
+  await expect(items).toHaveCount(2);
+  await expect(page.locator('.quote-rail .quote-index')).toHaveText(['1', '2']);
+  await expect(page.locator('.quote-rail .quote-index').nth(1)).toHaveClass(/is-comment/);
+  await expect(page.locator('.quote-summary')).toHaveText('2 项');
+
+  await expect.poll(async () => {
+    const [a, b, s] = await Promise.all([
+      items.nth(0).boundingBox(),
+      items.nth(1).boundingBox(),
+      page.locator('.quote-summary').boundingBox(),
+    ]);
+    return {
+      dh: Math.abs(a!.height - b!.height),
+      dy: Math.abs(a!.y - b!.y),
+      sh: Math.abs(s!.height - a!.height),
+    };
+  }).toEqual({ dh: 0, dy: 0, sh: 0 });
+
+  const beforeQuote = await items.nth(1).locator('.quote-snippet').evaluate(el => getComputedStyle(el, '::before').content);
+  expect(beforeQuote).toBe('none');
+  const removeOpacity = await items.nth(0).locator('.quote-remove').evaluate(el => Number(getComputedStyle(el).opacity));
+  expect(removeOpacity).toBeGreaterThan(0.5);
+
+  await page.locator('.composer').screenshot({ path: info.outputPath('mixed-quote-comment-composer.png'), animations: 'disabled' });
+  await items.nth(1).locator('.quote-remove').hover();
+  await page.locator('.composer').screenshot({ path: info.outputPath('mixed-quote-comment-hover.png'), animations: 'disabled' });
+
+  await page.locator('.quote-summary').click();
+  await expect(page.locator('.quote-details .quote-index')).toHaveText(['1', '2']);
+  await page.locator('.composer').screenshot({ path: info.outputPath('mixed-quote-comment-review.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+
+  await button(page, '项目文件').click();
+  await button(page, '预览 评估.md').click();
+  const narrowFirst = (await items.nth(0).boundingBox())!;
+  const narrowSecond = (await items.nth(1).boundingBox())!;
+  expect(narrowFirst.height).toBeCloseTo(narrowSecond.height, 0);
+  expect(await page.locator('.composer').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.locator('.composer').screenshot({ path: info.outputPath('mixed-quote-comment-narrow.png'), animations: 'disabled' });
 });
