@@ -1,3 +1,4 @@
+import { quoteSource } from './QuoteReferences';
 import { useLayoutEffect } from 'react';
 import { ChevronDown, Bot, Users } from 'lucide-react';
 import { useApi } from './api';
@@ -71,9 +72,9 @@ export function SubagentCard({ child, parentStopping, focusKey, focusTransfers, 
       <h4>本次任务</h4><p className="subagent-task">{child.task}</p>
       {duration && <p className="subagent-duration">用时 {duration}</p>}
       {running && <p className="subagent-progress">{status}。</p>}
-      {child.status === 'succeeded' && <><h4>执行结果</h4><div className="message-content subagent-result"><Markdown remarkPlugins={[remarkGfm]} components={markdownComponents} skipHtml>{child.result || '未记录可展示的结果。'}</Markdown></div>
+      {child.status === 'succeeded' && <><h4>执行结果</h4><div className="message-content subagent-result" {...quoteSource({ type: 'subagent', title: displayName })}><Markdown remarkPlugins={[remarkGfm]} components={markdownComponents} skipHtml>{child.result || '未记录可展示的结果。'}</Markdown></div>
         {child.resultTruncated && <p className="subagent-output-note">完整正文已保存为候选产物。</p>}</>}
-      {(failed || child.status === 'cancelled') && <p className="subagent-error">{child.error || (child.status === 'interrupted' ? '执行中断。' : child.status === 'cancelled' ? '本次任务已取消。' : '任务未能完成，请查看回复中的说明。')}</p>}
+      {(failed || child.status === 'cancelled') && <p className="subagent-error" {...quoteSource({ type: 'subagent', title: displayName })}>{child.error || (child.status === 'interrupted' ? '执行中断。' : child.status === 'cancelled' ? '本次任务已取消。' : '任务未能完成，请查看回复中的说明。')}</p>}
       {!!child.artifacts?.length && <section className="subagent-artifacts" aria-label="候选产物"><h4>候选产物</h4><ul>{child.artifacts.map(artifact => {
         const href = artifactSessionId && url(`/api/sessions/${encodeURIComponent(artifactSessionId)}/subagents/${encodeURIComponent(child.subagentId)}/artifacts/${encodeURIComponent(artifact.artifactId)}`);
         return <li key={artifact.artifactId}><div className="subagent-artifact-info">

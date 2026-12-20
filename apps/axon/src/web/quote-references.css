@@ -1,0 +1,447 @@
+.quote-float {
+  position: fixed;
+  z-index: 100;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px #152c241f, 0 1px 4px #152c2410;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 13px;
+}
+.quote-menu, .quote-menu button, .quote-editor header, .quote-editor footer, .quote-list :is(.quote-summary,.quote-remove), .quote-message-button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.quote-menu {
+  border-radius: 12px;
+}
+.quote-menu button, .quote-message-button, .quote-list button:is(.quote-open,.quote-remove,.quote-summary) {
+  border: 0;
+  background: transparent;
+  min-height: 24px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.quote-menu button {
+  min-height: 30px;
+  padding: 6px 10px;
+  border-radius: var(--control-radius);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.quote-menu button:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: -2px;
+}
+.quote-editor {
+  width: min(380px, calc(100vw - 16px));
+  padding: 14px;
+}
+.quote-editor header {
+  color: var(--accent);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.quote-editor > small {
+  display: block;
+  margin: 6px 0 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.quote-editor footer {
+  margin-top: 10px;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.quote-editor footer button {
+  min-height: var(--control-height-compact);
+  padding: 5px 12px;
+  border-radius: var(--control-radius);
+}
+.quote-editor footer .quote-delete {
+  margin-right: auto;
+  min-width: var(--control-height-compact);
+  padding: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  justify-content: center;
+}
+.quote-editor footer .quote-delete:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+.quote-shortcut-hint {
+  margin-left: 5px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  color: #e6efe9;
+}
+.quote-editor textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  max-height: 32vh;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.quote-editor textarea::placeholder {
+  color: var(--text-secondary);
+}
+::highlight(axon-quote) { background-color: var(--quote-active-bg); color: var(--quote-active-ink); }
+.quote-editor.quote-quick {
+  display: flex;
+  align-items: flex-end;
+  width: min(300px, calc(100vw - 16px));
+  gap: 8px;
+  padding: 7px 8px 7px 14px;
+  border-radius: 23px;
+  box-shadow: 0 4px 16px #152c2418, 0 1px 3px #152c240d;
+}
+.quote-quick textarea {
+  flex: 1;
+  min-width: 0;
+  field-sizing: content;
+  min-height: 30px;
+  max-height: min(30vh, 150px);
+  resize: none;
+  padding: 4px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  line-height: 22px;
+}
+.quote-quick .quote-confirm {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 50%;
+  padding: 0;
+  border: 0;
+  background: var(--accent);
+  color: #ffffff;
+}
+.quote-quick .quote-confirm:hover:not(:disabled) { background: var(--accent-hover); }
+.quote-quick .quote-confirm:active:not(:disabled) { background: var(--accent-pressed); }
+.quote-quick .quote-confirm:disabled {
+  opacity: 1;
+  background: #e4eae7;
+  color: var(--text-secondary);
+}
+.quote-excerpt {
+  margin: 7px 0 12px;
+  max-height: min(136px, 20vh);
+  overflow: auto;
+  border-left: 2px solid var(--control-border-hover);
+  padding-left: 9px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.message .message-content { position: relative; }
+.quote-message-button { position: absolute; top: 100%; left: var(--reply-inset, 36px); opacity: 0; }
+.message.user .quote-message-button { left: auto; right: 0; }
+.message:hover .quote-message-button, .quote-message-button:focus-visible { opacity: 1; }
+.quote-list { flex: 0 0 100%; min-width: 0; position: relative; display: flex; align-items: center; gap: 7px; }
+.quote-items { display: flex; gap: 7px; min-width: 0; align-items: center; }
+.quote-rail { flex: 1; }
+.quote-rail[data-single] { flex: 0 1 max-content; max-width: 234px; }
+.quote-rail[data-single] :is(.quote-item, button.quote-open, .quote-copy) { flex: 0 1 auto; }
+.quote-rail[data-single] button.quote-open { padding-block: 6px; }
+.quote-rail .context-reference-chips { display: contents; }
+.quote-rail .quote-item, .composer .quote-rail .attachment.ready, .quote-rail .context-reference-chips > span { flex: 1 1 0; min-width: 0; max-width: 100%; }
+.quote-list :focus-visible { outline-offset: -2px; }
+.quote-list button.quote-summary { flex: none; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 18px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.quote-list button.quote-summary:is(:hover,[aria-expanded=true]), .quote-item:hover, .quote-item:focus-within { background: var(--faint); }
+.quote-item { display: flex; align-items: flex-start; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 11px; position: relative; }
+.quote-list button.quote-open { display: flex; align-items: flex-start; gap: 7px; text-align: left; min-width: 0; flex: 1; padding: 8px 10px; font-size: 13px; line-height: 1.5; }
+.quote-open svg { flex: none; margin-top: 3px; }
+.quote-rail .quote-index {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.quote-copy { min-width: 0; flex: 1; }
+.quote-snippet, .quote-origin, .quote-opinion { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
+.quote-rail .quote-copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quote-opinion, .quote-snippet { color: var(--text); }
+.quote-opinion { font-weight: 600; }
+.quote-comment .quote-snippet, .quote-origin, .quote-placeholder { font-size: 12px; color: var(--text-secondary); }
+.quote-rail .quote-comment .quote-snippet::before { content: '“'; }
+.quote-rail .quote-comment .quote-snippet::after { content: '”'; }
+.quote-rail button.quote-open { padding-right: 30px; }
+.quote-rail .quote-remove { position: absolute; right: 3px; top: 5px; opacity: 0; border-radius: 6px; }
+.quote-item:hover .quote-remove, .quote-item:focus-within .quote-remove { opacity: 1; }
+.quote-review { position: absolute; bottom: calc(100% + 9px); left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 6px 28px #152c2424; overflow: hidden; }
+.quote-review > :is(header,footer) { display: flex; flex: none; align-items: center; gap: 6px; padding: 7px 10px; color: var(--text-secondary); font-size: 13px; }
+.quote-review header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.quote-review footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.quote-review :is(header,footer) button { border: 1px solid transparent; background: transparent; font-size: 13px; padding: 4px 9px; min-height: 28px; border-radius: var(--control-radius); }
+.quote-review :is(header,footer) button:hover:not(:disabled) { background: var(--faint); }
+.quote-review footer button.quote-clear:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.quote-review footer button.danger-action { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-border); }
+.quote-review footer button.danger-action:hover:not(:disabled) { background: #fceae5; border-color: var(--danger); }
+.quote-details { display: block; overflow: auto; overscroll-behavior: contain; max-height: 40vh; padding: 5px; }
+.quote-details .quote-item { border: 0; border-bottom: 1px solid var(--line); border-radius: 8px; margin: 0; padding-block: 2px; }
+.quote-details .quote-item:last-child { border-bottom: 0; }
+.quote-details .quote-snippet { border-left: 2px solid var(--control-border-hover); padding-left: 8px; margin: 4px 0; }
+.quote-details .quote-open svg { order: 1; opacity: 0.45; transition: opacity 150ms, color 150ms; }
+.quote-details .quote-item:is(:hover, :focus-within) .quote-open svg { opacity: 1; color: var(--accent); }
+.quote-details .quote-remove { margin-top: 4px; border-radius: 6px; }
+.quote-details .quote-remove:is(:hover, :focus-visible):not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.quote-details .context-reference-chips { max-width: 100%; }
+.quote-undo {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--faint);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.quote-undo > span { flex: 1; min-width: 0; }
+.quote-undo button {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12px;
+}
+.quote-undo .quote-undo-action { color: var(--accent); font-weight: 600; }
+.quote-undo .quote-undo-action:hover:not(:disabled) { background: var(--accent-soft); }
+.quote-undo .quote-undo-dismiss { display: grid; place-items: center; min-width: 24px; padding: 2px; color: var(--text-secondary); }
+.quote-undo .quote-undo-dismiss:hover:not(:disabled) { background: var(--control-hover); color: var(--text); }
+[data-quote-pending="true"] { cursor: progress; opacity: 0.72; }
+@media (prefers-reduced-motion: no-preference) {
+  .quote-review, .quote-rail .quote-item, .quote-undo { animation: quote-in 160ms ease-out; }
+  @keyframes quote-in { from { opacity: 0; transform: translateY(5px); } }
+}
+.message.user .message-references:has(> .quote-history[open]):not(:last-child) { margin-bottom: 16px; }
+.message.user .message-references:has(> .quote-history):last-child { margin-bottom: 0; }
+.quote-history { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.quote-history summary {
+  display: flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%;
+  cursor: pointer; list-style: none; color: var(--text-secondary); border-radius: 5px;
+}
+.quote-history summary::-webkit-details-marker { display: none; }
+.quote-history summary svg { flex: none; }
+.quote-history summary:hover, .quote-history summary:hover .history-chevron { color: var(--text); }
+.quote-history summary:focus-visible, .quote-history .quote-jump:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 2px; }
+.history-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 24em; color: var(--text); }
+.history-count, .history-caption, .quote-history small { font-size: 12px; color: var(--text-secondary); }
+.history-count { white-space: nowrap; margin-left: 4px; }
+.quote-history:not([open]) .history-caption, .quote-history[open] :is(.history-preview,.history-count) { display: none; }
+.quote-history[open] .history-chevron { transform: rotate(180deg); }
+.quote-history .history-entry { margin-top: 12px; padding-left: 9px; border-left: 2px solid var(--quote-border-subtle); }
+.quote-history .history-entry:has(> .quote-jump) { border-left-color: var(--quote-border-jump); }
+.quote-history .quote-excerpt { margin: 0; border: 0; padding-left: 0; }
+.history-entry small { display: block; margin: 3px 0; }
+.quote-history .history-comment { margin-top: 4px; white-space: pre-wrap; color: var(--text); }
+.quote-history .quote-jump { cursor: pointer; user-select: text; }
+.quote-history .quote-jump::after { content: ' ↗'; color: var(--accent); opacity: 0.72; font-size: 0.85em; user-select: none; }
+.quote-history .history-entry:has(> .quote-jump:is(:hover, :focus-visible)) { border-left-color: var(--accent); }
+.quote-history .quote-jump:is(:hover, :focus-visible) { color: var(--text); }
+.quote-history .quote-jump:is(:hover, :focus-visible)::after { opacity: 1; }
+.quote-items .context-reference-chips:empty { display: none; }
+.quote-items .context-reference-chips > span { min-width: 0; padding: 2px 4px 2px 7px; }
+.quote-items .context-reference-chips .map-object-link { display: block; min-height: 24px; padding: 0; text-align: left; }
+.quote-items .context-reference-chips button:last-child { flex-shrink: 0; width: 24px; min-height: 24px; padding: 3px; background: transparent; border: 0; color: var(--text-secondary); }
+.composer .quote-items .attachment.ready { min-width: 0; padding: 2px 4px 2px 7px; }
+.composer .quote-rail :is(.attachment.ready,.context-reference-chips > span) { max-width: 100%; }
+.quote-rail :is(.attachment.ready strong,.map-reference-name) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.quote-rail :is(.attachment.ready small,.context-reference-chips small) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.composer .attachment.ready button.file-reference-detail {
+  display: block;
+  max-width: 100%;
+  min-height: 24px;
+  color: var(--text);
+  text-align: left;
+  padding: 0;
+}
+.composer .quote-items .attachment.ready:has(.file-reference-detail[aria-expanded="true"]) { max-width: 100%; }
+.composer .quote-items .attachment.ready .file-reference-detail[aria-expanded="true"] strong { white-space: normal; }
+.composer .quote-items .attachment.ready .file-reference-detail[aria-expanded="true"] ~ small {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+::highlight(axon-draft) { background-color: var(--quote-draft-bg); color: var(--quote-draft-ink); }
+.quote-marker {
+  position: fixed;
+  z-index: 7;
+  min-height: 22px;
+  min-width: 22px;
+  padding: 0 6px;
+  border: 1.5px solid var(--surface);
+  border-radius: 12px 12px 12px 4px;
+  background: var(--quote-marker-bg);
+  color: var(--quote-marker-ink);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 19px;
+  box-shadow: 0 1px 4px #152c2426;
+}
+.quote-marker:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--surface); }
+.quote-marker:active:not(:disabled) { background: var(--accent-pressed); border-color: var(--surface); }
+.quote-marker:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 2px; }
+.quote-marker-group { border-radius: 11px; padding: 0 7px; letter-spacing: 0.2px; }
+.quote-marker-picker {
+  width: min(260px, calc(100vw - 16px));
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.quote-marker-picker button {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+}
+.quote-marker-picker button:hover:not(:disabled) { background: var(--control-hover); }
+.quote-marker-picker button:focus-visible { outline: 2px solid var(--control-focus); outline-offset: -2px; }
+.quote-marker-picker .quote-picker-num {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.quote-marker-picker .quote-picker-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quote-editor.quote-inline {
+  width: min(304px, calc(100vw - 16px));
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.quote-inline textarea { resize: none; border: 0; background: transparent; padding: 4px 6px; }
+.quote-editor:is(.quote-inline, .quote-quick) textarea:focus-visible { outline: none; box-shadow: none; }
+.quote-editor:is(.quote-inline, .quote-quick):has(textarea:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--control-focus) 38%, transparent), 0 6px 24px #152c241f;
+}
+
+.quote-editor.quote-return {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 5px 6px 5px 12px;
+  border-radius: 12px;
+}
+.quote-editor.quote-return:focus { outline: none; }
+.quote-editor.quote-return.quote-return-plain {
+  padding: 0;
+  border-radius: 999px;
+  overflow: visible;
+}
+.quote-return-divider {
+  width: 1px;
+  height: 14px;
+  flex: none;
+  background: var(--line);
+}
+.quote-return button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.quote-return button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-hover); }
+.quote-return button:active:not(:disabled) { background: var(--control-pressed); color: var(--accent-pressed); }
+.quote-return button:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 2px; }
+.quote-return.quote-return-plain button {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: transparent;
+}
+.quote-return.quote-return-plain button:hover:not(:disabled) { background: var(--control-hover); color: var(--accent-hover); }
+.quote-history-note { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 6em; overflow: auto; }
+@media (prefers-contrast: more) {
+  .quote-float, .quote-item, .quote-review, .quote-undo { border-color: var(--text-secondary); }
+  .quote-marker { border-width: 2px; }
+  .quote-history .history-entry { border-left-color: var(--text-secondary); }
+}

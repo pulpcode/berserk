@@ -1,3 +1,4 @@
+import { quotePrompt } from '../contracts/quotes.js';
 import { GENERAL_EXPERT_ID } from '../capabilities/service.js';
 import type { ConfirmationInteraction } from '../contracts/interactions.js';
 import { isDeepStrictEqual } from 'node:util';
@@ -5,7 +6,7 @@ import { MCP_ADMISSION, MCP_ADMISSION_V2, readMcpAdmission } from './mcp-history
 import { managementSkillKind } from '../authoring/management-skills.js';
 import { EXPERT_BINDING, EXECUTION_MANIFEST, decodeExpertBinding, decodeExecutionManifest } from './capability-history.js';
 import { MODEL_SELECTION, decodeModelSelection } from './model-selection.js';
-import { COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9, recordedComposerText, decodeComposerInput, validSkill as skill } from './composer-input.js';
+import { COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9, COMPOSER_INPUT_V10, recordedComposerText, decodeComposerInput, validSkill as skill } from './composer-input.js';
 import { INTERACTION_REQUESTED, INTERACTION_RESOLVED, COMMAND_POLICY, APPROVAL_MODE, interactionHistory } from './interactions.js';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { ConversationTurn, PublicMessage, InstructionUpdate, RequestResourcesRecord, RequestResult, SubagentArtifactRef } from '../contracts/index.js';
@@ -120,6 +121,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
   let childManifestTools: Set<string> | undefined;
   const fileReturned = new Set<string>();
   let currentRequestHasUser = false;
+  let expectedPrompt: string | undefined;
   let binding: ReturnType<typeof decodeExpertBinding> | undefined;
   const manifests = new Map<string, ReturnType<typeof decodeExecutionManifest>>();
   const mcpAdmissions = new Set<string>();
@@ -130,7 +132,17 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
     // Once host request records exist, later native messages must have a request boundary.
     // Earlier migrated Pi-only history remains readable without invented request IDs.
     if (entry.type === 'message' && requests.size && currentRequest === undefined) throw stateError();
-    if (entry.type === 'message' && entry.message.role === 'user') currentRequestHasUser = true;
+    if (entry.type === 'message' && entry.message.role === 'user') {
+      if (!currentRequestHasUser && expectedPrompt !== undefined) {
+        const content = entry.message.content;
+        // V10 is submitted as a single text prompt. Do not drop unrecorded media
+        // or join extra blocks while matching the saved user intent.
+        const actual = typeof content === 'string' ? content
+          : content.length === 1 && content[0]?.type === 'text' ? content[0].text : undefined;
+        if (actual !== expectedPrompt) throw stateError();
+      }
+      currentRequestHasUser = true;
+    }
     if (entry.type === 'message' && entry.message.role === 'assistant') for (const block of entry.message.content) {
       if (child?.expertRef && block.type === 'toolCall') {
         if (childCalls.has(block.id)) throw stateError();
@@ -174,13 +186,14 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       } else if (currentRequest && !message.isError) throw stateError();
     }
     if (entry.type === 'custom_message' && entry.customType.startsWith('berserk.')) {
-      if ([COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9].includes(entry.customType)) {
+      if ([COMPOSER_INPUT, COMPOSER_INPUT_V2, COMPOSER_INPUT_V3, COMPOSER_INPUT_V4, COMPOSER_INPUT_V5, COMPOSER_INPUT_V6, COMPOSER_INPUT_V7, COMPOSER_INPUT_V8, COMPOSER_INPUT_V9, COMPOSER_INPUT_V10].includes(entry.customType)) {
         const input = decodeComposerInput(entry.details, workspaceId, parentSessionId, entry.customType);
         const resources = requests.get(input.requestId);
         if (currentRequestHasUser || currentRequest !== input.requestId || composerInputs.has(input.requestId) || entry.display !== false
           || entry.content !== recordedComposerText(input, entry.customType) || (readonly && (input.agent || input.agents || input.annotationContext || input.annotationRefs || input.skill && managementSkillKind(input.skill.id)))
           || (input.skill && !resources?.skills.some(skill => skill.id === input.skill!.id && skill.hash === input.skill!.hash && skill.version === input.skill!.version
             && skill.name === input.skill!.name && skill.description === input.skill!.description && skill.packageDigest === input.skill!.packageDigest && skill.revisionId === input.skill!.revisionId))) throw stateError();
+        if (input.originalText !== undefined) expectedPrompt = quotePrompt(input.originalText, input.quotes);
         composerInputs.add(input.requestId);
       } else if (entry.customType === FILE_INPUT) {
         const input = decodeFileInput(entry.details, workspaceId, parentSessionId);
@@ -228,7 +241,7 @@ export function validateHistoryEvidence(entries: SessionEntry[], workspaceId: st
       const resources = decodeResourceRecord(entry.data, workspaceId, readonly);
       if (requests.has(resources.requestId) || completed.has(resources.requestId)) throw stateError();
       requests.set(resources.requestId, resources);
-      currentRequest = resources.requestId; currentRequestHasUser = false;
+      currentRequest = resources.requestId; currentRequestHasUser = false; expectedPrompt = undefined;
       result = { requestId: resources.requestId, status: 'interrupted', message: '上次处理已中断，已保存内容保留，可继续发送消息。' };
       continue;
     }

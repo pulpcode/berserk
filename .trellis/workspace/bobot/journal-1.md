@@ -1965,3 +1965,24 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 68: Axon 统一引用与可选批注
+
+**Date**: 2026-12-19
+**Task**: Axon 统一引用与可选批注
+**Branch**: `codex/axon-quote-references`
+
+### Summary
+
+完成 B+ 紧凑引用、逐条批注、草稿及历史快照。定位和原位编辑转入独立任务。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9b354a03` | (see git log) |
+
+### Status
+
+[OK] **Completed**

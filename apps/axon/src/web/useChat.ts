@@ -13,7 +13,7 @@ import { randomUUID } from './random-uuid';
 import { sessionAction } from './session-action';
 import { useInputQueue } from './useInputQueue';
 import { useAttachments } from './useAttachments';
-import { isManagementSkill, useComposerSelections, selectionInput, hasSelections } from './useComposerSelections';
+import { isManagementSkill, useComposerSelections, selectionInput, hasSelections, hasIntent, quoteLimitError } from './useComposerSelections';
 import { isUsableModel, resolveBaseDefaultModel, resolveNewSessionModel } from './model-default';
 import { useModelPreference } from './useModelPreference';
 import { updateToolMessages, withdrawUiPreviews } from './chat-tool-stream';
@@ -919,24 +919,43 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     const text = (draftsRef.current[key] || '').trim();
     const files = attachments.current(key);
     const picks = composerSelections.current(key);
-    if (!info || !text || files.some(file => file.status !== 'ready') || !isUsableModel(model) || modelsError || modelErrors[key] || modelLocks.current.has(key)) return;
+    if (!info || !hasIntent(text, picks) || files.some(file => file.status !== 'ready') || !isUsableModel(model) || modelsError || modelErrors[key] || modelLocks.current.has(key)) return;
+    const inputs = { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) };
+    const limitError = quoteLimitError(text, inputs, Boolean(info.chatStreamReconnect));
+    if (limitError) {
+      setErrors(previous => ({ ...previous, [key]: limitError }));
+      return;
+    }
     const id = targetSessionId || selected || await create(undefined, undefined, { generalAssistant: isManagementSkill(picks.skill?.id) || Boolean(picks.authoring) });
     if (!id || submissions.get(id) || streams.current.has(id) || snapshotsRef.current[id]?.expert?.availability.available === false) return;
     const before = snapshotsRef.current[id];
     const activity = activitiesRef.current.find(item => item.id === id);
     if (!before || recoveryRequests.current.has(id) || before.active || before.backgroundJob || activity?.active || activity?.backgroundJob || connectorSends.current[id]?.startsWith('pending:')) return;
+    // Creation moves the same immutable selections and file entries to the new owner.
+    // Navigation can change the visible session without changing the captured owner.
+    const unchanged = () => {
+      const latest = composerSelections.current(id);
+      const currentFiles = attachments.current(id);
+      return (draftsRef.current[id] || '').trim() === text
+        && latest.quotes === picks.quotes && latest.skill === picks.skill && latest.agents === picks.agents
+        && latest.contextRefs === picks.contextRefs && latest.annotationRefs === picks.annotationRefs
+        && latest.connectorRefs === picks.connectorRefs && latest.authoring === picks.authoring
+        && currentFiles.length === files.length && currentFiles.every((file, index) => file === files[index]);
+    };
+    // Ordinary first sends already own their captured text. A later edit is the next draft.
+    if (picks.quotes?.length && !unchanged()) return;
     if (authenticated && (picks.connectorRefs?.length || !isManagementSkill(picks.skill?.id))) {
       if (checkingTrust.current) return;
       setPending(previous=>({...previous,[id]:true}));
       const allowed = await checkTrust(id,before.workspaceId,selectionInput(picks).connectorIds);
       setPending(previous=>({...previous,[id]:false}));
-      if (!allowed || streams.current.has(id) || submissions.get(id) || snapshotsRef.current[id]?.active ||
-        (draftsRef.current[id] || '').trim() !== text) return;
+      if (!allowed || streams.current.has(id) || submissions.get(id) || snapshotsRef.current[id]?.active || !unchanged()) return;
     }
     setPriorOutcome(undefined);
     const baseline = before.lastResult?.requestId || '';
     const hasConnectorRefs = Boolean(picks.connectorRefs?.length);
-    markConnectorSend(id, hasConnectorRefs ? `pending:${baseline}` : undefined);
+    const trackAdmission = hasConnectorRefs || Boolean(picks.quotes?.length);
+    markConnectorSend(id, trackAdmission ? `pending:${baseline}` : undefined);
     const stream: ReplyStream = { previousResultId: baseline, terminal: false, lastActivity: Date.now(), controller: new AbortController() };
     const pulse = () => {
       if (streams.current.get(id) !== stream || stream.terminal || !stream.requestId) return;
@@ -953,9 +972,8 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     rememberSubmitted(id, text);
     consumeAttachments(id, files); consumeSelections(id, picks);
     if ((draftsRef.current[id] || '').trim() === text) draft(id, '');
-    const messages: PublicMessage[] = [...before.messages, { id: 'sending-user', role: 'user', text, ...(hasConnectorRefs ? { connectorRefs: picks.connectorRefs } : {}) }];
+    const messages: PublicMessage[] = [...before.messages, { id: 'sending-user', role: 'user', text, ...(picks.quotes?.length ? { selections: { quotes: picks.quotes, quoteAnchors: picks.quoteAnchors } } : {}), ...(hasConnectorRefs ? { connectorRefs: picks.connectorRefs } : {}) }];
     put({ ...before, messages, lastResult: null });
-    const inputs = { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) };
     if (info?.chatStreamReconnect) {
       const marker = submissions.begin(id, { text, ...inputs });
       streams.current.delete(id);
@@ -969,10 +987,10 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     } catch (error) {
       // After admission, a reload/disconnection can interrupt the stream while the
       // server still owns this request. Only its terminal snapshot may restore it.
-      const unknown = hasConnectorRefs && (!(error instanceof ApiFailure) || isConnectionFailure(error));
+      const unknown = trackAdmission && (!(error instanceof ApiFailure) || isConnectionFailure(error));
       if (!stream.terminal && !stream.requestId) setErrors(previous => ({ ...previous, [id]: unknown ? replyConnectionNotice : reason(error) }));
       if (!stream.requestId && !unknown) {
-        if (hasConnectorRefs) markConnectorSend(id, baseline);
+        if (trackAdmission) markConnectorSend(id, baseline);
         recover(id);
       }
     }
@@ -1169,6 +1187,7 @@ export function useChat(enabled = true, authenticated = false, visible = true) {
     // An input event from the previous render can arrive after first-session creation moved its draft.
     setDraft: (text: string) => draft(movedDrafts.current.get(draftKey) || draftKey, text),
     recoverableSelectionDiffers: JSON.stringify(selectionInput({ ...composerSelections.recovery[selected] })) !== JSON.stringify(selectionInput({ ...composerSelections.all[draftKey] })),
+    hasSubmitted: !connectorSends.current[selected]?.startsWith('pending:') && hasIntent(submitted[selected] || '', composerSelections.recovery[selected]),
     submitted: connectorSends.current[selected]?.startsWith('pending:') ? '' : submitted[selected] || '', restoreSubmitted: () => { draft(draftKey, submittedRef.current[selected] || ''); composerSelections.restore(draftKey); },
     instructionChanges: snapshots[selected]?.lastResult?.instructionChanges || instructionChanges[selected] || [],
     priorOutcome: priorOutcome?.id === selected ? priorOutcome.message : '',

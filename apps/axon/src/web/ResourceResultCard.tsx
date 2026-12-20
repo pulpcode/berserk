@@ -1,3 +1,4 @@
+import { quoteSource } from './QuoteReferences';
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PublicMessage, SessionSnapshot } from '../contracts/index';
 import { resourceResultValid, type ResourceResult } from '../contracts/resource-results';
@@ -71,7 +72,7 @@ export function ResourceResultCard({ result }: { result: ResourceResult }) {
   const data = view.busy ? undefined : view.result;
   const title = result.delivery ? '读取已有资源结果' : result.parameters.operation === 'summarize' ? '资源统计结果' : '资源查询结果';
 
-  return <section className="resource-result-card" aria-label="资源查询结果">
+  return <section {...quoteSource({ type: 'result', title })} className="resource-result-card" aria-label="资源查询结果">
     <header>
       <strong>{title}</strong>
       <button type="button" disabled={view.busy} onClick={() => void view.readPage(view.page)}>重新读取此结果</button>

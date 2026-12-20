@@ -1,3 +1,4 @@
+import { quoteSource } from '../QuoteReferences';
 import { Fragment, lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
 import { isUiRenderArtifact, type UiRenderArtifact } from '../../contracts/ui-render';
 import type { ResultDatasetV1 } from '../../contracts/result-dataset';
@@ -131,7 +132,7 @@ export const UiRenderCard = memo(function UiRenderCard({ artifact, sessionId, re
     return { resources, datasets, disclosures, sourceKeys };
   }, [artifact, evidence, requestId, sessionId]);
   if (!refs) return <p role="status">此结果无法展示。</p>;
-  return <section className="chat-result-ui" aria-label={artifact.title || '结果展示'} data-result-ui-block={artifact.root}
+  return <section {...quoteSource({ type: 'result', title: artifact.title || '结果展示' })} className="chat-result-ui" aria-label={artifact.title || '结果展示'} data-result-ui-block={artifact.root}
     data-ui-state={preview ? 'preview' : 'complete'}>
     {artifact.title && <h3>{artifact.title}</h3>}
     {preview && <p className="chat-result-ui-notice" role="status">正在生成结果…</p>}

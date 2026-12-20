@@ -1,3 +1,4 @@
+import { validateMessage } from './validate-message.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ComposerSelection } from '../contracts/index.js';
 import { encodeTurnFrame } from '../pi/turn-frame.js';
@@ -55,7 +56,7 @@ export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, sc
     const { actorId, userId, seatId } = owner(request, sessionId);
     const { submissionId, text: rawText, ...selection } = request.body;
     const text = rawText.trim();
-    if (!text) throw new RequestError('EMPTY_MESSAGE', '请输入消息。');
+    validateMessage(text, request.body.quotes, request.body.quoteAnchors);
     const { receipt, created } = receipts.admit({ seatId, actorId, sessionId, submissionId }, { ...selection, text }, admission => {
       // Rollback drains existing submissions, including a repeat of their original POST.
       if (lab.config.chatStreamReconnect === false) throw new RequestError('SUBMISSIONS_DISABLED', '此服务当前已关闭新的可恢复提交。', 503);

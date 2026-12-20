@@ -56,6 +56,16 @@
   --backdrop: rgb(15 23 42 / .36);
   --z-dropdown: 20; --z-sticky: 30; --z-overlay: 40; --z-dialog: 50; --z-toast: 60;
   /* Controls */
+  /* Quote highlights and navigation */
+  --quote-draft-bg: var(--accent-soft);
+  --quote-draft-ink: var(--text);
+  --quote-active-bg: var(--accent-soft-strong);
+  --quote-active-ink: var(--text);
+  --quote-marker-bg: var(--accent);
+  --quote-marker-ink: #fff;
+  --quote-border-subtle: #b5bec4;
+  --quote-border-jump: var(--accent);
+  /* Controls */
   --control-height: 40px;
   --control-height-compact: 32px;
   --control-radius: var(--radius-md);

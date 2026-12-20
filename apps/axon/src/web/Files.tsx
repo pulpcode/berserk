@@ -1,3 +1,5 @@
+import { fingerprint } from './quoteAnchors';
+import { quoteSource, useQuoteFile } from './QuoteReferences';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, File, FileArchive, FileCode, FileImage, FileSpreadsheet, FileText, Folder, Maximize2, Paperclip, RefreshCw, Search, Upload, X } from 'lucide-react';
 import Markdown from 'react-markdown';
@@ -63,7 +65,36 @@ export function FileOutputGroup({ files }: { files: FileOutput[] }) {
 }
 
 export function Attachments({ items, remove, retry, notice }: { items: DraftAttachment[]; remove: (item: DraftAttachment) => void; retry: (item: DraftAttachment) => void; notice?: string }) {
-  return <div className="attachments"><ul aria-label="消息附件">{items.map(item => <li key={item.id} className={`attachment ${item.status}`} aria-label={`${item.status === 'ready' ? item.uploadId ? '已保存到工作区' : '工作区文件' : item.status === 'failed' ? '上传未完成' : '正在上传'}：${item.name}`} title={[item.path || item.name, fileSize(item.size), item.originalName && item.originalName !== item.name ? `原文件名：${item.originalName}` : ''].filter(Boolean).join(' · ')}><Paperclip size={16} aria-hidden="true" /><div className="attachment-detail"><strong>{item.name}</strong>{item.originalName && item.originalName !== item.name && <small>原文件名：{item.originalName}</small>}<small className="attachment-meta">{fileSize(item.size)} · {item.status === 'ready' ? item.uploadId ? '已保存到工作区' : '工作区文件' : item.status === 'failed' ? '未完成' : item.progress === 100 ? '正在保存…' : `上传中 ${item.progress}%`}</small>{item.path && item.path !== item.name && <small>{item.path}</small>}{item.status === 'uploading' && <progress aria-label={`${item.name} 上传进度`} value={item.progress} max={100} />}{item.error && <p className="resource-error" role="alert">{item.error}</p>}</div>{item.status === 'failed' && <button type="button" onClick={() => retry(item)} aria-label={`核对并重试 ${item.name}`}>核对并重试</button>}<button type="button" className="icon-button" onClick={() => remove(item)} aria-label={`${item.status === 'uploading' ? '取消上传' : '移除引用'} ${item.name}`} title={item.status === 'uploading' ? '取消未完成的上传' : '仅移除引用，文件仍保留在工作区'}><X size={16} /></button></li>)}</ul>{notice && <p className="attachment-notice" role="status">{notice}</p>}</div>;
+  const [detailId, setDetailId] = useState<string>();
+  return <div className="attachments">
+    <ul aria-label={items.some(item => item.status === 'ready') ? '消息附件' : '附件上传任务'}>{items.map(item => {
+      const ready = item.status === 'ready';
+      const expanded = detailId === item.id;
+      const status = ready ? item.uploadId ? '已保存到工作区' : '工作区文件'
+        : item.status === 'failed' ? '上传未完成' : '正在上传';
+      const original = item.originalName && item.originalName !== item.name ? '原文件名：' + item.originalName : '';
+      return <li key={item.id} className={`attachment ${item.status}`} aria-label={`${status}：${item.name}`}
+        title={[item.path || item.name, fileSize(item.size), original].filter(Boolean).join(' · ')}>
+        <Paperclip size={16} aria-hidden="true" />
+        <div className="attachment-detail">
+          {ready ? <button type="button" className="file-reference-detail" aria-expanded={expanded}
+            aria-label={`查看文件信息 ${item.name}`} onClick={() => setDetailId(expanded ? undefined : item.id)}>
+            <strong>{item.name}</strong>
+          </button> : <strong>{item.name}</strong>}
+          {original && <small>{original}</small>}
+          <small className="attachment-meta">{fileSize(item.size)} · {ready ? status : item.status === 'failed' ? '未完成' : item.progress === 100 ? '正在保存…' : `上传中 ${item.progress}%`}</small>
+          {item.path && item.path !== item.name && <small>{item.path}</small>}
+          {item.status === 'uploading' && <progress aria-label={`${item.name} 上传进度`} value={item.progress} max={100} />}
+          {item.error && <p className="resource-error" role="alert">{item.error}</p>}
+        </div>
+        {item.status === 'failed' && <button type="button" onClick={() => retry(item)} aria-label={`核对并重试 ${item.name}`}>核对并重试</button>}
+        <button type="button" className="icon-button" onClick={() => remove(item)}
+          aria-label={`${item.status === 'uploading' ? '取消上传' : '移除引用'} ${item.name}`}
+          title={item.status === 'uploading' ? '取消未完成的上传' : '仅移除引用，文件仍保留在工作区'}><X size={16} /></button>
+      </li>;
+    })}</ul>
+    {notice && <p className="attachment-notice" role="status">{notice}</p>}
+  </div>;
 }
 
 type PreviewPayload = { text?: string; image?: string };
@@ -104,10 +135,11 @@ function PreviewBody({ entry, loading, content, error }: { entry: FileEntry; loa
   if (error) return <p className="file-preview-status" role="status">{error}</p>;
   if (loading || !content) return <p className="file-preview-status" role="status">正在读取文件…</p>;
   if (content.image) return <img src={content.image} alt={entry.name} />;
+  const selection = { ...quoteSource({ type: 'file', path: entry.path }), 'data-file-digest': fingerprint(content.text || '') };
   if (/\.md$/i.test(entry.name)) {
-    return <div className="markdown-preview"><Markdown remarkPlugins={[remarkGfm]} components={{ img: ({ alt }) => <span>[图片：{alt || '未加载'}]</span>, a: ({ children }) => <span>{children}</span>, table: ({ children }) => <div className="markdown-table" role="region" tabIndex={0} aria-label="文件表格，可横向滚动"><table>{children}</table></div> }}>{content.text}</Markdown></div>;
+    return <div {...selection} className="markdown-preview"><Markdown remarkPlugins={[remarkGfm]} components={{ img: ({ alt }) => <span>[图片：{alt || '未加载'}]</span>, a: ({ children }) => <span>{children}</span>, table: ({ children }) => <div className="markdown-table" role="region" tabIndex={0} aria-label="文件表格，可横向滚动"><table>{children}</table></div> }}>{content.text}</Markdown></div>;
   }
-  return <pre tabIndex={0}>{content.text}</pre>;
+  return <pre {...selection} tabIndex={0}>{content.text}</pre>;
 }
 
 type WorkspaceUploadItem = {
@@ -274,13 +306,22 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
   const [reload, setReload] = useState(0);
   const [listState, setListState] = useState<{ key: string; listing?: FileList; error?: string }>();
   const [preview, setPreview] = useState<FileEntry>();
+  const target = useQuoteFile();
+  const [loadingTarget, setLoadingTarget] = useState<typeof target>();
+  useEffect(() => {
+    setLoadingTarget(target);
+    if (!target) return;
+    const path = target.path;
+    setPreview({ path, name: path.split('/').pop()!, kind: 'file' });
+    setReload(n => n + 1);
+  }, [target]);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
   const [copiedPath, setCopiedPath] = useState('');
   useEffect(() => {
-    drawerRef.current?.focus();
-  }, [preview]);
+    if (!target && !loadingTarget && !document.activeElement?.closest('.quote-editor')) drawerRef.current?.focus();
+  }, [preview, target, loadingTarget]);
 
   useEffect(() => {
     if (!searchInput || searchInput === search) return;
@@ -337,6 +378,9 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
   };
 
   const previewData = useFilePreview(workspaceId, preview, reload);
+  useEffect(() => {
+    if (target && target === loadingTarget && preview?.path === target.path && !previewData.loading) target.ready();
+  }, [target, loadingTarget, preview, previewData.loading]);
   const pathSegments = path ? path.split('/').filter(Boolean) : [];
 
   return <>
@@ -394,7 +438,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
               <h3>{preview.name}</h3>
               <div className="file-preview-facts">
                 <code className="file-preview-path" title={preview.path}>{preview.path}</code>
-                <span>{fileKind(preview.name).label} · {fileSize(preview.size || 0)}</span>
+                <span>{fileKind(preview.name).label}{preview.size !== undefined && ' · ' + fileSize(preview.size)}</span>
               </div>
             </div>
             <PreviewBody entry={preview} loading={previewData.loading} content={previewData.content} error={previewData.error} />
