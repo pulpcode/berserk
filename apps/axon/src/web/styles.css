@@ -1699,7 +1699,8 @@ button.text-action.danger-action:hover:not(:disabled) { background: var(--danger
 
 /* B first batch: live process rows and settled whole-turn disclosure. */
 .chat-presentation, .chat-block { display: contents; }
-.chat-block > .interaction-card { margin-left: var(--reply-inset); }
+.chat-block > .interaction-card,
+.chat-block > div > .interaction-card { margin-left: var(--reply-inset); }
 .turn-process-control { display: flex; align-items: center; gap: 6px; margin: 4px 0 16px var(--reply-inset); padding: 6px 0; border: 0; background: transparent; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; }
 .turn-process-control:disabled { opacity: 1; cursor: default; }
 .turn-process-control svg { transform: rotate(-90deg); }

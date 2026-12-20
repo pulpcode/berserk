@@ -570,7 +570,7 @@ for (const kind of ['confirmation', 'question'] as const) test(`${kind} cards al
   a.messages.unshift({ id: 'previous-reply', role: 'assistant', text: '请核对以下内容后继续。' });
   await page.reload();
   const card = page.locator('.message-list .interaction-card');
-  const reply = page.locator('.message-list .assistant .message-content > p');
+  const reply = page.locator('.message-list .assistant .message-content').getByText('请核对以下内容后继续。', { exact: true });
   for (const width of [1280, 800, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(card).toBeVisible();
