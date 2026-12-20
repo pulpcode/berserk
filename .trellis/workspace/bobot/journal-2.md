@@ -27,3 +27,30 @@
 ### Status
 
 [OK] **Completed**
+
+
+## Session 70: 修复任务信息能力判断与并行回归测试
+
+**Date**: 2026-12-20
+**Task**: 修复任务信息能力判断与并行回归测试
+**Branch**: `codex/alpha-3-regression-fixes`
+
+### Summary
+
+任务首页和编辑面板按信息服务能力显示入口。更新文件、输入建议、导演台和交互恢复测试，流式用例使用独立同源端口。保持 0.3.0-alpha.3 版本。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8f0c3a61` | (see git log) |
+| `25ec94e4` | (see git log) |
+| `b4deeaa0` | (see git log) |
+
+### Testing
+
+- [OK] 类型检查、构建和依赖边界通过，Lint 无错误，保留两条既有警告。Vitest 2531 通过，7 项锁定 Docker 测试按配置跳过。Playwright 四进程 464 项通过，无重试。
+
+### Status
+
+[OK] **Completed**

@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 69
+- **Total Sessions**: 70
 - **Last Active**: 2026-12-20
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~29 | Active |
+| `journal-2.md` | ~56 | Active |
 | `journal-1.md` | ~1988 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 70 | 2026-12-20 | 修复任务信息能力判断与并行回归测试 | `8f0c3a61`, `25ec94e4`, `b4deeaa0` | `codex/alpha-3-regression-fixes` |
 | 69 | 2026-12-20 | 集成 Gemini 界面与统一引用，准备 Axon 0.3.0-alpha.3 | `7a8c9447`, `b31e4790` | `codex/integration-alpha-3` |
 | 68 | 2026-12-19 | Axon 统一引用与可选批注 | `9b354a03` | `codex/axon-quote-references` |
 | 67 | 2026-12-13 | 完成 DooD 容器部署与 0.3.0-alpha.1 定版准备 | `2ba8406` | `feat/container-dood-deployment` |
