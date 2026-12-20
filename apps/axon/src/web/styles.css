@@ -936,7 +936,8 @@ input[type="checkbox"].apple-toggle:disabled { opacity: .45; cursor: not-allowed
 .work-list span { font-size: 12px; line-height: 1.8; }
 .work-detail-pane { padding: 24px; min-width: 0; }
 .work-detail-pane > section { margin-top: 24px; }
-.work-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 24px; color: var(--muted); font-size: 13px; }
+.work-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 48px 24px; text-align: center; color: var(--muted); font-size: 13px; }
+.work-empty > svg { width: 44px; height: 44px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-subtle); color: var(--muted); }
 .work-state { display: inline-block; color: var(--accent); background: var(--accent-soft); border-radius: 6px; font-size: 12px; padding: 5px 9px; }
 .work-goal, .work-confirmation > p, .work-review p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; font-size: 14px; }
 .work-back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 20px; }
@@ -1951,6 +1952,8 @@ p.resource-error { padding: 8px 12px; border: 1px solid var(--danger-border); bo
 .workbench-columns.has-selection > .workbench-list { padding: 6px 8px 12px; }
 
 .workbench-list { min-width: 0; overflow-y: auto; scroll-padding-top: 44px; scroll-padding-bottom: 12px; }
+.workbench-list:has(> .work-empty) { display: flex; flex-direction: column; }
+.workbench-list > .work-empty { flex: 1 1 auto; min-height: 240px; padding: 48px 24px clamp(48px, 10vh, 110px); }
 .workbench-queue-head { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: minmax(220px, 1.85fr) minmax(120px, 0.78fr) minmax(110px, 0.85fr) 106px 96px; align-items: center; gap: 12px; min-height: 33px; padding: 7px 16px; border-bottom: 1px solid var(--line); background: var(--surface-subtle); font-size: var(--font-xs); line-height: 18px; font-weight: 500; color: var(--subtle); }
 .workbench-queue-head-time { text-align: right; }
 .workbench-columns.has-selection .workbench-queue-head { display: none; }
