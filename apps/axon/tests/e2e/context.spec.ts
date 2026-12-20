@@ -55,9 +55,10 @@ test('task context saves generic references, open time ranges and explicit clear
   });
   const env = await setup(); await env.attach(page);
   try {
-    await login(page); await page.getByRole('button', { name: '进入项目：上下文验证任务', exact: true }).click();await page.getByRole('button', { name: '任务说明', exact: true }).click();await page.getByRole('button', { name: '编辑说明', exact: true }).click();
+    await login(page); await page.getByRole('button', { name: '进入项目：上下文验证任务', exact: true }).click();await page.getByRole('button', { name: '任务说明', exact: true }).click();
     await expect(page.getByRole('button', { name: '相关信息', exact: true })).toHaveCount(0);
     await expect(page.getByRole('region', { name: '最近来报分析' })).toHaveCount(0);
+    await page.getByRole('button', { name: '编辑说明', exact: true }).click();
     await expect(page.getByLabel('对象编号', { exact: true })).toHaveValue('001');
     await page.getByLabel('对象编号', { exact: true }).fill('');
     await page.getByRole('button', { name: '保存说明', exact: true }).click();
@@ -135,7 +136,7 @@ test('inbox shows native query evidence and sends the explicit question without 
       await route.fulfill({ status: response.statusCode, json: { ...response.json(), profileName: '通用综合分析', queryMessages: [message] } });
     });
     await login(page); await page.getByRole('button', { name: '工作待办', exact: true }).click(); await page.getByRole('button', { name: /综合研判测试信息/ }).click();
-    const calls = env.fake.calls.length;
+    const calls = env.fake.processingCalls().length;
     await expect(page.getByRole('heading', { name: '系统分析结果', exact: true })).toBeVisible(); await expect(page.getByRole('heading', { name: '继续处理' })).toBeVisible();
     await page.getByText('查询依据 · 1 次查询', { exact: true }).click(); await page.getByText('报告正文 · external · 1 条记录', { exact: true }).click();
     await expect(page.locator('.context-evidence-records')).toContainText('record-01'); await expect(page.locator('.context-evidence-records')).toContainText('版本 2');
@@ -146,10 +147,10 @@ test('inbox shows native query evidence and sends the explicit question without 
     await page.getByText('更多选项', { exact: true }).click();
     await expect(page.getByText('可查询系统：业务资料系统')).toBeVisible();
     await page.screenshot({ path: 'test-results/context-inbox-desktop.png', fullPage: true });
-    expect(env.fake.calls).toHaveLength(calls);
+    expect(env.fake.processingCalls()).toHaveLength(calls);
     await page.getByRole('button', { name: '发送并进入对话', exact: true }).click();
     await expect(page.getByRole('textbox', { name: '发送消息', exact: true })).toHaveValue('');
-    await expect.poll(() => env.fake.calls.length).toBe(calls + 1); expect(env.store!.listJobs()).toHaveLength(1);
+    await expect.poll(() => env.fake.processingCalls().length).toBe(calls + 1); expect(env.store!.listJobs()).toHaveLength(1);
   } finally { await env.close(); }
 });
 

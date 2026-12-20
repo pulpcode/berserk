@@ -544,7 +544,8 @@ test('accepted stream failure and waiting refresh never restore the already sent
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
   const card = composerCard(page, 'Agent 提问');
   await expect(card).toBeVisible();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('article', { name: '你的消息' })).toContainText('已发送的报告要求');
+  expect(state.sends).toBe(1);
   await expect(composer).toHaveCount(0);
   await lastQuestionPage(page);
   await card.getByLabel('自定义回答', { exact: true }).fill('问题回答草稿');

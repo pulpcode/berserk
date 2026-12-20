@@ -236,7 +236,11 @@ test('latest failed execution does not inherit previous delivery; each history e
     await expect.poll(() => env.store.listJobs().find(item => item.retryOfJobId === first.id)?.status).toBe('failed');
     const second = env.store.listJobs().find(item => item.retryOfJobId === first.id)!;
     await detail.getByRole('button', { name: '关闭后台作业详情' }).click(); await page.getByRole('button', { name: '刷新记录', exact: true }).click();
-    const failed = page.locator(`[data-information-id="${second.id}"]`); await expect(failed).toContainText('执行失败'); await expect(failed).toContainText('尚无投递'); await expect(failed).not.toContainText('已送达');
+    // The running and failed columns refresh independently after a retry.
+    const failed = page.locator(`[data-information-id="${second.id}"]`);
+    await expect(failed.filter({ hasText: '执行失败' })).toHaveCount(1);
+    await expect(failed).toHaveCount(1);
+    await expect(failed).toContainText('执行失败'); await expect(failed).toContainText('尚无投递'); await expect(failed).not.toContainText('已送达');
     await failed.click(); await expect(detail).toContainText('模型调用失败'); await expect(detail).not.toContainText('已送达');
     await detail.getByRole('button', { name: '查看来源信息', exact: true }).click();
     const event = page.getByRole('complementary', { name: '信息详情', exact: true });

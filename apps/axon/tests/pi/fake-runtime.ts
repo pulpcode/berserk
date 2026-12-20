@@ -113,7 +113,9 @@ export async function fakeRuntime(config: LabConfig, reply: (context: Context, i
       return stream;
     },
   });
-  return { runtime, calls };
+  // Input suggestions share the provider but do not start another processing turn.
+  const processingCalls = () => calls.filter(call => !call.context.systemPrompt?.startsWith('预测用户'));
+  return { runtime, calls, processingCalls };
 }
 
 export function testConfig(dataDir: string, overrides: Partial<LabConfig> = {}): LabConfig {
