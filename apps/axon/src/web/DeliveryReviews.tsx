@@ -73,7 +73,7 @@ function DeliveryReviewForm({ value, seatName, refresh }: { value: DeliveryRevie
   }
   const job = value.jobDetail;
   return <>
-    <header><h2 tabIndex={-1}>{value.title}</h2><p>{value.sourceName} · {informationTime(job.endedAt)} · 分析 {value.jobId.slice(0,8)}</p><span className="information-tag">{reviewLabels[value.status]}</span></header>
+    <header className="detail-header"><div className="detail-tags"><span className="detail-kind">补充投递审批</span><span className="information-tag">{reviewLabels[value.status]}</span></div><h2 tabIndex={-1}>{value.title}</h2><p className="detail-sub">{value.sourceName} · {informationTime(job.endedAt)} · 分析 {value.jobId.slice(0,8)}</p></header>
     <section><h3>固定接收席位</h3><p>{value.fixedRecipientSeatIds.map(seatName).join('、')}</p><p className="resource-help">固定投递不等待本次批准。</p></section>
     {job.text !== undefined && <section><h3>分析结果</h3><InformationText>{job.text || '此次处理没有文字答复。'}</InformationText><InformationFiles files={job.files || []} base={`/api/information/events/${encodeURIComponent(value.eventId)}/files`} /><ContextEvidence messages={job.snapshot?.messages} /></section>}
     {job.input && <details className="information-original"><summary>原信息与附件</summary><InformationText>{job.input.text}</InformationText><InformationFiles files={job.input.files} base={`/api/information/events/${encodeURIComponent(value.eventId)}/files`} /></details>}

@@ -3,7 +3,7 @@
   "name": "workbench-ux",
   "title": "工作待办与工作总览交互重组",
   "description": "待办列表层级、分组、详情主操作、总览表格与泳道图",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

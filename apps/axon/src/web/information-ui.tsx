@@ -15,6 +15,18 @@ export const jobLabels: Record<BackgroundJobStatus | 'preparing' | 'conversation
 export const deliveryLabels = { pending: '待投递', delivered: '已送达', failed: '投递失败' };
 export function informationError(error: unknown) { return error instanceof Error ? error.message : '操作未完成，请重试。'; }
 export function informationTime(value?: string) { return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '—'; }
+/** Compact list time; pair with informationTime() in a title for the exact value. */
+export function relativeTime(value?: string, now = Date.now()) {
+  if (!value) return '—';
+  const time = new Date(value); const diff = now - time.getTime();
+  if (!Number.isFinite(diff)) return '—';
+  if (diff < 60_000) return '刚刚';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  if (time.getTime() >= today.getTime()) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  if (time.getTime() >= today.getTime() - 86_400_000) return `昨天 ${time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  return time.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric', ...(time.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
+}
 
 /** Poll only visible pages; old requests cannot populate a new selection or identity. */
 export function useInformationQuery<T>(path: string | undefined, visible: boolean, interval = 4000) {
