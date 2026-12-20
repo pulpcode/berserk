@@ -1,4 +1,6 @@
 import { ensureSourceSymbols, sourcePointSymbols } from './source-symbols';
+import { businessColors } from './business-colors';
+import { MapLegend } from './MapLegend';
 import { LoadingIndicator } from '../LoadingIndicator';
 import { MapTransferContext } from './map-transfer';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -152,19 +154,19 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     updater.current=update;
     instance.on('style.load', () => {
       instance.addSource('business:objects', { type: 'geojson', data: { type:'FeatureCollection', features:[] } });
-      instance.addLayer({ id: 'business:areas', type:'fill', source:'business:objects', filter:['==',['geometry-type'],'Polygon'], paint:{ 'fill-color':'#62877a','fill-opacity':0.16 } });
+      instance.addLayer({ id: 'business:areas', type:'fill', source:'business:objects', filter:['==',['geometry-type'],'Polygon'], paint:{ 'fill-color':businessColors.area,'fill-opacity':0.16 } });
       instance.addLayer({id:'business:area-outline',type:'line',source:'business:objects',filter:['==',['geometry-type'],'Polygon'],paint:{'line-color':'#ffffff','line-width':4}});
-      instance.addLayer({id:'business:area-border',type:'line',source:'business:objects',filter:['==',['geometry-type'],'Polygon'],paint:{'line-color':'#62877a','line-width':2}});
+      instance.addLayer({id:'business:area-border',type:'line',source:'business:objects',filter:['==',['geometry-type'],'Polygon'],paint:{'line-color':businessColors.area,'line-width':2}});
       instance.addLayer({id:'business:road-halo',type:'line',source:'business:objects',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#ffffff','line-width':['case',['get','selected'],11,8]}});
-      instance.addLayer({ id:'business:roads', type:'line', source:'business:objects', filter:['==',['geometry-type'],'LineString'], paint:{ 'line-width':['case',['get','selected'],8,5], 'line-color':['match',['get','passability'],'open','#376e5d','restricted','#a26913','closed','#b34d48','#687582'] } });
+      instance.addLayer({ id:'business:roads', type:'line', source:'business:objects', filter:['==',['geometry-type'],'LineString'], paint:{ 'line-width':['case',['get','selected'],8,5], 'line-color':['match',['get','passability'],'open',businessColors.roadOpen,'restricted',businessColors.roadRestricted,'closed',businessColors.roadClosed,businessColors.neutral] } });
       instance.addLayer({ id:'business:restricted-roads', type:'line', source:'business:objects', filter:['all',['==',['geometry-type'],'LineString'],['!=',['get','passability'],'open']], paint:{ 'line-width':2,'line-color':'#ffffff','line-dasharray':[2,3] } });
       instance.addSource('business:execution-tracks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       instance.addLayer({ id: 'business:execution-tracks', type: 'line', source: 'business:execution-tracks', paint: {
-        'line-color': ['match', ['get', 'state'], 'blocked', '#a26913', 'cancelled', '#687582', '#376e5d'],
+        'line-color': ['match', ['get', 'state'], 'blocked', businessColors.roadRestricted, 'cancelled', businessColors.neutral, businessColors.roadOpen],
         'line-width': ['case', ['get', 'selected'], 4, 2], 'line-opacity': ['case', ['get', 'selected'], 0.95, 0.6],
       } });
-      instance.addLayer({ id:'business:resources', type:'circle', source:'business:objects', filter:['all',['==',['geometry-type'],'Point'],['!', ['has','image']]], paint:{ 'circle-radius':['case',['get','selected'],11,7], 'circle-color':['case',['get','positionUnconfirmed'],'#a26913',['get','typed'],'#53687a','#416858'],'circle-stroke-color':'white','circle-stroke-width':2 } });
-      instance.addLayer({id:'business:point-halo',type:'circle',source:'business:objects',filter:['all',['==',['geometry-type'],'Point'],['any',['get','selected'],['get','positionUnconfirmed']]],paint:{'circle-radius':21,'circle-color':'#ffffff','circle-opacity':0.75,'circle-stroke-color':['case',['get','positionUnconfirmed'],'#a26913','#416858'],'circle-stroke-width':2}});
+      instance.addLayer({ id:'business:resources', type:'circle', source:'business:objects', filter:['all',['==',['geometry-type'],'Point'],['!', ['has','image']]], paint:{ 'circle-radius':['case',['get','selected'],11,7], 'circle-color':['case',['get','positionUnconfirmed'],businessColors.unconfirmed,['get','typed'],businessColors.pointTyped,businessColors.pointDefault],'circle-stroke-color':'white','circle-stroke-width':2 } });
+      instance.addLayer({id:'business:point-halo',type:'circle',source:'business:objects',filter:['all',['==',['geometry-type'],'Point'],['any',['get','selected'],['get','positionUnconfirmed']]],paint:{'circle-radius':21,'circle-color':'#ffffff','circle-opacity':0.75,'circle-stroke-color':['case',['get','positionUnconfirmed'],businessColors.unconfirmed,businessColors.pointDefault],'circle-stroke-width':2}});
       instance.addLayer({id:'business:symbols',type:'symbol',source:'business:objects',filter:['all',['has','image'],['==',['get','symbolVisible'],true]],layout:{'icon-image':['get','image'],'icon-size':1,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
       void ensureSourceSymbols(instance).then(failed=>{if(disposed)return;symbolsReady=true;setSymbolError(failed.length?'部分图标不可用，已用问号代替。':'');update();}).catch(()=>{if(!disposed)setSymbolError('图标加载失败，暂用圆点显示。');});
       basemapRuntime.update(latest.current.basemapConfig,latest.current.view);
@@ -202,6 +204,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     });
   },[basemapConfig,view]);
   return <div className="situation-canvas-wrap"><div ref={container} className="situation-canvas" aria-label="态势地图画布"/>
+    <MapLegend />
     <div className="situation-basemap-switch" role="group" aria-label="底图视图">{basemapViews.map(option=><button key={option.id} type="button" aria-pressed={view===option.id} onClick={()=>chooseView(option.id)}>{option.label}</button>)}</div>
     <div className="situation-attribution" aria-label="底图署名">{attributions.map((item,index)=><a key={`${index}:${item.url}`} href={item.url} target="_blank" rel="noreferrer">{item.text}</a>)}</div>
     {(error || symbolError || status.errors.length>0 || status.notices.length>0) && <div className="situation-map-feedback map-toast-stack" role="status">

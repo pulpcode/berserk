@@ -313,3 +313,26 @@
 @media (prefers-reduced-motion: reduce) {
   .situation-basemap-switch button { transition: none; }
 }
+
+/* Business-layer legend: sits left of the zoom group; opens upward and never covers attribution. */
+.map-legend { position: absolute; bottom: 34px; right: 274px; z-index: 7; }
+.map-legend-toggle { display: inline-flex; align-items: center; gap: 5px; height: 34px; min-height: 34px; padding: 0 10px; border: 1px solid var(--map-surface-border); border-radius: 11px; background: var(--map-surface); -webkit-backdrop-filter: var(--map-glass-blur); backdrop-filter: var(--map-glass-blur); box-shadow: var(--map-shadow-sm), var(--map-glass-highlight); color: var(--text-secondary); font-size: 13px; font-weight: 500; }
+.map-legend-toggle:hover:not(:disabled) { background: var(--map-surface); border-color: var(--map-surface-border); color: var(--text); }
+.map-legend-toggle[aria-expanded=true] { color: var(--accent-text); }
+.map-legend-chevron { transition: transform 150ms; transform: rotate(180deg); }
+.map-legend-toggle[aria-expanded=true] .map-legend-chevron { transform: none; }
+.map-legend-panel { position: absolute; right: 0; bottom: calc(100% + 8px); width: 232px; max-height: min(420px, calc(100cqh - 120px)); overflow: auto; padding: 10px 12px 12px; border: 1px solid var(--map-surface-border); border-radius: 12px; background: var(--map-surface); -webkit-backdrop-filter: var(--map-glass-blur); backdrop-filter: var(--map-glass-blur); box-shadow: var(--map-shadow-md, var(--shadow-md)); }
+.map-legend-section + .map-legend-section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.map-legend-section h3 { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.map-legend-section ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.map-legend-section li { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; line-height: 20px; }
+.map-legend-section svg { flex-shrink: 0; }
+.map-legend-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+@container situation-map (min-width: 621px) {
+  .situation-map-feedback { max-width: min(336px, calc(100% - 370px)); }
+}
+@container situation-map (max-width: 560px) {
+  .map-legend { right: 12px; bottom: 76px; }
+  .situation-map-feedback { max-width: calc(100% - 120px); }
+}
+@media (prefers-reduced-motion: reduce) { .map-legend-chevron { transition: none; } }
