@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, CircleAlert, Ellipsis, LoaderCircle, MessageSquare, Monitor, Moon, SquarePen, Sun } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, CircleAlert, Ellipsis, LoaderCircle, MessageSquare, Monitor, Moon, Plus, SquarePen, Sun } from 'lucide-react';
 import { useThemePreference, type ThemePreference } from './theme';
 import { randomUUID } from './random-uuid';
 import type { SessionActivity, Workspace } from '../contracts/index';
@@ -91,12 +91,16 @@ function CompanionSessionStatus({ item, unread }: { item: SessionActivity; unrea
   return <span className="companion-recent-icon" aria-hidden="true"><MessageSquare size={14} /></span>;
 }
 
+const RECENT_COLLAPSED_LIMIT = 3;
+const RECENT_EXPANDED_LIMIT = 8;
+
 type Panel = ReturnType<typeof useCompanionSession>;
 export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }: {
   panel: Panel; chat: Chat; spaces: Workspace[]; isPrivate: (id: string) => boolean; createSpace: () => void;
 }) {
   const [space, setSpace] = useState(panel.active ? chat.workspaceId : '');
   const [session, setSession] = useState(panel.active && panel.mode !== 'new' ? chat.selected : '');
+  const [recentExpanded, setRecentExpanded] = useState(false);
   const viewId = useApi().headers['x-axon-view'];
   const available = spaces.some(item => item.id === space);
   const sessions = chat.activities.filter(item => item.workspaceId === space);
@@ -108,8 +112,10 @@ export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }
       .filter(item => spaceNames.has(item.workspaceId))
       .slice()
       .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
-      .slice(0, 5);
+      .slice(0, RECENT_EXPANDED_LIMIT);
   }, [chat.activities, panel.mode, spaceNames]);
+  const visibleRecent = recentExpanded ? recentSessions : recentSessions.slice(0, RECENT_COLLAPSED_LIMIT);
+  const hiddenRecentCount = Math.max(0, recentSessions.length - RECENT_COLLAPSED_LIMIT);
   const choose = useEffectEvent((action: string, token: string) => {
     if (panel.saving) return;
     if (action === 'cancel' && panel.active) panel.show('chat');
@@ -140,12 +146,23 @@ export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }
   }, []);
   if (panel.mode === 'restore') return <p className="companion-wait" role="status">正在查找此标签页的对话…</p>;
   return <section className="companion-chooser">
-    <h1>{panel.mode === 'new' ? '新建对话' : panel.active ? '切换对话' : '开始对话'}</h1>
-    <p>再次打开此标签页的侧栏时，将继续所选对话。</p>
+    <div className="companion-chooser-head">
+      <h1>{panel.mode === 'new' ? '新建对话' : panel.active ? '切换对话' : '开始对话'}</h1>
+      {panel.mode === 'new'
+        ? <button type="button" className="companion-mode-action" disabled={panel.saving || chat.loading} onClick={() => panel.show('choose')}><ArrowLeft size={13} aria-hidden="true" /><span>返回列表</span></button>
+        : recentSessions.length > 0 && <button type="button" className="companion-mode-action is-accent" disabled={panel.saving || chat.loading} onClick={() => { setSession(''); panel.show('new'); }}><Plus size={13} aria-hidden="true" /><span>新建对话</span></button>}
+    </div>
+    <p>{panel.mode === 'new' ? '选择工作空间后，即可开始新的对话。' : '再次打开此标签页的侧栏时，将继续所选对话。'}</p>
     {recentSessions.length > 0 && <div className="companion-recent">
-      <div className="companion-section-title">最近对话</div>
+      <div className="companion-recent-head">
+        <div className="companion-section-title">最近对话</div>
+        {hiddenRecentCount > 0 && <button type="button" className="companion-recent-toggle" aria-expanded={recentExpanded} onClick={() => setRecentExpanded(expanded => !expanded)}>
+          <span>{recentExpanded ? '收起' : `展开其余 ${hiddenRecentCount} 条`}</span>
+          <ChevronDown size={13} aria-hidden="true" />
+        </button>}
+      </div>
       <div className="companion-recent-list" role="list">
-        {recentSessions.map(item => {
+        {visibleRecent.map(item => {
           const selected = space === item.workspaceId && session === item.id;
           const status = activityStatus(item);
           const waiting = item.active?.status !== 'stopping' && (item.active?.phase === 'waiting_answer' || item.active?.phase === 'waiting_confirmation');
@@ -165,7 +182,7 @@ export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }
       </div>
     </div>}
     <div className={recentSessions.length > 0 ? 'companion-picker-group' : undefined}>
-      {recentSessions.length > 0 && <div className="companion-section-title">按空间选择</div>}
+      {recentSessions.length > 0 && <div className="companion-section-title">按空间选择或新建</div>}
       <fieldset disabled={panel.saving || chat.loading}>
         <label>工作空间
           <select aria-label="工作空间" value={available ? space : ''} required onChange={event => {
