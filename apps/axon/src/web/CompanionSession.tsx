@@ -1,12 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ChevronDown, Ellipsis, SquarePen } from 'lucide-react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, CircleAlert, Ellipsis, LoaderCircle, MessageSquare, SquarePen } from 'lucide-react';
 import { randomUUID } from './random-uuid';
-import type { Workspace } from '../contracts/index';
+import type { SessionActivity, Workspace } from '../contracts/index';
 import { companionSession } from './BrowserReference';
 import { useApi } from './api';
 import type { useChat } from './useChat';
 import { ExpandWorkbench } from './WorkbenchHandoff';
 import { SessionExpertIdentity } from './CapabilityCenter';
+import { activityStatus, shortUpdateTime } from './WorkspaceNavigation';
 
 type Chat = ReturnType<typeof useChat>;
 type Binding = { id: string };
@@ -78,6 +79,17 @@ export function useCompanionSession(enabled: boolean, chat: Chat) {
     show: (next: 'choose' | 'new' | 'chat') => { setError(''); setMode(next); } };
 }
 
+function CompanionSessionStatus({ item, unread }: { item: SessionActivity; unread?: boolean }) {
+  const waiting = item.active?.status !== 'stopping' && (item.active?.phase === 'waiting_answer' || item.active?.phase === 'waiting_confirmation');
+  const failed = !item.active && !item.backgroundJob && (item.recoveryWarning || item.lastResult?.status === 'failed' || item.lastResult?.status === 'interrupted');
+  const running = Boolean(item.active || item.backgroundJob);
+  if (running && !waiting) return <span className="conversation-indicator running" aria-hidden="true"><LoaderCircle size={14} /></span>;
+  if (failed) return <span className="conversation-indicator failed" aria-hidden="true"><CircleAlert size={13} /></span>;
+  if (waiting) return <span className="conversation-indicator waiting" aria-hidden="true"><span /></span>;
+  if (unread) return <span className="conversation-indicator unread" aria-hidden="true"><span /></span>;
+  return <span className="companion-recent-icon" aria-hidden="true"><MessageSquare size={14} /></span>;
+}
+
 type Panel = ReturnType<typeof useCompanionSession>;
 export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }: {
   panel: Panel; chat: Chat; spaces: Workspace[]; isPrivate: (id: string) => boolean; createSpace: () => void;
@@ -88,6 +100,15 @@ export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }
   const available = spaces.some(item => item.id === space);
   const sessions = chat.activities.filter(item => item.workspaceId === space);
   const valid = available && (!session || sessions.some(item => item.id === session));
+  const spaceNames = useMemo(() => new Map(spaces.map(item => [item.id, item.name])), [spaces]);
+  const recentSessions = useMemo(() => {
+    if (panel.mode === 'new') return [];
+    return chat.activities
+      .filter(item => spaceNames.has(item.workspaceId))
+      .slice()
+      .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
+      .slice(0, 5);
+  }, [chat.activities, panel.mode, spaceNames]);
   const choose = useEffectEvent((action: string, token: string) => {
     if (panel.saving) return;
     if (action === 'cancel' && panel.active) panel.show('chat');
@@ -120,7 +141,30 @@ export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }
   return <section className="companion-chooser">
     <h1>{panel.mode === 'new' ? '新建对话' : panel.active ? '切换对话' : '开始对话'}</h1>
     <p>再次打开此标签页的侧栏时，将继续所选对话。</p>
-    <div>
+    {recentSessions.length > 0 && <div className="companion-recent">
+      <div className="companion-section-title">最近对话</div>
+      <div className="companion-recent-list" role="list">
+        {recentSessions.map(item => {
+          const selected = space === item.workspaceId && session === item.id;
+          const status = activityStatus(item);
+          const waiting = item.active?.status !== 'stopping' && (item.active?.phase === 'waiting_answer' || item.active?.phase === 'waiting_confirmation');
+          const title = item.title || '新对话';
+          return <button key={item.id} type="button" role="listitem" className={`companion-recent-item${selected ? ' is-selected' : ''}`} aria-pressed={selected} disabled={panel.saving || chat.loading} title={`${spaceNames.get(item.workspaceId) || ''} · ${title}`} onClick={() => { setSpace(item.workspaceId); setSession(item.id); }}>
+            <CompanionSessionStatus item={item} unread={chat.unread[item.id]} />
+            <span className="companion-recent-body">
+              <strong className="companion-recent-title">{title}</strong>
+              <span className="companion-recent-meta">
+                <span className="companion-recent-space">{spaceNames.get(item.workspaceId)}</span>
+                <span className={`companion-recent-time${waiting ? ' is-waiting' : ''}`}>{status || shortUpdateTime(item.updatedAt)}</span>
+              </span>
+            </span>
+            {selected && <Check size={14} className="companion-recent-check" aria-hidden="true" />}
+          </button>;
+        })}
+      </div>
+    </div>}
+    <div className={recentSessions.length > 0 ? 'companion-picker-group' : undefined}>
+      {recentSessions.length > 0 && <div className="companion-section-title">按空间选择</div>}
       <fieldset disabled={panel.saving || chat.loading}>
         <label>工作空间
           <select aria-label="工作空间" value={available ? space : ''} required onChange={event => {
@@ -139,7 +183,11 @@ export function CompanionChooser({ panel, chat, spaces, isPrivate, createSpace }
         <label>对话
           <select aria-label="对话" value={session} disabled={!available} onChange={event => setSession(event.target.value)}>
             <option value="">＋ 新建对话</option>
-            {sessions.map(item => <option key={item.id} value={item.id}>{item.title || '新对话'} · {item.id.slice(0, 6)}</option>)}
+            {sessions.map(item => {
+              const status = activityStatus(item);
+              const meta = status || shortUpdateTime(item.updatedAt);
+              return <option key={item.id} value={item.id}>{item.title || '新对话'}{meta ? ` · ${meta}` : ''}</option>;
+            })}
           </select>
         </label>
       </fieldset>
@@ -168,21 +216,24 @@ export function CompanionHeader({ panel, chat, seat, logout }: {
     };
   }, [more]);
   const blocked = chat.loading || chat.browser.picking || chat.browser.reading || !snapshot;
+  const fullTitle = [chat.workspace?.name, snapshot?.title || '新对话'].filter(Boolean).join(' · ');
   return <div className="companion-context">
     {panel.visible ? <>
-      <button className="companion-title" aria-label="切换对话" title="切换对话" disabled={chat.browser.reading || chat.browser.picking} onClick={() => panel.show('choose')}>
-        <span><small>{chat.workspace?.name}</small><strong>{snapshot?.title || '新对话'}</strong></span>
-        <ChevronDown size={14} />
+      <button className="companion-title" aria-label="切换对话" title={fullTitle} disabled={chat.browser.reading || chat.browser.picking} onClick={() => panel.show('choose')}>
+        <span className="companion-title-stack">
+          <small>{chat.workspace?.name}</small>
+          <span className="companion-title-row"><strong>{snapshot?.title || '新对话'}</strong><ChevronDown size={14} aria-hidden="true" /></span>
+        </span>
       </button>
-      <button className="icon-button" title="新建对话" aria-label="新建对话" disabled={chat.browser.reading || chat.browser.picking} onClick={() => panel.show('new')}><SquarePen size={17} /></button>
+      <button className="icon-button" title="新建对话" aria-label="新建对话" disabled={chat.browser.reading || chat.browser.picking} onClick={() => panel.show('new')}><SquarePen size={16} aria-hidden="true" /></button>
       <ExpandWorkbench sessionId={chat.selected} workspaceId={chat.workspaceId} draft={chat.draft} blocked={blocked} />
     </> : null}
     <div ref={menu}>
-      <button type="button" className="icon-button" aria-label="更多选项" title="更多选项" aria-expanded={more} onClick={() => setMore(!more)}><Ellipsis size={18} /></button>
-      {more && <div className="companion-menu">
+      <button type="button" className="icon-button" aria-label="更多选项" title="更多选项" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore(!more)}><Ellipsis size={17} aria-hidden="true" /></button>
+      {more && <div className="companion-menu" role="menu">
         <small>{seat}</small>
         {panel.visible && snapshot?.expert && <SessionExpertIdentity expert={snapshot.expert} source={snapshot.expertDefaultSource} />}
-        {logout && <button type="button" onClick={() => { setMore(false); logout(); }}>退出登录</button>}
+        {logout && <button type="button" role="menuitem" onClick={() => { setMore(false); logout(); }}>退出登录</button>}
       </div>}
     </div>
   </div>;

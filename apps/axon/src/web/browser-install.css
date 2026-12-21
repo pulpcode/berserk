@@ -1,14 +1,16 @@
-.browser-install { padding: 22px; overflow:auto; font-size:14px; line-height:1.6; color:var(--text,#243b35); }
-.browser-install h3 { margin:0 0 12px; }
-.browser-install [role=status], .browser-install a, .browser-install footer {display:flex; gap:8px; align-items:center}
-.browser-install [role=status] {padding:10px 14px;background:#eff6f2;border-radius:10px;margin-bottom:12px}
-.browser-install ol {list-style:none;padding:0;display:grid;gap:16px}
-.browser-install li {display:flex; gap:12px}
-.browser-install svg {flex:none;color:#216c55}
-.browser-install li>svg {margin-top:3px}
-.browser-install p {font-size:13px;color:#52675e;margin:5px 0 12px}
-.browser-install a {margin-top:6px;color:#146448}
-.browser-install button {color:#155c47;background:#eff6f2;border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
-.browser-install li button {margin-left:6px;padding:3px 7px}
-.browser-install footer {margin-top:18px}
-.browser-install footer button:first-child {background:#16654b;color:white}
+.browser-install { padding: 22px; overflow: auto; font-size: 14px; line-height: 1.6; color: var(--text, #111827); }
+.browser-install h3 { margin: 0 0 12px; }
+.browser-install [role=status], .browser-install a, .browser-install footer { display: flex; gap: 8px; align-items: center; }
+.browser-install [role=status] { padding: 10px 14px; background: var(--accent-soft, #e6f4f7); color: var(--accent-text, #0b5f75); border-radius: 10px; margin-bottom: 12px; }
+.browser-install ol { list-style: none; padding: 0; display: grid; gap: 16px; }
+.browser-install li { display: flex; gap: 12px; }
+.browser-install svg { flex: none; color: var(--accent, #0e7490); }
+.browser-install li > svg { margin-top: 3px; }
+.browser-install p { font-size: 13px; color: var(--muted, #5f6b7a); margin: 5px 0 12px; }
+.browser-install a { margin-top: 6px; color: var(--accent, #0e7490); }
+.browser-install button { color: var(--accent-text, #0b5f75); background: var(--accent-soft, #e6f4f7); border: 0; border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.browser-install button:hover:not(:disabled) { background: var(--accent-soft-strong, #cce8ef); }
+.browser-install li button { margin-left: 6px; padding: 3px 7px; }
+.browser-install footer { margin-top: 18px; }
+.browser-install footer button:first-child { background: var(--accent, #0e7490); color: white; }
+.browser-install footer button:first-child:hover:not(:disabled) { background: var(--accent-hover, #0c6580); }

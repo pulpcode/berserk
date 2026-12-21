@@ -10,15 +10,16 @@
       body:has(#operation) { display:flex; flex-direction:column; overflow:hidden; }
       body:has(#operation) > iframe:first-of-type { flex:1; min-height:0; }
       #operation { flex:none; height:56px; max-height:80vh; }
-      dialog { width: min(360px, calc(100% - 60px)); border: 1px solid #d6e3de; padding: 18px; border-radius: 16px; color: #233731; font: 14px/1.6 system-ui; overflow-wrap: anywhere; }
-      dialog::backdrop { background: rgba(20, 41, 34, .32); }
+      dialog { width: min(360px, calc(100% - 60px)); border: 1px solid #e5e9ef; padding: 18px; border-radius: 16px; color: #111827; font: 14px/1.6 system-ui, -apple-system, 'PingFang SC', sans-serif; overflow-wrap: anywhere; box-shadow: 0 20px 48px rgb(16 24 40 / .18); }
+      dialog::backdrop { background: rgb(15 23 42 / .36); }
       h2 { margin: 0 0 12px; font-size: 17px; }
-      p { color: #586961; margin: 8px 0; }
-      #target { background: #edf6f1; border-radius: 8px; padding: 8px; }
-      [role=status] { color: #a44922; }
+      p { color: #5f6b7a; margin: 8px 0; }
+      #target { background: #e6f4f7; color: #0b5f75; border-radius: 8px; padding: 8px 10px; }
+      [role=status] { color: #b42318; }
       footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
-      button { font: inherit; border: 0; border-radius: 8px; padding: 6px 14px; cursor: pointer; }
-      #confirm { background: #196448; color: white; }
+      button { font: inherit; border: 0; border-radius: 8px; padding: 6px 14px; background: #eef1f5; color: #111827; cursor: pointer; }
+      #confirm { background: #0e7490; color: white; }
+      #confirm:hover:enabled { background: #0c6580; }
       button:disabled { opacity: .5; }
     </style>
   </head>

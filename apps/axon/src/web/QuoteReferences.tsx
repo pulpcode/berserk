@@ -488,7 +488,7 @@ export function QuoteMessageButton({ source }: { source: Extract<Source, { type:
       draft.setQuotes([...draft.quotes, quote], bodies[0] && capture(bodies[0], quote));
       draft.focusInput();
     }}>
-    <Quote size={14} aria-hidden="true" />
+    <Quote size={13} aria-hidden="true" /><span>引用</span>
   </button>;
 }
 
