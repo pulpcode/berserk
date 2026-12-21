@@ -82,19 +82,14 @@
   color: inherit;
 }
 .browser-reference svg { flex: none; }
-.browser-reference .page-chip, .composer .browser-reference .page-pick {
+.browser-reference .page-chip {
   display: inline-flex;
   max-width: 100%;
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--accent-soft-strong);
   border-radius: 9px;
-  background: var(--surface-subtle);
-  color: var(--text-secondary);
   overflow: hidden;
-}
-.browser-reference .page-chip {
   background: var(--accent-soft);
-  border-color: var(--accent-soft-strong);
   color: var(--accent-text);
 }
 .composer .browser-reference .page-chip button { border-radius: 0; }

@@ -112,7 +112,8 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     const open = async () => {
       await work.bringToFront();
       const next = context.waitForEvent('page', { timeout: 8000 });
-      await button(work, '@网页').click({ timeout: 6000 });
+      await button(work, '添加文件或能力').click({ timeout: 6000 });
+      await button(work, '引用网页').click({ timeout: 6000 });
       const picker = await next;
       await expect(picker.getByRole('button', { name: /南桥水情/ })).toBeVisible();
       return picker;
@@ -128,6 +129,7 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     }
     if (extension) await (await import('./browser-install-flow.js')).checkInstallation(work);
     await input(work).fill('读取最新水情');
+    await expect(work.locator('.browser-reference')).toHaveCount(0);
     const first = await open();
     await expect(first.locator('#receiver')).toContainText(sessionId.slice(0, 8));
     await expect(first.getByText(privateMarker, { exact: false })).toBeVisible();
@@ -173,7 +175,7 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     await expect(work.getByText('南桥水位 6.68 米', { exact: true })).toBeVisible({ timeout: 18000 });
     expect(bodies).toHaveLength(2);
     await button(work, '断开网页授权').click();
-    await expect(button(work, '@网页')).toBeVisible();
+    await expect(work.locator('.browser-reference')).toHaveCount(0);
     expect(await challenge(work, sessionId, grant.handle)).toMatchObject({ status: 'unavailable' });
     await input(work).fill('普通追问');
     await input(work).press('Enter');
@@ -182,7 +184,7 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     await choose(await open());
     await expect(button(work, '更换网页')).toBeVisible();
     await target.reload();
-    await expect(button(work, '@网页')).toBeVisible();
+    await expect(button(work, '更换网页')).toHaveCount(0);
     await target.locator('#level').evaluate(el => { el.textContent = '6.68'; });
     await choose(await open());
     await expect(button(work, '更换网页')).toBeVisible();

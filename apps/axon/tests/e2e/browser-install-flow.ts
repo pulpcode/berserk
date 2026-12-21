@@ -62,7 +62,8 @@ export async function checkInstallation(work:Page) {
   await work.evaluate(()=>sessionStorage.removeItem('testCapabilities'));
   console.log('PASS: outdated and limited handshakes, update recovery and policy guidance');
   await button('刷新工作台').click();
-  await expect(button('@网页')).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  await expect(work.locator('.browser-reference')).toHaveCount(0);
   await expect(draft).toHaveValue('保留这个草稿');
   expect(work.url()).toBe(start);
   await expect(button('断开网页授权')).toHaveCount(0);

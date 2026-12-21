@@ -241,7 +241,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
     else setNotice('未确认撤销，请重试。');
   } : undefined;
   const openBrowser = companion ? (available && !picking && !grant ? () => void choose('pick','') : undefined) : sessionId && viewId && ['http:', 'https:'].includes(location.protocol) ?
-    () => available ? void choose('pick','') : setInstallFor(sessionId) : undefined;
+    (label: string) => available ? void choose('pick',label) : setInstallFor(sessionId) : undefined;
   return { inline: Boolean(grant && inlineHandle === grant.handle), openBrowser, installing: Boolean(sessionId && installFor===sessionId), closeInstall:()=>setInstallFor(''), refresh, probe, revokeControl, reading: Boolean(readSignal && !readSignal.aborted), available, grant, attached: available && attached, picking: available && picking, notice, begin, stop, choose };
 }
 
@@ -286,12 +286,10 @@ export function BrowserReference({ browser, companion, busy, label }: {
       {notice && <span role="status" title={notice}>{notice}</span>}
     </div>;
   }
+  if (!grant && !picking && !notice && !browser.revokeControl && !(busy && browser.probe)) return null;
   return <div className="browser-reference">
     {probe}
-    {!grant ? <button type="button" className="page-pick" disabled={busy || picking}
-      aria-label="@网页" title="选择要引用的网页" onClick={() => void browser.choose('pick', label)}>
-      <Globe2 size={14} aria-hidden="true" />引用网页
-    </button> : <div className="page-chip">
+    {grant && <div className="page-chip">
       <button type="button" className="page-change" disabled={busy || picking}
         aria-label="更换网页" title={name + ' · 点击更换网页'}
         onClick={() => void browser.choose('pick', label)}>

@@ -2,7 +2,8 @@ import { ResourceReadProvider } from './ResourceResultCard';
 import { UiRenderCard } from './result-ui/UiRenderCard';
 import type { AuthoringReceipt } from '../contracts/authoring';
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Brain, ChevronDown, ListChecks } from 'lucide-react';
+import { AxonThinkingMark } from './AxonThinkingMark';
+import { ChevronDown, ListChecks } from 'lucide-react';
 import type { ConversationTurn, DelegatableAgent, Interaction, PublicMessage, RequestState, SessionSnapshot, SubagentSummary } from '../contracts/index';
 import { indexEvidence, type EvidencePrefix } from './chat-evidence';
 import type { ChatFocusTransfer } from './useChatItemFocus';
@@ -60,7 +61,7 @@ const Thinking = memo(function Thinking({ text, running, focusKey, focusTransfer
   const ref = useChatItemFocus<HTMLDetailsElement>(focusKey, focusTransfers, open, setOpen);
   const lines = text.trim().split(/\n\s*\n/);
   const preview = (running ? lines.at(-1) : lines[0])?.split('\n')[0].replaceAll('**', '') || '';
-  return <details ref={ref} onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }} className={`tool-result thinking-result${running ? ' is-running' : ''}`}><summary><Brain size={15} aria-hidden="true" /><span>{running ? '正在思考' : '思考'}</span>{preview && <span className="thinking-preview">{preview}</span>}<ChevronDown size={14} aria-hidden="true" /></summary>{open && <div className="message-content thinking-body"><Markdown remarkPlugins={[remarkGfm]} skipHtml>{text}</Markdown></div>}</details>;
+  return <details ref={ref} onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }} className={`tool-result thinking-result${running ? ' is-running' : ''}`}><summary><AxonThinkingMark running={running} /><span>{running ? '正在思考' : '思考'}</span>{preview && <span className="thinking-preview">{preview}</span>}<ChevronDown size={14} aria-hidden="true" /></summary>{open && <div className="message-content thinking-body"><Markdown remarkPlugins={[remarkGfm]} skipHtml>{text}</Markdown></div>}</details>;
 });
 interface TurnDisplay {
   turn?: ConversationTurn;

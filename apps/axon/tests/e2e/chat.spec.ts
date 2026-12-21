@@ -1889,6 +1889,28 @@ test('地图聚焦时继续接收回复但不误标已读，返回对话保留�
   } finally { await mock.close(); }
 });
 
+test('流式思考使用 Axon 动效，减少动态效果时停播，正文开始后保留静态标志', async ({ page }) => {
+  const mock = await mockApi(page);
+  try {
+    const session = mock.sessions.get('A')!;
+    presentationSession(session);
+    session.messages.pop();
+    session.messages[1] = { ...session.messages[1], text: '', content: [
+      { id: 'think', type: 'thinking', text: '核对资料范围。' },
+    ] };
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+    const mark = page.locator('.thinking-result > summary > .axon-thinking-mark');
+    const wave = mark.locator('.axon-impulse-wave');
+    await expect(wave).toHaveCSS('animation-name', 'axon-wave-travel');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(wave).toHaveCSS('animation-name', 'none');
+    session.messages[1].content!.push({ id: 'answer', type: 'text', text: '资料已核对。' });
+    await expect(wave).toHaveCount(0);
+    await expect(mark).toBeVisible();
+  } finally { await mock.close(); }
+});
+
 test('B首批：思考和工具原序展示，真实累积输出更新且手动展开不被完成收起', async ({ page }, testInfo) => {
   const mock = await mockApi(page);
   try {

@@ -59,7 +59,8 @@ export async function checkTransfers(context:BrowserContext,origin:string,id:str
     await work.goto(origin+'/?session='+id);
     const button=(name:string)=>work.getByRole('button',{name,exact:true});
     const popup=context.waitForEvent('page');
-    await button('@网页').click({timeout:10000});
+    await button('添加文件或能力').click({timeout:10000});
+    await button('引用网页').click({timeout:10000});
     const picker=await popup;
     await picker.getByRole('button',{name:/模拟巡检登记/}).click();
     await picker.getByText('确认选择').click();
