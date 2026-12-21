@@ -24,22 +24,22 @@
 | 10–18 | 三次重复「滚动 → 观察 → 点击」，三次均报告目标在上方 | 402,947 |
 | 19 | 请求读取，未通过第二页断言 | 53,631 |
 
-**能确认的是反复未命中，不能确认物理滚动轨迹。** [探针](../../../../apps/axon/tests/e2e/browser-sites.ts#L28)没有留方向、容器、滚动前后位置、目标标识、快照 scope、各次输出及缓存拆分。上下方变化符合滚过目标的表现，也可能是不同控件、容器或布局变化。不能认定始终同方向、同一个按钮、所有快照都重复，或某次确实没有位移。125 秒是探针总时限，包含页面与许可时间，和 5 秒导航确认无关。这一轮未实际点击，0.7.1 的取消默认导航优化不解决此例。
+**能确认的是反复未命中，不能确认物理滚动轨迹。** [探针](../../../../../../apps/axon/tests/e2e/browser-sites.ts#L28)没有留方向、容器、滚动前后位置、目标标识、快照 scope、各次输出及缓存拆分。上下方变化符合滚过目标的表现，也可能是不同控件、容器或布局变化。不能认定始终同方向、同一个按钮、所有快照都重复，或某次确实没有位移。125 秒是探针总时限，包含页面与许可时间，和 5 秒导航确认无关。这一轮未实际点击，0.7.1 的取消默认导航优化不解决此例。
 
 ## 2. 本地代码因果链
 
-1. [观察驱动](../../../../apps/axon/scripts/companion-observe.js#L70)可列出视口外控件，常规状态没有逐项标明相对视口位置。[引用校验](../../../../apps/axon/extension/snapshot.js#L94)要求节点签名、位置和命中均有效。[命中检查](../../../../apps/axon/scripts/companion-observe.js#L109)把上方和下方返回为不可点击。[动作层](../../../../apps/axon/extension/actions.js#L30)直接返回未派发及新观察。因此底层 Puppeteer 的自动滚入没有执行机会。对遮挡和失效引用应保持拒绝。
-2. [滚动](../../../../apps/axon/scripts/companion-input.js#L170)每次移动指定容器或整页高度的 80%，[回执](../../../../apps/axon/extension/actions.js#L108)只给绝对位置及下方是否还有内容。顶端向上、底部向下也可能 sent，未报告实际移动量或距目标变化。模型很难判断是否需要再滚。sent 只能说明指令已派发。
-3. [调用说明](../../../../apps/axon/src/pi/browser-actions.ts#L27)同时要求“每轮操作前”取快照与使用回执里的新观察。实际 [观察状态](../../../../apps/axon/src/pi/browser-snapshot.ts#L55)按用户执行维护。观察会重置控件编号，拒绝和滚动也常附新观察。措辞有歧义，但连续 snapshot 也可能是概览加分区，未记录参数，无法断定模型为何这么选。
-4. [快照序列化](../../../../apps/axon/extension/snapshot.js#L54)只有 compact 且候选不超过 12 项时用 1,600 字节预算，复杂页仍可输出最多 40 项、正文部分 5,500 字节，含省略区受 6,144 字节约束。字节数不等于 Token。单条观察有界，但对话会带历史。
-5. [Pi 调用前审批](../../../../apps/axon/src/session/session-service.ts#L1752)、[服务端去重](../../../../apps/axon/src/pi/browser-actions.ts#L67)和[扩展单次令牌](../../../../apps/axon/extension/actions.js#L50)防同请求重放。模型用新 ID 作新尝试仍可通过检查。中间观察成功也会打断简单的连续错误计数。
+1. [观察驱动](../../../../../../apps/axon/scripts/companion-observe.js#L70)可列出视口外控件，常规状态没有逐项标明相对视口位置。[引用校验](../../../../../../apps/axon/extension/snapshot.js#L94)要求节点签名、位置和命中均有效。[命中检查](../../../../../../apps/axon/scripts/companion-observe.js#L109)把上方和下方返回为不可点击。[动作层](../../../../../../apps/axon/extension/actions.js#L30)直接返回未派发及新观察。因此底层 Puppeteer 的自动滚入没有执行机会。对遮挡和失效引用应保持拒绝。
+2. [滚动](../../../../../../apps/axon/scripts/companion-input.js#L170)每次移动指定容器或整页高度的 80%，[回执](../../../../../../apps/axon/extension/actions.js#L108)只给绝对位置及下方是否还有内容。顶端向上、底部向下也可能 sent，未报告实际移动量或距目标变化。模型很难判断是否需要再滚。sent 只能说明指令已派发。
+3. [调用说明](../../../../../../apps/axon/src/pi/browser-actions.ts#L27)同时要求“每轮操作前”取快照与使用回执里的新观察。实际 [观察状态](../../../../../../apps/axon/src/pi/browser-snapshot.ts#L55)按用户执行维护。观察会重置控件编号，拒绝和滚动也常附新观察。措辞有歧义，但连续 snapshot 也可能是概览加分区，未记录参数，无法断定模型为何这么选。
+4. [快照序列化](../../../../../../apps/axon/extension/snapshot.js#L54)只有 compact 且候选不超过 12 项时用 1,600 字节预算，复杂页仍可输出最多 40 项、正文部分 5,500 字节，含省略区受 6,144 字节约束。字节数不等于 Token。单条观察有界，但对话会带历史。
+5. [Pi 调用前审批](../../../../../../apps/axon/src/session/session-service.ts#L1752)、[服务端去重](../../../../../../apps/axon/src/pi/browser-actions.ts#L67)和[扩展单次令牌](../../../../../../apps/axon/extension/actions.js#L50)防同请求重放。模型用新 ID 作新尝试仍可通过检查。中间观察成功也会打断简单的连续错误计数。
 
 ## 3. 成熟实现可借鉴什么
 
 | 源码位置 | 实际做法 | Axon 取舍 |
 | --- | --- | --- |
 | [Playwright MCP 点击](https://github.com/microsoft/playwright/blob/e9e9edc4517c0c26113861c59b1a0708f7998671/packages/playwright-core/src/tools/backend/snapshot.ts#L65-L98)与[底层指针操作](https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/dom.ts#L389-L465) | Locator 在一次动作内部完成滚入、可操作性和指针命中检查，工具返回页面观察 | 借鉴单次调用内定位，禁止在已派发或结果未知后重放 |
-| [Puppeteer 25.16.0](https://github.com/puppeteer/puppeteer/blob/puppeteer-v25.16.0/packages/puppeteer-core/src/api/ElementHandle.ts#L769-L782)及[本地 CDP 实现](../../../../apps/axon/node_modules/puppeteer-core/src/cdp/ElementHandle.ts#L89) | click 内部有 scrollIntoViewIfNeeded，显式 scrollIntoView 走 CDP 或 DOM 回退 | 复用既有驱动的公开滚入方法，复检后再点击，不直接删除命中检查 |
+| [Puppeteer 25.16.0](https://github.com/puppeteer/puppeteer/blob/puppeteer-v25.16.0/packages/puppeteer-core/src/api/ElementHandle.ts#L769-L782)及[本地 CDP 实现](../../../../../../apps/axon/node_modules/puppeteer-core/src/cdp/ElementHandle.ts#L89) | click 内部有 scrollIntoViewIfNeeded，显式 scrollIntoView 走 CDP 或 DOM 回退 | 复用既有驱动的公开滚入方法，复检后再点击，不直接删除命中检查 |
 | [Nanobrowser 定位](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/browser-control/core/interaction/actionability.ts#L71-L175)和[滚动](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/browser-control/core/tools/act.ts#L201-L268) | 目标滚入后核对几何与遮挡。按方向滚动则比较前后 offset，报告边界和实际效果 | 把已知目标定位与浏览未知内容分开，保留现有工具 |
 | [Nanobrowser guards](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/agent/guards.ts#L7-L84)及[Agent 调用点](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/agent/loop.ts#L532-L555) | 最近 6 次中相同调用与结果达 3 次则提示。连续 5 次错误停止。指定工具同目标无效果 2 次提示、3 次停止，该组不含 scroll | 这是 Agent 层策略。三步循环在 6 次内每种仅两次，编号也可能变，照抄未必触发。上轮只看控制层，此处补充 |
 | [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/src/tools/input.ts#L137-L179)与[agent-browser](https://github.com/vercel-labs/agent-browser/blob/main/cli/src/native/snapshot.rs#L2462-L2502) | 前者可选是否随点击带快照，后者提供交互项和结构裁剪 | 回执粒度有多种成熟做法。保留可用的新引用，按任务裁剪，暂不做全页 Diff |

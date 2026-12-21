@@ -16,7 +16,7 @@ T3 已接入 click、set、press、hover、scroll，仅在本机隔离测试源�
 
 ## 本次只讨论 Pi 能调用什么
 
-Pi 负责判断下一步。Axon 将用户选定的页面和会话绑定到当前执行，按现有权限提供工具。扩展内 Puppeteer 执行定位、等待和输入。只读提问沿用 [browser_read](../../../apps/axon/src/pi/browser-read.ts)，不连接调试器。模型不能自行申请浏览器权限、选择其他标签页或传入任意 JS、CSS、CDP 指令。
+Pi 负责判断下一步。Axon 将用户选定的页面和会话绑定到当前执行，按现有权限提供工具。扩展内 Puppeteer 执行定位、等待和输入。只读提问沿用 [browser_read](../../../../../apps/axon/src/pi/browser-read.ts)，不连接调试器。模型不能自行申请浏览器权限、选择其他标签页或传入任意 JS、CSS、CDP 指令。
 
 | 参考 | 成熟做法 | Axon 提案 |
 | --- | --- | --- |

@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 71
-- **Last Active**: 2026-12-20
+- **Total Sessions**: 72
+- **Last Active**: 2026-12-21
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~84 | Active |
+| `journal-2.md` | ~106 | Active |
 | `journal-1.md` | ~1988 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 72 | 2026-12-21 | Axon 浏览器 R2 与 R2.5 本地收尾 | `11728d9a`, `7e494b8d` | `codex/axon-browser` |
 | 71 | 2026-12-19 | 浏览器伴侣 R1 阶段交付与验收 | `74bebfe8` | `codex/axon-browser` |
 | 70 | 2026-12-20 | 修复任务信息能力判断与并行回归测试 | `8f0c3a61`, `25ec94e4`, `b4deeaa0` | `codex/alpha-3-regression-fixes` |
 | 69 | 2026-12-20 | 集成 Gemini 界面与统一引用，准备 Axon 0.3.0-alpha.3 | `7a8c9447`, `b31e4790` | `codex/integration-alpha-3` |

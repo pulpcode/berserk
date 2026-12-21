@@ -1,6 +1,6 @@
 # T3 单步操作验证
 
-[逐步结果及事件计数](t3-action-results.json) · [原始用例](framework-lab/lab.cjs) · [执行探针](../../../../apps/axon/tests/e2e/browser-snapshot.probe.ts) · [异常测试](../../../../apps/axon/tests/e2e/browser-action-checks.ts)
+[逐步结果及事件计数](t3-action-results.json) · [原始用例](framework-lab/lab.cjs) · [执行探针](../../../../../../apps/axon/tests/e2e/browser-snapshot.probe.ts) · [异常测试](../../../../../../apps/axon/tests/e2e/browser-action-checks.ts)
 
 Chromium 153.0.8010.12，1200 × 850，隔离配置。15 个既有场景各执行三轮。主文档 14 项共 42/42 次满足原页面断言。按全部任务计算覆盖 42/45。same-frame 三次均明确返回子框架受限，没有签发引用或操作。R1 同源框架阅读能力保持独立。
 

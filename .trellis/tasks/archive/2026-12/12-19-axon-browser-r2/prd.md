@@ -42,7 +42,7 @@
 
 已完成隔离输入、框架、快照及 A4 对照，T1–T5 已完成连接、停止、页面观察、双入口查询及[隔离表单与文件审批验证](research/t5-transfer-results.md)。0.7.0 开放用户已授权网页操作。详见[实施记录](implement.md#t4-验证记录)。[本机浏览器控制与调试权限分析](research/browser-control.md) · [输入验证结果](research/input-results.md)
 
-[总规划](../12-17-axon-browser/prd.md) · [选型证据](research/selection.md) · [架构设计](design.md) · [实施与验收计划](implement.md)
+[总规划](../../../12-17-axon-browser/prd.md) · [选型证据](research/selection.md) · [架构设计](design.md) · [实施与验收计划](implement.md)
 
 [T6 本地整体验收](research/t6-results.md)为开放前的历史结果。已通过隔离页内有明确目标的同源链接跨文档查询，见[T6 同源导航与干预复验](research/t6-navigation-results.md)。通用站点已完成首轮实测，稳定性仍有缺口。
 

@@ -42,7 +42,7 @@ Pi 保留唯一推理循环。playwright-crx 留作备选，Nanobrowser 用于�
 
 生产环境无法访问 Chrome Web Store。R2 随 Axon 交付单一 Chrome 扩展，先走内网 ZIP 手动安装。终端能否开启开发者模式、加载已解压扩展并使用 debugger 需现场核实。若手动安装不可行，再评估管理员统一部署。本轮不建设签名 CRX、企业更新服务或双版本。
 
-1. 部署时基于[现有构建脚本](../../../apps/axon/scripts/build-companion.ts)，从管理员配置的精确 HTTPS Origin 生成专属产物，不使用请求 Host 动态绑定。内网服务端独立下载接口提供版本化 ZIP 和版本信息，与工作区隔离。T1 首次下载按部署配置打包并在进程内缓存，不写入业务目录。向导和图文均不依赖外网。
+1. 部署时基于[现有构建脚本](../../../../../apps/axon/scripts/build-companion.ts)，从管理员配置的精确 HTTPS Origin 生成专属产物，不使用请求 Host 动态绑定。内网服务端独立下载接口提供版本化 ZIP 和版本信息，与工作区隔离。T1 首次下载按部署配置打包并在进程内缓存，不写入业务目录。向导和图文均不依赖外网。
 2. 不打断首次登录。网页功能已开放时，即使未连接也保留工作台「＋ → 引用网页」，与「设置 → 浏览器扩展」共用向导。说明权限、调试提示、数据去向和撤销入口。
 3. 下载解压至固定目录并保留。复制 chrome://extensions 至地址栏，开启开发者模式，选择「加载已解压的扩展程序」并定位到含 manifest.json 的目录。策略禁止时提示联系管理员。
 4. 返回工作台后重新握手，提供手动检测及保留草稿后刷新。区分未连接、版本不兼容、已连接及能力受限。未响应不能直接判定未安装。保留工作区、会话和草稿，从引用入口发起时提供「选择网页」，连接成功不授予网页访问权。设置入口显示版本与更新指引，手动更新后重新加载并核验。
@@ -80,11 +80,11 @@ Chrome 扩展后台 ── 文档核验 ──→ Puppeteer Core → ExtensionTr
 
 | 现状与代码锚点 | R2 设计增量 |
 | --- | --- |
-| [页面引用](../../../apps/axon/src/web/BrowserReference.tsx) 由发起视图轮询并转交阅读结果 | 保留只读通道。动作只允许 Web 通知有待处理请求、展示状态和请求停止。Web 消息不得携带可直接执行的参数 |
-| [授权与文档核验](../../../apps/axon/extension/background.js) 按 viewId、sessionId 查找授权，核验 handle、标签页、documentId 和 URL | 扩展经受信 Axon 源直接领取经服务端核准的动作，复核当前视图、身份及本地临时许可。R1 阅读按 documentId 注入，操作仅经核验后的 CDP 连接派发，不接受模型提供的脚本、选择器、URL 或 CDP 命令 |
-| [页面采集](../../../apps/axon/extension/extract.js) 与 [Pi 阅读工具](../../../apps/axon/src/pi/browser-read.ts) 提供正文和表格，同轮按段缓存 | 沿用阅读器。Browser 模块增加临时引用和动作后观察。动作一旦可能派发就废弃旧分段缓存、续读位置和元素引用，丢弃过期在途结果 |
-| [会话服务](../../../apps/axon/src/session/session-service.ts)、[前台路由](../../../apps/axon/src/server/turn-routes.ts)、[审批引擎](../../../apps/axon/src/pi/approval-engine.ts) | 沿用前台 turn、授权检查、取消信号与审批记录，仅向发起会话开放。子代理、后台任务、其他视图不能领取。Browser 不独立规划任务 |
-| [扩展清单](../../../apps/axon/extension/manifest.json) 与 [打包脚本](../../../apps/axon/scripts/build-companion.ts) | 评估单包声明 debugger 的升级影响，验证扩展直连鉴权。正式引入 Puppeteer 前复核打包、调试连接生命周期和权限提示 |
+| [页面引用](../../../../../apps/axon/src/web/BrowserReference.tsx) 由发起视图轮询并转交阅读结果 | 保留只读通道。动作只允许 Web 通知有待处理请求、展示状态和请求停止。Web 消息不得携带可直接执行的参数 |
+| [授权与文档核验](../../../../../apps/axon/extension/background.js) 按 viewId、sessionId 查找授权，核验 handle、标签页、documentId 和 URL | 扩展经受信 Axon 源直接领取经服务端核准的动作，复核当前视图、身份及本地临时许可。R1 阅读按 documentId 注入，操作仅经核验后的 CDP 连接派发，不接受模型提供的脚本、选择器、URL 或 CDP 命令 |
+| [页面采集](../../../../../apps/axon/extension/extract.js) 与 [Pi 阅读工具](../../../../../apps/axon/src/pi/browser-read.ts) 提供正文和表格，同轮按段缓存 | 沿用阅读器。Browser 模块增加临时引用和动作后观察。动作一旦可能派发就废弃旧分段缓存、续读位置和元素引用，丢弃过期在途结果 |
+| [会话服务](../../../../../apps/axon/src/session/session-service.ts)、[前台路由](../../../../../apps/axon/src/server/turn-routes.ts)、[审批引擎](../../../../../apps/axon/src/pi/approval-engine.ts) | 沿用前台 turn、授权检查、取消信号与审批记录，仅向发起会话开放。子代理、后台任务、其他视图不能领取。Browser 不独立规划任务 |
+| [扩展清单](../../../../../apps/axon/extension/manifest.json) 与 [打包脚本](../../../../../apps/axon/scripts/build-companion.ts) | 评估单包声明 debugger 的升级影响，验证扩展直连鉴权。正式引入 Puppeteer 前复核打包、调试连接生命周期和权限提示 |
 
 **T1 已验证的接口边界。** 仅在启用登录且配置精确 HTTPS 源时注册控制路由。服务端仅对该 POST 接口接收固定扩展来源，继续校验登录、CSRF、视图、席位、当前会话和前台轮次。公开 manifest key 只稳定扩展 ID，不能证明安装包真实性。发起文档的扩展端口占用本轮随机 ID，其他活跃视图不能重复登记。扩展直接申请短期票据，绑定发起文档、目标文档、标签页、网页句柄和精确来源的摘要。票据不回传给 Web 或模型。领取只成功一次。确认窗口最多等待 120 秒，连接期间每次检查完成约 800 ms 后再次检查，单次服务端检查超时 3 秒，失效或断线即释放，不做静默重连。
 
@@ -183,7 +183,7 @@ R2 许可包含在范围内读取任务所需的正文与表格。同源换页�
 
 扩展解析真实 ref，结合控件角色与名称、表单归属、默认按钮、焦点、周围弹层、目标来源和参数判断。检查 Enter 隐式提交、开关和选择即保存等路径。查询按钮也可能提交业务，不能以同源、未命中敏感词或模型自报安全作为充分条件。模型可请求更严格确认。通用网页仍有隐藏副作用风险。
 
-复用 [ApprovalEngine](../../../apps/axon/src/pi/approval-engine.ts#L176-L218)。只读工具在提前放行前校验许可，通用动作走 R2_SANDBOX_GUARDED 的异步 checkPermissions，不配置跳过检查的会话 trust。动态识别的提交执行 R3_BUSINESS_COMMIT 等效强制单次审批，禁用会话免审。展示接收方、操作、关键数据与后果。批准后在派发前复核目标、字段、影响范围及版本，变化即废弃原审批。审批记录与日志核对脱敏。风险等级与建设轮次独立。
+复用 [ApprovalEngine](../../../../../apps/axon/src/pi/approval-engine.ts#L176-L218)。只读工具在提前放行前校验许可，通用动作走 R2_SANDBOX_GUARDED 的异步 checkPermissions，不配置跳过检查的会话 trust。动态识别的提交执行 R3_BUSINESS_COMMIT 等效强制单次审批，禁用会话免审。展示接收方、操作、关键数据与后果。批准后在派发前复核目标、字段、影响范围及版本，变化即废弃原审批。审批记录与日志核对脱敏。风险等级与建设轮次独立。
 
 ### 文件交换（已确认）
 
@@ -197,7 +197,7 @@ R2 许可包含在范围内读取任务所需的正文与表格。同源换页�
 
 单文件最多 64 KiB，受工作区更小限额约束。上传只接受空的可见单文件控件。下载仅允许同源 HTTP(S) 显式 download 链接，不跟随重定向。工作区走 FileService，本机另需用户明确要求和 Chrome downloads 可选权限。
 
-- 参考 Nanobrowser [附件上传](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/browser-control/core/tools/upload.ts)与[下载事件](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/browser-control/core/interaction/evidence.ts#L203-L207)，按文件引用传递，字节不进入模型。复用 [FileService](../../../apps/axon/src/files/service.ts) 的 resolveInputs、受控副本、createUpload / receiveUpload、取消、容量限制和同名保护。验证实际发送副本与批准版本一致。
+- 参考 Nanobrowser [附件上传](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/browser-control/core/tools/upload.ts)与[下载事件](https://github.com/nanobrowser/nanobrowser/blob/09ffdf47e53b1f2b35ccc815fbc83c56f266965f/src/browser-control/core/interaction/evidence.ts#L203-L207)，按文件引用传递，字节不进入模型。复用 [FileService](../../../../../apps/axon/src/files/service.ts) 的 resolveInputs、受控副本、createUpload / receiveUpload、取消、容量限制和同名保护。验证实际发送副本与批准版本一致。
 - 区分附件已选择、网站已接收、业务已提交。区分下载已开始、本机已完成和工作区已入库。工作区写入成功才返回可供分析的文件引用。结果未知不重放。接管时不隐式转移文件。
 - 复用认证控制通道，限制 TXT、CSV 和 PDF，检查文本编码或 PDF 标记。外部内容按不可信资料处理，禁止自动运行或覆盖指令。对无法事前控制的传输路径保持禁用，实测前不承诺覆盖。
 

@@ -38,7 +38,7 @@
 | B 只放行能证明安全的操作 | 保守，陌生站点可能反复弹窗 |
 | C 本次任务许可结合分类 | 推荐。限定页面、动作类别、参数与目标范围，允许可核验的常规操作。超范围重新授权，后果不清先询问或接管 |
 
-[ApprovalEngine](../../../../apps/axon/src/pi/approval-engine.ts#L176-L218) 先执行 precheck，R0 和部分 R1 会提前返回，会话信任也可能早于 checkPermissions 命中。[工具 tier](../../../../apps/axon/src/pi/guarded-tools.ts) 仅凭同步参数难以识别 ref 背后的业务行为。因此建议：
+[ApprovalEngine](../../../../../../apps/axon/src/pi/approval-engine.ts#L176-L218) 先执行 precheck，R0 和部分 R1 会提前返回，会话信任也可能早于 checkPermissions 命中。[工具 tier](../../../../../../apps/axon/src/pi/guarded-tools.ts) 仅凭同步参数难以识别 ref 背后的业务行为。因此建议：
 
 - R1 网页阅读路径不变。只读 Snapshot 仍需先核验操作许可。规划模式不开启控制。
 - 通用动作经 R2_SANDBOX_GUARDED 异步检查真实目标，不提供可绕过检查的通用会话信任。手动逐项确认，自动仅放行许可内且依据充分的动作。禁止后台静默代批。

@@ -1,6 +1,6 @@
 # R2 T2 · 页面观察验证
 
-[逐次记录](t2-snapshot-results.json) · [原始页面与任务](framework-lab/lab.cjs) · [观察探针](../../../../apps/axon/tests/e2e/browser-snapshot.probe.ts) · [观察设计](../snapshot.md)
+[逐次记录](t2-snapshot-results.json) · [原始页面与任务](framework-lab/lab.cjs) · [观察探针](../../../../../../apps/axon/tests/e2e/browser-snapshot.probe.ts) · [观察设计](../snapshot.md)
 
 ## 结论
 

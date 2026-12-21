@@ -82,3 +82,25 @@
 ### Next Steps
 
 - 生产试点待环境可用，R2 前对照成熟方案评估页面观察和操作。
+
+
+## Session 72: Axon 浏览器 R2 与 R2.5 本地收尾
+
+**Date**: 2026-12-21
+**Task**: Axon 浏览器 R2 与 R2.5 本地收尾
+**Branch**: `codex/axon-browser`
+
+### Summary
+
+归档受控操作、统一引用和侧栏授权。2580 项单测通过，7 项跳过，端到端 29 项与扩展控制 31 项通过。首次原生权限和生产试点待复核。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `11728d9a` | (see git log) |
+| `7e494b8d` | (see git log) |
+
+### Status
+
+[OK] **Completed**

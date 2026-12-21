@@ -1,6 +1,6 @@
 # R2 技术选型证据
 
-2026-12-19 · [设计](../design.md) · [前期决策](../../12-17-axon-browser/browser-decisions.md) · [本机浏览器控制与调试权限分析](browser-control.md) · [同类产品与 Cua 调研](control-products.md) · [OpenBUA 与 Nanobrowser 源码对照](openbua-vs-nanobrowser.md) · [输入验证结果](input-results.md)
+2026-12-19 · [设计](../design.md) · [前期决策](../../../../12-17-axon-browser/browser-decisions.md) · [本机浏览器控制与调试权限分析](browser-control.md) · [同类产品与 Cua 调研](control-products.md) · [OpenBUA 与 Nanobrowser 源码对照](openbua-vs-nanobrowser.md) · [输入验证结果](input-results.md)
 
 本次查阅公开文档、项目设计约束和工具定义，对照 Axon 分支现状。链接指向上游活动版本，未安装候选项目或测试性能。下表把上游事实与 Axon 的选择分开。若后续复制代码或新增依赖，须先锁定版本、核对许可与打包成本。
 

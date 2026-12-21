@@ -35,7 +35,7 @@
 
 ## Pi 与 Axon
 
-- 实际依据为项目安装的 [pi-agent-core 0.85.1](https://www.npmjs.com/package/@earendil-works/pi-agent-core/v/0.85.1)，[本地 agent-loop.js](../../../../apps/axon/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js) 124–154、286–330、410–456、490 起。复查需先安装锁定依赖。
+- 实际依据为项目安装的 [pi-agent-core 0.85.1](https://www.npmjs.com/package/@earendil-works/pi-agent-core/v/0.85.1)，[本地 agent-loop.js](../../../../../../apps/axon/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js) 124–154、286–330、410–456、490 起。复查需先安装锁定依赖。
 - Pi 提取消息中所有 toolCall。截断调用有专门失败路径，普通 DONE 文本没有终止优先级。sequential 依次执行整个批次，shouldStopAfterTurn 在该批次之后才运行。只在回合结束检查会错过首个误操作。
 - 参数验证后 beforeToolCall 收到完整 assistantMessage、当前调用、参数和上下文，可 block 并按需 terminate。校验不通过时不会进入该钩子。afterToolCall 处理已执行结果，不能代替派发前把关，也不能假定所有阻断或参数错误均经过它。
-- [Axon session-service.ts](../../../../apps/axon/src/session/session-service.ts#L1738)已包装原钩子，负责停止、权限和审批，也已有回执后处理失败时保留实际结果的先例。扩展前应保留原有检查顺序和最终参数审批。Pi 本身不掌握网页节点和站点提交语义。
+- [Axon session-service.ts](../../../../../../apps/axon/src/session/session-service.ts#L1738)已包装原钩子，负责停止、权限和审批，也已有回执后处理失败时保留实际结果的先例。扩展前应保留原有检查顺序和最终参数审批。Pi 本身不掌握网页节点和站点提交语义。

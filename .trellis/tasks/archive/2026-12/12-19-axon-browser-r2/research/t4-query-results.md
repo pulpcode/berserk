@@ -1,6 +1,6 @@
 # T4 · 工作台和侧栏真实模型查询
 
-[首组回执和用量](t4-query-results.json) · [固定动作回归](t4-action-regression.json) · [双入口验证脚本](../../../../apps/axon/tests/e2e/browser-query-flow.ts) · [安装向导验证](../../../../apps/axon/tests/e2e/browser-install-flow.ts)
+[首组回执和用量](t4-query-results.json) · [固定动作回归](t4-action-regression.json) · [双入口验证脚本](../../../../../../apps/axon/tests/e2e/browser-query-flow.ts) · [安装向导验证](../../../../../../apps/axon/tests/e2e/browser-install-flow.ts)
 
 ## 任务与判定
 

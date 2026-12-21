@@ -46,7 +46,7 @@
 - macOS arm64，Chrome for Testing 153.0.8010.12 无头模式，1200×850，Node 24.22.3，Playwright 1.63.0，React 19.3.0，esbuild 0.28.2。两份临时 MV3 扩展和独立临时配置，均限定本机 HTTP 站点。脚本组没有 debugger 权限，另一组声明 debugger。未使用用户 Chrome 配置。
 - Playwright 管理环境、装载离线资源和读取结果。两组共用 chrome.scripting 做选择器定位、滚动、可见命中校验、输入前聚焦、原生 select 设置。脚本组用指针事件、click、原生 setter、input/change、键盘事件及可编辑区域插入。CDP 组通过扩展 chrome.debugger 实际附加并发送 Input.dispatchMouseEvent、Input.dispatchKeyEvent 和 Input.insertText。此处的 CDP 组仍使用 DOM，不是纯协议栈对比。
 - 每项每轮新建页面，清空本地与会话存储。奇偶轮交换先后。日期控件固定浏览器日期。动作开始后最多约 1.1 秒轮询并延后 100 ms 复核。最终 165 次记录均无页面异常或驱动错误。75 次 CDP 附加后均执行解除，再发送只读命令均被拒绝。此检查不证明用户主动取消、附加竞态或提示条体验。
-- 使用仓库 [water-ops](../../../../apps/axon/fixtures/water-ops/index.html)、本地构造的受控组件和浏览器行为样例，以及 [Selenium](https://www.selenium.dev/selenium/web/web-form.html)、[The Internet](https://the-internet.herokuapp.com/hovers)、[Playwright TodoMVC](https://demo.playwright.dev/todomvc/) 的公开资源副本。只加载清单列出的资源，其他请求被拦截。没有向第三方服务提交输入。网页选择器预先指定，并非陌生站点端到端或两个开源产品的通过率。
+- 使用仓库 [water-ops](../../../../../../apps/axon/fixtures/water-ops/index.html)、本地构造的受控组件和浏览器行为样例，以及 [Selenium](https://www.selenium.dev/selenium/web/web-form.html)、[The Internet](https://the-internet.herokuapp.com/hovers)、[Playwright TodoMVC](https://demo.playwright.dev/todomvc/) 的公开资源副本。只加载清单列出的资源，其他请求被拦截。没有向第三方服务提交输入。网页选择器预先指定，并非陌生站点端到端或两个开源产品的通过率。
 - [原始记录](input-lab/observations.json)含版本、样本与脚本摘要、每次期望和实测值。[实验脚本](input-lab/probe.cjs)和[复核入口](input-lab/replay.py)独立保存在调研目录，不进入正式构建。无需下载第三方源码即可离线复算。重跑需要已安装的仓库依赖、对应测试浏览器和公共样本访问。资源摘要不匹配将停止。重跑输出文件需尚不存在。
 
 从 apps/axon 执行以下命令。第一行只复核，第二行重新下载白名单资源并用隔离浏览器运行。

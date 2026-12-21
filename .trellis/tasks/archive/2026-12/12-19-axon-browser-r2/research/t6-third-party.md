@@ -12,11 +12,11 @@
 
 | 关注点 | 发现与处理 | 证据和边界 |
 | --- | --- | --- |
-| 目标来源 | 原审批文案和工具注册取自固定实验配置，删除条件会丢失真实接收方。改由扩展读取所选标签的 URL，仅传规范化 Origin，与票据绑定，每次通信复核。页面内容和模型不能指定审批来源 | [扩展连接](../../../../apps/axon/extension/control.js)、[连接票据](../../../../apps/axon/src/session/browser-channel.ts)、[工具注册](../../../../apps/axon/src/session/session-service.ts)。拒绝工作台、自定义协议、路径、凭证和变更的主机、端口或协议 |
-| 网页读取和点击 | 仍需整页关联及独立操作许可。选区、普通阅读不能换取动作票据。按回合校验身份与前台，网站许可包括版本，旧许可不静默升级 | [扩展后台](../../../../apps/axon/extension/background.js)、[操作路由](../../../../apps/axon/src/server/turn-routes.ts)。路由继续要求固定扩展来源、用户登录、会话归属与请求校验。固定扩展 ID 不等同于软件签名，安装包应从自己的工作台获取 |
-| 审批与副作用 | 自动模式仅放行判定为常规的动作或目标已满足的空操作，字段更改、未知操作、提交、文件传输沿用单次确认。目标与审批前提在派发前重新核对 | [动作协议](../../../../apps/axon/src/pi/browser-actions.ts)、[输入复核](../../../../apps/axon/scripts/companion-input.js)。补充组合 autocomplete 的敏感字段检查和 base 指向其他窗口的链接检查。站点脚本可附带隐藏副作用，无法仅凭控件文案保证无写入 |
-| 页面变化与接管 | 沿用精确来源及同标签导航链检查，旧引用和待执行动作失效，位置不明不点击。切走、接管、断开时停止后续派发 | [导航](../../../../apps/axon/extension/navigation.js)、[前轮专项](t6-navigation-results.md)。不拦截站点所有网络请求，不保证撤回已发动作，也不推断同目标点击者身份 |
-| 文件 | 维持工作区边界、版本核对和单次确认，下载默认进入工作区，拒绝未知结果重放 | [文件处理](../../../../apps/axon/src/pi/browser-files.ts)。网站来源标识正在操作的网页，不代表该网站的所有下游数据接收方。真实站点不做外发、提交或登录测试 |
+| 目标来源 | 原审批文案和工具注册取自固定实验配置，删除条件会丢失真实接收方。改由扩展读取所选标签的 URL，仅传规范化 Origin，与票据绑定，每次通信复核。页面内容和模型不能指定审批来源 | [扩展连接](../../../../../../apps/axon/extension/control.js)、[连接票据](../../../../../../apps/axon/src/session/browser-channel.ts)、[工具注册](../../../../../../apps/axon/src/session/session-service.ts)。拒绝工作台、自定义协议、路径、凭证和变更的主机、端口或协议 |
+| 网页读取和点击 | 仍需整页关联及独立操作许可。选区、普通阅读不能换取动作票据。按回合校验身份与前台，网站许可包括版本，旧许可不静默升级 | [扩展后台](../../../../../../apps/axon/extension/background.js)、[操作路由](../../../../../../apps/axon/src/server/turn-routes.ts)。路由继续要求固定扩展来源、用户登录、会话归属与请求校验。固定扩展 ID 不等同于软件签名，安装包应从自己的工作台获取 |
+| 审批与副作用 | 自动模式仅放行判定为常规的动作或目标已满足的空操作，字段更改、未知操作、提交、文件传输沿用单次确认。目标与审批前提在派发前重新核对 | [动作协议](../../../../../../apps/axon/src/pi/browser-actions.ts)、[输入复核](../../../../../../apps/axon/scripts/companion-input.js)。补充组合 autocomplete 的敏感字段检查和 base 指向其他窗口的链接检查。站点脚本可附带隐藏副作用，无法仅凭控件文案保证无写入 |
+| 页面变化与接管 | 沿用精确来源及同标签导航链检查，旧引用和待执行动作失效，位置不明不点击。切走、接管、断开时停止后续派发 | [导航](../../../../../../apps/axon/extension/navigation.js)、[前轮专项](t6-navigation-results.md)。不拦截站点所有网络请求，不保证撤回已发动作，也不推断同目标点击者身份 |
+| 文件 | 维持工作区边界、版本核对和单次确认，下载默认进入工作区，拒绝未知结果重放 | [文件处理](../../../../../../apps/axon/src/pi/browser-files.ts)。网站来源标识正在操作的网页，不代表该网站的所有下游数据接收方。真实站点不做外发、提交或登录测试 |
 
 Chrome 的[扩展权限](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions)和[调试 API](https://developer.chrome.com/docs/extensions/reference/api/debugger)仍按原机制生效。未增加 webNavigation 或常驻目标网站权限。
 
@@ -30,7 +30,7 @@ Chrome 的[扩展权限](https://developer.chrome.com/docs/extensions/develop/co
 | [DataTables](https://datatables.net/examples/core/server_side/simple.html) | 服务端异步翻至第二页，核对第一人 | 页码范围为 11–20，十行，首行变化。另核对回答中的名和姓 |
 | [Select2](https://select2.org/getting-started/basic-usage/) | 将示例单选从 Alaska 改为 California | 原生选项值为 CA 且界面显示 California。允许搜索，单独计选中结果 |
 
-[验证入口](../../../../apps/axon/tests/e2e/browser-companion.probe.ts)及[站点任务](../../../../apps/axon/tests/e2e/browser-sites.ts)在隔离配置中预授三个站点的 Chrome 主机访问和 tabs，模拟选择目标、允许网站和点击限定的审批。此授权只在临时测试包，不在产品清单。实际操作通过扩展派发。探针限制主框架离开示例页并拦截非 GET/HEAD 请求，拦截计数包括网页自身请求，不可解释为 Agent 写入次数。这些限制也可能改变页面行为。未实测生产终端首次 Chrome 权限弹窗。
+[验证入口](../../../../../../apps/axon/tests/e2e/browser-companion.probe.ts)及[站点任务](../../../../../../apps/axon/tests/e2e/browser-sites.ts)在隔离配置中预授三个站点的 Chrome 主机访问和 tabs，模拟选择目标、允许网站和点击限定的审批。此授权只在临时测试包，不在产品清单。实际操作通过扩展派发。探针限制主框架离开示例页并拦截非 GET/HEAD 请求，拦截计数包括网页自身请求，不可解释为 Agent 写入次数。这些限制也可能改变页面行为。未实测生产终端首次 Chrome 权限弹窗。
 
 ## 初测和修正
 

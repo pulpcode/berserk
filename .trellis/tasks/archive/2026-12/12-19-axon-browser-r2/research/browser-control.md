@@ -31,7 +31,7 @@ R2 方案评审稿 · [选型对照](selection.md) · [架构提案](../design.m
 | --- | --- | --- |
 | 首次安装 | [权限列表](https://developer.chrome.com/docs/extensions/reference/permissions-list)列出访问页面调试后端和读取、更改所有网站数据两类警告。[不可选权限](https://developer.chrome.com/docs/extensions/reference/api/permissions)包含 debugger | 单包中只读用户也需接受权限。安装前说明原因。应用内逐次授权仅限制 Axon 行为，不能缩小安装权限 |
 | R1 用户升级 | [新增警告权限](https://developer.chrome.com/docs/extensions/develop/concepts/permission-warnings)可能导致扩展暂时停用，等待用户接受 | 用实际分发方式验证升级和拒绝。停用时原有阅读也受影响，不能承诺直接降级 |
-| 阅读或划词 | 声明权限本身不触发调试会话提示 | 沿用[当前清单](../../../../apps/axon/extension/manifest.json)对应的阅读逻辑，阅读不附加调试器 |
+| 阅读或划词 | 声明权限本身不触发调试会话提示 | 沿用[当前清单](../../../../../../apps/axon/extension/manifest.json)对应的阅读逻辑，阅读不附加调试器 |
 | 执行期间 | [Chrome 调试 API](https://developer.chrome.com/docs/extensions/reference/api/debugger)说明同一配置的所有窗口出现提示。用户取消即断开，下一次附加还会显示 | 明示目标站、会话、停止入口。一次任务内复用连接，结束即断开。无法由侧栏隐藏原生提示 |
 | 会话中断 | [onDetach](https://developer.chrome.com/docs/extensions/reference/api/debugger#event-onDetach)列出关闭标签页、对目标页打开 DevTools 等情形 | 取消后续动作，废弃旧引用。已发出的提交如无回执就要求人工核对，不自动重连或补发 |
 | 企业内网 | [受管站点限制](https://developer.chrome.com/docs/extensions/reference/api/debugger)可能因目标页或嵌入框架命中策略而阻止附加或断开 | 说明受限原因。如果扩展仍启用且原阅读权限有效，可继续阅读，否则交给用户 |

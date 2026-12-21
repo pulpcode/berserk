@@ -41,11 +41,11 @@
 
 | 已有机制 | 发现与建议 |
 |---|---|
-| [控制窗口](../../../../apps/axon/extension/control.js#L19-L47) | stop 结束本次控制，take 与 revoke 都清除操作许可，take 另激活目标页。保留这项语义。用户主动「我来操作」后不可静默接回。 |
-| [断开事件](../../../../apps/axon/extension/control.js#L96-L104) | onDetach 仅按 tabId 停止，未区分 reason。若原文档还在，不能据此保证 session 许可已清理。建议对 canceled_by_user 显式撤销操作许可，终止待确认动作，下次重授。此为源码发现，未真人复现。 |
-| [前台与审批切换](../../../../apps/axon/extension/control.js#L125-L188) | 保留只有发起工作台及匹配 reviewToken 才能回切的例外。其他切标签、失焦均停。扩展停控不自动等于 Pi 整轮已取消，需分别核验待审批和迟到模型结果。 |
-| [动作执行](../../../../apps/axon/extension/actions.js#L30-L76) 与 [工具回执](../../../../apps/axon/src/pi/browser-actions.ts#L38-L86) | 复用单次令牌、目标复核、结果未知暂停和正文失效。当前单步 paused 防止继续派发，尚不能提供用户交还后的跨页恢复。 |
-| [网页关联](../../../../apps/axon/extension/background.js#L112-L123) | 页面加载或 URL 变化清除旧文档关联。实现授权延续前仍按现状停止。R1 只读与划词不扩大。 |
+| [控制窗口](../../../../../../apps/axon/extension/control.js#L19-L47) | stop 结束本次控制，take 与 revoke 都清除操作许可，take 另激活目标页。保留这项语义。用户主动「我来操作」后不可静默接回。 |
+| [断开事件](../../../../../../apps/axon/extension/control.js#L96-L104) | onDetach 仅按 tabId 停止，未区分 reason。若原文档还在，不能据此保证 session 许可已清理。建议对 canceled_by_user 显式撤销操作许可，终止待确认动作，下次重授。此为源码发现，未真人复现。 |
+| [前台与审批切换](../../../../../../apps/axon/extension/control.js#L125-L188) | 保留只有发起工作台及匹配 reviewToken 才能回切的例外。其他切标签、失焦均停。扩展停控不自动等于 Pi 整轮已取消，需分别核验待审批和迟到模型结果。 |
+| [动作执行](../../../../../../apps/axon/extension/actions.js#L30-L76) 与 [工具回执](../../../../../../apps/axon/src/pi/browser-actions.ts#L38-L86) | 复用单次令牌、目标复核、结果未知暂停和正文失效。当前单步 paused 防止继续派发，尚不能提供用户交还后的跨页恢复。 |
+| [网页关联](../../../../../../apps/axon/extension/background.js#L112-L123) | 页面加载或 URL 变化清除旧文档关联。实现授权延续前仍按现状停止。R1 只读与划词不扩大。 |
 
 ## 建议的继续规则，尚未批准
 
