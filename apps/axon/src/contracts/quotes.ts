@@ -1,6 +1,7 @@
 export interface QuoteReference {
   source: { type: 'message'; role: 'user' | 'assistant'; messageId?: string }
     | { type: 'file'; path: string }
+    | { type: 'web'; host: string }
     | { type: 'tool' | 'subagent' | 'result'; title: string };
   text: string;
   comment?: string;
@@ -16,12 +17,22 @@ function visible(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function validSource(source: unknown) {
+export function hasWebQuote(quotes?: QuoteReference[]) {
+  return Boolean(quotes?.some(quote => quote.source.type === 'web'));
+}
+
+function validSource(source: unknown): source is QuoteReference['source'] {
   if (!record(source)) return false;
   switch (source.type) {
     case 'message':
       return only(source, ['type', 'role', 'messageId']) && (source.role === 'assistant' || source.role === 'user')
         && (source.messageId === undefined || visible(source.messageId));
+    case 'web':
+      if (!only(source, ['type', 'host']) || !visible(source.host) || source.host.length > 260) return false;
+      // Selection offers contain URL.host only, never credentials, path or query.
+      try {
+        return ['http:', 'https:'].some(protocol => new URL(protocol + '//' + source.host).host === source.host);
+      } catch { return false; }
     case 'file':
       return only(source, ['type', 'path']) && visible(source.path) && !/^[a-z]:/i.test(source.path)
         && !source.path.includes('\\') && !source.path.includes(String.fromCharCode(0))
@@ -38,7 +49,7 @@ function validSource(source: unknown) {
 export function validQuotes(value: unknown): value is QuoteReference[] {
   return Array.isArray(value) && value.length > 0 && value.every(item =>
     record(item) && only(item, ['source', 'text', 'comment']) && validSource(item.source)
-    && visible(item.text) && (item.comment === undefined || visible(item.comment)));
+    && visible(item.text) && (item.source.type !== 'web' || item.text.length <= 8000) && (item.comment === undefined || visible(item.comment)));
 }
 
 /** The selection record carries the evidence. Only the user prompt carries instructions. */

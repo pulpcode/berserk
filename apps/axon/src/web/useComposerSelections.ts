@@ -93,6 +93,13 @@ export function useComposerSelections() {
   const update = useCallback((fn: (value: SelectionMap) => SelectionMap) => {
     current.current = fn(current.current); setAll(current.current); save(key, current.current);
   }, [key, setAll]);
+  const appendWebQuote = useCallback((owner: string, host: string, text: string) => {
+    const quote: QuoteReference = { source: { type: 'web', host }, text };
+    if (!validQuotes([quote])) return false;
+    // Read the latest array for back-to-back deliveries. Appending preserves anchor indices.
+    update(old => ({ ...old, [owner]: { ...old[owner], quotes: [...(old[owner]?.quotes ?? []), quote] } }));
+    return true;
+  }, [update]);
   const setQuotes = useCallback((owner: string, quotes: QuoteReference[], quoteAnchors?: QuoteAnchor[]) => {
     update(old => ({ ...old, [owner]: { ...old[owner], quotes: quotes.length ? quotes : undefined, quoteAnchors: quoteAnchors?.length ? quoteAnchors : undefined } }));
   }, [update]);
@@ -137,5 +144,5 @@ export function useComposerSelections() {
     const recovered = recoverable.current[owner];
     update(old => ({ ...old, [owner]: { ...(hasSelections(recovered) ? recovered : submitted.current[owner]) } }));
   }, [update]);
-  return { all, recovery, setQuotes, setSkill, setAgents, setAuthoring, setContextRefs, setAnnotationRefs, setConnectorRefs, move, consume, recover, restore, clearSubmitted, current: (owner: string) => current.current[owner] || {} };
+  return { all, recovery, appendWebQuote, setQuotes, setSkill, setAgents, setAuthoring, setContextRefs, setAnnotationRefs, setConnectorRefs, move, consume, recover, restore, clearSubmitted, current: (owner: string) => current.current[owner] || {} };
 }

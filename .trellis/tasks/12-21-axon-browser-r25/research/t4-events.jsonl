@@ -1,0 +1,23 @@
+{"run": "qwen", "entry": "panel", "round": 0, "ms": 22036, "permits": 1, "decisions": 0, "events": ["set 2026-12-17", "query 2026-12-17"], "result": "结果时次 2026-12-17 08:00 第1页", "detached": true, "passed": true, "start": 1797823681261}
+{"run": "qwen", "entry": "panel", "round": 1, "ms": 18089, "permits": 1, "decisions": 0, "events": ["set 2026-12-17", "query 2026-12-17", "set 2026-12-18", "query 2026-12-18", "next"], "result": "结果时次 2026-12-18 08:00 第2页", "detached": true, "passed": true, "start": 1797823703298}
+{"run": "qwen", "entry": "work", "round": 0, "ms": 21072, "permits": 1, "decisions": 0, "events": ["set 2026-12-17", "query 2026-12-17"], "result": "结果时次 2026-12-17 08:00 第1页", "detached": true, "passed": true, "start": 1797823721680}
+{"run": "qwen", "entry": "work", "round": 1, "ms": 23059, "permits": 1, "decisions": 0, "events": ["set 2026-12-17", "query 2026-12-17", "set 2026-12-18", "query 2026-12-18", "query 2026-12-18", "next"], "result": "结果时次 2026-12-18 08:00 第2页", "detached": true, "passed": false, "start": 1797823742752}
+{"run": "retry", "entry": "panel", "round": 0, "ms": 25915, "permits": 1, "decisions": 0, "events": ["set 2026-12-17", "query 2026-12-17"], "result": "结果时次 2026-12-17 08:00 第1页", "detached": true, "passed": true, "start": 1797823908316}
+{"run": "retry", "entry": "panel", "round": 1, "ms": 19200, "permits": 1, "decisions": 0, "events": ["set 2026-12-17", "query 2026-12-17", "set 2026-12-18", "query 2026-12-18", "next"], "result": "结果时次 2026-12-18 08:00 第2页", "detached": true, "passed": true, "start": 1797823934231}
+{"run": "retry", "entry": "work", "round": 0, "ms": 30082, "permits": 1, "decisions": 0, "events": ["query 2026-12-18", "set 2026-12-17", "query 2026-12-17"], "result": "结果时次 2026-12-17 08:00 第1页", "detached": true, "passed": true, "start": 1797823953710}
+{"run": "retry", "entry": "work", "round": 1, "ms": 18048, "permits": 1, "decisions": 0, "events": ["query 2026-12-18", "set 2026-12-17", "query 2026-12-17", "set 2026-12-18", "query 2026-12-18", "next"], "result": "结果时次 2026-12-18 08:00 第2页", "detached": true, "passed": true, "start": 1797823983792}
+{"run": "focus", "mode": "other", "closed": true, "clicked": false, "retained": true, "detached": true}
+{"run": "focus", "mode": "reuse", "closed": false, "clicked": true, "retained": false, "detached": true}
+{"run": "focus", "mode": "direct", "closed": false, "clicked": true, "retained": false, "detached": true}
+{"run": "focus", "mode": "focus", "closed": false, "clicked": true, "retained": false, "detached": true}
+{"run": "focus", "mode": "close", "closed": false, "clicked": false, "retained": true, "detached": true}
+{"run": "focus", "mode": "reuse", "closed": false, "clicked": true, "retained": false, "detached": true}
+{"run": "focus", "mode": "focus", "closed": false, "clicked": true, "retained": false, "detached": true}
+{"run": "focus", "mode": "focus", "closed": false, "clicked": true, "retained": false, "detached": true}
+{"run": "native", "action": "allow", "events": ["set 2026-12-17", "query 2026-12-17"], "inline": true, "passed": true}
+{"run": "native", "action": "deny", "events": [], "inline": true, "passed": true}
+{"run": "native", "action": "stop", "events": [], "inline": true, "passed": true}
+{"run": "native", "action": "take", "events": [], "inline": true, "passed": true}
+{"run": "work-tabs-pregranted", "action": "allow", "events": ["set 2026-12-17", "query 2026-12-17"], "passed": true}
+{"run": "work-tabs-pregranted", "action": "stop", "events": [], "passed": true, "detached": true, "retained": true}
+{"run": "work-tabs-pregranted", "action": "take", "events": [], "passed": true, "detached": true, "retained": false}

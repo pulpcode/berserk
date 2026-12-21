@@ -16,6 +16,7 @@ import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Clapper
 import type { ConnectorSummary } from '../contracts/connectors';
 import type { SkillInfo, WorkspaceResources } from '../contracts/index';
 import { InputQueue } from './InputQueue';
+import { hasWebQuote } from '../contracts/quotes';
 import { WebSelection } from './WebSelection';
 import { CompanionChooser, CompanionHeader, useCompanionSession } from './CompanionSession';
 import { useHandoffTarget } from './WorkbenchHandoff';
@@ -313,6 +314,7 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   const scrollKey = chat.selected || `workspace:${chat.workspaceId}`;
   const composing = useRef(false);
   const referenceControl = useRef<ComposerReferenceHandle>(null);
+  const [selectionError, setSelectionError] = useState('');
   const [referenceOpen, setReferenceOpen] = useState(false);
   const snapshot = chat.snapshots[chat.selected];
   const delegatable = useDelegatableAgents(seatActive && view === 'chat' ? chat.selected : undefined);
@@ -344,7 +346,7 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
     chat.composerSelections.setSkill(chat.draftKey, method);
     if (intent.targetId) chat.composerSelections.setAuthoring(chat.draftKey, intent);
   }, [authoringDraft, managementUnavailable, canSelectManagement, picks, managementSkills, chat.composerSelections, chat.draftKey]);
-  const richDraft = Boolean(chat.webQuote.offer || chat.browser.attached || chat.browser.picking || attachmentItems.length || hasSelections(picks));
+  const richDraft = Boolean(selectionError || chat.browser.attached || chat.browser.picking || attachmentItems.length || hasSelections(picks));
   const sources = mapEnabled ? picks?.contextRefs ?? [] : [];
   const annotations = mapEnabled ? picks?.annotationRefs ?? [] : [];
   const queue = snapshot?.inputQueue;
@@ -355,7 +357,7 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   const legacyAuthoringPending = Boolean(picks?.authoring && picks.skill?.id !== (picks.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator'));
   const modelReady = Boolean(chat.selected || chat.modelPreference.preference || chat.defaultModelResolution?.source === 'draft');
   const methodSelectionConflict = isManagementSkill(picks?.skill?.id) && Boolean(picks?.agents?.length || picks?.contextRefs?.length || picks?.annotationRefs?.length);
-  const canSend = !chat.webQuote.error && !chat.browser.picking && !methodSelectionConflict && (!authoringDraft || canSelectManagement) && !legacyAuthoringPending && composerReady && snapshot?.expert?.availability.available !== false && !busy && !intakeWorking && !intakeUncertain && !loadingSession && !chat.loading && Boolean(chat.info) && modelReady && isUsableModel(chat.selectedModel) && !chat.modelSaving && !chat.modelsError && !chat.modelError && !snapshot?.recoveryWarning && hasIntent(chat.draft, picks) && !blockedAttachments;
+  const canSend = !selectionError && !chat.browser.picking && !methodSelectionConflict && (!authoringDraft || canSelectManagement) && !legacyAuthoringPending && composerReady && snapshot?.expert?.availability.available !== false && !busy && !intakeWorking && !intakeUncertain && !loadingSession && !chat.loading && Boolean(chat.info) && modelReady && isUsableModel(chat.selectedModel) && !chat.modelSaving && !chat.modelsError && !chat.modelError && !snapshot?.recoveryWarning && hasIntent(chat.draft, picks) && !blockedAttachments;
   let modelUnavailableNotice = '';
   if (!chat.loading && !loadingSession && chat.models && !chat.modelsError && !isUsableModel(chat.selectedModel)) {
     const model = chat.selectedModel;
@@ -950,8 +952,9 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
                     }} />}
                 </>;
               }} />
-            {companion && <WebSelection key={chat.draftKey} quote={chat.webQuote} />}
-            <BrowserReference browser={chat.browser} companion={companion} busy={busy || !snapshot} label={[identity?.seatName, chat.workspace?.name, snapshot?.title].filter(Boolean).join(' / ')} />
+            {companion && <WebSelection key={'web-selection:' + chat.draftKey} error={selectionError} setError={setSelectionError}
+              append={(host, text) => chat.composerSelections.appendWebQuote(chat.resolveDraftOwner(), host, text)} />}
+            {(busy || !hasWebQuote(picks?.quotes)) && <BrowserReference browser={chat.browser} companion={companion} busy={busy || !snapshot} label={[identity?.seatName, chat.workspace?.name, snapshot?.title].filter(Boolean).join(' / ')} />}
             <ComposerReferences openBrowser={chat.browser.openBrowser} key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} allowManagement={canSelectManagement} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
             {chat.attachments.notice[chat.draftKey] && <p className="attachment-notice" role="status">{chat.attachments.notice[chat.draftKey]}</p>}
             {draggingFiles && <p className="attachment-notice">松开文件，上传到当前项目</p>}

@@ -15,6 +15,7 @@ export const requestOf = (item: ChatBlock) => item.kind === 'process' || item.ki
 const matchesOutput = (message: PublicMessage, file: FileOutput) => message.role === 'tool' && message.toolName === 'file_output' && message.requestId === file.requestId && message.toolCallId === file.toolCallId;
 
 const toolActions: Record<string, string> = {
+  browser_read: '读取网页', browser_snapshot: '观察网页',
   capability_authoring_catalog: '查看能力目录', capability_authoring_read: '读取草稿或回执', capability_authoring_propose: '准备草稿候选', capability_authoring_save: '保存能力草稿', capability_authoring_report: '读取已有报告', capability_authoring_method: '读取创作方法',
   read: '读取文件', write: '写入文件', edit: '修改文件', bash: '执行命令', ls: '列出文件', find: '查找文件',
   file_output: '提供文件', ui_render: '展示结果', task_resource_query: '查询资源', spatial_analyze: '空间分析',

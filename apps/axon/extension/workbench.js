@@ -13,15 +13,41 @@ if (panel || location.origin === origin) window.addEventListener('message', asyn
     const key = JSON.stringify([viewId, sessionId, handle, data.browserReadId]);
     const reply = (status, persistent) => client.postMessage({type:'axon-browser-response', id, status, persistent}, origin);
     if (action === 'arm' && handle && typeof data.browserReadId === 'string') {
-      turn?.port?.disconnect();
+      turn?.close();
       const port = chrome.runtime.connect({name:'browser-control'});
-      turn = { key, port };
+      let prompt;
+      function clearPrompt() {
+        if (!prompt) return;
+        prompt.remove();
+        prompt = undefined;
+        client.postMessage({type:'axon-control-visible', handle, visible:false}, origin);
+      }
+      function close() {
+        clearPrompt();
+        port.disconnect();
+        if (turn?.port === port) turn = undefined;
+      }
+      turn = { key, port, close };
       let armed = false;
       port.onDisconnect.addListener(() => {
+        clearPrompt();
         if (!armed) reply('unavailable');
         if (turn?.port === port) turn = undefined;
       });
       port.onMessage.addListener(message => {
+        if (turn?.port !== port) return;
+        if (panel && message.status === 'revoked') {
+          client.postMessage({type:'axon-control-revoked', handle}, origin);
+        }
+        if (panel && message.status === 'prompt' && !prompt) {
+          if (!message.url.startsWith(chrome.runtime.getURL('control.html#'))) return close();
+          prompt = document.createElement('iframe');
+          prompt.id = 'operation';
+          prompt.title = '网页操作许可';
+          prompt.src = message.url;
+          document.body.append(prompt);
+          client.postMessage({type:'axon-control-visible', handle, visible:true}, origin);
+        }
         if (message.status === 'armed') {
           armed = true;
           reply('ok');
@@ -30,15 +56,17 @@ if (panel || location.origin === origin) window.addEventListener('message', asyn
       port.postMessage({ type:'bridge', action, viewId, sessionId, handle, browserReadId:data.browserReadId });
     } else if (key !== turn?.key) reply('unavailable');
     else if (action === 'disarm') {
-      turn.port?.disconnect();
-      turn = undefined;
+      turn.close();
       reply('ok');
     } else if (turn.started || document.hidden || (action === 'control' && !navigator.userActivation.isActive)) reply('unavailable');
     else {
       turn.started = true;
       const { port } = turn;
       port.onDisconnect.addListener(() => reply('unavailable'));
-      port.onMessage.addListener(message => { if (message.status === 'connected') reply('ok', message.persistent); });
+      port.onMessage.addListener(message => {
+        if (message.status === 'connected') reply('ok', message.persistent);
+        if (message.status === 'deny' || message.status === 'timeout') reply(message.status);
+      });
       port.postMessage({ action:'control', automatic:action === 'observe' });
     }
     return;

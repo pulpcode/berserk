@@ -48,7 +48,7 @@ export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, sc
       bodyLimit: 128 * 1024,
       schema: { params: scope.params({ id: uuid }), querystring,
         body: { type: 'object', additionalProperties: false, required: ['phase', 'binding', 'browserReadId', 'site'],
-          properties: { site: {type:'string',minLength:1,maxLength:512}, phase: { enum: ['prepare', 'claim', 'check', 'release'] }, browserReadId: uuid,
+          properties: { site: {type:'string',minLength:1,maxLength:512}, phase: { enum: ['prepare', 'claim', 'check', 'release', 'deny', 'timeout'] }, browserReadId: uuid,
             ready: {type:'boolean'}, automatic: {type:'boolean'}, observationId: uuid, text: {type:'string',minLength:1,maxLength:110592},
             binding: { type: 'string', pattern: '^[a-f0-9]{64}$' }, ticket: uuid } } },
     }, request => {

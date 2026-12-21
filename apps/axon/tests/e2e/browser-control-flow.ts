@@ -97,6 +97,12 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
   }),notification)).toBe('unavailable');
   await second.close();
   await expect(denied.getByLabel('当前会话')).toBeChecked();
+  await expect(denied.locator('#downloads')).toBeHidden();
+  await expect(denied.locator('main')).not.toContainText(sessionId.slice(0,8));
+  await denied.screenshot({path:'test-results/work-permission.png'});
+  await denied.setViewportSize({width:1360,height:800});
+  expect((await denied.locator('main').boundingBox())!.width).toBeLessThanOrEqual(440);
+  expect((await denied.locator('#allow').boundingBox())!.y).toBeLessThan(400);
   await denied.getByText('拒绝').click();
   await expect.poll(() => denied.isClosed()).toBe(true);
   await end();

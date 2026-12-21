@@ -29,23 +29,26 @@ export function forget(handle) {
   return chrome.storage.session.remove(permissionKey(handle));
 }
 
-function consent(run, details, reuse) {
+function consent(run, details, reuse, panelPort, bounds) {
   return new Promise((resolve, reject) => {
     const url = chrome.runtime.getURL('control.html#' + crypto.randomUUID());
     const listen = port => {
-      if (port.name !== 'control-prompt' || port.sender.url !== url) return;
+      if (port.name !== 'control-prompt' || port.sender?.url !== url || run.signal.aborted) return;
       chrome.runtime.onConnect.removeListener(listen);
       port.onDisconnect.addListener(run.stop);
       run.show = (state, page = details.page) => {
         if (!run.signal.aborted || state === 'stopped') port.postMessage({ ...details, page, state });
       };
+      if (panelPort) run.signal.addEventListener('abort', () => port.disconnect(), {once:true});
       let pending = !reuse;
       port.onMessage.addListener(value => {
-        if (pending && ['once', 'session'].includes(value)) {
+        if (run.signal.aborted && !run.focusedPrompt) return;
+        if (pending && !run.signal.aborted && ['once', 'session'].includes(value)) {
           pending = false;
           run.show('connecting');
           resolve(value);
         } else {
+          if (pending && value === 'deny' && !run.signal.aborted) run.end = 'deny';
           if (value === 'revoke' || value === 'take') run.revoke();
           if (value === 'take') void chrome.tabs.update(details.tabId,{active:true}).catch(()=>{});
           run.stop();
@@ -60,7 +63,16 @@ function consent(run, details, reuse) {
       chrome.runtime.onConnect.removeListener(listen);
       reject(run.signal.reason);
     }, { once: true });
-    chrome.windows.create({ url, type: 'popup', width: 460, height: 480 }).then(win => {
+    if (panelPort) {
+      // Only the authenticated extension document gets this one-use prompt URL.
+      panelPort.postMessage({status:'prompt', url});
+      return;
+    }
+    const width = Math.min(420, bounds.width);
+    const height = Math.min(reuse ? 186 : 420, bounds.height);
+    const left = bounds.left + Math.round((bounds.width - width) / 2);
+    const top = bounds.top + Math.round((bounds.height - height) / 3);
+    chrome.windows.create({ url, type: 'popup', width, height, left, top }).then(win => {
 
       run.promptId = win.id;
       const close = () => {
@@ -95,7 +107,7 @@ async function exchange(request, binding, site) {
   };
 }
 
-export async function connect(request, sender, grant, validate, digest, verify, port, renew, invalidate) {
+export async function connect(request, sender, grant, validate, digest, verify, port, renew, invalidate, panel) {
   if (!supported || current || grant.scope !== 'document' || !sender.documentId) throw Error();
   const { tabId, handle, documentId } = grant;
   const controller = new AbortController();
@@ -105,13 +117,17 @@ export async function connect(request, sender, grant, validate, digest, verify, 
   let invalidation;
   const discard = () => invalidation ??= invalidate();
   run.revoke = () => {
+    // Update the originating panel even if the permission outlived this turn.
+    if (panel) {
+      try { port.postMessage({status:'revoked'}); } catch { /* Panel closed. */ }
+    }
     void forget(handle);
     if (grant.renewed) void discard();
   };
   let once = false;
   port.onDisconnect.addListener(stop);
   let release, post, timer, watching = false;
-  const deadline = setTimeout(stop, 120000);
+  const deadline = setTimeout(() => { run.end = 'timeout'; stop(); }, 120000);
   const listen = (event, callback) => {
     event.addListener(callback);
     signal.addEventListener('abort', () => event.removeListener(callback), { once:true });
@@ -177,9 +193,9 @@ export async function connect(request, sender, grant, validate, digest, verify, 
               text=JSON.stringify(plan);
             }
             else if (op.phase === 'execute') {
-              run.show('waiting',grant.title + ' · 标签页 ' + tabId);
+              run.show('waiting',grant.title);
               text = JSON.stringify(await actions.execute(op.token,op.upload));
-              run.show('connected',grant.title + ' · 标签页 ' + tabId);
+              run.show('connected',grant.title);
             }
             else throw Error();
           }
@@ -197,12 +213,21 @@ export async function connect(request, sender, grant, validate, digest, verify, 
     timer = setTimeout(heartbeat, 800);
     const reuse = await permitted(handle, key);
     signal.throwIfAborted();
-    const duration = await consent(run, { site, tabId, page: grant.title + ' · 标签页 ' + tabId, receiver },
-      reuse);
+    const localDownload = info.localDownload === true && !await chrome.permissions.contains({permissions:['downloads']});
+    const bounds = panel ? undefined : await chrome.windows.get(tab.windowId);
+    signal.throwIfAborted();
+    const duration = await consent(run, {
+      site, tabId, page: grant.title, receiver: receiver.replace(/ \/ [0-9a-f]{8}$/, ''), localDownload,
+    }, reuse && !localDownload, panel ? port : undefined, bounds);
     signal.throwIfAborted();
     await validate();
     signal.throwIfAborted();
     once = duration === 'once';
+    if (once && reuse) {
+      await chrome.storage.session.remove(permissionKey(handle));
+      if (panel) port.postMessage({status:'revoked'});
+    }
+    signal.throwIfAborted();
     await chrome.tabs.update(tabId, { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
     listen(chrome.tabs.onActivated, event => {
@@ -262,7 +287,12 @@ export async function connect(request, sender, grant, validate, digest, verify, 
     try {
       if (release) await release();
     } finally {
-      if (post) void post('release').catch(() => {});
+      if (post && run.end) {
+        try {
+          await post(run.end);
+          port.postMessage({status:run.end});
+        } catch { /* Disconnection falls back to unavailable. */ }
+      } else if (post) void post('release').catch(() => {});
       try {
         if (run.navigation?.active || (once && grant.renewed)) discard();
         await invalidation;

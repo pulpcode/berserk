@@ -59,3 +59,21 @@ it('rejects a late action result and further dispatch after the action deadline'
     await expect(observer.request(undefined,undefined,{phase:'execute',token:'test'})).rejects.toThrow('关闭');
   } finally { vi.useRealTimers(); }
 });
+
+it.each([
+  ['deny','拒绝'], ['timeout','超时'], ['unavailable','扩展'], ['stopped','停止'],
+] as const)('reports %s without reopening the current turn', async (reason, message) => {
+  const observer = new BrowserSnapshot(new AbortController().signal);
+  const result = observer.request();
+  await expect(observer.request()).rejects.toThrow('正在处理');
+  observer.close(reason);
+  observer.close();
+  await expect(result).rejects.toThrow(message);
+  await expect(observer.request()).rejects.toThrow(message);
+  expect(observer.take()).toBeUndefined();
+
+  const next = new BrowserSnapshot(new AbortController().signal);
+  const retry = next.request();
+  expect(next.complete(next.take()!.id,'s1')).toBe(true);
+  await expect(retry).resolves.toBe('s1');
+});

@@ -156,7 +156,8 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     await expect(work.getByText('南桥水位 6.42 米', { exact: true })).toBeVisible({ timeout: 18000 });
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toContain('水位(m)');
-    await expect(work.getByText(/已读取 南桥水情/)).toBeVisible();
+    await expect(work.locator('.composer')).not.toContainText('已读取');
+    await expect(work.locator('.tool-result .tool-subject').filter({hasText:'南桥水情'})).toContainText(/127\.0\.0\.1.*\d+:\d+/);
     expect(messages.join('')).not.toContain(grant.handle!);
     expect(JSON.stringify(calls)).not.toContain(grant.handle!);
     console.log('PASS: workbench consent, tool call, table and grounded answer');
@@ -166,7 +167,7 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     await input(work).press('Enter');
     await expect(work.getByText('仅参考历史', { exact: true })).toBeVisible();
     expect(bodies).toHaveLength(1);
-    await expect(work.getByText('本轮未读取网页')).toBeVisible({ timeout: 6000 });
+    await expect(work.getByText('本轮未读取网页')).toHaveCount(0);
     await input(work).fill('读取最新水情');
     await input(work).press('Enter');
     await expect(work.getByText('南桥水位 6.68 米', { exact: true })).toBeVisible({ timeout: 18000 });
@@ -207,33 +208,54 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
       await expect(panel.getByRole('dialog')).toHaveCount(0);
       await panel.bringToFront();
     };
-    const link = button(frame, '关联当前网页');
-    const unlink = button(frame, '断开网页授权');
+    const source = frame.locator('.companion-source summary');
+    const link = async () => {
+      await panel.bringToFront();
+      await button(frame, '添加文件或能力').press('Enter');
+      await panel.screenshot({path:'test-results/plus-menu.png', animations:'disabled'});
+      await expect(button(frame, '引用网页')).toBeVisible();
+      await target.bringToFront();
+      await button(frame, '引用网页').press('Enter', {timeout:3500});
+    };
+    const unlink = async () => {
+      for (const width of [320, 360, 420]) {
+        await panel.setViewportSize({width, height:760});
+        await source.focus();
+        await source.press('Enter');
+        await expect(button(frame, '断开网页授权')).toBeVisible();
+        expect(await source.evaluate(el => el.ownerDocument.documentElement.scrollWidth <= el.ownerDocument.documentElement.clientWidth)).toBe(true);
+        await panel.screenshot({path:'test-results/web-menu-' + width + '.png', animations:'disabled'});
+        await source.press('Escape');
+        await expect(button(frame, '断开网页授权')).toBeHidden();
+      }
+      await source.click();
+      await button(frame, '断开网页授权').click();
+    };
     const dialog = panel.getByRole('dialog');
     const confirm = async (selection = false) => {
       await expect(dialog).toContainText('南桥水情');
       if (selection) await dialog.getByRole('checkbox', { name: /选中/ }).check();
       await button(panel, '确认关联').click({timeout:5000});
       await panel.bringToFront();
-      await expect(unlink).toBeVisible();
+      await expect(source).toBeVisible();
     };
-    await expect(link).toBeVisible();
+    await expect(source).toHaveCount(0);
     // A workbench-only grant never opts a panel into continuous reading.
     expect((await challenge(frame, sessionId)).handle).toBeUndefined();
     await switchTo(anotherSession);
-    await expect(link).toBeVisible();
+    await expect(source).toHaveCount(0);
     await target.bringToFront();
     await button(frame, '切换对话').click();
     await expect(panel.getByLabel('允许读取当前网页')).toBeChecked();
     await button(panel, '取消').click();
-    await expect(link).toBeVisible();
+    await expect(source).toHaveCount(0);
     await switchTo(sessionId, true);
-    await expect(unlink).toBeVisible();
+    await expect(source).toBeVisible();
     await expect(frame.getByText('南桥水位 6.42 米', { exact: true })).toBeVisible();
     const panelGrant = await challenge(frame, sessionId);
     expect(panelGrant.handle).toBeTruthy();
     await panel.reload();
-    await expect(unlink).toBeVisible();
+    await expect(source).toBeVisible();
     console.log('PASS: inline consent, cancellation, explicit panel access, reload');
     const worker = context.serviceWorkers()[0];
     await target.bringToFront();
@@ -263,25 +285,44 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     })()`);
     console.log('PASS: floating selection, Escape, native opening and selected text');
     await panel.bringToFront();
+    await expect(frame.getByText('已核对选区', { exact: true })).toBeVisible();
     await worker.evaluate(`(async () => {
       const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       await globalThis.testSelection({menuItemId:'axon-ask-selection',
-        pageUrl:'https://water.example/report',selectionText:'仅引用这一句'}, tab);
+        pageUrl:'https://water.example/report?private=secret',selectionText:'仅引用这一句'}, tab);
     })()`);
-    await expect(frame.locator('.web-selection')).toBeVisible();
+    await expect(frame.locator('.quote-rail .quote-item')).toHaveCount(2);
     await expect(frame.locator('.companion-source')).toBeHidden();
-    await panel.screenshot({ path: 'test-results/companion-quote.png' });
-    await expect(frame.getByText('随本条发送')).toBeVisible();
+    await panel.screenshot({ path: 'test-results/companion-quote.png', animations: 'disabled' });
+    await expect(frame.locator('.quote-rail .quote-origin').last()).toHaveText('网页 · water.example');
+    await frame.getByRole('button', { name: '编辑引用 2', exact: true }).press('Enter');
+    await frame.getByRole('textbox', { name: '批注' }).fill('核对东港');
+    await frame.getByRole('button', { name: '保存', exact: true }).click();
+    await frame.locator('.message.assistant .quote-message-button').last().click();
+    await expect(frame.locator('.quote-rail .quote-item')).toHaveCount(2);
+    await panel.screenshot({ path: 'test-results/companion-mixed.png', animations: 'disabled' });
+    await frame.getByRole('button', { name: '查看全部 · 3 项引用 · 1 条批注' }).click();
+    await expect(frame.locator('.quote-details .quote-index')).toHaveText(['1', '2', '3']);
+    await frame.getByRole('button', { name: '关闭审阅' }).click();
     await input(frame).fill('普通追问');
     await input(frame).press('Enter');
-    await expect(frame.getByText('仅参考历史', { exact: true })).toHaveCount(3);
-    await expect(frame.locator('.web-selection')).toHaveCount(0);
+    await expect(frame.locator('.message.assistant').getByText('仅参考历史', { exact: true })).toHaveCount(3);
+    await expect(frame.locator('.quote-rail .quote-item')).toHaveCount(0);
     await expect(input(frame)).toHaveValue('');
     const sent = calls.filter(c => JSON.stringify(c.context.messages.at(-1)).includes('普通追问')).at(-1);
-    expect(JSON.stringify(sent?.context.messages.at(-1))).toContain('仅引用这一句');
+    const evidence = JSON.stringify(sent?.context.messages);
+    expect(evidence.match(/仅引用这一句/g)).toHaveLength(1);
+    expect(evidence.match(/核对东港/g)).toHaveLength(1);
+    expect(evidence).toContain('water.example');
+    expect(evidence).not.toContain('private=secret');
+    expect(sent?.context.tools?.some(t => t.name.startsWith('browser_'))).not.toBe(true);
+    const quoteHistory = frame.locator('.quote-history').last();
+    await quoteHistory.locator('summary').click();
+    await expect(quoteHistory).toContainText('仅引用这一句');
+    await expect(quoteHistory).toContainText('核对东港');
+    await quoteHistory.locator('summary').click();
     expect(bodies).toHaveLength(2);
-    expect(calls.filter(c => JSON.stringify(c.context.messages.at(-1)).includes('普通追问')).at(-1)?.context.tools?.some(t => t.name === 'browser_read')).not.toBe(true);
-    await expect(frame.getByText('已关联', {exact:true})).toBeVisible();
+    await expect(source).toBeVisible();
     await input(frame).fill('读取最新水情');
     await input(frame).press('Enter');
     await expect(frame.getByText('南桥水位 6.68 米', { exact: true })).toHaveCount(2, { timeout: 18000 });
@@ -307,15 +348,15 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     await otherFrame.getByLabel('工作空间', { exact: true }).selectOption(workspaceId);
     await otherFrame.getByLabel('对话', { exact: true }).selectOption(sessionId);
     await button(other, '进入对话').click();
-    await expect(button(otherFrame, '关联当前网页')).toBeVisible();
+    await expect(otherFrame.locator('.companion-source')).toHaveCount(0);
     expect((await challenge(otherFrame, sessionId)).handle).toBeUndefined();
     expect(await challenge(otherFrame, sessionId, panelGrant.handle)).toMatchObject({ status: 'unavailable' });
     expect((await challenge(frame, sessionId)).handle).toBe(panelGrant.handle);
     await other.close();
     await panel.bringToFront();
     console.log('PASS: same conversation in tab B cannot borrow tab A grant');
-    await unlink.click();
-    await expect(link).toBeVisible();
+    await unlink();
+    await expect(source).toHaveCount(0);
     expect(await challenge(frame, sessionId, panelGrant.handle)).toMatchObject({ status: 'unavailable' });
     await target.bringToFront();
     await selectText();
@@ -329,7 +370,7 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     });
     // Keep the synthetic business tab active, as it would be beside the native panel.
     await target.bringToFront();
-    await link.click();
+    await link();
     await confirm(true);
     await input(frame).fill('读取选区');
     await input(frame).press('Enter');
@@ -341,11 +382,11 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     expect(selection.handle).toBeTruthy();
     await target.reload();
     expect(await challenge(frame, sessionId, selection.handle)).toMatchObject({ status: 'unavailable' });
-    await expect(link).toBeVisible();
+    await expect(source).toHaveCount(0);
     expect(bodies).toHaveLength(5);
     console.log('PASS: wrong session, revoked handle and replaced document rejected');
     await target.bringToFront();
-    await link.click();
+    await link();
     await confirm();
     const spa = await challenge(frame, sessionId);
     expect(spa.handle).toBeTruthy();
@@ -368,7 +409,7 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     await expect(panel.locator('#recipient')).toContainText('新对话');
     await panel.screenshot({ path: 'test-results/companion-new.png' });
     await button(panel, '授权并进入对话').click({ timeout: 5000 });
-    await expect(unlink).toBeVisible();
+    await expect(source).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await target.evaluate(() => {
       const paragraph = document.createElement('p');
@@ -383,8 +424,8 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     expect(bodies.at(-2)).toContain('"nextPage":2');
     expect(bodies.at(-1)).toContain('"page":2');
     console.log('PASS: same-turn continuation reaches the embedded report');
-    await unlink.click();
-    await expect(link).toBeVisible();
+    await unlink();
+    await expect(source).toHaveCount(0);
     await switchTo(sessionId);
     await expect(input(frame)).toBeVisible();
     console.log('PASS: new conversation with one-click page consent');

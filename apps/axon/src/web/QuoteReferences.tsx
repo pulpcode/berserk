@@ -42,6 +42,7 @@ export function quoteSource(source: Source) {
 }
 
 function label(source: Source) {
+  if (source.type === 'web') return '网页 · ' + source.host;
   if (source.type === 'file') return source.path;
   if (source.type === 'message') return source.role === 'assistant' ? '助手回复' : '用户消息';
   return source.title;

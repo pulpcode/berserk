@@ -40,6 +40,7 @@ let waitForStop = false;
 const fake = await fakeRuntime(config, context => {
   if (context.systemPrompt?.startsWith('预测用户')) return { text: 'NONE' };
   if (JSON.stringify(context.messages.at(-1)).includes('通道验证')) return { waitForAbort:true };
+  if (JSON.stringify(context.messages.at(-1)).includes('模拟接纳后失败')) return { error: '模型测试失败' };
   const web = browserReply(context);
   if (web) return web;
   return waitForStop ? { waitForAbort: true } : { text: '侧栏验证完成' };
@@ -148,7 +149,7 @@ try {
     await page.goto(url);
     expect(originErrors).toEqual([]);
     console.log('PASS: delayed iframe startup without premature postMessage');
-    const frame = page.frameLocator('iframe');
+    const frame = page.frameLocator('iframe[title="Axon 对话"]');
     const login = frame.getByRole('button', { name: '登录', exact: true });
     async function signIn() {
       await frame.getByLabel('席位', { exact: true }).selectOption('probe', { timeout: 10000 });
@@ -252,25 +253,48 @@ try {
       }, { times: 1 });
       await page.reload();
       await expect(frame.getByText('加载期间选区', { exact: true })).toBeVisible();
-      await frame.getByLabel('取消引用').click();
+      await frame.getByRole('button', { name: '移除引用 1', exact: true }).click();
       expect(originErrors).toEqual([]);
       console.log('PASS: selection queued before iframe loads reaches the restored conversation');
       await input.fill('原有草稿');
       await offer('不应读取', true);
-      await expect(frame.locator('.web-selection')).toHaveCount(0);
+      await expect(frame.locator('.quote-rail .quote-item')).toHaveCount(0);
       await offer('选区内容');
       await expect(frame.getByText('选区内容', { exact: true })).toBeVisible();
-      await frame.getByLabel('取消引用').click();
+      await frame.getByRole('button', { name: '移除引用 1', exact: true }).click();
       await expect(input).toHaveValue('原有草稿');
       await offer('字'.repeat(8001));
       await expect(frame.getByText(/选中文字超过/)).toBeVisible();
       await offer('东港需复核');
       await page.screenshot({ path: 'test-results/companion-quote.png' });
       await expect(input).toHaveValue('原有草稿');
-      await expect(frame.getByText('随本条发送')).toBeVisible();
-      await frame.getByLabel('取消引用').click();
+      await expect(frame.locator('.quote-rail .quote-origin')).toHaveText('网页 · water.example');
+      await offer('南桥需复核');
+      await expect(frame.locator('.quote-rail .quote-item')).toHaveCount(2);
+      await page.reload();
+      await expect(frame.locator('.quote-rail .quote-snippet')).toHaveText(['东港需复核', '南桥需复核']);
+      await frame.getByRole('button', { name: '移除引用 2', exact: true }).click();
+      await frame.getByRole('button', { name: '移除引用 1', exact: true }).click();
       expect(JSON.stringify(fake.calls)).not.toContain('东港需复核');
       console.log('PASS: web selection preview, cancellation, length limit, draft only');
+      await offer('恢复与清除测试');
+      await expect(frame.locator('.quote-rail .quote-snippet')).toHaveText('恢复与清除测试');
+      await input.fill('模拟接纳后失败');
+      await page.route(/\/api\/sessions\/[^/]+\/(messages|submissions)$/, route => route.fulfill({
+        status: 400, json: { error: { code: 'INVALID_INPUT', message: '模拟拒收' } },
+      }), { times: 1 });
+      await input.press('Enter');
+      await expect(frame.getByText('模拟拒收', { exact: false })).toBeVisible();
+      await expect(input).toHaveValue('模拟接纳后失败');
+      await expect(frame.locator('.quote-rail .quote-snippet')).toHaveText('恢复与清除测试');
+      await input.press('Enter');
+      await expect.poll(() => lab.get(session.id, 'probe').lastResult?.status, { timeout: 12000 }).toBe('failed');
+      await expect(frame.locator('.quote-history')).toHaveCount(1);
+      await page.reload();
+      await expect(frame.locator('.quote-history')).toHaveCount(1);
+      await expect(frame.locator('.quote-rail .quote-item')).toHaveCount(0);
+      await expect(input).toHaveValue('');
+      console.log('PASS: rejected web quote restored, accepted model failure retained in history only');
     }
     await input.fill('检查侧栏消息', { timeout: 6000 });
     await input.press('Enter');

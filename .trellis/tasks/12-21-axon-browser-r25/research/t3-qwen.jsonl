@@ -1,0 +1,4 @@
+{"entry":"panel","round":0,"ms":26039,"permits":1,"decisions":0,"events":["query 2026-12-18","set 2026-12-17","query 2026-12-17"],"result":"结果时次 2026-12-17 08:00 第1页","detached":true,"passed":true,"start":1797823307717}
+{"entry":"panel","round":1,"ms":17950,"permits":1,"decisions":0,"events":["query 2026-12-18","set 2026-12-17","query 2026-12-17","set 2026-12-18","query 2026-12-18","next"],"result":"结果时次 2026-12-18 08:00 第2页","detached":true,"passed":true,"start":1797823333756}
+{"entry":"work","round":0,"ms":15915,"permits":1,"decisions":0,"events":["set 2026-12-17","query 2026-12-17"],"result":"结果时次 2026-12-17 08:00 第1页","detached":true,"passed":true,"start":1797823352005}
+{"entry":"work","round":1,"ms":14006,"permits":1,"decisions":0,"events":["set 2026-12-17","query 2026-12-17","set 2026-12-18","query 2026-12-18","next"],"result":"结果时次 2026-12-18 08:00 第2页","detached":true,"passed":true,"start":1797823367920}

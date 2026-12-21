@@ -1,36 +1,50 @@
 /* global chrome */
 const port = chrome.runtime.connect({name:'control-prompt'});
 const form = document.querySelector('form');
-port.onDisconnect.addListener(() => window.close());
-port.onMessage.addListener(({site, page, receiver, state}) => {
-  document.querySelector('strong').textContent = site;
-  document.querySelector('#page').textContent = page;
-  document.querySelector('#receiver').textContent = receiver;
-  document.querySelector('p').textContent = '仅限此标签页的上述网站，可观察、点击、输入及滚动。同源查询跳转后可继续读取和操作，手动换页请重新关联。控件信息可能发送给模型，提交和不明操作仍需逐次审批。Chrome 将显示调试提示。';
-  const downloads = document.querySelector('#downloads');
-  downloads.hidden = false;
-  downloads.onclick = async () => {
-    const allowed = await chrome.permissions.request({permissions:['downloads']});
-    downloads.textContent = allowed ? '本机下载已启用，仍需逐次确认' : '未授权本机下载';
-  };
+const inline = parent !== window;
+const downloads = document.querySelector('#downloads');
+const main = document.querySelector('main');
+document.body.classList.toggle('inline', inline);
+if (inline) {
+  new ResizeObserver(() => {
+    if (frameElement) frameElement.style.height = Math.ceil(main.getBoundingClientRect().height) + 'px';
+  }).observe(main);
+}
+port.onDisconnect.addListener(() => inline ? frameElement?.remove() : window.close());
+port.onMessage.addListener(({site, page, receiver, state, localDownload}) => {
+  const ask = state === 'ask';
+  for (const [selector, value] of [['strong',site],['#page',page],['#receiver',receiver]]) {
+    const el = document.querySelector(selector);
+    el.textContent = el.title = value;
+  }
+  form.hidden = !ask;
+  downloads.hidden = !ask || !localDownload;
+  document.getElementById('controls').hidden = ask;
+  document.body.classList.toggle('running', !ask);
+  document.querySelector('h1').textContent = ask ? '允许 Axon 操作此网站？'
+    : state === 'stopped' ? '网页操作已停止' : state === 'waiting' ? '正在操作'
+    : state === 'connected' ? '已连接' : '正在连接…';
+  if (ask) form.querySelector(':checked').focus();
   if (state === 'stopped') {
-    document.querySelector('h1').textContent = '网页操作已停止';
-    document.querySelector('p').textContent = '点击「我来操作」可撤销操作许可并返回网页。关闭窗口会保留已有的会话许可。';
-    downloads.hidden = true;
     document.getElementById('stop').textContent = '关闭';
     window.addEventListener('blur', () => window.close(), {once:true});
-    return;
   }
-  form.hidden = state !== 'ask';
-  document.querySelector('#controls').style.display = form.hidden ? 'flex' : 'none';
-  document.querySelector('h1').textContent = state === 'ask' ? '允许 Axon 操作此网站？'
-    : state === 'waiting' ? '正在操作，等待网页结果…' : state === 'connected' ? '已连接 · 网页操作' : '正在连接…';
+  if (!inline && state === 'connecting') window.resizeTo(420, 186);
 });
+downloads.onclick = async () => {
+  const allowed = await chrome.permissions.request({permissions:['downloads']}).catch(() => false);
+  downloads.disabled = allowed;
+  downloads.textContent = allowed ? '已启用本机下载' : '重新授权本机下载';
+};
 form.onsubmit = event => {
   event.preventDefault();
+  if (form.hidden) return;
   form.hidden = true;
   port.postMessage(new FormData(form).get('duration'));
 };
 for (const id of ['deny','stop','take','revoke']) {
   document.getElementById(id).onclick = () => port.postMessage(id);
 }
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !form.hidden) port.postMessage('deny');
+});

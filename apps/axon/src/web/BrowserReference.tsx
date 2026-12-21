@@ -1,7 +1,7 @@
 import { BrowserInstall } from './BrowserInstall';
 import { Panel } from './Resources';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Globe2, TextQuote, X } from 'lucide-react';
+import { ChevronDown, Globe2, TextQuote, X } from 'lucide-react';
 import './browser-reference.css';
 import { checkResponse, useApi } from './api';
 import { randomUUID } from './random-uuid';
@@ -10,7 +10,7 @@ interface Grant { persistent?: boolean; scope?: 'selection' | 'document'; handle
 interface Reply extends Partial<Grant> {
   capabilities?: { connect?: boolean; snapshot?: boolean };
   sessionId?: string;
-  status: 'ok' | 'cancelled' | 'unavailable';
+  status: 'ok' | 'cancelled' | 'unavailable' | 'deny' | 'timeout';
   result?: { source: { title: string; host: string; capturedAt: string }; coverage: { nextPage?: number; partial: boolean; reason: string } };
 }
 interface Scope { browserReadId?: string; page?: number; sessionId: string; viewId: string }
@@ -62,12 +62,13 @@ export function useBrowserReference(sessionId: string, draft = '') {
   const [canConnect, setCanConnect] = useState(false);
   const [connection, setConnection] = useState<{ id: string; handle: string; signal: AbortSignal }>();
   const [grant, setGrant] = useState<Grant>();
-  // WebSelection drafts can be restored after a panel reload. Keep them text-only.
+  // Legacy drafts written before structured webpage quotes remain text-only.
   const paused = /^网页摘录（.+）$/m.test(draft);
   const attached = Boolean(grant && !paused);
   const [picking, setPicking] = useState(false);
   const [readSignal, setReadSignal] = useState<AbortSignal>();
   const [notice, setNotice] = useState('');
+  const [inlineHandle, setInlineHandle] = useState<string>();
   const operation = useRef<AbortController | undefined>(undefined);
 
   const reset = useCallback(() => {
@@ -103,9 +104,18 @@ export function useBrowserReference(sessionId: string, draft = '') {
     const origin = companion ? location.ancestorOrigins[0] : location.origin;
     function invalidate(event: MessageEvent) {
       if (event.source !== parent || event.origin !== origin ||
-          event.data?.type !== 'axon-browser-invalidated' || event.data.handle !== grant?.handle) return;
+          event.data?.handle !== grant?.handle) return;
+      if (companion && event.data.type === 'axon-control-visible') {
+        setInlineHandle(event.data.visible ? grant?.handle : undefined);
+        return;
+      }
+      if (companion && event.data.type === 'axon-control-revoked') {
+        setGrant(old => old?.handle === grant?.handle && old ? { ...old, persistent:false } : old);
+        return;
+      }
+      if (event.data.type !== 'axon-browser-invalidated') return;
       setGrant(undefined);
-      setNotice('网页关联已失效，请重新关联。');
+      setNotice(companion ? '' : '网页关联已失效，请重新关联。');
     }
     window.addEventListener('message', invalidate);
     return () => window.removeEventListener('message', invalidate);
@@ -131,6 +141,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
       setNotice('未能确认断开，请重试。');
       return;
     }
+    if (action === 'revoke') setNotice('');
     setGrant(next);
     if (action === 'pick' && !next) setNotice('无法引用，请检查网页和扩展权限。');
   }
@@ -161,7 +172,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
         void bridge(scope, 'disarm', new AbortController().signal, grant.handle);
       }, { once: true });
     }
-    setNotice('等待按需读取');
+    setNotice('');
     const post = async (payload = {}) => {
       const response = await checkResponse(await request(url('/api/sessions/' + encodeURIComponent(sessionId) + '/browser-read'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -176,22 +187,20 @@ export function useBrowserReference(sessionId: string, draft = '') {
         const { state, page } = await post();
         if (signal.aborted) return;
         if (state === 'done' || !running()) {
-          if (!received) setNotice('本轮未读取网页');
+
           return;
         }
         if (state === 'observe' && !notified) {
           notified = true;
           setConnection(undefined);
-          setNotice('等待扩展确认网站许可');
           const reply = await bridge({sessionId, viewId, browserReadId}, 'observe', signal, handle);
           if (signal.aborted) return;
           if (reply.persistent) setGrant(old => old?.handle === handle ? {...old,persistent:true} : old);
-          if (reply.status !== 'ok') await post({error:'observation_unavailable'});
+          if (reply.status === 'unavailable') await post({error:'observation_unavailable'});
           received = true;
-          setNotice(reply.status === 'ok' ? '已连接网页' : '未建立观察连接');
+          setNotice(reply.status === 'unavailable' ? '未建立观察连接' : '');
         }
         if (state === 'read') {
-          setNotice('正在读取网页…');
           const reply = await bridge({ sessionId, viewId, page }, 'read', signal, handle);
           if (signal.aborted) return;
           if (!running()) {
@@ -207,10 +216,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
             return;
           }
           received = true;
-          const { source, coverage } = result;
-          setNotice('已读取 ' + source.title + ' · ' + source.host + ' · ' + new Date(source.capturedAt).toLocaleTimeString()
-            + (coverage.partial ? ' · 部分内容（' + coverage.reason + '）' : ''));
-          if (!browserSnapshot && !coverage.nextPage) return;
+          if (!browserSnapshot && !result.coverage.nextPage) return;
         }
         await new Promise(resolve => window.setTimeout(resolve, 800));
       }
@@ -234,9 +240,9 @@ export function useBrowserReference(sessionId: string, draft = '') {
     if (reply.status === 'ok') setGrant(old => old?.handle === grant.handle ? { ...old, persistent: false } : old);
     else setNotice('未确认撤销，请重试。');
   } : undefined;
-  const openBrowser = !companion && sessionId && viewId && location.protocol==='https:' ?
+  const openBrowser = companion ? (available && !picking && !grant ? () => void choose('pick','') : undefined) : sessionId && viewId && location.protocol==='https:' ?
     () => available ? void choose('pick','') : setInstallFor(sessionId) : undefined;
-  return { openBrowser, installing: Boolean(sessionId && installFor===sessionId), closeInstall:()=>setInstallFor(''), refresh, probe, revokeControl, reading: Boolean(readSignal && !readSignal.aborted), available, grant, attached: available && attached, picking: available && picking, notice, begin, stop, choose };
+  return { inline: Boolean(grant && inlineHandle === grant.handle), openBrowser, installing: Boolean(sessionId && installFor===sessionId), closeInstall:()=>setInstallFor(''), refresh, probe, revokeControl, reading: Boolean(readSignal && !readSignal.aborted), available, grant, attached: available && attached, picking: available && picking, notice, begin, stop, choose };
 }
 
 export function BrowserReference({ browser, companion, busy, label }: {
@@ -254,18 +260,30 @@ export function BrowserReference({ browser, companion, busy, label }: {
     {browser.revokeControl && <button type="button" onClick={browser.revokeControl}>撤销操作许可</button>}
   </>;
   if (companion) {
+    if (browser.inline) return null;
+    if (!grant) return notice ? <span className="attachment-notice" role="status">{notice}</span> : null;
     return <div className="companion-source">
-      {probe}
-      {grant ? <div className="source-chip" title={name}>
-        <Icon size={14} aria-hidden="true" />
-        <span>{grant.title || grant.domain}</span>
-        <small>{!attached ? '本轮暂停' : grant.scope === 'selection' ? '仅选区' : '已关联'}</small>
-        <button type="button" aria-label="断开网页授权" title="断开网页授权" disabled={picking}
-          onClick={() => void browser.choose('revoke', label)}><X size={14} aria-hidden="true" /></button>
-      </div> : <button type="button" disabled={busy || picking} onClick={() => void browser.choose('pick', label)}>
-        <Globe2 size={14} aria-hidden="true" />关联当前网页
-      </button>}
-      {(picking || notice) && <span role="status" title={notice}>{picking ? '等待确认' : notice}</span>}
+      <details onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }} onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector('summary')?.focus();
+        }
+      }}>
+        <summary aria-label="网页权限" title={name}>
+          <Icon size={14} aria-hidden="true" /><span>{grant.title || grant.domain}</span>
+          <ChevronDown size={14} aria-hidden="true" />
+        </summary>
+        <div className="source-options">
+          <strong dir="auto">{grant.title || grant.domain}</strong>
+          <span dir="ltr">{grant.domain}</span>
+          <span>{!attached ? '本轮暂停' : grant.scope === 'selection' ? '仅选中文字' : grant.persistent ? '允许读取和操作' : '允许读取'}</span>
+          {browser.revokeControl && <button type="button" onClick={browser.revokeControl}>撤销操作许可</button>}
+          <button type="button" disabled={picking} onClick={() => void browser.choose('revoke',label)}>断开网页授权</button>
+        </div>
+      </details>
+      {notice && <span role="status" title={notice}>{notice}</span>}
     </div>;
   }
   return <div className="browser-reference">

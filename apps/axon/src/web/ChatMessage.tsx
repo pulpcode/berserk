@@ -43,6 +43,16 @@ export function patchLineCounts(patch?: string): { added: number; removed: numbe
   if (!lines || firstHunk === undefined || firstHunk < 0) return undefined;
   return lines.slice(firstHunk + 1).reduce((count, line) => ({ added: count.added + Number(line.startsWith('+')), removed: count.removed + Number(line.startsWith('-')) }), { added: 0, removed: 0 });
 }
+function webReadSubject(text: string) {
+  try {
+    const { source, coverage } = JSON.parse(text);
+    if (typeof source?.host !== 'string' || typeof source.title !== 'string' ||
+        typeof source.capturedAt !== 'string' || !Number.isFinite(Date.parse(source.capturedAt))) return;
+    const partial = coverage?.partial ? ' · 部分内容' + (typeof coverage.reason === 'string' ? '（' + coverage.reason + '）' : '') : '';
+    return source.title + ' · ' + source.host + ' · ' + new Date(source.capturedAt).toLocaleTimeString() + partial;
+  } catch { return undefined; }
+}
+
 export const Message = memo(function Message({ quoteBlock, message, text = message.text, lastTextBlock = true, active, workspaceId, focusKey, focusTransfers, evidence, finalAnswer = false, openAuthoring, experts }: { quoteBlock?: string; lastTextBlock?: boolean; experts?: DelegatableAgent[]; openAuthoring?: (receipt: AuthoringReceipt) => void; finalAnswer?: boolean; evidence?: EvidencePrefix; message: PublicMessage; text?: string; active: boolean; workspaceId: string; focusKey: string; focusTransfers: ChatFocusTransfer }) {
   const focusRef = useChatItemFocus<HTMLElement>(focusKey, focusTransfers);
   const [open, setOpen] = useState(false);
@@ -54,7 +64,7 @@ export const Message = memo(function Message({ quoteBlock, message, text = messa
   const toolRunning = message.toolStatus === 'running' || (!message.toolStatus && !message.text && active);
   const input = message.toolInput;
   const mcp = message.toolDetails?.mcp;
-  const subject = mcp ? `${mcp.connectionName} · ${mcp.toolName}` : input?.command || input?.path || input?.pattern;
+  const subject = message.toolName === 'browser_read' && !message.isError ? webReadSubject(message.text) : mcp ? `${mcp.connectionName} · ${mcp.toolName}` : input?.command || input?.path || input?.pattern;
   const receipt = messageAuthoringReceipt(message);
   const changes = open ? patchLineCounts(message.toolDetails?.patch) : undefined;
   const ToolIcon = message.toolName === 'bash' ? Terminal : message.toolName === 'write' || message.toolName === 'edit' ? PencilLine : Wrench;

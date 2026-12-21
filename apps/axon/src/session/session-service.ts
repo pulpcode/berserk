@@ -3,7 +3,7 @@ import { BrowserFiles, requestsLocalDownload } from '../pi/browser-files.js';
 import { actionGuidance, browserActionTools, mixedBrowserBatch } from '../pi/browser-actions.js';
 import { BrowserSnapshot, snapshotGuidance } from '../pi/browser-snapshot.js';
 import { BrowserRead, browserGuidance, type BrowserReadBody } from '../pi/browser-read.js';
-import { quotePrompt } from '../contracts/quotes.js';
+import { hasWebQuote, quotePrompt } from '../contracts/quotes.js';
 import { ApprovalEngine, SessionApprovalStore, WebHumanReviewer, APPROVAL_MODE, POLICY_ENTRY, PLAN_REMINDER, selectedApprovalMode } from '../pi/approval-engine.js';
 import { SandboxEgressProxy, type DnsResolver } from '../execution/sandbox-network-proxy.js';
 import { matchesAnyDomainPattern, type SandboxNetworkConfig } from '../contracts/network.js';
@@ -2243,12 +2243,13 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     if (!active.browserChannel) return connectionDenied();
     const response = active.browserChannel.exchange(input);
     if (input.phase === 'release') observer?.close();
+    if (input.phase === 'deny' || input.phase === 'timeout') observer?.close(input.phase);
     let observation;
     if (input.observationId || input.text) {
       if (input.phase !== 'check' || !active.browserChannel.claimed || !input.observationId || !input.text ||
           !observer?.complete(input.observationId, input.text)) return connectionDenied();
     } else if (input.phase === 'check' && input.ready && active.browserChannel.claimed) observation = observer?.take();
-    return { ...response, observation, actionOrigin: active.browserChannel.site, requestId: active.id, workspaceId: record.workspaceId,
+    return { ...response, observation, ...(input.phase === 'prepare' && active.browserLocalDownload ? {localDownload:true} : {}), actionOrigin: active.browserChannel.site, requestId: active.id, workspaceId: record.workspaceId,
       taskSpaceId: this.workspaces.get(record.workspaceId, seatId).taskSpaceId, seatId, actor };
   }
 
@@ -2256,7 +2257,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     const active = this.record(id, seatId).active;
     if (active && !active.controller.signal.aborted && active.actorUserId === actorUserId && active.browserRead?.id === body.browserReadId) {
       if (body.error === 'observation_unavailable') {
-        if (active.browserSnapshot?.waiting && !active.browserChannel?.claimed) active.browserSnapshot.close();
+        if (active.browserSnapshot?.waiting && !active.browserChannel?.claimed) active.browserSnapshot.close('unavailable');
         return {state:'waiting'};
       }
       const read = active.browserRead.exchange(body);
@@ -2291,7 +2292,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
     if (input.connectorIds !== undefined && (!Array.isArray(input.connectorIds) || input.connectorIds.length > 8 || new Set(input.connectorIds).size !== input.connectorIds.length || input.connectorIds.some(id => typeof id !== 'string' || id.length > 160 || !id.trim()))) throw new RequestError('INVALID_INPUT','连接器选择无效。');
     if (input.connectorIds?.length && (internal || this.executionMode === 'trial')) throw new RequestError('CONNECTOR_MODE_UNSUPPORTED','连接器仅用于普通前台对话。',403);
     const { browserReadId, browserSnapshot, ...selection } = input;
-    if (browserReadId !== undefined && (!UUID.test(browserReadId) || internal || !this.allowsBrowserRead(record))) {
+    if (browserReadId !== undefined && (!UUID.test(browserReadId) || hasWebQuote(selection.quotes) || internal || !this.allowsBrowserRead(record))) {
       throw new RequestError('FORBIDDEN', '当前对话不支持网页读取。', 403);
     }
     const active: Active = { model, actorUserId, authoring, expert: record.expert, id: admission?.requestId ?? internal?.requestId ?? randomUUID(), background: internal?.background, status: 'responding', phase: 'preparing', acceptedAt: Date.now(),

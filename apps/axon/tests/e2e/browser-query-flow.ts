@@ -100,7 +100,8 @@ export async function checkQueries(context:BrowserContext,panel:Page,frame:Frame
         await expect(panel.getByLabel('允许读取当前网页')).toBeChecked();
         await button(panel,'授权并进入对话').click({timeout:6000});
       }
-      await expect(button(host,'断开网页授权')).toBeVisible();
+      const source = entry === 'work' ? button(host,'断开网页授权') : frame.locator('.companion-source summary');
+      await expect(source).toBeVisible();
       for(const [round,prompt] of (once?[
         '请操作当前网页，先点击历史查询链接，再点击新页面的详情链接，然后用 browser_read 核对北湾站昨日水位，报告站名与水位。'
       ]:navigation?[
@@ -116,6 +117,15 @@ export async function checkQueries(context:BrowserContext,panel:Page,frame:Frame
         await (entry==='work'?work:panel).bringToFront();
         await host.getByRole('textbox',{name:'发送消息'}).fill(prompt);
         await button(host,'发送消息').click({timeout:6000});
+        if (entry === 'panel' && round === 0) {
+          const card = panel.frameLocator('#operation');
+          await expect(card.locator('[value=session]')).toBeChecked({timeout:45000});
+          expect(context.pages().some(page => page.url().includes('/control.html'))).toBe(false);
+          expect(await pageEvents()).toEqual([]);
+          if (once) await card.locator('[value=once]').check();
+          await button(card,'允许操作').click();
+          permits++;
+        }
         const stop=button(host,'停止回复');
         await expect(stop).toBeVisible({timeout:8000});
         if(navigation && round===2){
@@ -124,7 +134,7 @@ export async function checkQueries(context:BrowserContext,panel:Page,frame:Frame
           await expect.poll(detached).toBe(true);
           await expect(stop).toHaveCount(0,{timeout:60000});
           await expect(target.getByRole('button',{name:'下一页'})).toBeVisible();
-          await expect(button(host,'断开网页授权')).toHaveCount(0);
+          await expect(source).toHaveCount(0);
           expect(await host.locator('body').innerText()).not.toContain('9.97');
           expect(slowRequests).toBe(1);
           expect(permits-initial).toBe(1);
@@ -149,7 +159,7 @@ export async function checkQueries(context:BrowserContext,panel:Page,frame:Frame
         const result=await target.locator('#result h2').innerText();
         const values=round?['北湾','3.8','08:00']:['6.42','6.31','08:00'];
         if(once){
-          await expect(button(host,'断开网页授权')).toHaveCount(0);
+          await expect(source).toHaveCount(0);
           await expect.poll(()=>worker.evaluate<boolean>(`chrome.storage.session.get(null).then(items=>
             Object.keys(items).some(key=>/^(control|landing|page):/.test(key)))`)).toBe(false);
         }

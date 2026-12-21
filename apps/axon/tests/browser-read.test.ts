@@ -31,6 +31,12 @@ it.each(['messages', 'submissions'])('reads once through %s and limits access to
   });
   expect((await post()).json()).toEqual({state:'waiting'});
   expect((await post({result:sample})).statusCode).toBe(409);
+  const conflict = await app.inject({method: 'POST', url: base + '/' + path, payload: {
+    text: '仅选文', quotes: [{source: {type: 'web', host: 'water.test'}, text: '南桥'}],
+    browserReadId, ...(path === 'submissions' ? {submissionId: randomUUID()} : {}),
+  }});
+  expect(conflict.statusCode).toBe(403);
+  expect(fake.calls).toHaveLength(0);
   const response = app.inject({method: 'POST', url: base + '/' + path, payload: {
     text: '读取最新水情', browserReadId, ...(path === 'submissions' ? {submissionId: randomUUID()} : {}),
   }}).then(r => r);

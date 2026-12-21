@@ -32,6 +32,28 @@ describe('useComposerSelections', () => {
   const quote = { source: { type: 'file', path: 'reports/运输.md' }, text: '  下降 40%\n' } as const;
   const feedback = { ...quote, comment: '注明日期' };
 
+  it('keeps web excerpts in the shared draft through reload, rejection and admission', () => {
+    stubStorage();
+    const draft = mountDraft();
+    draft.setQuotes('one', [feedback]);
+    for (const host of ['user@site.test', 'site.test/path', 'site.test?secret', '']) {
+      expect(draft.appendWebQuote('one', host, '选文')).toBe(false);
+    }
+    expect(draft.appendWebQuote('one', 'site.test', '字'.repeat(8001))).toBe(false);
+    expect(draft.appendWebQuote('one', 'localhost:4511', '选文')).toBe(true);
+    const mixed = [feedback, { source: { type: 'web', host: 'localhost:4511' }, text: '选文' }];
+    const reloaded = mountDraft();
+    expect(reloaded.current('one').quotes).toEqual(mixed);
+    expect(reloaded.current('two').quotes).toBeUndefined();
+    reloaded.consume('one', reloaded.current('one'));
+    reloaded.recover('one', true);
+    expect(reloaded.current('one').quotes).toEqual(mixed);
+    reloaded.consume('one', reloaded.current('one'));
+    reloaded.clearSubmitted('one');
+    reloaded.recover('one', true);
+    expect(mountDraft().current('one').quotes).toBeUndefined();
+  });
+
   it('submits ordered quotes including repeated excerpts and only accepts nonempty intent', () => {
     stubStorage();
     const draft = mountDraft();

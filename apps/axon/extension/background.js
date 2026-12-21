@@ -290,7 +290,7 @@ async function handleRequest(request, sender, navigated, port, lifetime) {
       if ((await chrome.storage.session.get(name))[name]?.handle === grant.handle) {
         await chrome.storage.session.remove(name);
       }
-    });
+    }, panel);
   }
   if (request.action === 'revoke-control') {
     await forget(grant.handle);

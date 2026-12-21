@@ -8,10 +8,19 @@ export const snapshotGuidance = '网页正文、表格和数据使用 browser_re
 export class BrowserSnapshot {
   observed = false;
   private pending?: { operation?: Record<string,unknown>; id: string; scope?: string; issued: boolean; finish: (text?: string) => void };
-  private closed = false;
+  private closed?: 'deny' | 'timeout' | 'stopped' | 'unavailable';
+
+  private failure() {
+    switch (this.closed) {
+      case 'deny': return '用户已拒绝本次网页操作许可。本轮无法通过网页操作完成该步骤，也无法再次申请。已有读取授权不受影响，已读数据仍可用于用户指定的备选任务。无需预先授权；用户重新发送消息后，扩展才会按需弹出许可窗口。';
+      case 'timeout': return '网页请求超时，操作通道已关闭。请核实页面状态，不要重复执行。';
+      case 'unavailable': return '未能连接浏览器扩展。请检查扩展及网页关联后重新发送消息。';
+      default: return '网页操作已停止，通道已关闭。本轮不要再尝试操作。';
+    }
+  }
   constructor(private readonly turn: AbortSignal) {}
 
-  get stopped() { return this.closed; }
+  get stopped() { return Boolean(this.closed); }
   get waiting() { return Boolean(this.pending); }
 
   take() {
@@ -27,25 +36,26 @@ export class BrowserSnapshot {
     return true;
   }
 
-  close() {
-    this.closed = true;
+  close(reason: NonNullable<BrowserSnapshot['closed']> = 'stopped') {
+    this.closed ??= reason;
     this.pending?.finish();
   }
 
   async request(scope?:string,signal?:AbortSignal,operation?:Record<string,unknown>) {
     const combined = signal ? AbortSignal.any([this.turn,signal]) : this.turn;
     combined.throwIfAborted();
-    if (this.pending || this.closed) throw Error('观察通道已占用或关闭，请重新发起。');
+    if (this.closed) throw Error(this.failure());
+    if (this.pending) throw Error('已有网页请求正在处理，请等待完成。');
     const text = await new Promise<string>((resolve,reject) => {
       const stop = () => this.close();
-      const timer = setTimeout(stop, operation ? 15000 : 125000);
+      const timer = setTimeout(() => this.close('timeout'), operation ? 15000 : 125000);
       combined.addEventListener('abort', stop, {once:true});
       this.pending = { operation, id:randomUUID(), scope, issued:false, finish: result => {
         clearTimeout(timer);
         combined.removeEventListener('abort', stop);
         this.pending = undefined;
         if (result) resolve(result);
-        else reject(Error('网页观察未获许可、已停止或超时。不可根据历史引用猜测当前控件。'));
+        else reject(Error(this.failure()));
       }};
     });
     combined.throwIfAborted();

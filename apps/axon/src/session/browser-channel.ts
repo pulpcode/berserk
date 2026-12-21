@@ -5,7 +5,7 @@ export type ConnectionRequest = {
   browserReadId: string;
   binding: string;
   site: string;
-  phase: 'prepare' | 'claim' | 'check' | 'release';
+  phase: 'prepare' | 'claim' | 'check' | 'release' | 'deny' | 'timeout';
   ticket?: string;
   ready?: boolean;
   automatic?: boolean;
@@ -38,6 +38,9 @@ export class BrowserChannel {
     if (input.phase === 'claim') {
       if (this.state !== 'pending' || Date.now() >= this.expires) connectionDenied();
       this.state = 'claimed';
+    } else if (input.phase === 'deny' || input.phase === 'timeout') {
+      if (this.state !== 'pending') connectionDenied();
+      this.state = 'closed';
     } else if (input.phase === 'release') this.state = 'closed';
     else if (input.phase !== 'check' || (this.state === 'pending' && Date.now() >= this.expires)) connectionDenied();
     return { status: this.state };

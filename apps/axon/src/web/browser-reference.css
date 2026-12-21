@@ -1,37 +1,28 @@
 .companion-source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-bottom: 5px;
-  min-width: 0;
-  font-size: 12px;
+  display:flex; align-items:center; gap:8px; min-width:0; margin-bottom:5px; font-size:12px;
 }
-.browser-companion .companion-source button, .companion-source .source-chip {
-  min-height: 26px; height: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-width: 0;
-  border: 0;
-  background: #eff6f2;
-  color: #226148;
-  font: inherit;
-  padding: 5px 9px;
-  border-radius: 9px;
+.companion-source details { position:relative; min-width:0; max-width:100%; }
+.companion-source summary {
+  display:flex; align-items:center; gap:6px; padding:5px 8px; list-style:none;
+  color:#226148; background:#eff6f2; border-radius:8px; cursor:pointer;
 }
-.companion-source .source-chip { padding: 2px 3px 2px 9px; }
-.companion-source .source-chip > span, .companion-source [role=status] {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.companion-source summary svg { flex:none; }
+.companion-source summary span, .companion-source [role=status] {
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-.companion-source [role=status] { color: var(--muted); }
-.companion-source .source-chip small { flex: none; font-size: 11px; }
-.companion-source svg, .companion-source .source-chip button { flex: none; }
-.browser-companion .companion-source .source-chip button { padding: 4px; min-height: 24px; }
-.companion-source button:hover:not(:disabled) { background: #dbece2; }
+.companion-source .source-options {
+  display:grid; gap:4px; position:absolute; z-index:10; left:0; bottom:calc(100% + 5px);
+  width:min(260px, 78vw); max-height:45vh; overflow:auto; padding:12px;
+  border:1px solid #d8e4df; border-radius:12px; background:var(--surface, white);
+  box-shadow:0 5px 18px #18352920; overflow-wrap:anywhere;
+}
+.source-options span { color:var(--muted); }
+.browser-companion .source-options button {
+  text-align:left; justify-content:flex-start; color:#226148; border-radius:6px; background:transparent;
+  font-size:13px; padding:6px; min-height:30px;
+}
+.companion-source summary:hover, .browser-companion .source-options button:hover { background:#e5f1eb; }
+.companion-source :focus-visible { outline:2px solid #176448; outline-offset:2px; }
 
 .composer .browser-reference {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;

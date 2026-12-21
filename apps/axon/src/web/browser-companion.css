@@ -93,25 +93,3 @@
 .browser-companion .empty-state { padding: 28px 10px; }
 .browser-companion .empty-state h1 { font-size: 19px; }
 .browser-companion .empty-state .welcome-copy { font-size: 13px; }
-
-.browser-companion .web-selection {
-  width: 100%; min-width: 0; box-sizing: border-box; margin: 0 0 8px;
-  border-radius: 10px; background: #f3f6f5; padding: 7px 9px 10px 12px;
-  color: #35473f; font-size: 13px; overflow-wrap: anywhere;
-}
-.browser-companion .composer:has(.web-selection) .companion-source { display: none; }
-.web-selection .selection-bar { display: flex; align-items: center; gap: 7px; color: #587168; font-size: 12px; }
-.web-selection .selection-bar > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.browser-companion .web-selection blockquote {
-  max-height: 6em; line-height: 1.5; overflow: auto; white-space: pre-wrap;
-  margin: 5px 0 0; padding-left: 10px; border-left: 2px solid #7ea793;
-}
-.browser-companion .web-selection button {
-  display: inline-flex; align-items: center; justify-content: center;
-  border: none; min-width: 26px; min-height: 26px; padding: 5px; background: transparent; color: inherit;
-  font: inherit; border-radius: 6px; cursor: pointer; flex: none;
-}
-.web-selection .selection-bar small { color: #557565; font-size: 11px; }
-.web-selection [role=alert] { color: #a13621; }
-.browser-companion .web-selection button:hover { background: #d4e6dc; }
-.browser-companion .web-selection button:disabled { opacity: .5; }

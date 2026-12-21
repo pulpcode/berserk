@@ -81,3 +81,18 @@ it('accepts only canonical web origins distinct from the workbench', () => {
   }
   expect(new BrowserChannel(input.binding,'http://intranet:8080').site).toBe('http://intranet:8080');
 });
+
+it.each(['deny','timeout'] as const)('consumes only a pending ticket on %s', phase => {
+  const channel = new BrowserChannel(input.binding, input.site);
+  const { ticket } = channel.exchange(input);
+  expect(() => channel.exchange({...input,phase,ticket:randomUUID()})).toThrow();
+  expect(channel.exchange({...input,phase,ticket}).status).toBe('closed');
+  const next = new BrowserChannel('b'.repeat(64),input.site);
+  const prepare = {...input,binding:'b'.repeat(64)};
+  const fresh = next.exchange(prepare).ticket;
+  expect(() => next.exchange({...prepare,phase:'claim',ticket})).toThrow();
+  expect(() => channel.exchange({...input,phase:'claim',ticket})).toThrow();
+  next.exchange({...prepare,phase:'claim',ticket:fresh});
+  expect(() => next.exchange({...prepare,phase,ticket:fresh})).toThrow();
+  expect(next.claimed).toBe(true);
+});
