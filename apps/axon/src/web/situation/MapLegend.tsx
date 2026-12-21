@@ -42,10 +42,21 @@ export function MapLegend() {
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      root.current?.querySelector<HTMLButtonElement>('.map-legend-toggle')?.focus();
+    };
     document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onKey, true);
+    };
   }, [open]);
-  return <div className={`map-legend${open ? ' is-open' : ''}`} ref={root} onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); root.current?.querySelector<HTMLButtonElement>('.map-legend-toggle')?.focus(); } }}>
+  return <div className={`map-legend${open ? ' is-open' : ''}`} ref={root}>
     {open && <section id={panelId} className="map-legend-panel" aria-label="地图图例">
       {sections.map(section => <div key={section.title} className="map-legend-section">
         <h3>{section.title}</h3>

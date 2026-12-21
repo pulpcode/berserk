@@ -1222,4 +1222,43 @@ test('r2 ux polish: multi-vertex edit, structured inputs, inline rename, isolate
   expect(env.errors).toEqual([]);
  }finally{await env.close();}
 });
+
+test('business legend clears the plotting dock across desktop widths and symbol catalog',async({page},info)=>{
+ await captureMap(page);await localVectorTiles(page);const env=await setup(page,basemapFixture);
+ try{
+  await layer(page);
+  await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
+  await openTools(page);
+  const check=async(label:string)=>{
+   const toggle=page.getByRole('button',{name:'图例',exact:true});
+   await toggle.click();
+   const legend=page.getByRole('region',{name:'地图图例',exact:true});
+   await expect(legend).toBeVisible();
+   const geometry=await page.evaluate(()=>{
+    const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+    const hit=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+    const panel=box('.map-legend-panel'),button=box('.map-legend-toggle'),dock=box('.annotation-tools-dock'),switcher=box('.situation-basemap-switch'),nav=box('.maplibregl-ctrl-bottom-right'),credits=box('.situation-attribution'),canvas=box('.situation-canvas');
+    return {
+     buttonDock:hit(button,dock),
+     panelDock:hit(panel,dock),
+     buttonNav:hit(button,nav),
+     buttonSwitch:hit(button,switcher),
+     buttonCredits:hit(button,credits),
+     insideCanvas:panel.top>=canvas.top&&panel.left>=canvas.left&&panel.right<=canvas.right,
+    };
+   });
+   await page.screenshot({path:info.outputPath(`legend-${label}.png`),animations:'disabled'});
+   expect(geometry).toEqual({buttonDock:false,panelDock:false,buttonNav:false,buttonSwitch:false,buttonCredits:false,insideCanvas:true});
+   await page.keyboard.press('Escape');
+   await expect(legend).toHaveCount(0);
+  };
+  await page.setViewportSize({width:1440,height:960});
+  await check('dock-1440');
+  await openCatalog(page);
+  await check('dock-catalog-1440');
+  await page.getByRole('button',{name:'收起标号库',exact:true}).click();
+  await page.setViewportSize({width:820,height:760});
+  await check('dock-narrow-820');
+ }finally{await env.close();}
+});
 function exactTrue(){return {exact:true} as const;}

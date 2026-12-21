@@ -136,7 +136,7 @@
   min-width: 0;
   isolation: isolate;
 }
-@container annotation-workspace (min-width: 1120px) {
+@container annotation-workspace (min-width: 1280px) {
   .annotation-layout:not(:has(.annotation-tool-catalog:not([hidden]))) {
     --dock-bottom: 34px;
   }
@@ -608,6 +608,24 @@
   border-radius: var(--map-radius);
   box-shadow: var(--map-shadow), var(--map-glass-highlight);
   pointer-events: auto;
+}
+/* Keep the business legend clear of the bottom centered plotting dock when plotting tools are open. */
+.annotation-main.tools-open:has(> .annotation-tools-dock:not(.has-object-editor):not([hidden])) .map-legend-panel {
+  bottom: calc(var(--dock-bottom, 78px) + 22px);
+  max-height: min(400px, calc(100dvh - var(--dock-bottom, 78px) - 180px));
+}
+@container situation-map (max-width: 620px) {
+  .annotation-main.tools-open:has(> .annotation-tools-dock:not(.has-object-editor):not([hidden])) .map-legend {
+    left: 12px;
+    right: auto;
+    bottom: 34px;
+  }
+  .annotation-main.tools-open:has(> .annotation-tools-dock:not(.has-object-editor):not([hidden])) .map-legend-panel {
+    left: 0;
+    right: auto;
+    bottom: calc(var(--dock-bottom, 78px) + 72px);
+    max-height: min(360px, calc(100dvh - var(--dock-bottom, 78px) - 240px));
+  }
 }
 .annotation-tools-dock[hidden],
 .annotation-editor-panel[hidden],

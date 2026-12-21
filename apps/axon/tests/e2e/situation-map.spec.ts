@@ -272,7 +272,7 @@ test('label declutter prevents overlap, expands on hover/selection, and detail c
 test('business legend explains layer colours, opens upward without covering map controls, and closes with Escape',async({page})=>{
   await captureMap(page);await localVectorTiles(page);const env=await setup(page,false,false,basemapFixture,true);
   try{
-   for(const size of [{width:1440,height:960},{width:1100,height:720}]){
+   for(const size of [{width:1440,height:960},{width:1100,height:720},{width:820,height:720}]){
     await page.setViewportSize(size);
     if(!(await page.locator('.situation-canvas').isVisible()))await page.getByRole('button',{name:'态势地图',exact:true}).click();
     const toggle=page.getByRole('button',{name:'图例',exact:true});
@@ -285,7 +285,7 @@ test('business legend explains layer colours, opens upward without covering map 
       const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
       const hit=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
       const panel=box('.map-legend-panel'),button=box('.map-legend-toggle'),switcher=box('.situation-basemap-switch'),nav=box('.maplibregl-ctrl-bottom-right'),credits=box('.situation-attribution'),canvas=box('.situation-canvas');
-      return {panelAbove:panel.bottom<=button.top,buttonNav:hit(button,nav),buttonSwitch:hit(button,switcher),buttonCredits:hit(button,credits),panelCredits:hit(panel,credits),insideCanvas:panel.top>=canvas.top&&panel.left>=canvas.left};
+      return {panelAbove:panel.bottom<=button.top,buttonNav:hit(button,nav),buttonSwitch:hit(button,switcher),buttonCredits:hit(button,credits),panelCredits:hit(panel,credits),insideCanvas:panel.top>=canvas.top&&panel.left>=canvas.left&&panel.right<=canvas.right};
     });
     expect(geometry).toEqual({panelAbove:true,buttonNav:false,buttonSwitch:false,buttonCredits:false,panelCredits:false,insideCanvas:true});
     await page.keyboard.press('Escape');

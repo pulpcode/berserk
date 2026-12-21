@@ -1989,7 +1989,7 @@ p.resource-error { padding: 8px 12px; border: 1px solid var(--danger-border); bo
 .work-row[aria-current="true"] .work-item-heading > strong { color: var(--accent-text); }
 .work-item-source { min-width: 0; font-size: var(--font-xs); font-weight: 400; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .work-item-task { min-width: 0; display: flex; align-items: center; }
-.work-task-pill { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-subtle); color: var(--text-secondary); font-size: var(--font-xs); line-height: 18px; }
+.work-task-pill { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--font-xs); line-height: 18px; }
 .work-empty-dash { color: var(--line-strong); font-size: var(--font-xs); }
 .work-row .work-item-meta { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; flex-shrink: 0; margin-left: 0; gap: 0; }
 .workbench .work-list .work-item-status { min-height: 20px; padding: 0 7px; border-radius: var(--radius-sm); font-size: var(--font-xs); font-weight: 500; line-height: 20px; white-space: nowrap; }
@@ -2641,6 +2641,3 @@ p.resource-error { padding: 8px 12px; border: 1px solid var(--danger-border); bo
   color: var(--tone-done-text);
   box-shadow: none;
 }
-
-/* v2 polish: related task reads as quiet text, not a bordered chip, so status stays the only badge in a row. */
-.work-row .work-task-pill { padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); }
