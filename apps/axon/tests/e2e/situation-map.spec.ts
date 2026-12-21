@@ -268,3 +268,29 @@ test('label declutter prevents overlap, expands on hover/selection, and detail c
   }
  }finally{await env.close();}
 });
+
+test('business legend explains layer colours, opens upward without covering map controls, and closes with Escape',async({page})=>{
+  await captureMap(page);await localVectorTiles(page);const env=await setup(page,false,false,basemapFixture,true);
+  try{
+   for(const size of [{width:1440,height:960},{width:1100,height:720}]){
+    await page.setViewportSize(size);
+    if(!(await page.locator('.situation-canvas').isVisible()))await page.getByRole('button',{name:'态势地图',exact:true}).click();
+    const toggle=page.getByRole('button',{name:'图例',exact:true});
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    await toggle.click();
+    const legend=page.getByRole('region',{name:'地图图例',exact:true});
+    await expect(legend).toBeVisible();
+    for(const label of ['可通行','受限通行','封闭','业务区域','位置待确认','受阻'])await expect(legend.getByText(label,{exact:true})).toBeVisible();
+    const geometry=await page.evaluate(()=>{
+      const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+      const hit=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+      const panel=box('.map-legend-panel'),button=box('.map-legend-toggle'),switcher=box('.situation-basemap-switch'),nav=box('.maplibregl-ctrl-bottom-right'),credits=box('.situation-attribution'),canvas=box('.situation-canvas');
+      return {panelAbove:panel.bottom<=button.top,buttonNav:hit(button,nav),buttonSwitch:hit(button,switcher),buttonCredits:hit(button,credits),panelCredits:hit(panel,credits),insideCanvas:panel.top>=canvas.top&&panel.left>=canvas.left};
+    });
+    expect(geometry).toEqual({panelAbove:true,buttonNav:false,buttonSwitch:false,buttonCredits:false,panelCredits:false,insideCanvas:true});
+    await page.keyboard.press('Escape');
+    await expect(legend).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+   }
+  }finally{await env.close();}
+});

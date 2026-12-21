@@ -2641,3 +2641,6 @@ p.resource-error { padding: 8px 12px; border: 1px solid var(--danger-border); bo
   color: var(--tone-done-text);
   box-shadow: none;
 }
+
+/* v2 polish: related task reads as quiet text, not a bordered chip, so status stays the only badge in a row. */
+.work-row .work-task-pill { padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); }
