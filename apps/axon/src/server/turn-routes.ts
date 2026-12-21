@@ -43,7 +43,7 @@ export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, sc
     return { seatId, userId, actorId: userId ? `user:${userId}` : `seat:${seatId}`, authorize };
   }
 
-  if (lab.access && lab.config.auth && lab.config.publicOrigin?.startsWith('https://') && scope.base === '/api') {
+  if (lab.access && lab.config.auth && lab.config.publicOrigin && scope.base === '/api') {
     app.post<{ Params: SessionParams; Body: ConnectionRequest }>(controlPath, {
       bodyLimit: 128 * 1024,
       schema: { params: scope.params({ id: uuid }), querystring,

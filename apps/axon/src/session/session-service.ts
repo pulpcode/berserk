@@ -2299,7 +2299,7 @@ ${active.sandbox ? `${record.service ? '当前工作目录是 /workspace，仅�
       input: structuredClone(selection), work: personalOnly ? undefined : this.collaboration?.workForSession({ seatId: record.seatId }, id),
       compacting: false, compactions: [], compactionStartIds: new Set(), usage: emptyUsage(), controller: new AbortController(), changes: [] };
     if (browserReadId) active.browserRead = new BrowserRead(browserReadId, active.controller.signal);
-    if (browserReadId && browserSnapshot && actorUserId && this.config.auth && this.config.publicOrigin?.startsWith('https://')
+    if (browserReadId && browserSnapshot && actorUserId && this.config.auth && this.config.publicOrigin
         && record.approvalMode !== 'plan' && (!record.expert?.allowedTools || record.expert.allowedTools.includes('browser_snapshot'))) {
       active.browserLocalDownload = requestsLocalDownload(text);
       active.browserSnapshot = new BrowserSnapshot(active.controller.signal);

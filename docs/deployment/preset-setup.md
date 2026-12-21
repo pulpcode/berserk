@@ -75,6 +75,8 @@ cp .env.example .env
   - **通过 Nginx/Caddy 提供 HTTPS 服务**：保持 `LAB_LISTEN_BIND=127.0.0.1`（反代连本机端口），设 `LAB_PUBLIC_ORIGIN=https://<域名>`、`LAB_TRUST_PROXY=true`（会自动启用 `Secure` 登录 Cookie 与真实客户端 IP 限流）。
 - 如无需文件与代码容器沙盒，可显式设 `LAB_EXECUTION_ENABLED=false`。
 
+**浏览器扩展** 沿用 `LAB_PUBLIC_ORIGIN`，无需额外变量。启用登录后，用户按此地址打开工作台，从「设置 → 浏览器扩展」下载实例专用 ZIP。该地址只含协议、主机和可选端口，不带路径或末尾斜杠。更换协议、主机或端口后，即使版本号不变也需重新下载、替换本地扩展目录、重新加载并刷新工作台。HTTP 仅适合受信网络，登录凭据和扩展包可能被截获或篡改，生产优先使用 HTTPS。
+
 #### （2）准备席位清单 `config/seats.json`
 交付包的 `config/` 下自带两份模板：
 - **普通日常业务实例**：`cp config/seats.example.json config/seats.json`，按实际业务编辑管理员与各业务席位的 `id`、`name`、`type`、`responsibility`（写几个席位就开通几个席位）。

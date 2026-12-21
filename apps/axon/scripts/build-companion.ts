@@ -8,8 +8,8 @@ const source = fileURLToPath(new URL('../extension/', import.meta.url));
 export function deploymentOrigin(raw: string) {
   const url = new URL(raw);
   // Only an exact origin can be used for both the embed and the extension's sender check.
-  if (url.protocol !== 'https:' || raw !== url.origin || !/^[a-z0-9.-]+$/.test(url.hostname)) {
-    throw new Error('需要完整的 HTTPS 源站地址，不含路径、凭据、查询参数、通配符或末尾斜杠。');
+  if (!['http:', 'https:'].includes(url.protocol) || url.hostname === '0.0.0.0' || raw !== url.origin || !/^[a-z0-9.-]+$/.test(url.hostname)) {
+    throw new Error('需要完整的 HTTP/HTTPS 源站地址，不含路径、凭据、查询参数、通配符或末尾斜杠。');
   }
   return url;
 }
@@ -21,7 +21,7 @@ export async function buildCompanion(raw: string, output: string) {
   const local = 'http://127.0.0.1:4310/browser-companion';
   if (!html.includes(local)) throw new Error('请检查侧栏模板中的嵌入地址。');
   // Match patterns omit ports. The worker must still check the full origin.
-  const match = 'https://' + url.hostname + '/*';
+  const match = url.protocol + '//' + url.hostname + '/*';
   manifest.permissions.push('debugger');
   manifest.homepage_url = url.origin + '/';
   manifest.host_permissions = [match];

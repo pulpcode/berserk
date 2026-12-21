@@ -1,5 +1,9 @@
 # Axon Chrome 扩展
 
+## 0.8.2 · HTTP 与 HTTPS 部署
+
+沿用 `LAB_PUBLIC_ORIGIN`。在用户实际访问的工作台登录，从「设置 → 浏览器扩展」下载当前实例的 ZIP。无需新增部署变量。仅在受信网络使用 HTTP，生产优先 HTTPS，明文链路无法保护登录凭据和扩展包完整性。协议、主机或端口改变后，即使版本号相同也需从新地址下载、覆盖原目录、重新加载扩展并刷新工作台。Chrome 匹配模式不含端口，扩展另行校验完整来源。
+
 ## 0.8.1 · 拒绝后重新发送
 
 Esc 和「拒绝」结束本轮网站操作许可申请。网页仍关联时，在同一对话重新发送原消息即可按需再次申请。更新工作台和扩展后重新加载扩展，刷新工作台并重开侧栏。
@@ -30,7 +34,7 @@ Esc 和「拒绝」结束本轮网站操作许可申请。网页仍关联时，�
 
 ## 0.7.0 · 第三方网页操作
 
-使用有身份认证的 HTTPS Axon 部署，在设置中下载当前实例生成的 ZIP。解压后在 Chrome 开发者模式加载目录，升级时替换原目录、重新加载扩展并刷新工作台。直接加载源码目录只适合本地只读验证。服务器和扩展请同步更新，旧版许可不会静默升级。
+使用有身份认证的 HTTP 或 HTTPS Axon 部署，在设置中下载当前实例生成的 ZIP。解压后在 Chrome 开发者模式加载目录，升级时替换原目录、重新加载扩展并刷新工作台。直接加载源码目录只适合本地只读验证。服务器和扩展请同步更新，旧版许可不会静默升级。
 
 在工作台选择已登录的第三方标签页，或在该网页打开侧栏，选择对话并允许读取整页。首次请求操作时核对扩展窗口中的网站来源、标签页和会话。选择「仅本次」或「当前会话」后确认。无需配置目标域名或部署开关。Chrome 对站点访问、调试和下载的权限要求仍然有效。选区提问不开放整页控制。
 
@@ -74,9 +78,9 @@ npm run test:e2e -- tests/e2e/browser-extract.spec.ts
 5. 验证停止生成、切换对话、窄面板和缩放。点右上角展开，在工作台核对原会话和草稿。切回原业务标签页，核对侧栏恢复。另开相同网址不继承。刷新业务页后仍可继续对话，需重新关联网页。
 6. 断开仅移除当前会话在扩展内保存的授权。Chrome 的站点权限可能保留，可在扩展管理页收回。测试后移除试验扩展。
 
-## HTTPS 试验包
+## HTTP 与 HTTPS 试验包
 
-在 apps/axon 运行 `npx tsx scripts/build-companion.ts https://axon.example.com:8443 companion-output`，将示例地址替换为精确 HTTPS 源站。输出目录须不存在且父目录已存在。按生成目录加载扩展，核对服务来源。此脚本不发布扩展，不改变服务器认证或代理。HTTPS 探针另使用 5198、临时证书和隔离浏览器配置，仅用于本地验证。
+在 apps/axon 运行 `npx tsx scripts/build-companion.ts https://axon.example.com:8443 companion-output`，将示例地址替换为精确 HTTP 或 HTTPS 源站。输出目录须不存在且父目录已存在。按生成目录加载扩展，核对服务来源。此脚本不发布扩展，不改变服务器认证或代理。HTTPS 探针另使用 5198、临时证书和隔离浏览器配置，仅用于本地验证。
 
 扩展按登录标识和会话隔离引用，选择窗口只向工作台返回已确认的标题、域名、范围和临时句柄。仅收到读取请求后才运行正文提取。提取前后校验登录标识、文档 ID、地址及选区摘要，默认不将查询参数传入会话。完整候选列表保留在本地。
 
@@ -98,13 +102,13 @@ npm run test:e2e -- tests/e2e/browser-extract.spec.ts
 
 ## R2 T1 · 内网包与连接验证
 
-启用登录并配置精确 HTTPS 部署源后，工作台服务提供 `GET /api/extensions/chrome/version`，登录后按返回的 path 下载版本化 ZIP。包由服务端按配置生成，包含 debugger 权限和独立的 Puppeteer 驱动。原始 extension 目录保留本地只读开发用途。两者使用相同扩展 ID，请用独立的 Chrome 配置验证。
+启用登录并配置精确 HTTP 或 HTTPS 部署源后，工作台服务提供 `GET /api/extensions/chrome/version`，登录后按返回的 path 下载版本化 ZIP。包由服务端按配置生成，包含 debugger 权限和独立的 Puppeteer 驱动。原始 extension 目录保留本地只读开发用途。两者使用相同扩展 ID，请用独立的 Chrome 配置验证。
 
 将可信内网包解压到固定目录，在 chrome://extensions 开启开发者模式并加载含 manifest.json 的目录，刷新工作台。T1 需要终端允许加载已解压扩展和使用 debugger。若策略阻止，请联系管理员。安装向导在 T4 实施。
 
 关联整页、发送一条消息，在回复进行中点击「测试操作连接」。核对扩展窗口的网站来源、标签页与会话，选择「仅本次」或「当前会话」并明确允许。Chrome 会显示调试提示。本阶段只建立和释放连接，不执行输入。切换到其他标签页、关闭许可窗口或停止回复均会停止连接。通过「撤销操作许可」可保留网页阅读能力。
 
-从 apps/axon 复跑，HTTPS 探针使用本地 5198 端口及临时证书，需 OpenSSL 和 Playwright Chromium。
+从 apps/axon 依次复跑。HTTP 使用回环端口 5197，HTTPS 使用端口 5198 及临时证书，需 OpenSSL 和 Playwright Chromium。两组控制探针均加载打包版扩展。回环 HTTP 仍属于安全上下文，另需用局域网地址验证受限 Web API。
 
 ```sh
 npm run build
@@ -112,7 +116,8 @@ npm run typecheck
 npm run lint
 npm test -- tests/browser-channel.test.ts tests/browser-read.test.ts tests/chat-submissions.test.ts
 node --import tsx tests/e2e/browser-package.probe.ts
-node --import tsx tests/e2e/browser-companion.probe.ts --https --read --control
+node --import tsx tests/e2e/browser-companion.probe.ts --read --actions --control
+node --import tsx tests/e2e/browser-companion.probe.ts --https --read --actions --control
 ```
 
 ## R2 T2 · 页面观察

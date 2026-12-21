@@ -154,7 +154,7 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
   }
   if (lab.access) await commandRoutes(app, lab);
   const deployment = lab.config.publicOrigin;
-  if (serveWeb && deployment?.startsWith('https://') && lab.access && lab.config.auth) {
+  if (serveWeb && deployment && lab.access && lab.config.auth) {
     let archive: Promise<Buffer> | undefined;
     app.get('/api/extensions/chrome/version', async () => ({ version: extensionVersion, path: archivePath }));
     app.get(archivePath, async (_request, reply) => {

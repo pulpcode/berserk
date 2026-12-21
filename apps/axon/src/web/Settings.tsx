@@ -65,7 +65,7 @@ export function SettingsPanel({ identity, logout, logoutError, close, suggestion
       <nav className="settings-nav" aria-label="设置分类">
         {identity && <button type="button" aria-current={section === 'account' ? 'page' : undefined} onClick={() => setSection('account')}><UserRound size={17} aria-hidden="true" />账户</button>}
         {hasPreferences && <button type="button" aria-current={section === 'preferences' ? 'page' : undefined} onClick={() => setSection('preferences')}><SlidersHorizontal size={17} aria-hidden="true" />个人偏好</button>}
-        {identity && location.protocol==='https:' && parent===window && <button type="button" aria-current={section==='browser'?'page':undefined} onClick={()=>setSection('browser')}><Puzzle size={17} aria-hidden="true"/>浏览器扩展</button>}
+        {identity && ['http:', 'https:'].includes(location.protocol) && parent===window && <button type="button" aria-current={section==='browser'?'page':undefined} onClick={()=>setSection('browser')}><Puzzle size={17} aria-hidden="true"/>浏览器扩展</button>}
         {administrator && <button type="button" aria-current={section === 'background' ? 'page' : undefined} onClick={() => setSection('background')}><ListChecks size={17} aria-hidden="true" />后台作业</button>}
         <small className="settings-product-version">{productVersionLabel}</small>
       </nav>

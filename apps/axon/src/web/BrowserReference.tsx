@@ -240,7 +240,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
     if (reply.status === 'ok') setGrant(old => old?.handle === grant.handle ? { ...old, persistent: false } : old);
     else setNotice('未确认撤销，请重试。');
   } : undefined;
-  const openBrowser = companion ? (available && !picking && !grant ? () => void choose('pick','') : undefined) : sessionId && viewId && location.protocol==='https:' ?
+  const openBrowser = companion ? (available && !picking && !grant ? () => void choose('pick','') : undefined) : sessionId && viewId && ['http:', 'https:'].includes(location.protocol) ?
     () => available ? void choose('pick','') : setInstallFor(sessionId) : undefined;
   return { inline: Boolean(grant && inlineHandle === grant.handle), openBrowser, installing: Boolean(sessionId && installFor===sessionId), closeInstall:()=>setInstallFor(''), refresh, probe, revokeControl, reading: Boolean(readSignal && !readSignal.aborted), available, grant, attached: available && attached, picking: available && picking, notice, begin, stop, choose };
 }

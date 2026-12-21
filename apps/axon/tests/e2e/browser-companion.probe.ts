@@ -18,7 +18,8 @@ import { fakeRuntime, testConfig } from '../pi/fake-runtime';
 const dir = await mkdtemp(join(tmpdir(), 'axon-companion-'));
 const live = process.argv.includes('--qwen');
 if (live && !['--https','--read','--actions'].every(arg=>process.argv.includes(arg))) throw Error('Use --https --read --actions with --qwen');
-const reads = process.argv.includes('--read');
+const control = process.argv.includes('--control');
+const reads = control || process.argv.includes('--read');
 const tls = process.argv.includes('--https');
 const port = tls ? 5198 : 5197;
 const origin = (tls ? 'https' : 'http') + '://127.0.0.1:' + port;
@@ -62,15 +63,26 @@ try {
   const upstream = await app.listen({ port: tls ? 0 : port, host: '127.0.0.1' });
   const extension = join(dir, 'extension');
   const args = ['--disable-extensions-except=' + extension, '--load-extension=' + extension];
-  if (tls) {
-    for (const invalid of ['http://example.org', 'https://*.example.org', 'https://evil@axon.test', 'https://axon.test/path']) {
+  if (tls || control) {
+    for (const invalid of ['ftp://example.org', 'http://0.0.0.0', 'http://axon.test/', 'http://*.example.org', 'https://*.example.org', 'https://evil@axon.test', 'https://axon.test/path']) {
       expect(() => deploymentOrigin(invalid)).toThrow();
     }
     await buildCompanion(origin, extension);
     const manifest = JSON.parse(await readFile(join(extension, 'manifest.json'), 'utf8'));
     expect(manifest.homepage_url).toBe(origin + '/');
-    expect(manifest.host_permissions).toEqual(['https://127.0.0.1/*']);
+    expect(manifest.host_permissions).toEqual([new URL(origin).protocol + '//127.0.0.1/*']);
     for (const script of manifest.content_scripts ?? []) expect(script.matches).toEqual(manifest.host_permissions);
+  } else {
+    await cp('extension', extension, { recursive: true });
+    const manifestPath = join(extension, 'manifest.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    manifest.homepage_url = origin + '/';
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    const shell = join(extension, 'sidepanel.html');
+    const html = await readFile(shell, 'utf8');
+    await writeFile(shell, html.replace('http://127.0.0.1:4310', origin));
+  }
+  if (tls) {
     const key = join(dir, 'private.pem'), cert = join(dir, 'server.pem');
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
       '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', key, '-out', cert], { stdio: 'pipe' });
@@ -91,15 +103,6 @@ try {
     await new Promise<void>((resolve, reject) => {
       gateway!.once('error', reject).listen(port, '127.0.0.1', resolve);
     });
-  } else {
-    await cp('extension', extension, { recursive: true });
-    const manifestPath = join(extension, 'manifest.json');
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-    manifest.homepage_url = origin + '/';
-    await writeFile(manifestPath, JSON.stringify(manifest));
-    const shell = join(extension, 'sidepanel.html');
-    const html = await readFile(shell, 'utf8');
-    await writeFile(shell, html.replace('http://127.0.0.1:4310', origin));
   }
   if (reads) {
     // Headless Chrome cannot click its native context menu. Dispatch its payload
@@ -311,7 +314,7 @@ try {
     if (reads) {
       waitForStop = false;
       const second = await lab.createSession(workspace.id, 'probe');
-      await checkReads(context, page, frame, origin, session.id, second.id, fake.calls, workspace.id, tls && process.argv.includes('--control') ? extension : undefined);
+      await checkReads(context, page, frame, origin, session.id, second.id, fake.calls, workspace.id, control ? extension : undefined);
     }
     const other = await lab.createSession(workspace.id, 'probe');
     const unrelated = await context.newPage();

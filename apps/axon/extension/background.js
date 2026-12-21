@@ -306,7 +306,48 @@ async function handleRequest(request, sender, navigated, port, lifetime) {
   return unavailable;
 }
 
+async function expandWorkbench(windowId, { sessionId, workspaceId, viewId, draft }) {
+  const uuid = /^[a-f0-9-]{36}$/;
+  if ((sessionId && !uuid.test(sessionId)) || typeof workspaceId !== 'string' ||
+      typeof draft !== 'string' || draft.length > 16000 || !viewId) return 'failed';
+  const url = new URL(origin);
+  if (sessionId) url.searchParams.set('session', sessionId);
+  else {
+    url.searchParams.set('new', '');
+    url.searchParams.set('workspace', workspaceId);
+  }
+  const probe = (tab, text) => chrome.tabs.sendMessage(tab.id, {
+    type: 'axon-handoff', id: crypto.randomUUID(), sessionId, workspaceId, viewId, draft: text,
+  }, {frameId: 0}).catch(() => null);
+  let target;
+  if (sessionId) {
+    const tabs = (await chrome.tabs.query({ url: url.protocol + '//' + url.hostname + '/*' }))
+      .filter(tab => tab.url && new URL(tab.url).origin === origin && !tab.incognito && !tab.discarded)
+      .sort((a, b) => Number(b.windowId === windowId) - Number(a.windowId === windowId));
+    const results = await Promise.all(tabs.map(tab => probe(tab)));
+    target = tabs.find((_, i) => results[i] === 'ready');
+  }
+  if (!target) {
+    target = await chrome.tabs.create({ windowId, url: url.href, active: false });
+    const deadline = Date.now() + 8000;
+    while (await probe(target) !== 'ready') {
+      if (Date.now() >= deadline) return 'failed';
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+  }
+  const status = await probe(target, draft);
+  if (status !== 'ready') return status || 'failed';
+  await chrome.tabs.update(target.id, {active: true});
+  if (target.windowId !== windowId) await chrome.windows.update(target.windowId, {focused: true});
+  return 'ok';
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message.type === 'expand-workbench') {
+    if (sender.id !== chrome.runtime.id || sender.url?.replace(/\?tab=\d+$/, '') !== panelUrl) return;
+    expandWorkbench(message.windowId, message.request).then(respond, () => respond('failed'));
+    return true;
+  }
   if (!['bridge', 'picker-info', 'picked'].includes(message.type)) return;
   dispatch(message, sender).then(result => respond(['ping','pick'].includes(message.action) && result?.status === 'ok'
     ? { ...result, ...handshake } : result), () => respond(message.type === 'bridge' ? unavailable : null));

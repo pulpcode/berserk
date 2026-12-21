@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, FolderOpen, Puzzle, RefreshCw } from 'lucide-react';
 import { useApi } from './api';
+import { randomUUID } from './random-uuid';
 import './browser-install.css';
 
 type Connection = { version?: string; capabilities?: { snapshot?: boolean; act?: boolean }; status:string };
@@ -32,7 +33,7 @@ export function BrowserInstall({ select }: { select?:()=>void }) {
     void request('/api/extensions/chrome/version',{signal}).then(r=>r.json()).then((data:Package)=>{
       if (!signal.aborted && /^\d+(\.\d+){1,3}$/.test(data.version) && data.path==='/api/extensions/chrome/axon-'+data.version+'.zip') setPackage(data);
     }).catch(()=>{if(!signal.aborted) setPackage(undefined);});
-    const id = crypto.randomUUID();
+    const id = randomUUID();
     const timer = window.setTimeout(()=>setReply({status:'unavailable'}),2500);
     window.addEventListener('message',event=>{
       if (event.source!==window || event.origin!==location.origin || event.data?.id!==id || event.data.type!=='axon-browser-response') return;
@@ -52,9 +53,9 @@ export function BrowserInstall({ select }: { select?:()=>void }) {
     {connected && !outdated && select && <button type="button" onClick={select}>选择网页</button>}
     <ol>
       <li><FolderOpen size={18}/><div>下载并解压到固定目录，保留文件夹。
-        {pkg?<a download href={pkg.path}><Download size={15}/>下载内网 ZIP · v{pkg.version}</a>:<p>如无下载链接，请联系管理员检查 HTTPS 部署。</p>}</div></li>
+        {pkg?<a download href={pkg.path}><Download size={15}/>下载内网 ZIP · v{pkg.version}</a>:<p>如无下载链接，请联系管理员检查工作台访问地址。</p>}</div></li>
       <li><Puzzle size={18}/><div>在 Chrome 地址栏打开 <code>chrome://extensions</code>
-        <button type="button" onClick={()=>void navigator.clipboard.writeText('chrome://extensions').then(()=>setCopy('已复制'),()=>setCopy('请手动复制'))}>{copy||'复制地址'}</button>
+        {typeof navigator.clipboard?.writeText === "function" && <button type="button" onClick={()=>void navigator.clipboard.writeText('chrome://extensions').then(()=>setCopy('已复制'),()=>setCopy('请手动复制'))}>{copy||'复制地址'}</button>}
         <p>开启「开发者模式」，点击「加载已解压的扩展程序」，选择含 manifest.json 的目录。若策略禁止，请联系管理员。</p></div></li>
       <li><RefreshCw size={18}/><div>更新时覆盖原目录，在扩展卡片上点「重新加载」。返回此页检测，必要时刷新工作台。</div></li>
     </ol>
