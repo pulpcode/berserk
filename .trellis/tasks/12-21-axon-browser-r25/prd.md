@@ -1,6 +1,6 @@
 # Axon Browser R2.5 · 主线整合、统一引用与侧栏优化
 
-2026-12-21 · T1 已启动 · [设计](design.md) · [任务及验收](implement.md)
+2026-12-21 · T1 已完成 · [设计](design.md) · [任务及验收](implement.md)
 
 ## 目标
 
