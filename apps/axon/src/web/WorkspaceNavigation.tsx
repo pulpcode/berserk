@@ -3,7 +3,7 @@ import { LoadingIndicator } from './LoadingIndicator';
 import { useApi } from './api';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Activity, ArrowUpRight, ChevronDown, Folder, FolderPlus, LoaderCircle, MessageSquare, Plus } from 'lucide-react';
+import { Activity, ArrowUpRight, ChevronDown, CircleAlert, Folder, FolderPlus, LoaderCircle, MessageSquare, Plus } from 'lucide-react';
 import type { SessionActivity, Workspace } from '../contracts/index';
 
 export function activityStatus(session: SessionActivity) {
@@ -17,6 +17,8 @@ export function activityStatus(session: SessionActivity) {
     if (session.active.phase === 'generating') return '生成回复';
     if (session.active.phase === 'tool') {
       const tool = session.active.toolName?.replaceAll('_', '.');
+      if (tool === 'browser.read') return '读取网页';
+      if (tool === 'browser.snapshot') return '观察网页';
       if (tool === 'instructions.update') return '更新指令';
       if (tool === 'instructions.read') return '读取指令';
       if (tool === 'skill.read') return '读取 Skill';
@@ -43,10 +45,10 @@ function Status({ session, unread = false, id }: { session: SessionActivity; unr
   const running = Boolean(session.active || session.backgroundJob);
   const label = waiting || failed || running ? activityStatus(session) : unread ? '有新回复未读' : '';
   if (!label) return null;
-  return <span id={id} className={`conversation-indicator${waiting ? ' waiting' : failed ? ' failed' : running ? ' running' : ' unread'}`} role="img" aria-label={label} title={label}>{running && !waiting ? <LoaderCircle size={14} aria-hidden="true" /> : <span />}</span>;
+  return <span id={id} className={`conversation-indicator${waiting ? ' waiting' : failed ? ' failed' : running ? ' running' : ' unread'}`} role="img" aria-label={label} title={label}>{running && !waiting ? <LoaderCircle size={14} aria-hidden="true" /> : failed ? <CircleAlert size={13} aria-hidden="true" /> : <span />}</span>;
 }
 
-function shortUpdateTime(value: string) {
+export function shortUpdateTime(value: string) {
   const elapsed = Math.max(0, Date.now() - Date.parse(value));
   if (!Number.isFinite(elapsed)) return '时间未知';
   if (elapsed < 60_000) return '刚刚';

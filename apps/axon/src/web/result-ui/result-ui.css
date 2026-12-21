@@ -1,6 +1,6 @@
 .chat-result-ui {
   min-width: 0;
-  margin: 0 0 16px;
+  margin: 0 0 16px var(--reply-inset, 0px);
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--control-radius);

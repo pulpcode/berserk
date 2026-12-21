@@ -11,7 +11,7 @@ export function selectionButton(enabled) {
   const button = document.createElement('button');
   host.dataset.axonSelection = '';
   button.textContent = '询问 Axon';
-  button.style.cssText = 'display:block;white-space:nowrap;border:1px solid #ffffff55;border-radius:18px;background:#185841;color:white;font:600 14px/20px system-ui;padding:6px 14px;cursor:pointer;box-shadow:0 3px 12px #10292033';
+  button.style.cssText = 'display:block;white-space:nowrap;border:1px solid #ffffff55;border-radius:18px;background:#0e7490;color:white;font:600 14px/20px system-ui,-apple-system,sans-serif;padding:6px 14px;cursor:pointer;box-shadow:0 3px 12px rgb(15 23 42 / .22)';
   host.attachShadow({ mode: 'closed' }).append(button);
   const hide = () => host.remove();
   globalThis[key] = () => {

@@ -162,9 +162,26 @@
   line-height: 1.6;
 }
 .message .message-content { position: relative; }
-.quote-message-button { position: absolute; top: 100%; left: var(--reply-inset, 36px); opacity: 0; }
-.message.user .quote-message-button { left: auto; right: 0; }
-.message:hover .quote-message-button, .quote-message-button:focus-visible { opacity: 1; }
+.message-actions { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.message-actions:empty { display: none; }
+.message.assistant > .message-actions { margin-left: calc(var(--reply-inset, 0px) - 8px); }
+.message.user > .message-actions { margin-right: -8px; }
+.quote-message-button {
+  min-height: 28px;
+  padding: 4px 8px;
+  gap: 5px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+.quote-message-button:hover:not(:disabled) { background: var(--surface-hover); color: var(--accent-text); }
+.quote-message-button:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 1px; }
+.message:hover > .message-actions .quote-message-button,
+.message:focus-within > .message-actions .quote-message-button,
+.quote-message-button:focus-visible { opacity: 1; }
 .quote-list { flex: 0 0 100%; min-width: 0; position: relative; display: flex; align-items: stretch; gap: 6px; }
 .quote-items { display: flex; gap: 6px; min-width: 0; align-items: stretch; }
 .quote-rail { flex: 1; }

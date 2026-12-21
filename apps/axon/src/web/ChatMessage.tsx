@@ -2,7 +2,7 @@ import { quoteSource, QuoteHistory, QuoteMessageButton } from './QuoteReferences
 import { messageAuthoringReceipt } from './authoring-receipt';
 import type { AuthoringReceipt } from '../contracts/authoring';
 import { createContext, memo, useContext, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, Terminal, PencilLine, Wrench } from 'lucide-react';
+import { ChevronDown, CircleAlert, Terminal, PencilLine, Wrench } from 'lucide-react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { DelegatableAgent, PublicMessage } from '../contracts/index';
@@ -67,8 +67,8 @@ export const Message = memo(function Message({ quoteBlock, message, text = messa
   const subject = message.toolName === 'browser_read' && !message.isError ? webReadSubject(message.text) : mcp ? `${mcp.connectionName} · ${mcp.toolName}` : input?.command || input?.path || input?.pattern;
   const receipt = messageAuthoringReceipt(message);
   const changes = open ? patchLineCounts(message.toolDetails?.patch) : undefined;
-  const ToolIcon = message.toolName === 'bash' ? Terminal : message.toolName === 'write' || message.toolName === 'edit' ? PencilLine : Wrench;
-  if (message.role === 'tool') return <details onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }} data-work-message-id={message.id} ref={focusRef as React.RefObject<HTMLDetailsElement>} className={`tool-result${message.isError && !cancelled ? ' failed' : ''}`}>
+  const ToolIcon = message.isError && !cancelled ? CircleAlert : message.toolName === 'bash' ? Terminal : message.toolName === 'write' || message.toolName === 'edit' ? PencilLine : Wrench;
+  if (message.role === 'tool') return <details onToggle={event => { if (event.target === event.currentTarget) setOpen(event.currentTarget.open); }} data-work-message-id={message.id} ref={focusRef as React.RefObject<HTMLDetailsElement>} className={`tool-result${message.isError && !cancelled ? ' failed' : ''}${toolRunning ? ' is-running' : ''}`}>
     <summary><ToolIcon size={15} aria-hidden="true" /><span>{message.resultMissing ? '未收到执行结果' : cancelled ? '命令已停止' : toolRunning ? `正在${action}` : mcp ? ({ success: '已调用工具', remote_error: '远端返回错误', input_required: '需要额外输入', unknown: '执行结果待核对', not_sent: '调用未发出' }[mcp.status]) : message.toolStatus === 'completed' || message.text ? (message.isError ? `${action}失败` : `已${action}`) : active ? `正在${action}` : `${action}未完成`}</span>{subject && <span className="tool-subject" title={subject}>{subject}</span>}<ChevronDown size={14} aria-hidden="true" /></summary>
     {!message.isError&&!message.resultMissing&&message.toolName==='task_resource_query'&&resourceResultValid(message.resourceResult)&&<ResourceResultCard key={message.resourceResult.resultRef} result={message.resourceResult}/>}<EvidenceMapLinks messages={[message]}/><div className="tool-body">
       {mcp && <div className="mcp-tool-evidence"><dl className="confirmation-metadata"><dt>连接</dt><dd>{mcp.connectionName}</dd><dt>账号</dt><dd>{mcp.accountLabel}</dd><dt>工具</dt><dd>{mcp.toolName}</dd></dl><p>{{ success: '调用已完成。', remote_error: '远端返回错误。', input_required: '远端要求额外输入，本次未自动续发。', unknown: '执行结果待核对。', not_sent: '调用未发出。' }[mcp.status]}</p></div>}
@@ -100,7 +100,7 @@ export const Message = memo(function Message({ quoteBlock, message, text = messa
     </> : <MarkdownContext.Provider value={evidence}>
       <div {...quoteSource(source)} data-presentation-id={message.presentationId} data-quote-block={quoteBlock}><ReplyMarkdown text={text} /></div>
       {finalAnswer && evidence && message.requestId && <FinalMapLinks evidence={evidence} message={message} />}
-    </MarkdownContext.Provider>}
-    {lastTextBlock && text.trim() && <QuoteMessageButton source={source} />}</div>
+    </MarkdownContext.Provider>}</div>
+    {lastTextBlock && text.trim() && (message.role === 'user' || !active) && <div className="message-actions"><QuoteMessageButton source={source} /></div>}
   </article>;
 });
