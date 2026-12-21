@@ -184,7 +184,9 @@ test('an administrator creates personal spaces and resumes ordinary two-turn cha
     expect(env.writes.filter(path => /^\/api\/(tasks|workspaces|sessions)(\/|$)/.test(path))).toEqual([]);
     await page.getByRole('button', { name: '新建对话', exact: true }).click();
     await page.getByRole('button', { name: '对话保存位置', exact: true }).click(); await page.getByRole('menuitem', { name: '新建个人空间', exact: true }).click();
-    await space.getByLabel('空间名称', { exact: true }).fill('管理员个人资料');
+    const name = space.getByLabel('空间名称', { exact: true });
+    await expect(name).toBeFocused();
+    await name.fill('管理员个人资料');
     await space.getByLabel('目标与说明', { exact: true }).fill('用于个人整理与对话。');
     await expect(space.getByText('任务范围', { exact: true })).toHaveCount(0);
     await space.getByRole('button', { name: '创建并开始对话', exact: true }).click();

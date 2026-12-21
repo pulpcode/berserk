@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { liveApi } from './live-api';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -27,24 +28,28 @@ async function setup(page: Page, reply: Parameters<typeof fakeRuntime>[1] = () =
     if (args[0] === 'run') mounted = args.find(arg => arg.startsWith('type=bind,src=') && arg.endsWith(',dst=/workspace'))!.slice('type=bind,src='.length, -',dst=/workspace'.length);
     const at = args.indexOf('/opt/axon/files.py');
     let stdout = Buffer.from(args[0] === 'info' ? 'linux' : '');
-    if (at >= 0 && args[at + 1] === 'read') {
+    if (at >= 0 && ['read', 'stat'].includes(args[at + 1]!)) {
       if (!reference || args[at + 2] !== '/workspace/' + reference) throw Error('Unexpected fixture read');
-      stdout = await readFile(join(mounted, reference));
+      const file = join(mounted, reference);
+      if (args[at + 1] === 'stat') {
+        const info = await stat(file);
+        stdout = Buffer.from(JSON.stringify({ directory: info.isDirectory(), mtimeMs: info.mtimeMs, size: info.size }));
+      } else stdout = await readFile(file);
     }
     return { code: 0, stdout, stderr: Buffer.alloc(0) };
   };
   const lab = await SessionService.create(config, fake.runtime, reference ? new DockerExecutionService({ instanceId: dir }, runner) : undefined);
   const app = await createApp(lab, false, undefined, undefined, { runtimeFactory: async () => fake.runtime });
-  await app.listen({ host: '127.0.0.1', port: 4310 });
+  const origin = await liveApi(app, config.publicOrigin!);
   const writes: Array<{ path: string; payload?: Record<string, unknown> }> = [];
   await page.route('**/api/**', async route => {
     const request = route.request(), url = new URL(request.url());
     if (request.method() !== 'GET') writes.push({ path: url.pathname, ...(request.postData() && request.headers()['content-type']?.includes('json') ? { payload: JSON.parse(request.postData()!) } : {}) });
     await route.continue();
   });
-  return { lab, fake, adminId, writes, close: async () => { if (!page.isClosed()) { await page.goto('about:blank').catch(() => {}); await page.unrouteAll({ behavior: 'ignoreErrors' }); } await lab.close(); await app.close(); await rm(dir, { recursive: true, force: true }); } };
+  return { origin, lab, fake, adminId, writes, close: async () => { if (!page.isClosed()) { await page.goto('about:blank').catch(() => {}); await page.unrouteAll({ behavior: 'ignoreErrors' }); } await lab.close(); await app.close(); await rm(dir, { recursive: true, force: true }); } };
 }
-async function login(page: Page) { await page.goto('/'); await page.getByLabel('席位', { exact: true }).selectOption({ label: '管理员席' }); await page.getByLabel('密码', { exact: true }).fill('test-password-123'); await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('heading', { name: '能力中心', exact: true })).toBeVisible({ timeout: 15000 }); }
+async function login(page: Page, origin: string) { await page.goto(origin); await page.getByLabel('席位', { exact: true }).selectOption({ label: '管理员席' }); await page.getByLabel('密码', { exact: true }).fill('test-password-123'); await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('heading', { name: '能力中心', exact: true })).toBeVisible({ timeout: 15000 }); }
 async function personal(page: Page) {
   await page.getByRole('button', { name: '对话保存位置', exact: true }).click(); await page.getByRole('menuitem', { name: '新建个人空间', exact: true }).click();
   const space = page.getByRole('dialog', { name: '新建个人空间', exact: true });
@@ -75,7 +80,7 @@ function saveProposal(context: Parameters<Parameters<typeof fakeRuntime>[1]>[0])
 test('one create action chooses a method, opens the shared draft page and preserves unsent work', async ({ page }, info) => {
   const env = await setup(page);
   try {
-    await login(page); await page.getByRole('button', { name: '创建专家', exact: true }).click();
+    await login(page, env.origin); await page.getByRole('button', { name: '创建专家', exact: true }).click();
     const choice = page.getByRole('dialog', { name: '创建专家', exact: true });
     await expect(choice.getByRole('button', { name: '手动创建', exact: true })).toBeVisible();
     await expect(choice.getByRole('button', { name: '辅助创建', exact: true })).toBeVisible(); await page.keyboard.press('Escape');
@@ -178,7 +183,7 @@ test('the existing confirmation displays full candidate, rejection leaves no ass
     return { text: index === 2 ? '没有保存草稿。' : '草稿已保存，可以主动打开详情。' };
   });
   try {
-    await login(page); await page.getByRole('tab', { name: '技能', exact: true }).click(); await assisted(page, '技能'); await personal(page); let url = page.url();
+    await login(page, env.origin); await page.getByRole('tab', { name: '技能', exact: true }).click(); await assisted(page, '技能'); await personal(page); let url = page.url();
     await send(page, '请创建一个整理会议提纲的方法技能。'); const confirm = page.locator('.composer-interaction.confirmation-card'); await expect(confirm.getByRole('button', { name: '确认保存草稿', exact: true })).toBeVisible(); url = page.url();
     await confirm.getByText('查看完整候选', { exact: true }).click(); await expect(confirm).toContainText('retained: yes'); await expect(confirm).toContainText('先核对事实，再归纳行动。');
     expect(env.lab.skills.list().filter(s => !s.system)).toHaveLength(0); await confirm.getByRole('button', { name: '拒绝', exact: true }).click(); await expect(page.locator('.message.assistant').last()).toContainText('没有保存'); expect(env.lab.skills.list().filter(s => !s.system)).toHaveLength(0);
@@ -219,7 +224,7 @@ test('previous upload drives a team draft through native reads without selecting
     return { text: '交接检查组草稿已保存。' };
   }, reference);
   try {
-    await login(page);
+    await login(page, env.origin);
     await page.getByRole('button', { name: '新建对话', exact: true }).click();
     await personal(page);
     await page.getByLabel('选择附件', { exact: true }).setInputFiles({ name: reference, mimeType: 'text/markdown', buffer: Buffer.from(instructions) });
@@ -268,7 +273,7 @@ test('one personal conversation modifies two exact targets without changing unre
     firstId = first.expert.expertId; secondId = second.expert.expertId;
     const firstContent = { name: '甲专家', description: '甲保留简介', instructions: '甲保留指令', skillIds: [], allowedTools: [] }, secondContent = { name: '乙专家', description: '乙原简介', instructions: '乙保留指令', skillIds: [], allowedTools: [] };
     await env.lab.management!.save(actor, firstId, { expectedDraftRevision: 1, content: firstContent }); await env.lab.management!.save(actor, secondId, { expectedDraftRevision: 1, content: secondContent });
-    await login(page); await page.getByRole('button', { name: '配置甲专家', exact: true }).click();
+    await login(page, env.origin); await page.getByRole('button', { name: '配置甲专家', exact: true }).click();
     const management = page.getByRole('dialog', { name: '甲专家', exact: true }); await expect(management.getByLabel('专家名称', { exact: true })).toHaveValue('甲专家');
     await management.getByLabel('简介', { exact: true }).fill('未保存的本地简介'); page.once('dialog', dialog => dialog.dismiss()); await management.getByRole('button', { name: '对话修改当前草稿', exact: true }).click(); await expect(management.getByLabel('简介', { exact: true })).toHaveValue('未保存的本地简介'); await expect(page.getByRole('dialog', { name: '新建个人空间', exact: true })).toHaveCount(0);
     page.once('dialog', dialog => dialog.accept()); await management.getByRole('button', { name: '对话修改当前草稿', exact: true }).click(); await personal(page); let url = page.url();

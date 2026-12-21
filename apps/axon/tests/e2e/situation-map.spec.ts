@@ -120,7 +120,10 @@ test('object draft loads native context on explicit send; verified answer opens 
   await page.getByRole('dialog',{name:'引用并提问'}).getByRole('combobox').selectOption(`task:${env.task.id}`);await page.getByRole('button',{name:'创建对话草稿'}).click();
   await expect(page.getByLabel('本次引用的地图对象')).toContainText(env.road.objectId);expect(env.fake.calls).toHaveLength(0);
   await page.getByRole('button',{name:'打开态势地图',exact:true}).click();
-  const panel=page.getByRole('complementary',{name:'地图工作区'});await openContents(page);await expect(sourceObjects(panel)).toHaveCount(4);await openFilters(page);await panel.getByRole('button',{name:'查看全部获准态势',exact:true}).click();await expect(sourceObjects(panel)).toHaveCount(6);await pickSource(page,'资源池',/西区可用车辆/);await panel.getByRole('button',{name:'引用到对话',exact:true}).click();await expect(page.getByLabel('本次引用的地图对象')).toContainText('ui-vehicles-west-01');await page.getByRole('button',{name:'关闭态势地图',exact:true}).click();expect(env.fake.calls).toHaveLength(0);
+  const panel=page.getByRole('complementary',{name:'地图工作区'});await expect(panel).toBeVisible();
+  await page.getByRole('button',{name:'收起态势地图',exact:true}).click();await expect(panel).toBeHidden();
+  await page.getByRole('button',{name:'打开态势地图',exact:true}).click();await expect(panel).toBeVisible();
+  await openContents(page);await expect(sourceObjects(panel)).toHaveCount(4);await openFilters(page);await panel.getByRole('button',{name:'查看全部获准态势',exact:true}).click();await expect(sourceObjects(panel)).toHaveCount(6);await pickSource(page,'资源池',/西区可用车辆/);await panel.getByRole('button',{name:'引用到对话',exact:true}).click();await expect(page.getByLabel('本次引用的地图对象')).toContainText('ui-vehicles-west-01');await page.getByRole('button',{name:'关闭态势地图',exact:true}).click();expect(env.fake.calls).toHaveLength(0);
   const input=page.getByRole('textbox',{name:'发送消息'});await input.fill('这条道路当前情况如何？');await page.reload();await expect(input).toHaveValue('这条道路当前情况如何？');await expect(page.getByLabel('本次引用的地图对象')).toContainText(env.road.objectId);
   await expect(page.getByRole('button',{name:'发送消息',exact:true})).toBeEnabled();await input.press('Enter');await expect(page.getByLabel('Axon 的回复')).toContainText('可供进一步分析');expect(env.fake.calls.filter(call=>call.context.tools?.length)).toHaveLength(1);
   await expect(page.getByLabel('Axon 的回复').getByRole('button',{name:'无依据道路'})).toHaveCount(0);
@@ -195,4 +198,99 @@ test('basemap config refresh retains camera, business selection and hidden categ
   await page.screenshot({path:test.info().outputPath('regional-basemap-coverage.png')});
   await page.reload();await expect(controls.getByRole('button',{name:'混合',exact:true})).toHaveAttribute('aria-pressed','true');
  }finally{await env.close();}
+});
+
+test('label declutter prevents overlap, expands on hover/selection, and detail card clears bottom controls and credits',async({page})=>{
+ await captureMap(page);await localVectorTiles(page);const env=await setup(page,false,false,basemapFixture,true);
+ try{
+  await page.setViewportSize({width:1440,height:960});
+  await page.getByRole('button',{name:'态势地图',exact:true}).click();
+  await expect(page.locator('.source-point-label').first()).toBeVisible();
+  // Compact single-row vehicle items (<= 36px) inside scrollable layers panel
+  await openContents(page);await expandSource(page);
+  await page.getByRole('button',{name:'展开车辆',exact:true}).click();
+  const vehicleHeights=await page.locator('.source-tree-objects > li > button:visible').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().height));
+  expect(vehicleHeights.length).toBe(24);
+  expect(Math.max(...vehicleHeights)).toBeLessThanOrEqual(36);
+  const panelBox=(await page.locator('.situation-content-panel').boundingBox())!;
+  const mapBox=(await page.locator('.situation-canvas').boundingBox())!;
+  expect(panelBox.y+panelBox.height).toBeLessThanOrEqual(mapBox.y+mapBox.height);
+  await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
+
+  // At scenario framed zoom (with gentle zoom-out if needed), nearby sites collapse and expanded labels must never overlap
+  await page.evaluate(()=>{const map=window.__basemapTestMap!;map.jumpTo({center:map.getCenter(),zoom:Math.max(10.8,map.getZoom()-0.4)});});
+  await expect.poll(()=>page.locator('.source-point-label.is-collapsed').count()).toBeGreaterThan(0);
+  await expect.poll(()=>page.locator('.source-point-label:not(.is-collapsed)').evaluateAll(els=>{
+    const rects=els.map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+    for(let i=0;i<rects.length;i++)for(let j=i+1;j<rects.length;j++){
+      const a=rects[i]!,b=rects[j]!;
+      if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)return true;
+    }
+    return false;
+  })).toBe(false);
+
+  // Hovering a collapsed label expands it and allows selecting its member
+  const topCollapsed=page.locator('.source-point-label.is-collapsed').last();
+  const targetName=(await topCollapsed.locator('button').first().textContent())!;
+  const targetLabel=page.locator('.source-point-label').filter({has:page.getByRole('button',{name:targetName,exact:true})}).first();
+  const beforeHover=(await targetLabel.boundingBox())!;
+  await targetLabel.hover();
+  await expect.poll(async()=>(await targetLabel.boundingBox())!.width).toBeGreaterThan(beforeHover.width+16);
+  await targetLabel.getByRole('button',{name:targetName,exact:true}).click();
+  await expect(page.locator('.situation-detail')).toBeVisible();
+  await expect(targetLabel).toHaveClass(/is-selected/);
+  await expect(targetLabel).not.toHaveClass(/is-collapsed/);
+
+  // Detail card sits strictly above basemap switch, navigation controls, and attribution (1440w and 1100w)
+  for(const size of [{width:1440,height:960},{width:1100,height:720}]){
+    await page.setViewportSize(size);
+    const geometry=await page.evaluate(()=>{
+      const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+      const hit=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+      const detail=box('.situation-detail'),switcher=box('.situation-basemap-switch'),nav=box('.maplibregl-ctrl-bottom-right'),credits=box('.situation-attribution');
+      return {
+        detailAboveSwitch:detail.bottom<switcher.top,
+        detailNavOverlap:hit(detail,nav),
+        detailCreditsOverlap:hit(detail,credits),
+        switchNavOverlap:hit(switcher,nav),
+        switchCreditsOverlap:hit(switcher,credits),
+        navCreditsOverlap:hit(nav,credits),
+      };
+    });
+    expect(geometry).toEqual({
+      detailAboveSwitch:true,
+      detailNavOverlap:false,
+      detailCreditsOverlap:false,
+      switchNavOverlap:false,
+      switchCreditsOverlap:false,
+      navCreditsOverlap:false,
+    });
+  }
+ }finally{await env.close();}
+});
+
+test('business legend explains layer colours, opens upward without covering map controls, and closes with Escape',async({page})=>{
+  await captureMap(page);await localVectorTiles(page);const env=await setup(page,false,false,basemapFixture,true);
+  try{
+   for(const size of [{width:1440,height:960},{width:1100,height:720},{width:820,height:720}]){
+    await page.setViewportSize(size);
+    if(!(await page.locator('.situation-canvas').isVisible()))await page.getByRole('button',{name:'态势地图',exact:true}).click();
+    const toggle=page.getByRole('button',{name:'图例',exact:true});
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    await toggle.click();
+    const legend=page.getByRole('region',{name:'地图图例',exact:true});
+    await expect(legend).toBeVisible();
+    for(const label of ['可通行','受限通行','封闭','业务区域','位置待确认','受阻'])await expect(legend.getByText(label,{exact:true})).toBeVisible();
+    const geometry=await page.evaluate(()=>{
+      const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+      const hit=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+      const panel=box('.map-legend-panel'),button=box('.map-legend-toggle'),switcher=box('.situation-basemap-switch'),nav=box('.maplibregl-ctrl-bottom-right'),credits=box('.situation-attribution'),canvas=box('.situation-canvas');
+      return {panelAbove:panel.bottom<=button.top,buttonNav:hit(button,nav),buttonSwitch:hit(button,switcher),buttonCredits:hit(button,credits),panelCredits:hit(panel,credits),insideCanvas:panel.top>=canvas.top&&panel.left>=canvas.left&&panel.right<=canvas.right};
+    });
+    expect(geometry).toEqual({panelAbove:true,buttonNav:false,buttonSwitch:false,buttonCredits:false,panelCredits:false,insideCanvas:true});
+    await page.keyboard.press('Escape');
+    await expect(legend).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+   }
+  }finally{await env.close();}
 });

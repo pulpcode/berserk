@@ -179,6 +179,7 @@ test('seat-scoped drafts survive refresh and first creation migrates selections 
 test('375px picker and Skill dialog remain contained with keyboard focus', async ({ page }) => {
   const env = await setup(page);
   try {
+    await env.lab.createSession();
     await page.setViewportSize({ width: 375, height: 812 }); await page.goto('/');
     await menu(page, '使用 Skill');
     await visible(page).getByRole('textbox', { name: '筛选引用' }).fill('review');
@@ -190,7 +191,7 @@ test('375px picker and Skill dialog remain contained with keyboard focus', async
     await page.keyboard.press('Escape');
     await expect(picks(page).getByTitle('查看 Skill 内容')).toBeFocused();
     await input(page).pressSequentially('@');
-    await expect(visible(page).getByRole('listbox', { name: '可选引用' })).toBeVisible();
+    await expect(visible(page).getByRole('listbox', { name: '可选子专家' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath('references-mobile.png') });
     expect(env.calls).toHaveLength(0);

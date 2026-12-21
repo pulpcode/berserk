@@ -42,6 +42,25 @@ async function ask(lab: SessionService, id: string, text = '按最新要求继�
 }
 
 describe('native default compaction', () => {
+  it('reintroduces an older excerpt with its new comment when Pi compacts history', async () => {
+    const { lab, session, calls } = await setup(undefined, true, { maxOutputTokens: 2048 });
+    const old = lab.get(session.id).messages[0]!;
+    const quotes = [{ source: { type: 'message' as const, role: 'user' as const, messageId: old.id },
+      text: old.text.slice(0, 16), comment: '复核原文中的数字' }];
+    const quoteAnchors = [{quote:1, block:0, start:0, end:quotes[0].text.length, digest:'9876543210abcdef'}];
+    const request = lab.start(session.id, '', { quotes, quoteAnchors });
+    await request.run(() => {});
+    const snapshot = lab.get(session.id);
+    expect(snapshot.lastResult?.status).toBe('succeeded');
+    expect(snapshot.lastResult?.compactionIds).toHaveLength(1);
+    const reply = calls.find(call => !isSummary(call.context))!;
+    expect(JSON.stringify(reply.context.messages.at(-2))).toContain(quotes[0].text);
+    expect(JSON.stringify(reply.context.messages.at(-1))).toContain(quotes[0].comment);
+    expect(snapshot.messages.find(m => m.requestId === request.requestId && m.role === 'user'))
+      .toMatchObject({ text: '', selections: { quotes, quoteAnchors } });
+    expect(JSON.stringify(reply.context.messages)).not.toContain(quoteAnchors[0].digest);
+  });
+
   it('compacts before a new prompt with native output allowance, retains raw history and keeps instructions separate', async () => {
     const { lab, session, calls, file } = await setup();
     await lab.resources.updateInstruction(session.workspaceId, 'workspace', 'CURRENT_AGENTS_MARKER', (await lab.resources.readInstruction(session.workspaceId, 'workspace')).hash);

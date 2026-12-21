@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useLayoutEffect, type RefObject, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, Copy, Maximize2, Minimize2, X } from 'lucide-react';
 import type { CompactionDetail, InstructionFile, SkillFile, WorkspaceResources } from '../contracts/index';
 import { useApi } from './api';
 import type { useInstructions } from './useInstructions';
@@ -24,12 +24,26 @@ export function Panel({ title, subtitle, children, close, className = '', dismis
   </dialog>;
 }
 
-export function Resources({ workspaceId, name, resources, instructions, resourceError, reloadResources, close }: {
+const resourceTabs = ['指令', '资料', 'Skill'] as const;
+export type ResourceTab = typeof resourceTabs[number];
+export type EditorPosition = { start: number; end: number; scroll: number };
+
+export function Resources({ id, tab, selectTab, positions, workspaceId, name, resources, instructions, resourceError, reloadResources, close }: {
+  id: string; tab: ResourceTab; selectTab: (tab: ResourceTab) => void;
+  positions: RefObject<Map<string, EditorPosition>>;
   workspaceId: string; name: string; resources?: WorkspaceResources;
   instructions: ReturnType<typeof useInstructions>; resourceError?: string; reloadResources: () => void; close: () => void;
 }) {
   const { api } = useApi();
   const [common, setCommon] = useState<InstructionFile>();
+  const drawer = useRef<HTMLElement>(null);
+  const draft = useRef<HTMLTextAreaElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [sourceQuery, setSourceQuery] = useState('');
+  const [skillQuery, setSkillQuery] = useState('');
+  const [copyNotice, setCopyNotice] = useState('');
+  const [skillError, setSkillError] = useState('');
+  const skillBack = useRef<HTMLButtonElement>(null);
   const [skill, setSkill] = useState<SkillFile>();
   const [error, setError] = useState('');
   const [skillLoading, setSkillLoading] = useState(false);
@@ -42,31 +56,96 @@ export function Resources({ workspaceId, name, resources, instructions, resource
   const composing = useRef(false);
   const { read } = instructions;
   useEffect(() => {
-    let current = true;
-    const token = skillToken.current;
     void read(workspaceId);
+    const token = skillToken.current;
+    return () => { token.value++; };
+  }, [workspaceId, read]);
+  useEffect(() => {
+    let current = true;
     api<InstructionFile>(`/api/workspaces/${encodeURIComponent(workspaceId)}/instructions/common`).then(file => { if (current) { setCommon(file); setError(''); } }).catch((error: unknown) => { if (current) setError(error instanceof Error ? error.message : '通用指令读取失败。'); });
-    return () => { current = false; token.value++; };
-  }, [workspaceId, read, commonReload, api]);
+    return () => { current = false; };
+  }, [workspaceId, commonReload, api]);
+  const editorReady = Boolean(editor);
+  useLayoutEffect(() => {
+    if (tab !== '指令' || !editorReady) return;
+    const field = draft.current;
+    if (!field) return;
+    const memory = positions.current;
+    const saved = memory.get(workspaceId);
+    if (saved) {
+      field.setSelectionRange(saved.start, saved.end);
+      field.scrollTop = saved.scroll;
+    }
+    return () => {
+      memory.set(workspaceId, { start: field.selectionStart, end: field.selectionEnd, scroll: field.scrollTop });
+    };
+  }, [positions, workspaceId, editorReady, tab]);
+  useEffect(() => { drawer.current?.focus(); }, []);
+  useLayoutEffect(() => {
+    if (skill && document.activeElement === drawer.current) skillBack.current?.focus();
+  }, [skill]);
   const review = Boolean(editor?.review);
   const changed = editor?.draft !== editor?.base.content;
   const save = () => { if (editor && !saving && (!review || editor.canMerge)) void instructions.save(workspaceId, review); };
-  async function loadSkill(id: string) {
+  async function loadSkill(id: string, trigger: HTMLButtonElement) {
     const token = ++skillToken.current.value;
-    setSkillLoading(true); setError(''); setSkill(undefined);
+    setSkillLoading(true); setSkillError(''); setSkill(undefined);
     try {
       const result = await api<SkillFile>(`/api/workspaces/${encodeURIComponent(workspaceId)}/skills/${encodeURIComponent(id)}`);
-      if (token === skillToken.current.value) setSkill(result);
-    } catch (error) { if (token === skillToken.current.value) setError(error instanceof Error ? error.message : 'Skill 读取失败。'); }
+      if (token === skillToken.current.value) {
+        if (document.activeElement === trigger) drawer.current?.focus();
+        setSkill(result);
+      }
+    } catch (error) { if (token === skillToken.current.value) setSkillError(error instanceof Error ? error.message : 'Skill 读取失败。'); }
     finally { if (token === skillToken.current.value) setSkillLoading(false); }
   }
-  return <Panel title={`${name} · 项目资料`} close={close}>
-    <section className="resource-section">
-      <h3>项目指令</h3><p className="resource-help">这些约定用于本项目的每个会话，保存后下次发送时生效。</p>
+  const sources = resources?.sources.filter(item => [item.title, item.description, item.id].some(value => value.toLowerCase().includes(sourceQuery.trim().toLowerCase())));
+  const skills = resources?.skills.filter(item => [item.name, item.description, item.id].some(value => value.toLowerCase().includes(skillQuery.trim().toLowerCase())));
+  async function copyId(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyNotice('已复制引用 ID：' + value);
+    } catch {
+      setCopyNotice('无法访问剪贴板，请选中引用 ID 手动复制。');
+    }
+  }
+  const panelProps = (name: ResourceTab) => ({
+    role: 'tabpanel', hidden: name !== tab, id: id + '-panel-' + name, 'aria-labelledby': id + '-tab-' + name,
+    className: 'chat-drawer-body resource-section',
+  });
+  return <aside id={id} ref={drawer} aria-label="项目资料" tabIndex={-1} className={`chat-right-drawer resources-drawer${expanded ? ' is-expanded' : ''}`}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && !event.nativeEvent.isComposing && !composing.current) {
+        event.stopPropagation();
+        close();
+      }
+    }}>
+    <header className="chat-drawer-header">
+      <div className="chat-drawer-heading"><h2>项目资料</h2><p className="chat-drawer-subtitle" title={name}>{name}</p></div>
+      <button className="icon-button" aria-label={expanded ? '还原项目资料' : '展开项目资料'} aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>
+        {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+      </button>
+      <button className="icon-button" aria-label="关闭面板" onClick={close}><X size={18} /></button>
+    </header>
+    <div className="resource-tabs" role="tablist" aria-label="项目资料分类">
+      {resourceTabs.map((name, index) => <button key={name} id={id + '-tab-' + name} role="tab" aria-selected={name === tab}
+        aria-controls={id + '-panel-' + name} tabIndex={name === tab ? 0 : -1} onClick={() => selectTab(name)}
+        onKeyDown={event => {
+          const next = event.key === 'ArrowRight' ? index + 1 : event.key === 'ArrowLeft' ? index - 1 :
+            event.key === 'Home' ? 0 : event.key === 'End' ? resourceTabs.length - 1 : undefined;
+          if (next === undefined) return;
+          event.preventDefault();
+          const target = resourceTabs[(next + resourceTabs.length) % resourceTabs.length]!;
+          selectTab(target);
+          document.getElementById(id + '-tab-' + target)?.focus();
+        }}>{name}{name === '指令' && changed && <span className="resource-unsaved" aria-hidden="true" />}</button>)}
+    </div>
+    <section {...panelProps('指令')}>
+      <h3>项目指令</h3><p className="resource-help">适用于本项目的所有会话，保存后下次发送时生效。</p>
       {editor ? <>
         <div className={`instruction-comparison${editor.latest ? ' comparing' : ''}`}>
-          <div><label htmlFor="instruction-draft">你的草稿{changed ? ' · 未保存' : ''}</label>
-            <textarea id="instruction-draft" value={editor.draft} spellCheck={false} onChange={event => instructions.edit(workspaceId, event.target.value)} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} onKeyDown={event => {
+          <div><label htmlFor={id + '-draft'}>你的草稿{changed ? ' · 未保存' : ''}</label>
+            <textarea ref={draft} id={id + '-draft'} value={editor.draft} spellCheck={false} onChange={event => instructions.edit(workspaceId, event.target.value)} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} onKeyDown={event => {
               if ((event.metaKey || event.ctrlKey) && event.key === 's' && !composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); save(); }
             }} />
           </div>
@@ -76,21 +155,43 @@ export function Resources({ workspaceId, name, resources, instructions, resource
         {editor.message && <p role="status" className="resource-success">{editor.message}</p>}
         <div className="resource-actions">
           {!review ? <button className="primary-action" disabled={saving} onClick={() => void instructions.save(workspaceId)}>{saving ? '保存中…' : '保存指令'}</button> : <button className="primary-action" disabled={saving || loading || !editor.latest || !editor.canMerge} onClick={() => void instructions.save(workspaceId, true)}>{saving ? '保存中…' : '合并后保存'}</button>}
-          <button disabled={saving || loading} onClick={() => void read(workspaceId, true)}>{loading ? '读取中…' : '查看最新内容'}</button>
+          <button disabled={saving} aria-disabled={saving || loading} onClick={() => { if (!loading) void read(workspaceId, true); }}>{loading ? '读取中…' : '查看最新内容'}</button>
           <button className="danger-action" disabled={saving} onClick={() => instructions.edit(workspaceId, '')}>清空草稿</button>
           <button className="danger-action" disabled={saving || !editor.latest} onClick={() => instructions.discard(workspaceId)}>放弃草稿，使用最新内容</button>
         </div>
         <p className="resource-help">Ctrl / ⌘ + S 保存。查看与放弃草稿仅更新页面；请自行对照整理后保存。</p>
       </> : <p role="status">{loading ? '正在读取项目指令…' : '尚未读取项目指令。'}</p>}
       {readError && <div className="resource-error" role="alert">{readError}<button disabled={loading} onClick={() => void read(workspaceId, Boolean(editor))}>重试读取指令</button></div>}
+      <details className="common-instructions"><summary>通用指令（只读）</summary>
+        {common && <pre className="resource-text" tabIndex={0}>{common.content || '（空文件）'}</pre>}
+        {error && <div className="resource-error" role="alert">{error}<button onClick={() => setCommonReload(value => value + 1)}>重新读取通用指令</button></div>}
+        {!common && !error && <p role="status">正在读取通用指令…</p>}
+      </details>
     </section>
-    <section className="resource-section"><h3>通用指令（只读）</h3>{common ? <pre className="resource-text" tabIndex={0}>{common.content || '（空文件）'}</pre> : <p>通用指令尚未读取。<button onClick={() => setCommonReload(value => value + 1)}>重新读取通用指令</button></p>}</section>
-    <section className="resource-section"><h3>资料（只读）</h3>{resourceError && <div className="resource-error" role="alert">{resourceError}<button onClick={reloadResources}>重新读取资料</button></div>}{resources?.sources.map(source => <div className="resource-card" key={source.id}><strong>{source.title}</strong><p>{source.description}</p><small>引用 ID：{source.id}</small></div>)}</section>
-    <section className="resource-section"><h3>Skill（只读）</h3><p className="resource-help">对话中可按需使用的工作方法。</p><div className="skill-list">{resources?.skills.map(item => <button key={item.id} onClick={() => void loadSkill(item.id)}><strong>{item.name}</strong><span>{item.description}</span><small>版本 {item.version}</small></button>)}</div>
-      {skillLoading && <p role="status">正在读取 Skill…</p>}{skill && <div className="skill-detail"><h4>{skill.name} · {skill.version}</h4><pre className="resource-text" tabIndex={0}>{skill.content}</pre></div>}
+    {resourceError && tab !== '指令' && <div className="resource-error" role="alert">{resourceError}<button onClick={reloadResources}>重新读取资料</button></div>}
+    <section {...panelProps('资料')}>
+      <input type="search" placeholder="搜索资料名称、描述或引用 ID" aria-label="搜索资料" value={sourceQuery} onChange={event => { setSourceQuery(event.target.value); setCopyNotice(''); }} />
+      {copyNotice && <p role="status" className="resource-help">{copyNotice}</p>}
+      {sources?.map(source => <article className="resource-card" key={source.id}>
+        <strong>{source.title}</strong><p>{source.description}</p>
+        <div><small>引用 ID：{source.id}</small><button className="icon-button" title="复制引用 ID" aria-label={'复制引用 ID ' + source.id} onClick={() => void copyId(source.id)}><Copy size={15} /></button></div>
+      </article>)}
+      {!resourceError && !sources?.length && <p className="resource-help">{!sources ? '正在读取资料…' : sourceQuery ? '未找到匹配的资料' : '暂无项目资料'}</p>}
     </section>
-    {error && <p role="alert" className="resource-error">{error}</p>}
-  </Panel>;
+    <section {...panelProps('Skill')}>
+      {skill && <div className="skill-detail">
+        <button ref={skillBack} onClick={() => { setSkill(undefined); requestAnimationFrame(() => document.getElementById(id + '-skill-' + skill.id)?.focus()); }}><ArrowLeft size={15} />返回列表</button>
+        <h3>{skill.name} · {skill.version}</h3><pre className="resource-text" tabIndex={0}>{skill.content}</pre>
+      </div>}
+      <div hidden={Boolean(skill)}>
+        <input type="search" placeholder="搜索 Skill" aria-label="搜索 Skill" value={skillQuery} onChange={event => setSkillQuery(event.target.value)} />
+        {skillLoading && <p role="status">正在读取 Skill…</p>}
+        {skillError && <p role="alert" className="resource-error">{skillError}</p>}
+        <div className="skill-list">{skills?.map(item => <button key={item.id} id={id + '-skill-' + item.id} onClick={event => void loadSkill(item.id, event.currentTarget)}><strong>{item.name}</strong><span>{item.description}</span><small>版本 {item.version}</small></button>)}</div>
+        {!resourceError && !skills?.length && <p className="resource-help">{!skills ? '正在读取 Skill…' : skillQuery ? '未找到匹配的 Skill' : '暂无可用 Skill'}</p>}
+      </div>
+    </section>
+  </aside>;
 }
 
 function CompactionContent({ sessionId, entryId }: { sessionId: string; entryId: string }) {

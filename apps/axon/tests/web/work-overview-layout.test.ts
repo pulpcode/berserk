@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkOverviewItem, WorkOverviewPage } from '../../src/contracts/workbench';
+import { relativeTime } from '../../src/web/information-ui';
+import { workStateTone } from '../../src/web/WorkInbox';
 import { layoutWorkSwimlane, parseWorkOverviewView, workFlowProblem, workLaneHeight, workNodeHeight, zoomWorkCamera } from '../../src/web/work-overview-layout';
 
 const work = (id: string, creatorSeatId = 'a', assigneeSeatId = 'b'): WorkOverviewItem => ({ id, title: '同名工作', taskSpaceId: 'task', taskTitle: '任务', creatorSeatId, assigneeSeatId, creatorSeatName: '同名席位', assigneeSeatName: '同名席位', state: 'assigned', createdAt: '2026-11-04T00:00:00Z', updatedAt: '2026-11-04T00:00:00Z', submissionCount: 0, participant: false });
@@ -42,5 +44,23 @@ describe('complete bounded work diagram', () => {
   it('uses an independent validated work view without interpreting the old job view', () => {
     expect(parseWorkOverviewView('flow')).toBe('flow');
     for (const value of [null, 'list', 'board', 'invalid']) expect(parseWorkOverviewView(value)).toBe('list');
+  });
+  it('maps each work state to a consistent semantic tone for overview table and swimlane', () => {
+    expect(workStateTone('assigned')).toBe('action');
+    expect(workStateTone('working')).toBe('wait');
+    expect(workStateTone('submitted')).toBe('review');
+    expect(workStateTone('returned')).toBe('danger');
+    expect(workStateTone('completed')).toBe('done');
+  });
+  it('formats relative timestamps concisely across seconds, minutes, hours, yesterday and dates', () => {
+    const now = new Date(2026, 11, 14, 15, 30, 0).getTime();
+    expect(relativeTime(undefined, now)).toBe('—');
+    expect(relativeTime('invalid', now)).toBe('—');
+    expect(relativeTime(new Date(2026, 11, 14, 15, 29, 30).toISOString(), now)).toBe('刚刚');
+    expect(relativeTime(new Date(2026, 11, 14, 15, 18, 0).toISOString(), now)).toBe('12 分钟前');
+    expect(relativeTime(new Date(2026, 11, 14, 12, 0, 0).toISOString(), now)).toBe('3 小时前');
+    expect(relativeTime(new Date(2026, 11, 13, 21, 0, 0).toISOString(), now)).toBe('昨天');
+    expect(relativeTime(new Date(2026, 11, 10, 9, 0, 0).toISOString(), now)).toBe('12月10日');
+    expect(relativeTime(new Date(2025, 4, 2, 9, 0, 0).toISOString(), now)).toBe('2025/05/02');
   });
 });

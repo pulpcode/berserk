@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/index.md", "reason": "Verify desktop-only compliance and frontend quality checks"}
+{"file": ".trellis/spec/backend/situation-map.md", "reason": "Verify basemap isolation, evidence link stability, and no public tile requests in Playwright E2E tests"}
+{"file": ".trellis/spec/backend/map-annotations.md", "reason": "Verify annotation draft integrity, unsaved edit protection, and composer reference contracts"}
+{"file": ".trellis/spec/backend/spatial-analysis.md", "reason": "Verify analysis overlay continuity across popout and dock"}

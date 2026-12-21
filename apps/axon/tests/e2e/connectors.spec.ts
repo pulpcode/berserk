@@ -1,3 +1,4 @@
+import { liveApi } from './live-api';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -44,7 +45,7 @@ async function setup(streaming = false) {
   const task = lab.access!.create(identity, { title: '连接器个人空间', goal: '', visibility: 'private', clientActionId: randomUUID() });
   const workspace = await lab.workspaces.ensureWorkspace(task.id, identity.seatId, task.title);
   const app = await createApp(lab);
-  if (streaming) await app.listen({ host: '127.0.0.1', port: 4310 });
+  const origin = streaming ? await liveApi(app, config.publicOrigin!) : undefined;
   const pages: Page[] = []; const writes: Array<{ path: string; body: Record<string, unknown> }> = [];
   let dropCredential = false;
   let dropMessage = false;
@@ -54,16 +55,16 @@ async function setup(streaming = false) {
       const request = route.request(); const url = new URL(request.url());
       const body = request.postData() && request.headers()['content-type']?.includes('application/json') ? request.postDataJSON() as Record<string, unknown> : {};
       if (request.method() !== 'GET') writes.push({ path: url.pathname, body });
-      if (streaming) { await route.continue(); return; }
+      if (origin) { await route.continue(); return; }
       const response = await app.inject({ method: request.method() as 'GET' | 'POST' | 'PUT' | 'DELETE', url: url.pathname + url.search, headers: { ...await request.allHeaders(), host: '127.0.0.1', origin: 'http://localhost:4310' }, ...(request.postDataBuffer() ? { payload: request.postDataBuffer()! } : {}) });
       if (dropCredential && request.method() === 'PUT' && url.pathname.endsWith('/credential') && response.statusCode === 200) { dropCredential = false; await route.abort('failed'); return; }
       if (dropMessage && request.method() === 'POST' && url.pathname.endsWith('/messages') && response.statusCode === 200) { dropMessage = false; await route.abort('failed'); return; }
       await route.fulfill({ status: response.statusCode, headers: Object.fromEntries(Object.entries(response.headers).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])), body: response.rawPayload });
     });
   }
-  return { lab, fake, controls, actor, base, first, second, own, workspace, a, b, writes, attach, dropNextCredential: () => { dropCredential = true; }, dropNextMessage: () => { dropMessage = true; }, close: async () => { await lab.close(); for (const page of pages) if (!page.isClosed()) { await page.goto('about:blank').catch(() => {}); await page.unrouteAll({ behavior: 'wait' }); } await app.close(); await a.close(); await b.close(); await rm(dir, { recursive: true, force: true }); } };
+  return { origin, lab, fake, controls, actor, base, first, second, own, workspace, a, b, writes, attach, dropNextCredential: () => { dropCredential = true; }, dropNextMessage: () => { dropMessage = true; }, close: async () => { await lab.close(); for (const page of pages) if (!page.isClosed()) { await page.goto('about:blank').catch(() => {}); await page.unrouteAll({ behavior: 'wait' }); } await app.close(); await a.close(); await b.close(); await rm(dir, { recursive: true, force: true }); } };
 }
-async function login(page: Page, name: string) { await page.goto('/'); await page.getByLabel('席位', { exact: true }).selectOption({ label: name }); await page.getByLabel('密码', { exact: true }).fill('test-password-123'); await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible(); }
+async function login(page: Page, name: string, origin = '/') { await page.goto(origin); await page.getByLabel('席位', { exact: true }).selectOption({ label: name }); await page.getByLabel('密码', { exact: true }).fill('test-password-123'); await page.getByRole('button', { name: '登录', exact: true }).click(); await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible(); }
 async function connectors(page: Page) { await page.getByRole('button', { name: '能力中心', exact: true }).click(); await page.getByRole('tab', { name: '连接器', exact: true }).click(); }
 const httpTrust = (page: Page) => page.getByRole('dialog', { name: 'HTTP 连接确认', exact: true });
 const trustHttp = (page: Page) => httpTrust(page).getByRole('button', { name: '信任并继续', exact: true }).click();
@@ -318,11 +319,11 @@ test('expert form preserves explicit connection action contracts through save, r
 test('running requests freeze connector changes and library staging preserves the original text draft', async ({ page }) => {
   const env = await setup(true); await env.attach(page);
   try {
-    await login(page, '席位甲'); await page.goto(`/?new&workspace=${env.workspace.id}`); await expect(input(page)).toBeEnabled();
+    await login(page, '席位甲', env.origin); await page.goto(`${env.origin}/?new&workspace=${env.workspace.id}`); await expect(input(page)).toBeEnabled();
     await input(page).fill('固定连接开始处理'); await page.getByRole('button', { name: '添加文件或能力', exact: true }).click(); await page.getByRole('button', { name: '使用连接器', exact: true }).click(); await page.getByRole('group', { name: '可选连接器', exact: true }).getByRole('checkbox', { name: /^资料连接甲/ }).check(); await page.getByRole('button', { name: '完成选择', exact: true }).click();
     env.controls.hold = true; await input(page).press('Enter'); await trustHttp(page); await expect(page.getByRole('button', { name: '停止回复', exact: true })).toBeEnabled(); await expect(page.getByRole('group', { name: '本条消息引用的连接器', exact: true })).toContainText('资料连接甲'); await expect(page.getByRole('button', { name: '移除连接器资料连接甲', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: '添加文件或能力', exact: true })).toBeDisabled(); await input(page).fill('保留下一条独立草稿');
     const session = (await env.lab.list(env.workspace.id, 'one'))[0]; await connectors(page); await page.getByRole('button', { name: '查看连接器资料连接乙（名称较长的独立服务）', exact: true }).click(); const detail = page.locator('dialog.connector-detail-panel'); await detail.getByLabel('使用空间', { exact: true }).selectOption(env.workspace.id); await detail.getByRole('button', { name: '用于对话', exact: true }).click(); await expect(detail.getByRole('alert')).toContainText('正在执行');
-    await detail.getByRole('button', { name: '关闭面板', exact: true }).click(); await page.goto(`/?session=${session.id}`); await expect(input(page)).toHaveValue('保留下一条独立草稿'); await page.getByRole('button', { name: '停止回复', exact: true }).click(); await expect(page.getByRole('button', { name: '添加文件或能力', exact: true })).toBeEnabled(); await expect(page.getByRole('group', { name: '本条消息引用的连接器', exact: true })).toContainText('资料连接甲'); await expect(page.getByLabel('本条消息引用', { exact: true })).toHaveCount(0);
+    await detail.getByRole('button', { name: '关闭面板', exact: true }).click(); await page.goto(`${env.origin}/?session=${session.id}`); await expect(input(page)).toHaveValue('保留下一条独立草稿'); await page.getByRole('button', { name: '停止回复', exact: true }).click(); await expect(page.getByRole('button', { name: '添加文件或能力', exact: true })).toBeEnabled(); await expect(page.getByRole('group', { name: '本条消息引用的连接器', exact: true })).toContainText('资料连接甲'); await expect(page.getByLabel('本条消息引用', { exact: true })).toHaveCount(0);
     await connectors(page); await page.getByRole('button', { name: '查看连接器资料连接乙（名称较长的独立服务）', exact: true }).click(); await detail.getByLabel('使用空间', { exact: true }).selectOption(env.workspace.id); await detail.getByRole('button', { name: '用于对话', exact: true }).click(); await expect(input(page)).toHaveValue('保留下一条独立草稿'); await expect(page.getByLabel('本条消息引用', { exact: true })).toContainText('资料连接乙');
     // Input predictions use an independent tool-free model call; only one native chat turn was sent.
     expect(env.fake.calls.filter(call => call.context.tools?.length)).toHaveLength(1); expect(env.writes.filter(item => item.path.endsWith('/messages'))).toHaveLength(1);
@@ -333,7 +334,7 @@ test('running requests freeze connector changes and library staging preserves th
 test('original live confirmation shows exact connection account tool and inert arguments before any remote call', async ({ page }) => {
   const env = await setup(true); await env.attach(page);
   try {
-    await login(page, '席位甲'); await page.goto(`/?new&workspace=${env.workspace.id}`); await expect(input(page)).toBeEnabled(); await page.getByRole('button', { name: '添加文件或能力', exact: true }).click(); await page.getByRole('button', { name: '使用连接器', exact: true }).click(); const picker = page.getByRole('group', { name: '可选连接器', exact: true }); await picker.getByRole('checkbox', { name: /^资料连接甲/ }).check(); await picker.getByRole('checkbox', { name: /^资料连接乙/ }).check(); await page.getByRole('button', { name: '完成选择', exact: true }).click();
+    await login(page, '席位甲', env.origin); await page.goto(`${env.origin}/?new&workspace=${env.workspace.id}`); await expect(input(page)).toBeEnabled(); await page.getByRole('button', { name: '添加文件或能力', exact: true }).click(); await page.getByRole('button', { name: '使用连接器', exact: true }).click(); const picker = page.getByRole('group', { name: '可选连接器', exact: true }); await picker.getByRole('checkbox', { name: /^资料连接甲/ }).check(); await picker.getByRole('checkbox', { name: /^资料连接乙/ }).check(); await page.getByRole('button', { name: '完成选择', exact: true }).click();
     env.controls.query = '核对 <img src=x onerror="window.untrusted=1"> 参数'; env.controls.toolName = mcpToolName(env.first.connection.connectorId, 'lookup'); await input(page).fill('仅查询资料连接甲'); await input(page).press('Enter'); await trustHttp(page); const confirm = page.locator('.composer-interaction.confirmation-card'); await expect(confirm.getByRole('button', { name: '确认执行', exact: true })).toBeVisible(); await expect(confirm).toContainText('资料连接甲'); await expect(confirm).toContainText('无需凭证'); await expect(confirm).toContainText('lookup'); await expect(confirm.getByLabel('本次外发参数', { exact: true })).toHaveText(JSON.stringify({ query: env.controls.query }, null, 2)); await expect(confirm.locator('img')).toHaveCount(0); expect(env.a.records.filter(item => item.method === 'tools/call')).toHaveLength(0); expect(env.b.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
     await confirm.getByRole('button', { name: '拒绝', exact: true }).click(); await expect(page.getByLabel('Axon 的回复')).toContainText('合成回复已完成'); expect(env.a.records.filter(item => item.method === 'tools/call')).toHaveLength(0);
     await env.lab.connectors!.lifecycle(env.actor, env.second.connection.connectorId, { action: 'disable', expectedStateRevision: env.second.connection.stateRevision, clientActionId: randomUUID() });

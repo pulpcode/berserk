@@ -1,0 +1,30 @@
+{
+  "id": "ui-ux-refresh",
+  "name": "ui-ux-refresh",
+  "title": "UI/UX 整体优化：视觉基线、工作台与态势地图",
+  "description": "",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "bobot",
+  "assignee": "bobot",
+  "createdAt": "2026-12-13",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-13-ui-foundation",
+    "12-13-workbench-ux",
+    "12-13-situation-map-ux"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

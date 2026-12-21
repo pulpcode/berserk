@@ -1,3 +1,4 @@
+import { validateMessage } from './validate-message.js';
 import { ConnectorService } from '../connectors/service.js';
 import { connectorRoutes } from './connector-routes.js';
 import type { ConnectorPrincipal, ConnectorActor } from '../contracts/connectors.js';
@@ -407,7 +408,7 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
     }},
   }}, async request => lab.actOnInput(request.params.id, request.params.submissionId, request.body, scope.seat(request)));
   const composerAgent = { type: 'object', additionalProperties: false, required: ['name', 'hash'], properties: { name: { type: 'string', pattern: '^[a-z][a-z0-9_-]*$', maxLength: 256 }, hash: { type: 'string', pattern: '^[0-9a-f]{64}$' } } };
-  const messageProperties = { browserSnapshot: { type:'boolean' }, browserReadId: { type: 'string', format: 'uuid' }, text: { type: 'string', minLength: 1, maxLength: 16000 },
+  const messageProperties = { browserSnapshot: { type:'boolean' }, browserReadId: { type: 'string', format: 'uuid' }, text: { type: 'string', maxLength: 16000 }, quoteAnchors: {type:'array', minItems:1, items:{type:'object'}}, quotes: {type:'array', minItems:1, items:{type:'object'}},
       authoring: { type: 'object', additionalProperties: false, required: ['kind'], properties: { kind: { enum: ['expert','skill'] }, targetId: { type: 'string', minLength: 1, maxLength: 160 }, baseline: { type:'object', additionalProperties:false, required:['draftRevision','digest'], properties:{draftRevision:{type:'integer',minimum:1},digest:{type:'string',pattern:'^[0-9a-f]{64}$'}} } } },
       connectorIds: {type:'array',maxItems:8,uniqueItems:true,items:{type:'string',minLength:1,maxLength:160}},
       ...(lab.config.intelOnly ? {} : {
@@ -425,8 +426,8 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
     schema: { params, body: { type: 'object', properties: messageProperties, required: ['text'], additionalProperties: false } },
   }, async (request, reply) => {
     const text = request.body.text.trim();
-    if (!text) throw new RequestError('EMPTY_MESSAGE', '请输入消息。');
-    const execution = lab.start(request.params.id, text, { browserSnapshot: request.body.browserSnapshot, browserReadId: request.body.browserReadId, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
+    validateMessage(text, request.body.quotes, request.body.quoteAnchors);
+    const execution = lab.start(request.params.id, text, { browserSnapshot: request.body.browserSnapshot, browserReadId: request.body.browserReadId, quoteAnchors: request.body.quoteAnchors, quotes: request.body.quotes, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
     reply.hijack();
     const stream = reply.raw;
     stream.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });

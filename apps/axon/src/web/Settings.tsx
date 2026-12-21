@@ -1,5 +1,5 @@
 import { BrowserInstall } from './BrowserInstall';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ListChecks, Puzzle, LogOut, UserRound, SlidersHorizontal } from 'lucide-react';
 import { isBusinessIdentity, type AccountIdentity } from '../contracts/access';
 import { productVersionLabel } from '../product-version';
@@ -35,14 +35,16 @@ function BackgroundQueueSettings() {
 
   return <section className="settings-content" aria-labelledby="background-queue-title">
     <div className="settings-heading"><h3 id="background-queue-title">后台作业</h3><p>暂停后，全实例停止领取新作业，正在运行的作业继续执行。</p></div>
-    {status && <div className="information-controls">
-      <span role="status">后台作业领取{status.enabled ? '已启用' : '已暂停'}</span>
-      <button type="button" disabled={busy || !!queue.error} onClick={() => void changeQueue()}>{status.enabled ? '暂停领取后台作业' : '恢复领取后台作业'}</button>
-    </div>}
-    {status?.blockedReason && <p className="information-queue-notice" role="status">{status.blockedReason}</p>}
-    {status === null && <p className="resource-help">当前服务未配置后台作业。</p>}
-    {status === undefined && !queue.error && <LoadingIndicator label="正在读取队列状态…" />}
-    {(queue.error || error) && <p className="resource-error" role="alert">{queue.error || error}</p>}
+    <div className="settings-card">
+      {status && <div className="information-controls settings-queue-row">
+        <span role="status">后台作业领取{status.enabled ? '已启用' : '已暂停'}</span>
+        <button type="button" disabled={busy || !!queue.error} onClick={() => void changeQueue()}>{status.enabled ? '暂停领取后台作业' : '恢复领取后台作业'}</button>
+      </div>}
+      {status?.blockedReason && <p className="information-queue-notice" role="status">{status.blockedReason}</p>}
+      {status === null && <p className="resource-help">当前服务未配置后台作业。</p>}
+      {status === undefined && !queue.error && <LoadingIndicator label="正在读取队列状态…" />}
+      {(queue.error || error) && <p className="resource-error" role="alert">{queue.error || error}</p>}
+    </div>
   </section>;
 }
 
@@ -54,7 +56,10 @@ export function SettingsPanel({ identity, logout, logoutError, close, suggestion
 }) {
   const administrator = identity?.role === 'administrator';
   const [section, setSection] = useState<'account' | 'preferences' | 'browser' | 'background'>(identity ? 'account' : 'preferences');
+  const suggestionToggleId = useId();
+  const workActivityToggleId = useId();
   const hasPreferences = Boolean(modelPreference || suggestions || workActivity || (identity?.canCollaborate !== false && identity));
+  const hasAssistToggles = Boolean(suggestions || workActivity);
   return <Panel title="设置" className="settings-panel" close={close}>
     <div className="settings-layout">
       <nav className="settings-nav" aria-label="设置分类">
@@ -66,27 +71,46 @@ export function SettingsPanel({ identity, logout, logoutError, close, suggestion
       </nav>
       {section==='browser' && <BrowserInstall/>}
       {administrator && section === 'background' && <BackgroundQueueSettings />}
-      {section === 'preferences' && <section className="settings-content">
-        {modelPreference && <ModelDefaultPreferences models={models} control={modelPreference} />}
-        {suggestions && <div className="prompt-suggestion-preference"><h3>输入建议</h3>
-          <label><input type="checkbox" checked={suggestions.enabled} onChange={event => suggestions.change(event.target.checked)} />显示下一步输入建议</label>
-          <p>回复结束后，在空输入框中提供建议，按 Tab 采纳后自行发送。会产生额外模型用量；开关仅保留在本次登录的当前标签页。</p>
+      {section === 'preferences' && <section className="settings-content settings-preferences-content">
+        {modelPreference && <div className="settings-group">
+          <div className="settings-group-label">模型与默认配置</div>
+          <ModelDefaultPreferences models={models} control={modelPreference} />
         </div>}
-        {workActivity && <div className="prompt-suggestion-preference"><h3>工作识别</h3>
-          <label><input type="checkbox" checked={workActivity.enabled} onChange={event => workActivity.change(event.target.checked)} />识别本对话工作</label>
-          <p>打开工作面板后，根据最近对话识别正在处理的工作。会产生额外模型用量；识别结果仅保留在当前标签页内存中。</p>
+        {hasAssistToggles && <div className="settings-group">
+          <div className="settings-group-label">智能辅助</div>
+          <div className="settings-card settings-toggle-group">
+            {suggestions && <div className="prompt-suggestion-preference settings-toggle-row">
+              <div className="settings-toggle-copy">
+                <label htmlFor={suggestionToggleId}>显示下一步输入建议</label>
+                <p>回复结束后，在空输入框中提供建议，按 Tab 采纳后自行发送。会产生额外模型用量；开关仅保留在本次登录的当前标签页。</p>
+              </div>
+              <input id={suggestionToggleId} type="checkbox" className="apple-toggle" checked={suggestions.enabled} onChange={event => suggestions.change(event.target.checked)} />
+            </div>}
+            {workActivity && <div className="prompt-suggestion-preference settings-toggle-row">
+              <div className="settings-toggle-copy">
+                <label htmlFor={workActivityToggleId}>识别本对话工作</label>
+                <p>打开工作面板后，根据最近对话识别正在处理的工作。会产生额外模型用量；识别结果仅保留在当前标签页内存中。</p>
+              </div>
+              <input id={workActivityToggleId} type="checkbox" className="apple-toggle" checked={workActivity.enabled} onChange={event => workActivity.change(event.target.checked)} />
+            </div>}
+          </div>
         </div>}
-        {identity && identity.canCollaborate !== false && <ExpertDefaultPreferences />}
+        {identity && identity.canCollaborate !== false && <div className="settings-group">
+          <div className="settings-group-label">协作助手</div>
+          <ExpertDefaultPreferences />
+        </div>}
       </section>}
       {identity && section === 'account' && <section className="settings-content account-settings-content" aria-labelledby="account-settings-title">
         <div className="settings-heading"><h3 id="account-settings-title">账户</h3><p>当前登录的账户信息。</p></div>
-        <dl className="settings-account-details">
-          <dt>显示名称</dt><dd>{identity.displayName}</dd>
-          <dt>用户名</dt><dd>{identity.username}</dd>
-          <dt>席位</dt><dd>{isBusinessIdentity(identity) ? identity.seatName : '管理员席'}</dd>
-        </dl>
+        <div className="settings-card settings-account-card">
+          <dl className="settings-account-details">
+            <div><dt>显示名称</dt><dd>{identity.displayName}</dd></div>
+            <div><dt>用户名</dt><dd>{identity.username}</dd></div>
+            <div><dt>席位</dt><dd>{isBusinessIdentity(identity) ? identity.seatName : '管理员席'}</dd></div>
+          </dl>
+        </div>
         {logoutError && <p className="resource-error" role="alert">{logoutError}</p>}
-        {logout && <button type="button" className="danger-action settings-logout" onClick={logout}><LogOut size={16} aria-hidden="true" />退出登录</button>}
+        {logout && <div className="settings-account-actions"><button type="button" className="danger-action settings-logout" onClick={logout}><LogOut size={16} aria-hidden="true" />退出登录</button></div>}
       </section>}
     </div>
   </Panel>;

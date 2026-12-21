@@ -143,6 +143,11 @@ test('layout modes preserve unsaved editing and browser back still guards busine
   await page.getByRole('button',{name:'还原地图',exact:true}).click();await expect(input).toBeVisible();await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('切换布局仍保留');
   await page.getByRole('button',{name:'关闭态势地图',exact:true}).click();await expect(input).toHaveValue('布局切换保留我的提问');await expect(page.getByRole('complementary',{name:'地图工作区'})).not.toBeVisible();await expect(page.getByRole('button',{name:'打开态势地图',exact:true})).toBeFocused();
   await page.getByRole('button',{name:'打开态势地图',exact:true}).click();await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('切换布局仍保留');expect(dialogs).toBe(0);expect(page.url()).toBe(originalUrl);
+  await page.getByRole('button',{name:'项目资料',exact:true}).click();
+  await expect(page.getByRole('complementary',{name:'项目资料'})).toBeVisible();
+  await page.getByRole('button',{name:'打开态势地图',exact:true}).click();
+  await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('切换布局仍保留');
+  expect(dialogs).toBe(0);
   await page.goBack();await expect(page).toHaveURL(originalUrl);await expect(page.getByLabel('对象名称',{exact:true})).toHaveValue('切换布局仍保留');expect(dialogs).toBe(1);page.off('dialog',reject);
   await page.getByRole('button',{name:'保存对象',exact:true}).click();await expect(page.locator('.annotation-feature-form')).toHaveCount(0);await page.goBack();await expect(page).not.toHaveURL(originalUrl);expect(env.fake.calls).toHaveLength(0);expect(env.errors).toEqual([]);
  }finally{await env.close();}
@@ -179,9 +184,9 @@ test('three columns resize by keyboard and pointer while map fills available hei
   const before=(await panel.boundingBox())!;expect((await canvas.boundingBox())!.height).toBeGreaterThan(650);
   await separator.focus();await separator.press('ArrowLeft');await expect.poll(async()=>(await panel.boundingBox())!.width).toBeGreaterThan(before.width);
   const split=(await separator.boundingBox())!;await page.mouse.move(split.x+split.width/2,split.y+split.height/2);await page.mouse.down();await page.mouse.move(split.x+80,split.y+split.height/2,{steps:5});await page.mouse.up();await expect.poll(async()=>(await panel.boundingBox())!.width).toBeLessThan(before.width);
-  const resized=(await panel.boundingBox())!.width;await page.getByRole('button',{name:'放大地图',exact:true}).click();await expect.poll(async()=>(await panel.boundingBox())!.width).toBeGreaterThan(resized);await page.getByRole('button',{name:'打开态势地图',exact:true}).click();await expect(page.getByRole('textbox',{name:'发送消息',exact:true})).not.toBeVisible();await page.getByRole('button',{name:'还原地图',exact:true}).click();await expect.poll(async()=>(await panel.boundingBox())!.width).toBeCloseTo(resized,0);
+  const resized=(await panel.boundingBox())!.width;await page.getByRole('button',{name:'放大地图',exact:true}).click();await expect.poll(async()=>(await panel.boundingBox())!.width).toBeGreaterThan(resized);await expect(page.getByRole('button',{name:'收起态势地图',exact:true})).toHaveAttribute('aria-expanded','true');await expect(page.getByRole('textbox',{name:'发送消息',exact:true})).not.toBeVisible();await page.getByRole('button',{name:'还原地图',exact:true}).click();await expect.poll(async()=>(await panel.boundingBox())!.width).toBeCloseTo(resized,0);
   await separator.focus();await separator.press('Home');await separator.press('End');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:test.info().outputPath('three-column-resize-1440.png')});await page.setViewportSize({width:1280,height:900});await page.getByRole('button',{name:'打开态势地图',exact:true}).click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('three-column-resize-1280.png')});
+  await page.screenshot({path:test.info().outputPath('three-column-resize-1440.png')});await page.setViewportSize({width:1280,height:900});await expect(page.getByRole('button',{name:'收起态势地图',exact:true})).toHaveAttribute('aria-expanded','true');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('three-column-resize-1280.png')});
   await page.setViewportSize({width:800,height:900});await page.getByRole('button',{name:'放大地图',exact:true}).click();await expect(canvas).toBeVisible();await page.getByRole('button',{name:'关闭态势地图',exact:true}).click();await expect(page.getByRole('textbox',{name:'发送消息',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.setViewportSize({width:350,height:900});await page.getByRole('button',{name:'打开态势地图',exact:true}).click();await verifyFloatingTools();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('floating-map-toolbar-350.png')});
@@ -366,8 +371,8 @@ test('solid annotation strokes remain painted after hybrid source switches and n
   await page.goto(`/?session=${env.session.id}`);await page.getByRole('button',{name:'打开态势地图',exact:true}).click();
   await page.setViewportSize({width:1280,height:900});const separator=page.getByRole('separator',{name:'调整对话与地图宽度'});await separator.focus();await separator.press('End');
   await expect(page.getByRole('group',{name:'底图视图'})).toBeVisible();
-  await openTools(page);const overlap=await page.evaluate(()=>{const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();const a=box('.annotation-editor-toolbar'),b=box('.situation-basemap-switch'),c=box('.situation-attribution');const intersect=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;return {toolbarCredits:intersect(a,c),switchCredits:intersect(b,c),toolbarSwitch:intersect(a,b)};});
-  expect(overlap).toEqual({toolbarCredits:false,switchCredits:false,toolbarSwitch:false});
+  await openTools(page);const overlap=await page.evaluate(()=>{const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();const a=box('.annotation-editor-toolbar'),b=box('.situation-basemap-switch'),c=box('.situation-attribution');const intersect=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;const switchButtons=[...document.querySelectorAll('.situation-basemap-switch button')].map(el=>el.getBoundingClientRect());const buttonsContained=switchButtons.every(r=>r.top>=b.top&&r.bottom<=b.bottom&&r.left>=b.left&&r.right<=b.right);return {toolbarCredits:intersect(a,c),switchCredits:intersect(b,c),toolbarSwitch:intersect(a,b),buttonsContained};});
+  expect(overlap).toEqual({toolbarCredits:false,switchCredits:false,toolbarSwitch:false,buttonsContained:true});
   await page.screenshot({path:test.info().outputPath('basemap-narrow-controls.png')});expect(env.errors).toEqual([]);
  }finally{await env.close();}
 });
@@ -1215,6 +1220,45 @@ test('r2 ux polish: multi-vertex edit, structured inputs, inline rename, isolate
   await page.locator('.annotation-overlap').getByRole('button',{name:/态势上报指挥车/}).click();
   await expect(page.locator('.situation-detail').getByRole('heading',{name:'态势上报指挥车',exact:true})).toBeVisible();
   expect(env.errors).toEqual([]);
+ }finally{await env.close();}
+});
+
+test('business legend clears the plotting dock across desktop widths and symbol catalog',async({page},info)=>{
+ await captureMap(page);await localVectorTiles(page);const env=await setup(page,basemapFixture);
+ try{
+  await layer(page);
+  await page.getByRole('button',{name:'关闭图层与对象',exact:true}).click();
+  await openTools(page);
+  const check=async(label:string)=>{
+   const toggle=page.getByRole('button',{name:'图例',exact:true});
+   await toggle.click();
+   const legend=page.getByRole('region',{name:'地图图例',exact:true});
+   await expect(legend).toBeVisible();
+   const geometry=await page.evaluate(()=>{
+    const box=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+    const hit=(a:DOMRect,b:DOMRect)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+    const panel=box('.map-legend-panel'),button=box('.map-legend-toggle'),dock=box('.annotation-tools-dock'),switcher=box('.situation-basemap-switch'),nav=box('.maplibregl-ctrl-bottom-right'),credits=box('.situation-attribution'),canvas=box('.situation-canvas');
+    return {
+     buttonDock:hit(button,dock),
+     panelDock:hit(panel,dock),
+     buttonNav:hit(button,nav),
+     buttonSwitch:hit(button,switcher),
+     buttonCredits:hit(button,credits),
+     insideCanvas:panel.top>=canvas.top&&panel.left>=canvas.left&&panel.right<=canvas.right,
+    };
+   });
+   await page.screenshot({path:info.outputPath(`legend-${label}.png`),animations:'disabled'});
+   expect(geometry).toEqual({buttonDock:false,panelDock:false,buttonNav:false,buttonSwitch:false,buttonCredits:false,insideCanvas:true});
+   await page.keyboard.press('Escape');
+   await expect(legend).toHaveCount(0);
+  };
+  await page.setViewportSize({width:1440,height:960});
+  await check('dock-1440');
+  await openCatalog(page);
+  await check('dock-catalog-1440');
+  await page.getByRole('button',{name:'收起标号库',exact:true}).click();
+  await page.setViewportSize({width:820,height:760});
+  await check('dock-narrow-820');
  }finally{await env.close();}
 });
 function exactTrue(){return {exact:true} as const;}

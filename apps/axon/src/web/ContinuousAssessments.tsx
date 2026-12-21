@@ -1,9 +1,10 @@
 import { LoadingIndicator } from './LoadingIndicator';
 import { renderAssessment } from '../contracts/assessment-render';
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { History, MessageSquare, RefreshCw, Search } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Activity, ArrowLeft, History, MessageSquare, RefreshCw, Search } from 'lucide-react';
 import type { AnalysisUpdate, ContinuousRound, ContinuousRoundDetail } from '../contracts/continuous';
 import type { BackgroundPage, InboxHandlingResult } from '../contracts/background';
+import type { WorkbenchItem } from '../contracts/workbench';
 import { ContextEvidence } from './ContextEvidence';
 import { InformationContinuation } from './InformationContinuation';
 import { InformationFiles, InformationPagination, InformationText, informationTime, jobLabels, useInformationQuery } from './information-ui';
@@ -70,7 +71,38 @@ export function ContinuousRecords({ visible, discussion, selectedId, select }: {
   return <section className="continuous-records" hidden={!visible} aria-label="研判记录"><div className="information-toolbar"><button onClick={list.refresh}><RefreshCw size={16} aria-hidden="true" />刷新研判记录</button></div>{list.error && <p className="resource-error" role="alert">{list.error}</p>}<ul className="information-timeline">{list.data?.items.map(round => <li key={round.jobId}><button onClick={() => select(round.jobId)}><strong>{round.streamName}</strong> · 版本 {version(round)} · {informationTime(round.publishedAt || round.createdAt)}</button><span>{round.update?.taskUpdates.length ? `涉及 ${round.update.taskUpdates.length} 个任务` : '未关联任务'} · {round.update?.taskUpdates.some(item => item.significant) || round.update?.unassigned.significant ? '重要变化' : '静默更新'}</span><ContinuousStatus round={round} /></li>)}</ul>{!list.data && !list.error && <LoadingIndicator label="正在读取研判记录…" />}{list.data?.items.length === 0 && <p className="information-empty">暂无获准的研判记录。</p>}<InformationPagination page={list.data} change={setOffset} />{visible && selectedId && !list.denied && <Panel title="研判记录详情" close={() => select('')}><ContinuousRoundView key={selectedId} jobId={selectedId} visible={visible} discussion={discussion} onOpenMap={() => select('')} /></Panel>}</section>;
 }
 
-export function ContinuousNotification({ deliveryId, jobId, visible, discussion, close, changed }: { deliveryId: string; jobId: string; visible: boolean; discussion: ContinuousDiscussion; close: () => void; changed: () => void }) {
+export function ContinuousNotification({ deliveryId, jobId, item, visible, discussion, close, changed, onHandled }: { deliveryId: string; jobId: string; item?: WorkbenchItem; visible: boolean; discussion: ContinuousDiscussion; close: () => void; changed: () => void; onHandled?: (info: { id: string; state: 'pending' | 'completed'; revision: number }) => void }) {
   const handling = useInformationQuery<InboxHandlingResult>(`/api/inbox/${encodeURIComponent(deliveryId)}/handling`, visible);
-  return <section hidden={!visible} className="information-detail" aria-label="重要研判提醒"><button onClick={close}>返回列表</button><h2>重要研判提醒</h2><p className="resource-help">本轮提醒保留固定版本与独立办理状态。后续研判不会自动结清此提醒。</p>{handling.error && <p className="resource-error" role="alert">{handling.error}</p>}{handling.data && <InboxHandlingControl key={deliveryId} id={deliveryId} initial={handling.data.handling} changed={() => { handling.refresh(); changed(); }} />}<ContinuousRoundView key={jobId} jobId={jobId} visible={visible} discussion={discussion} /></section>;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (visible) heading.current?.focus(); }, [visible, deliveryId]);
+  const taskTitles = item?.tasks.map(task => task.title).filter(Boolean).join('、');
+  return <section hidden={!visible} className="information-detail continuous-notification-detail" aria-label="重要研判提醒">
+    <div className="detail-shell">
+      <header className="detail-header">
+        <div className="detail-header-bar">
+          <button className="information-back text-action" onClick={close}><ArrowLeft size={15} aria-hidden="true" />返回列表</button>
+          <span className="detail-kind-badge"><Activity size={13} aria-hidden="true" />重要研判提醒</span>
+        </div>
+        <div className="detail-header-main">
+          <h2 ref={heading} tabIndex={-1}>{item?.title || '重要研判提醒'}</h2>
+          {handling.data && <InboxHandlingControl key={deliveryId} id={deliveryId} initial={handling.data.handling} changed={() => { handling.refresh(); changed(); }} onHandled={onHandled} />}
+        </div>
+        {handling.error && <p className="resource-error" role="alert">{handling.error}</p>}
+      </header>
+      <div className="detail-body">
+        <dl className="detail-meta">
+          {item?.source && <div className="detail-meta-item"><dt>研判来源</dt><dd>{item.source}</dd></div>}
+          <div className="detail-meta-item"><dt>分析版本</dt><dd><code>{jobId.slice(0, 8)}</code></dd></div>
+          {item?.analysisAt && <div className="detail-meta-item"><dt>分析时间</dt><dd>{informationTime(item.analysisAt)}</dd></div>}
+          {item?.updatedAt && <div className="detail-meta-item"><dt>更新时间</dt><dd>{informationTime(item.updatedAt)}</dd></div>}
+          {taskTitles && <div className="detail-meta-item"><dt>关联任务</dt><dd>{taskTitles}</dd></div>}
+        </dl>
+        <p className="resource-help">本轮提醒保留固定版本与独立办理状态。后续研判不会自动结清此提醒。</p>
+        <section className="detail-section">
+          <h3>固定版本研判</h3>
+          <ContinuousRoundView key={jobId} jobId={jobId} visible={visible} discussion={discussion} />
+        </section>
+      </div>
+    </div>
+  </section>;
 }

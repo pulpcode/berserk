@@ -544,7 +544,8 @@ test('accepted stream failure and waiting refresh never restore the already sent
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
   const card = composerCard(page, 'Agent 提问');
   await expect(card).toBeVisible();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('article', { name: '你的消息' })).toContainText('已发送的报告要求');
+  expect(state.sends).toBe(1);
   await expect(composer).toHaveCount(0);
   await lastQuestionPage(page);
   await card.getByLabel('自定义回答', { exact: true }).fill('问题回答草稿');
@@ -570,7 +571,7 @@ for (const kind of ['confirmation', 'question'] as const) test(`${kind} cards al
   a.messages.unshift({ id: 'previous-reply', role: 'assistant', text: '请核对以下内容后继续。' });
   await page.reload();
   const card = page.locator('.message-list .interaction-card');
-  const reply = page.locator('.message-list .assistant .message-content > p');
+  const reply = page.locator('.message-list .assistant .message-content').getByText('请核对以下内容后继续。', { exact: true });
   for (const width of [1280, 800, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(card).toBeVisible();

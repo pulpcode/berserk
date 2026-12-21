@@ -16,7 +16,7 @@ import { fakeRuntime, testConfig } from './pi/fake-runtime.js';
 const cleanup:Array<()=>Promise<unknown>>=[];
 afterEach(async()=>{for(const close of cleanup.splice(0).reverse())await close();});
 async function fixture(waitForAbort=false){
-  const dataDir=await mkdtemp(join(tmpdir(),'axon-r3-trial-ban-'));cleanup.push(()=>rm(dataDir,{recursive:true,force:true}));
+  const dataDir=await mkdtemp(join(tmpdir(),'axon-r3-trial-ban-'));cleanup.push(()=>rm(dataDir,{recursive:true,force:true,maxRetries:3}));
   const db=await openDatabase(dataDir),access=new AccessStore(db);migrateAdministratorAccounts(db);
   const adminId=await access.saveAdministratorAccount({username:'admin',displayName:'管理员',password:'test-password-123'});db.close();
   const config=testConfig(dataDir,{auth:{secret:'test-only-trial-ban-secret-at-least-32',sessionMs:28800000}});

@@ -90,7 +90,7 @@ test('fixed task assessment and private draft survive newer publication; evidenc
     await expect(panel).toContainText('第 1 轮固定研判正文。');
     await expect(panel).not.toContainText('第 2 轮固定研判正文。');
     await expect(panel.getByLabel('问题或工作要求')).toHaveValue('固定旧版本私有假设');
-    const calls = env.fake.calls.length;
+    const calls = env.fake.processingCalls().length;
     await panel.getByRole('button', { name: '关闭面板' }).click();
     await expect(page.locator('.task-home-composer').getByLabel('问题或工作要求')).toHaveValue('任务页独立草稿');
     await assessments.getByRole('button', { name: '研判历史', exact: true }).click();
@@ -100,7 +100,7 @@ test('fixed task assessment and private draft survive newer publication; evidenc
     await expect(history).toContainText('第 1 轮固定研判正文。');
     await history.getByRole('button', { name: '讨论此版本', exact: true }).click();
     await expect(history.getByLabel('问题或工作要求')).toHaveValue('固定旧版本私有假设');
-    expect(env.fake.calls.length).toBe(calls);
+    expect(env.fake.processingCalls().length).toBe(calls);
     await page.screenshot({ path: 'test-results/continuous-fixed-history.png', fullPage: true });
     await page.setViewportSize({ width: 900, height: 900 });
     await expect(history.getByLabel('问题或工作要求')).toHaveValue('固定旧版本私有假设');
@@ -108,10 +108,10 @@ test('fixed task assessment and private draft survive newer publication; evidenc
     await page.screenshot({ path: 'test-results/continuous-history-narrow-desktop.png', fullPage: true });
     await history.getByRole('button', { name: '发送并进入对话', exact: true }).click();
     await expect(page.getByRole('textbox', { name: '发送消息', exact: true })).toBeVisible();
-    await expect.poll(() => env.fake.calls.length).toBe(calls + 1);
+    await expect.poll(() => env.fake.processingCalls().length).toBe(calls + 1);
     const action = env.store.listActions().find(item => item.continuousJobId === first.id)!;
     expect(action.continuousJobId).toBe(first.id); expect(action.taskSpaceId).toBe(env.task.id);
-    const context = JSON.stringify(env.fake.calls.at(-1)!.context.messages);
+    const context = JSON.stringify(env.fake.processingCalls().at(-1)!.context.messages);
     expect(context).toContain('第 1 轮固定研判正文。');
     expect(context).not.toContain('第 2 轮固定研判正文。');
   } finally { await env.close(); }

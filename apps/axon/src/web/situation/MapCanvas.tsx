@@ -1,6 +1,10 @@
 import { ensureSourceSymbols, sourcePointSymbols } from './source-symbols';
+import { businessColors } from './business-colors';
+import { MapLegend } from './MapLegend';
 import { LoadingIndicator } from '../LoadingIndicator';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MapTransferContext } from './map-transfer';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Info } from 'lucide-react';
 import { Map, NavigationControl, GeoJSONSource, LngLatBounds, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -13,17 +17,35 @@ import { activeBasemapKinds, createBasemapRuntime, type BasemapStatus } from './
 import { createAnalysisRuntime, analysisLayerIds, analysisGeometries, geometryPositions, type AnalysisMapState } from './analysis-runtime';
 import { createAnnotationRuntime, type AnnotationMapState } from '../annotations/map-runtime';
 import { createSourceLabels } from './source-labels';
+import { getMapDeclutter } from './label-declutter';
 import { executionTrailFeatures, positionNote, sourceCategory } from './map-data';
 function rememberedView(key: string, fallback: BasemapView): BasemapView {
   try {const value=localStorage.getItem(key);return isBasemapView(value)?value:fallback;} catch {return fallback;}
 }
 setWorkerUrl(workerUrl);
 export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, closeAnalysisPanel, objects, sourceTimes, selected, config, select, annotations, unavailable, focusRequest, deferFocus }: { analysis?:AnalysisMapState; analysisPanel?: HTMLElement | null; analysisPanelOpen?: boolean; closeAnalysisPanel?: () => void; deferFocus?:boolean; focusRequest?: number | string; unavailable?: () => void; annotations?: AnnotationMapState; objects: SituationObject[]; sourceTimes:Record<string,string>; selected?: string; config: MapConfig; select: (key: string) => void }) {
+  const transfer = useContext(MapTransferContext);
+  const [attempt, setAttempt] = useState(0);
+  const [initial] = useState(transfer?.initial);
+  const transferRef = useRef(transfer);
+  useLayoutEffect(() => { transferRef.current = transfer; }, [transfer]);
   const {storageKey}=useApi(), preferenceKey=storageKey('berserk.basemap-view','user-preference');
   const basemapConfig=useMemo(()=>normalizeMapConfig(config),[config]);
-  const [preference,setPreference]=useState(()=>({key:preferenceKey,view:rememberedView(preferenceKey,basemapConfig.defaultView)}));
+  const [preference,setPreference]=useState(()=>({key:preferenceKey,view:initial?.basemap ?? rememberedView(preferenceKey,basemapConfig.defaultView)}));
   if(preference.key!==preferenceKey)setPreference({key:preferenceKey,view:rememberedView(preferenceKey,basemapConfig.defaultView)});
   const view=preference.view;
+  const updateSnapshot = transfer?.update;
+  useLayoutEffect(() => { updateSnapshot?.({ basemap: view }); }, [updateSnapshot, view]);
+  useEffect(() => {
+    if (!updateSnapshot) return;
+    const syncView = (event: StorageEvent) => {
+      if (event.key === preferenceKey && isBasemapView(event.newValue)) {
+        setPreference({ key: preferenceKey, view: event.newValue });
+      }
+    };
+    window.addEventListener('storage', syncView);
+    return () => window.removeEventListener('storage', syncView);
+  }, [preferenceKey, updateSnapshot]);
   const [status,setStatus]=useState<BasemapStatus>({loading:true,errors:[],notices:[]});
   const basemap=useRef<ReturnType<typeof createBasemapRuntime> | undefined>(undefined);
   const chooseView=(view:BasemapView)=>{setPreference({key:preferenceKey,view});try{localStorage.setItem(preferenceKey,view);}catch{/* Retain the choice in memory when storage is unavailable. */}};
@@ -39,13 +61,27 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       const probe=document.createElement('canvas').getContext('webgl2');
       if(!probe)throw new Error('WebGL unavailable');
       probe.getExtension('WEBGL_lose_context')?.loseContext();
-      instance = new Map({ container: container.current, style: { version: 8, sources: {}, layers: [{ id: 'basemap:background', type: 'background', paint: { 'background-color': '#e8edeb' } }, { id: BUSINESS_ANCHOR, type: 'background', paint: { 'background-opacity': 0 } }] }, center: [0,0], zoom: 1, attributionControl: false });
+      instance = new Map({ container: container.current, style: { version: 8, sources: {}, layers: [{ id: 'basemap:background', type: 'background', paint: { 'background-color': '#eef1f4' } }, { id: BUSINESS_ANCHOR, type: 'background', paint: { 'background-opacity': 0 } }] }, ...(initial?.camera ?? { center: [0,0] as [number, number], zoom: 1 }), attributionControl: false });
     } catch { let alive=true;queueMicrotask(()=>{if(alive){setError('地图暂不可用，请通过图层与对象查看与引用。');latest.current.unavailable?.();}});return()=>{alive=false;}; }
-    map.current = instance;fitted.current='';
+    map.current = instance;
+    const reportCamera = () => {
+      if (disposed || !transferRef.current) return;
+      const { lng, lat } = instance.getCenter();
+      const zoom = instance.getZoom();
+      if (!lng && !lat && zoom <= 2) return;
+      transferRef.current.update({ camera: {
+        center: [lng, lat], zoom, bearing: instance.getBearing(), pitch: instance.getPitch(),
+      } });
+    };
+    instance.on('moveend', reportCamera);
+    // Initial data may arrive after style.load. Only consume the original focus requests.
+    const restored = !!initial?.camera;
+    const first = latest.current;
+    fitted.current = restored ? JSON.stringify([first.selected || 'all', first.focusRequest || 0]) : '';
     const analysisRuntime=createAnalysisRuntime(instance,()=>latest.current.analysis);
-    let analysisFocus="";
+    let analysisFocus = restored && first.analysis ? JSON.stringify([first.analysis.result.resultRef, first.analysis.focusRequest]) : '';
     let dismissedAnalysisPanelFocus="";
-    let analysisSelection: string | undefined;
+    let analysisSelection = restored ? first.analysis?.selected : undefined;
     const sourceHitLayers=['business:symbols','business:point-halo','business:resources','business:roads','business:areas','business:execution-tracks'];
     const querySourceHits=(point:{x:number;y:number})=>{
       const available=sourceHitLayers.filter(id=>instance.getLayer(id));
@@ -70,7 +106,7 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     const annotationRuntime=createAnnotationRuntime(instance,()=>latest.current.annotations,querySourceHits);
     const sourceLabels=createSourceLabels(instance,(key,event)=>{if(annotationRuntime.ownsDrawingClick(event))return;latest.current.annotations?.pick([]);latest.current.select(key);});
     const basemapRuntime=createBasemapRuntime(instance,setStatus);basemap.current=basemapRuntime;
-    instance.addControl(new NavigationControl(), 'bottom-left');
+    instance.addControl(new NavigationControl(), 'bottom-right');
     const update = () => {
       annotationRuntime.update();
       analysisRuntime.update();
@@ -81,6 +117,10 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       sourceLabels.update(latest.current.objects,latest.current.selected,latest.current.sourceTimes,!latest.current.annotations?.edit || latest.current.annotations.edit.paused);
       const analysis=latest.current.analysis;
       const nextAnalysisFocus=analysis?JSON.stringify([analysis.result.resultRef,analysis.focusRequest]):'';
+      if (!analysis) {
+        analysisFocus = '';
+        dismissedAnalysisPanelFocus = '';
+      }
       if(analysis && nextAnalysisFocus!==analysisFocus){
         // Wait for the existing object panel to open before measuring its occupied map area.
         if(!latest.current.annotations?.edit && latest.current.analysisPanelOpen===false && dismissedAnalysisPanelFocus!==nextAnalysisFocus)return;
@@ -114,24 +154,26 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     updater.current=update;
     instance.on('style.load', () => {
       instance.addSource('business:objects', { type: 'geojson', data: { type:'FeatureCollection', features:[] } });
-      instance.addLayer({ id: 'business:areas', type:'fill', source:'business:objects', filter:['==',['geometry-type'],'Polygon'], paint:{ 'fill-color':'#62877a','fill-opacity':0.16 } });
+      instance.addLayer({ id: 'business:areas', type:'fill', source:'business:objects', filter:['==',['geometry-type'],'Polygon'], paint:{ 'fill-color':businessColors.area,'fill-opacity':0.16 } });
       instance.addLayer({id:'business:area-outline',type:'line',source:'business:objects',filter:['==',['geometry-type'],'Polygon'],paint:{'line-color':'#ffffff','line-width':4}});
-      instance.addLayer({id:'business:area-border',type:'line',source:'business:objects',filter:['==',['geometry-type'],'Polygon'],paint:{'line-color':'#62877a','line-width':2}});
+      instance.addLayer({id:'business:area-border',type:'line',source:'business:objects',filter:['==',['geometry-type'],'Polygon'],paint:{'line-color':businessColors.area,'line-width':2}});
       instance.addLayer({id:'business:road-halo',type:'line',source:'business:objects',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#ffffff','line-width':['case',['get','selected'],11,8]}});
-      instance.addLayer({ id:'business:roads', type:'line', source:'business:objects', filter:['==',['geometry-type'],'LineString'], paint:{ 'line-width':['case',['get','selected'],8,5], 'line-color':['match',['get','passability'],'open','#376e5d','restricted','#a26913','closed','#b34d48','#687582'] } });
+      instance.addLayer({ id:'business:roads', type:'line', source:'business:objects', filter:['==',['geometry-type'],'LineString'], paint:{ 'line-width':['case',['get','selected'],8,5], 'line-color':['match',['get','passability'],'open',businessColors.roadOpen,'restricted',businessColors.roadRestricted,'closed',businessColors.roadClosed,businessColors.neutral] } });
       instance.addLayer({ id:'business:restricted-roads', type:'line', source:'business:objects', filter:['all',['==',['geometry-type'],'LineString'],['!=',['get','passability'],'open']], paint:{ 'line-width':2,'line-color':'#ffffff','line-dasharray':[2,3] } });
       instance.addSource('business:execution-tracks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       instance.addLayer({ id: 'business:execution-tracks', type: 'line', source: 'business:execution-tracks', paint: {
-        'line-color': ['match', ['get', 'state'], 'blocked', '#a26913', 'cancelled', '#687582', '#376e5d'],
+        'line-color': ['match', ['get', 'state'], 'blocked', businessColors.roadRestricted, 'cancelled', businessColors.neutral, businessColors.roadOpen],
         'line-width': ['case', ['get', 'selected'], 4, 2], 'line-opacity': ['case', ['get', 'selected'], 0.95, 0.6],
       } });
-      instance.addLayer({ id:'business:resources', type:'circle', source:'business:objects', filter:['all',['==',['geometry-type'],'Point'],['!', ['has','image']]], paint:{ 'circle-radius':['case',['get','selected'],11,7], 'circle-color':['case',['get','positionUnconfirmed'],'#a26913',['get','typed'],'#53687a','#416858'],'circle-stroke-color':'white','circle-stroke-width':2 } });
-      instance.addLayer({id:'business:point-halo',type:'circle',source:'business:objects',filter:['all',['==',['geometry-type'],'Point'],['any',['get','selected'],['get','positionUnconfirmed']]],paint:{'circle-radius':21,'circle-color':'#ffffff','circle-opacity':0.75,'circle-stroke-color':['case',['get','positionUnconfirmed'],'#a26913','#416858'],'circle-stroke-width':2}});
+      instance.addLayer({ id:'business:resources', type:'circle', source:'business:objects', filter:['all',['==',['geometry-type'],'Point'],['!', ['has','image']]], paint:{ 'circle-radius':['case',['get','selected'],11,7], 'circle-color':['case',['get','positionUnconfirmed'],businessColors.unconfirmed,['get','typed'],businessColors.pointTyped,businessColors.pointDefault],'circle-stroke-color':'white','circle-stroke-width':2 } });
+      instance.addLayer({id:'business:point-halo',type:'circle',source:'business:objects',filter:['all',['==',['geometry-type'],'Point'],['any',['get','selected'],['get','positionUnconfirmed']]],paint:{'circle-radius':21,'circle-color':'#ffffff','circle-opacity':0.75,'circle-stroke-color':['case',['get','positionUnconfirmed'],businessColors.unconfirmed,businessColors.pointDefault],'circle-stroke-width':2}});
       instance.addLayer({id:'business:symbols',type:'symbol',source:'business:objects',filter:['all',['has','image'],['==',['get','symbolVisible'],true]],layout:{'icon-image':['get','image'],'icon-size':1,'icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
       void ensureSourceSymbols(instance).then(failed=>{if(disposed)return;symbolsReady=true;setSymbolError(failed.length?'部分图标不可用，已用问号代替。':'');update();}).catch(()=>{if(!disposed)setSymbolError('图标加载失败，暂用圆点显示。');});
       basemapRuntime.update(latest.current.basemapConfig,latest.current.view);
       annotationRuntime.restore();
       update();
+      reportCamera();
+      transferRef.current?.ready?.();
     });
     instance.on('load',update);
     instance.on('zoomend',()=>sourceLabels.update(latest.current.objects,latest.current.selected,latest.current.sourceTimes,!latest.current.annotations?.edit || latest.current.annotations.edit.paused));
@@ -148,8 +190,8 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
       latest.current.select(feature?.properties?.key?String(feature.properties.key):'');
     });
     const resize = new ResizeObserver(() => instance.resize()); resize.observe(container.current);
-    return () => { disposed=true;updater.current=()=>{}; resize.disconnect(); sourceLabels.destroy(); analysisRuntime.destroy(); annotationRuntime.destroy(); basemapRuntime.destroy(); basemap.current=undefined; instance.remove(); map.current=undefined; };
-  }, []);
+    return () => { disposed=true;updater.current=()=>{}; resize.disconnect(); sourceLabels.destroy(); analysisRuntime.destroy(); annotationRuntime.destroy(); basemapRuntime.destroy(); getMapDeclutter(instance).destroy(); basemap.current=undefined; instance.remove(); map.current=undefined; };
+  }, [initial, attempt]);
   useEffect(()=>{basemap.current?.update(basemapConfig,view);},[basemapConfig,view]);
   useEffect(()=>{updater.current();},[analysis,analysisPanel,analysisPanelOpen,closeAnalysisPanel,objects,sourceTimes,selected,annotations,focusRequest,deferFocus]);
   const attributions=useMemo(()=>{
@@ -162,11 +204,51 @@ export default function MapCanvas({ analysis, analysisPanel, analysisPanelOpen, 
     });
   },[basemapConfig,view]);
   return <div className="situation-canvas-wrap"><div ref={container} className="situation-canvas" aria-label="态势地图画布"/>
+    <MapLegend />
     <div className="situation-basemap-switch" role="group" aria-label="底图视图">{basemapViews.map(option=><button key={option.id} type="button" aria-pressed={view===option.id} onClick={()=>chooseView(option.id)}>{option.label}</button>)}</div>
     <div className="situation-attribution" aria-label="底图署名">{attributions.map((item,index)=><a key={`${index}:${item.url}`} href={item.url} target="_blank" rel="noreferrer">{item.text}</a>)}</div>
-    {(error || symbolError || status.errors.length>0 || status.notices.length>0) && <div className="situation-map-feedback" role="status">
-      {error || <>{symbolError&&<p>{symbolError}</p>}{status.errors.map(message=><p key={message}>{message}</p>)}{status.errors.length>0&&<button type="button" onClick={()=>basemap.current?.retry()}>重试底图</button>}{status.notices.map(message=><p key={message}>{message}</p>)}</>}
+    {(error || symbolError || status.errors.length>0 || status.notices.length>0) && <div className="situation-map-feedback map-toast-stack" role="status">
+      {error ? (
+        <div className="map-toast is-error">
+          <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
+          <div className="map-toast-body"><p>{error}</p></div>
+          {initial && (
+            <div className="map-toast-actions">
+              <button type="button" onClick={() => {
+                setError('');
+                setAttempt(value => value + 1);
+              }}>重试加载地图</button>
+            </div>
+          )}
+        </div>
+      ) : <>
+        {symbolError && (
+          <div className="map-toast is-warning">
+            <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
+            <div className="map-toast-body"><p>{symbolError}</p></div>
+          </div>
+        )}
+        {status.errors.length > 0 && (
+          <div className="map-toast is-error">
+            <AlertCircle size={15} className="map-toast-icon" aria-hidden="true" />
+            <div className="map-toast-body">{status.errors.map(message => <p key={message}>{message}</p>)}</div>
+            <div className="map-toast-actions">
+              <button type="button" onClick={() => basemap.current?.retry()}>重试底图</button>
+            </div>
+          </div>
+        )}
+        {status.notices.map(message => (
+          <div key={message} className="map-toast is-info">
+            <Info size={15} className="map-toast-icon" aria-hidden="true" />
+            <div className="map-toast-body"><p>{message}</p></div>
+          </div>
+        ))}
+      </>}
     </div>}
-    {status.loading && !error && !symbolError && !status.errors.length && !status.notices.length && <div className="situation-map-feedback"><LoadingIndicator label="正在加载底图…" /></div>}
+    {status.loading && !error && !symbolError && !status.errors.length && !status.notices.length && (
+      <div className="situation-map-feedback map-toast-stack">
+        <div className="map-toast is-info"><LoadingIndicator label="正在加载底图…" /></div>
+      </div>
+    )}
   </div>;
 }

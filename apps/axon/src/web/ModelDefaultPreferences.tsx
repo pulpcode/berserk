@@ -22,7 +22,7 @@ export function ModelDefaultPreferences({ models, control }: { models?: ModelCho
     if (saved) { setDraft(undefined); setNotice('个人默认模型已保存，下次新建对话时生效。'); }
   }
 
-  return <section className="expert-default-settings" aria-labelledby={titleId}>
+  return <section className="expert-default-settings settings-card" aria-labelledby={titleId}>
     <h3 id={titleId}>个人默认模型</h3>
     <p className="resource-help">用于新建对话。你也可以在发送前为某次对话单独选择模型。</p>
     {!preference && !control.error && <LoadingIndicator label="正在读取个人默认模型…" />}
@@ -35,11 +35,13 @@ export function ModelDefaultPreferences({ models, control }: { models?: ModelCho
         {available.map(model => <option key={model.id} value={model.id}>{modelLabel(model)}</option>)}
       </select></label>
       {resolution.notice && <p className="resource-help" role="status">{resolution.notice}</p>}
-      <button type="button" className="primary-action" disabled={control.saving || missing || value === current}
-        onClick={() => { setNotice(''); void save(); }}>{control.saving ? '保存中…' : '保存默认模型'}</button>
+      <div className="settings-card-footer">
+        <button type="button" className="primary-action" disabled={control.saving || missing || value === current}
+          onClick={() => { setNotice(''); void save(); }}>{control.saving ? '保存中…' : '保存默认模型'}</button>
+      </div>
     </>}
     {control.error && <div className="resource-error" role="alert"><p>{control.error}</p>
       <button type="button" disabled={control.saving} onClick={() => void control.refresh()}>重新读取</button></div>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p className="settings-save-notice" role="status">{notice}</p>}
   </section>;
 }

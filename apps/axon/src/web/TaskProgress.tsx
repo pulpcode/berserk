@@ -10,7 +10,7 @@ import { LoadingIndicator } from './LoadingIndicator';
 import { Panel } from './Resources';
 import { HandoffFiles } from './HandoffFiles';
 import { InformationPagination, InformationText, informationTime, useInformationQuery } from './information-ui';
-import { workStateLabel } from './WorkInbox';
+import { workStateLabel, workStateTone } from './WorkInbox';
 
 export function TaskRecentAnalysis({ taskId, visible, openInformation }: { taskId: string; visible: boolean; openInformation: (eventId: string, jobId: string) => void }) {
   const base = `/api/tasks/${encodeURIComponent(taskId)}/information`;
@@ -21,11 +21,12 @@ export function TaskRecentAnalysis({ taskId, visible, openInformation }: { taskI
   const value = !denied && item && detail.data?.eventId === item.eventId && detail.data?.jobId === item.jobId ? detail.data : undefined;
   const [expanded, setExpanded] = useState(false);
   const text = value?.resultText || '';
-  return <section className="task-home-analysis" aria-label="最近来报分析">
+  const isEmpty = !denied && list.data?.items.length === 0;
+  return <section className={`task-home-analysis${isEmpty ? ' is-empty' : ''}`} aria-label="最近来报分析">
     <header className="task-progress-heading"><h2>最近来报分析</h2><button className="icon-button" aria-label="刷新来报分析" onClick={() => { list.refresh(); detail.refresh(); }}><RefreshCw size={15} aria-hidden="true" /></button></header>
     {(list.error || detail.error) && <p className="resource-error" role="alert">{list.error || detail.error}</p>}
     {!list.data && !list.error && <LoadingIndicator label="正在读取来报分析…" />}
-    {!denied && list.data?.items.length === 0 && <p className="resource-help">暂无获准的关联分析。</p>}
+    {isEmpty && <p className="resource-help">暂无获准的关联分析。</p>}
     {!denied && item && <><p className="task-progress-meta">{item.title} · {item.sourceName || item.sourceId}</p><p className="task-progress-meta">接收 {informationTime(item.receivedAt)} · 分析 {informationTime(item.analysisAt)}</p>{item.taskChanged && <p className="resource-help">任务说明已更新，关联依据为旧版本。</p>}
       {value ? <><InformationText evidence={value.queryMessages}>{text ? expanded || text.length <= 320 ? text : `${text.slice(0, 320)}…` : '此次处理没有文字答复。'}</InformationText><div className="task-progress-actions">{text.length > 320 && <button onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>{expanded ? '收起分析' : '展开分析'}</button>}<button onClick={() => openInformation(item.eventId, item.jobId)}>查看来报与依据<ArrowUpRight size={14} aria-hidden="true" /></button></div></> : !detail.error && <LoadingIndicator label="正在读取分析正文…" />}
     </>}
@@ -40,7 +41,7 @@ function WorkAttachments({ detail }: { detail: WorkDetail }) {
 function TaskWorkRow({ item, visible, open }: { item: WorkRow; visible: boolean; open: () => void }) {
   // Observers never request the participant detail or receive its files and private goal.
   const detail = useInformationQuery<WorkDetail>(item.participant ? `/api/work-items/${encodeURIComponent(item.id)}` : undefined, visible, 10000);
-  return <li className="task-work-row"><div className="task-work-row-heading"><div><button className="task-progress-title" onClick={open}>{item.title}<ChevronRight size={14} aria-hidden="true" /></button><p className="task-progress-meta">{item.creatorSeatName} → {item.assigneeSeatName} · {informationTime(item.updatedAt)}</p></div><span className="task-work-state">{workStateLabel[item.state]}</span></div>{detail.error && <p className="resource-error" role="alert">{detail.error}</p>}{!detail.denied && detail.data && <WorkAttachments detail={detail.data} />}</li>;
+  return <li className="task-work-row"><div className="task-work-row-heading"><div><button className="task-progress-title" onClick={open}>{item.title}<ChevronRight size={14} aria-hidden="true" /></button><p className="task-progress-meta">{item.creatorSeatName} → {item.assigneeSeatName} · {informationTime(item.updatedAt)}</p></div><span className={`task-work-state work-state tone-${workStateTone(item.state)}`}>{workStateLabel[item.state]}</span></div>{detail.error && <p className="resource-error" role="alert">{detail.error}</p>}{!detail.denied && detail.data && <WorkAttachments detail={detail.data} />}</li>;
 }
 export function TaskWorkProgress({ task, identity, visible, seats, openWork }: { task: TaskSpace; identity: Identity; visible: boolean; seats: Array<{ id: string; name: string }>; openWork: (id: string) => void }) {
   const own = useInformationQuery<WorkItem[]>('/api/work-items', visible, 10000);

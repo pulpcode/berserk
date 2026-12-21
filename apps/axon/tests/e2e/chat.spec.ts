@@ -291,12 +291,13 @@ test('Agent 更新期间保留草稿，冲突可查看、人工合并，再次�
     const draft = page.getByLabel(/^你的草稿/);
     await expect(draft).toHaveValue('默认工作区：使用中文回答');
     await draft.fill('使用中文回答\n先给结论');
+    await page.getByRole('tab', { name: '资料', exact: true }).click();
     await page.getByRole('button', { name: '关闭面板' }).click();
     await expect(open).toBeFocused();
     await page.getByRole('textbox', { name: '发送消息' }).fill('记住引用来源');
     await page.getByRole('button', { name: '发送消息', exact: true }).click();
     await expect(page.getByText('项目指令已保存，下次发送时生效。', { exact: true })).toBeVisible();
-    await open.click();
+    await page.getByRole('button', { name: '查看指令', exact: true }).click();
     await expect(draft).toHaveValue('使用中文回答\n先给结论');
     await page.getByRole('button', { name: '保存指令', exact: true }).click();
     await expect(page.getByText('项目指令已更新，本次保存未完成，你的修改已保留。')).toBeVisible();
@@ -399,8 +400,10 @@ test('窄屏指令对照、键盘保存、IME 与只读 Skill', async ({ page })
     const draft = page.getByLabel(/^你的草稿/);
     await expect(draft).toBeVisible();
     await expect(page.getByText('尊重事实，说明来源。', { exact: true })).toHaveCount(1);
+    await page.getByRole('tab', { name: 'Skill' }).click();
     await page.getByRole('button', { name: /资料综合写作/ }).click();
     await expect(page.getByText('综合多个来源，区分事实和建议。', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: '指令' }).click();
     await draft.fill('键盘保存约定');
     await draft.dispatchEvent('compositionstart');
     await draft.press('Control+s');
@@ -413,10 +416,11 @@ test('窄屏指令对照、键盘保存、IME 与只读 Skill', async ({ page })
     await page.getByRole('button', { name: '查看最新内容' }).click();
     await expect(page.getByLabel('最新内容（只读）')).toHaveText('键盘保存约定');
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-    expect(await page.getByRole('dialog').evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
+    expect(await page.getByRole('complementary', { name: '项目资料' }).evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
+    await expect(page.getByRole('button', { name: '查看最新内容' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: '项目资料' })).toHaveCount(0);
     await expect(page.locator('main.workspace')).not.toHaveAttribute('inert');
     expect(mock.counts.puts).toHaveLength(1);
   } finally { await mock.close(); }
@@ -853,7 +857,7 @@ test('新建对话页内选空间，离开不创建，项目加号同页且首�
 });
 
 async function openDefaultModelSettings(page: Page) {
-  await page.getByRole('list', { name: '平台列表', exact: true }).getByRole('button', { name: /含系统默认/ }).click();
+  await page.getByRole('list', { name: '平台列表', exact: true }).getByRole('button', { name: /默认/ }).click();
   await page.getByRole('listitem').filter({ has: page.getByText('系统默认', { exact: true }) })
     .getByRole('button', { name: /^编辑模型 / }).click();
 }
@@ -862,20 +866,19 @@ test('模型设置只修改所属平台和模型，保存后更新对话模型�
   const mock = await mockApi(page);
   try {
     await page.goto('/');
-    const trigger = page.getByRole('button', { name: '设置', exact: true });
+    const trigger = page.getByRole('button', { name: '模型管理', exact: true });
     await trigger.click();
     await openDefaultModelSettings(page);
-    const modal = page.getByRole('dialog', { name: '设置', exact: true });
+    const editor = page.getByRole('region', { name: '编辑模型', exact: true });
     await expect(page.getByLabel('模型 ID')).toHaveValue('deepseek-flash');
-    await expect(modal.getByLabel('API Key', { exact: true })).toHaveCount(0);
+    await expect(editor.getByLabel('API Key', { exact: true })).toHaveCount(0);
     await page.getByLabel('模型 ID').fill('deepseek-test');
     await page.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(modal.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
     expect(mock.modelWrites).toHaveLength(1);
     expect(mock.modelWrites[0].platformId).toBe('default');
     expect(mock.modelWrites[0].apiKey).toBeUndefined();
-    await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
+    await page.getByRole('button', { name: '会话 A', exact: true }).click();
     await expect(page.getByRole('button', { name: '选择模型', exact: true })).toContainText('deepseek-test');
     await trigger.click();
     await openDefaultModelSettings(page);
@@ -886,39 +889,40 @@ test('模型设置只修改所属平台和模型，保存后更新对话模型�
 test('模型配置读取可重试，冲突和失败保留填写内容并要求读取后手动保存', async ({ page }) => {
   const mock = await mockApi(page);
   try {
-    mock.modelFaults.read = true;
     await page.goto('/');
-    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '模型管理', exact: true }).click();
+    await expect(page.getByRole('list', { name: '平台列表' })).toBeVisible();
+    mock.modelFaults.read = true;
     await openDefaultModelSettings(page);
-    const modal = page.getByRole('dialog', { name: '设置', exact: true });
-    await expect(modal.getByRole('alert')).toContainText('暂时无法读取模型配置');
+    const editor = page.getByRole('region', { name: '编辑模型', exact: true });
+    await expect(editor.getByRole('alert')).toContainText('暂时无法读取模型配置');
     mock.modelFaults.read = false;
-    await modal.getByRole('button', { name: '重试', exact: true }).click();
+    await editor.getByRole('button', { name: '重试', exact: true }).click();
     await page.getByLabel('模型 ID').fill('my-draft-model');
     mock.modelFaults.conflict = true;
-    await modal.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('你填写的内容仍保留');
+    await editor.getByRole('button', { name: '保存配置', exact: true }).click();
+    await expect(editor.getByRole('alert')).toContainText('你填写的内容仍保留');
     await expect(page.getByLabel('模型 ID')).toHaveValue('my-draft-model');
-    await expect(modal.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
-    await modal.getByRole('button', { name: '查看最新配置', exact: true }).click();
-    await expect(modal.getByLabel('最新模型配置')).toContainText('deepseek-flash');
+    await expect(editor.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
+    await editor.getByRole('button', { name: '查看最新配置', exact: true }).click();
+    await expect(editor.getByLabel('最新模型配置')).toContainText('deepseek-flash');
     await expect(page.getByLabel('模型 ID')).toHaveValue('my-draft-model');
     expect(mock.modelWrites).toHaveLength(1);
     mock.modelFaults.conflict = false;
     mock.modelFaults.busy = true;
-    await modal.getByRole('button', { name: '按最新版本保存', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('仍有会话正在回复');
+    await editor.getByRole('button', { name: '按最新版本保存', exact: true }).click();
+    await expect(editor.getByRole('alert')).toContainText('仍有会话正在回复');
     await expect(page.getByLabel('模型 ID')).toHaveValue('my-draft-model');
     mock.modelFaults.busy = false;
     mock.modelFaults.write = true;
-    await modal.getByRole('button', { name: '按最新版本保存', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('模型配置保存失败');
-    await expect(modal.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
+    await editor.getByRole('button', { name: '按最新版本保存', exact: true }).click();
+    await expect(editor.getByRole('alert')).toContainText('模型配置保存失败');
+    await expect(editor.getByRole('button', { name: '按最新版本保存', exact: true })).toBeDisabled();
     expect(mock.modelWrites).toHaveLength(3);
     mock.modelFaults.write = false;
-    await modal.getByRole('button', { name: '查看最新配置', exact: true }).click();
-    await modal.getByRole('button', { name: '按最新版本保存', exact: true }).click();
-    await expect(modal.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
+    await editor.getByRole('button', { name: '查看最新配置', exact: true }).click();
+    await editor.getByRole('button', { name: '按最新版本保存', exact: true }).click();
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
     expect(mock.modelWrites).toHaveLength(4);
     expect(mock.modelWrites.at(-1)?.model).toBe('my-draft-model');
   } finally { await mock.close(); }
@@ -953,7 +957,7 @@ test('跨项目创建失败可见，切换会话保护后续选择，手机新�
     await expect(page.getByText('new-2 的回复', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: '打开会话列表' }).click();
     await page.getByRole('button', { name: '设置', exact: true }).click();
-    await expect(page.getByRole('heading', { name: '平台列表', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: '个人默认模型', exact: true })).toBeVisible();
     mock.finish('new-2');
     // Wait for the browser's terminal state, not merely an unread value that was already absent.
     await expect(page.locator('.composer-stop')).toHaveCount(0);
@@ -983,14 +987,14 @@ test('未知模型参数阻止发送并保留历史草稿，补填后不自动�
     await expect(page.getByText('仍能查看的原始历史')).toBeVisible();
     await expect(input).toHaveValue('等待模型配置的草稿');
     expect(mock.counts.sends).toBe(0);
-    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '模型管理', exact: true }).click();
     await openDefaultModelSettings(page);
     await expect(page.getByLabel('上下文容量（token）')).toBeEmpty();
     await page.getByLabel('上下文容量（token）').fill('32768');
     await page.getByLabel('最大输出能力（token）').fill('8192');
     await page.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(page.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
+    await page.getByRole('button', { name: '会话 A', exact: true }).click();
     await expect(input).toHaveValue('等待模型配置的草稿');
     await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeEnabled();
     expect(mock.counts.sends).toBe(0);
@@ -1000,40 +1004,41 @@ test('未知模型参数阻止发送并保留历史草稿，补填后不自动�
   } finally { await mock.close(); }
 });
 
-test('容量参数来源、模型切换清空与冲突草稿保护，375px高级设置可用', async ({ page }) => {
+test('修改模型 ID 后保留容量并提示核对，冲突时保留高级压缩参数', async ({ page }) => {
   const mock = await mockApi(page);
   try {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
     await page.getByRole('button', { name: '打开会话列表' }).click();
-    await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.getByRole('button', { name: '模型管理', exact: true }).click();
     await openDefaultModelSettings(page);
-    const modal = page.getByRole('dialog', { name: '设置', exact: true });
+    const editor = page.getByRole('region', { name: '编辑模型', exact: true });
     await expect(page.getByLabel('上下文容量（token）')).toHaveValue('1000000');
     await expect(page.getByLabel('最大输出能力（token）')).toHaveValue('393216');
-    await expect(modal.getByText(/来源：已核对的模型规格/).first()).toBeVisible();
+    await expect(editor.getByLabel('模型 ID', { exact: true })).toHaveValue('deepseek-flash');
     await page.getByLabel('模型 ID').fill('private-model');
-    await expect(page.getByLabel('上下文容量（token）')).toBeEmpty();
-    await expect(page.getByLabel('最大输出能力（token）')).toBeEmpty();
+    await expect(editor.getByText(/模型标识已变更，已保留下方填写的容量参数/)).toBeVisible();
+    await expect(page.getByLabel('上下文容量（token）')).toHaveValue('1000000');
+    await expect(page.getByLabel('最大输出能力（token）')).toHaveValue('393216');
     await page.getByLabel('上下文容量（token）').fill('32768');
     await page.getByLabel('最大输出能力（token）').fill('8192');
-    await modal.getByText('高级压缩参数', { exact: true }).click();
+    await editor.getByText('高级压缩参数', { exact: true }).click();
     await page.getByLabel('压缩预留量（token）').fill('8192');
     await page.getByLabel('近期原文保留量（token）').fill('8192');
-    await expect(modal.getByRole('button', { name: '关闭面板' })).toBeVisible();
+    await expect(editor.getByRole('button', { name: '保存配置' })).toBeVisible();
     await page.screenshot({ path: '/tmp/berserk-compaction-settings-mobile.png' });
     mock.modelFaults.conflict = true;
     await page.getByRole('button', { name: '保存配置', exact: true }).click();
-    await expect(modal.getByRole('alert')).toContainText('你填写的内容仍保留');
-    await modal.getByRole('button', { name: '查看最新配置' }).click();
-    await expect(modal.getByLabel('最新模型配置')).toContainText('1000000');
+    await expect(editor.getByRole('alert')).toContainText('你填写的内容仍保留');
+    await editor.getByRole('button', { name: '查看最新配置' }).click();
+    await expect(editor.getByLabel('最新模型配置')).toContainText('1000000');
     await expect(page.getByLabel('上下文容量（token）')).toHaveValue('32768');
     await expect(page.getByLabel('近期原文保留量（token）')).toHaveValue('8192');
     expect(mock.modelWrites).toHaveLength(1);
-    expect(await modal.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
+    expect(await editor.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
     mock.modelFaults.conflict = false;
     await page.getByRole('button', { name: '按最新版本保存' }).click();
-    await expect(page.getByText('已保存，下次发送消息时使用新配置。')).toBeVisible();
+    await expect(page.getByText('模型配置已保存，下次发送消息时生效。')).toBeVisible();
     expect(mock.modelWrites.at(-1)).toMatchObject({ contextWindow: 32768, maxOutputTokens: 8192, compactionReserveTokens: 8192, compactionKeepRecentTokens: 8192 });
   } finally { await mock.close(); }
 });
@@ -1624,9 +1629,10 @@ test('交付文件卡分组有序、默认折叠四项、固定下载且各宽�
     // A narrow desktop window keeps one readable column without page overflow.
     await page.setViewportSize({ width: 800, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Read both rows in the same frame so scroll anchoring cannot move one measurement.
+    await expect.poll(() => cards.evaluateAll(([first, second]) =>
+      second.getBoundingClientRect().top - first.getBoundingClientRect().top)).toBeGreaterThan(20);
     const narrowFirst = (await cards.nth(0).boundingBox())!;
-    const narrowSecond = (await cards.nth(1).boundingBox())!;
-    expect(narrowSecond.y).toBeGreaterThan(narrowFirst.y + 20);
     const narrowSingle = (await single.boundingBox())!;
     expect(narrowSingle.width).toBeLessThanOrEqual(narrowFirst.width + 1);
     await page.screenshot({ path: testInfo.outputPath('file-cards-800.png'), fullPage: true });
@@ -1661,7 +1667,7 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     }
     await expect(projects.locator('.workspace-entry')).toHaveCount(32);
     await expect(projects.locator('.workspace-entry:visible')).toHaveCount(0);
-    await expect(page.locator('.sidebar button:visible')).toHaveCount(4);
+    await expect(page.locator('.sidebar button:visible')).toHaveCount(5);
     await expect(page.getByRole('button', { name: '新建项目', exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: '进入项目：默认工作区', exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: '进入项目：另一工作区', exact: true })).toBeHidden();
@@ -1673,6 +1679,8 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: '能力中心', exact: true })).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: '模型管理', exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: '设置', exact: true })).toBeFocused();
     await page.getByRole('button', { name: '设置', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -1683,7 +1691,7 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     const resources = tools.getByRole('button', { name: '项目资料', exact: true });
     await expect(resources).toBeVisible();
     await expect(resources).toHaveAttribute('title', '项目资料');
-    await expect(resources).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(resources).toHaveAttribute('aria-controls', /resources-drawer/);
     await expect(resources).toHaveText('');
     await expect(resources.locator('svg')).toBeVisible();
     await expect(page.getByRole('complementary', { name: '会话与资料' }).getByRole('button', { name: '项目资料', exact: true })).toHaveCount(0);
@@ -1691,7 +1699,7 @@ test('折叠侧栏仅保留全局入口，展开后恢复项目导航与草稿',
     const toolsBox = (await tools.boundingBox())!;
     expect(toolsBox.x).toBeGreaterThan(headerBox.x + headerBox.width / 2);
     await resources.click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: '项目资料' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(resources).toBeFocused();
     await page.getByRole('button', { name: '新建对话', exact: true }).click();
@@ -2057,4 +2065,115 @@ test('并行子任务组在桌面会话与地图窄面板保留展开状态，�
     await page.reload();
     await expect(group.getByRole('status')).toHaveText(/已完成 2\/3 · 失败 1/);
   } finally { await mock.close(); }
+});
+
+test('项目资料侧栏与对话并用，恢复标签和编辑位置，展开对照与查阅 Skill', async ({ page, context }) => {
+  const mock = await mockApi(page);
+  try {
+    await context.grantPermissions(['clipboard-write', 'clipboard-read']);
+    await page.goto('/');
+    const open = page.getByRole('button', { name: '项目资料', exact: true });
+    const drawer = page.getByRole('complementary', { name: '项目资料', exact: true });
+    const draft = drawer.getByLabel(/^你的草稿/);
+    const composer = page.getByRole('textbox', { name: '发送消息' });
+    const tab = (name: string) => drawer.getByRole('tab', { name, exact: true });
+    await open.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await composer.fill('对照项目指令');
+    await draft.fill('核对并保留这段草稿');
+    await draft.dispatchEvent('compositionstart');
+    await draft.press('Control+s');
+    expect(mock.counts.puts).toHaveLength(0);
+    await draft.dispatchEvent('compositionend');
+    await draft.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(2, 6));
+    await drawer.getByRole('button', { name: '查看最新内容' }).click();
+    const latest = drawer.getByLabel('最新内容（只读）');
+    await expect(latest).toBeVisible();
+    const width = (await drawer.boundingBox())!.width;
+    await drawer.getByRole('button', { name: '展开项目资料' }).click();
+    await expect.poll(async () => (await drawer.boundingBox())!.width).toBeGreaterThan(width);
+    const send = (await page.getByRole('button', { name: '发送消息', exact: true }).boundingBox())!;
+    expect(send.x + send.width).toBeLessThanOrEqual((await drawer.boundingBox())!.x);
+    await page.screenshot({ path: test.info().outputPath('resources-compare.png') });
+    expect((await latest.boundingBox())!.x).toBeGreaterThan((await draft.boundingBox())!.x);
+    await drawer.getByRole('button', { name: '还原项目资料' }).click();
+    await tab('资料').click();
+    await drawer.getByRole('searchbox').fill('brief');
+    await drawer.getByRole('button', { name: '复制引用 ID brief' }).click();
+    await expect(drawer.getByRole('status')).toContainText('已复制');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('brief');
+    await page.getByRole('button', { name: '工作面板', exact: true }).click();
+    const work = page.getByRole('complementary', { name: '工作面板' });
+    await expect(drawer).toBeVisible();
+    await expect(work).toBeVisible();
+    await expect(drawer.getByRole('searchbox')).toHaveValue('brief');
+    await drawer.getByRole('searchbox').click();
+    await expect(work).toBeVisible();
+    await composer.click();
+    await expect(work).toBeHidden();
+    await expect(composer).toBeFocused();
+    await open.click();
+    await expect(drawer).toHaveCount(0);
+    await expect(work).toBeHidden();
+    await open.click();
+    await expect(tab('资料')).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: '进入项目：另一工作区', exact: true }).click();
+    await expect(tab('指令')).toHaveAttribute('aria-selected', 'true');
+    await expect(draft).toHaveValue('另一工作区：使用中文回答');
+    await page.getByRole('button', { name: '进入项目：默认工作区', exact: true }).click();
+    await expect(tab('资料')).toHaveAttribute('aria-selected', 'true');
+    await tab('资料').press('ArrowRight');
+    await expect(tab('Skill')).toBeFocused();
+    await drawer.getByRole('searchbox').fill('综合');
+    const skill = drawer.getByRole('button', { name: /资料综合写作/ });
+    await skill.click();
+    await expect(drawer.getByText('综合多个来源，区分事实和建议。')).toBeVisible();
+    await drawer.getByRole('button', { name: '返回列表' }).click();
+    await expect(skill).toBeFocused();
+    await tab('指令').click();
+    await expect(draft).toHaveValue('核对并保留这段草稿');
+    expect(await draft.evaluate((field: HTMLTextAreaElement) => [field.selectionStart, field.selectionEnd])).toEqual([2, 6]);
+    await drawer.getByText('通用指令（只读）').click();
+    await expect(drawer.getByText('尊重事实，说明来源。')).toBeVisible();
+    await page.setViewportSize({ width: 960, height: 800 });
+    await expect(drawer).toHaveCSS('position', 'absolute');
+    await expect(composer).toHaveValue('对照项目指令');
+    await drawer.getByRole('button', { name: '展开项目资料' }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await draft.press('Escape');
+    await expect(open).toBeFocused();
+    await expect(drawer).toHaveCount(0);
+    expect(mock.counts.puts).toHaveLength(0);
+  } finally { await mock.close(); }
+});
+
+test('项目资料迟到的 Skill 详情不抢焦点，指令快捷键保存仍由编辑器处理', async ({ page }) => {
+  const mock = await mockApi(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.route('**/api/workspaces/*/skills/*', async route => {
+      await pending;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: '项目资料', exact: true }).click();
+    const drawer = page.getByRole('complementary', { name: '项目资料' });
+    const skillTab = drawer.getByRole('tab', { name: 'Skill' });
+    await skillTab.click();
+    await drawer.getByRole('button', { name: /资料综合写作/ }).click();
+    await expect(drawer.getByText('正在读取 Skill…')).toBeVisible();
+    await drawer.getByRole('tab', { name: '指令' }).click();
+    const draft = drawer.getByLabel(/^你的草稿/);
+    await draft.fill('保存当前约定');
+    release();
+    await expect(drawer.getByText('综合多个来源，区分事实和建议。')).toBeAttached();
+    await expect(draft).toBeFocused();
+    await draft.press('Control+s');
+    await expect(drawer.getByText('已保存，下次发送时生效。', { exact: true })).toBeVisible();
+    expect(mock.counts.puts).toHaveLength(1);
+    await skillTab.click();
+    await expect(skillTab).toBeFocused();
+    await expect(drawer.getByRole('button', { name: '返回列表' })).toBeVisible();
+  } finally { release(); await mock.close(); }
 });
