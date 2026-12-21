@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>Axon · 网站操作许可</title>
+<style>
+body{font:15px/1.6 system-ui;color:#20352f;margin:24px;overflow-wrap:anywhere}
+h1{font-size:19px} section{background:#edf5f1;padding:12px;border-radius:10px}
+button{border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+button:last-child{background:#14684e;color:white} footer{display:flex;gap:12px;justify-content:end;margin-top:20px}
+</style>
+<h1>允许 Axon 操作此网站？</h1>
+<section><strong dir="ltr"></strong><div id="page" dir="auto"></div><div id="receiver" dir="auto"></div></section>
+<p>仅限此标签页和网站。提交、删除等敏感操作仍需单独确认。可观察网页控件，名称和状态可能发送给模型。授权后可点击、输入及滚动，Chrome 将显示调试提示。</p>
+<form hidden>
+<label><input type="radio" name="duration" value="once">仅本次</label>
+<label><input type="radio" name="duration" value="session" checked>当前会话</label>
+<button hidden type="button" id="downloads">启用本机下载（可选）</button>
+<footer><button type="button" id="deny">拒绝</button><button>允许操作</button></footer>
+</form>
+<footer id="controls" style="display:none"><button id="stop">停止</button><button id="take">我来操作</button><button id="revoke">撤销许可</button></footer>
+<script src="control-prompt.js"></script></html>

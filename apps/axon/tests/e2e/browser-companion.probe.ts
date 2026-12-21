@@ -16,6 +16,8 @@ import { SessionService } from '../../src/session/session-service';
 import { fakeRuntime, testConfig } from '../pi/fake-runtime';
 
 const dir = await mkdtemp(join(tmpdir(), 'axon-companion-'));
+const live = process.argv.includes('--qwen');
+if (live && !['--https','--read','--actions'].every(arg=>process.argv.includes(arg))) throw Error('Use --https --read --actions with --qwen');
 const reads = process.argv.includes('--read');
 const tls = process.argv.includes('--https');
 const port = tls ? 5198 : 5197;
@@ -37,11 +39,20 @@ const config = testConfig(dir, { port, publicOrigin: origin, trustProxy: tls, se
 let waitForStop = false;
 const fake = await fakeRuntime(config, context => {
   if (context.systemPrompt?.startsWith('预测用户')) return { text: 'NONE' };
+  if (JSON.stringify(context.messages.at(-1)).includes('通道验证')) return { waitForAbort:true };
   const web = browserReply(context);
   if (web) return web;
   return waitForStop ? { waitForAbort: true } : { text: '侧栏验证完成' };
 });
-const lab = await SessionService.create(config, fake.runtime);
+if (live) {
+  const settings = JSON.parse(await readFile(process.env.AXON_LAB_SETTINGS!, 'utf8'));
+  const model = settings.models.find((item:{model:string})=>item.model==='Qwen4-35B-A3B-oQ4e-mtp');
+  const platform = settings.platforms.find((item:{id:string})=>item.id===model.platformId);
+  if (platform.baseUrl !== 'http://127.0.0.1:8000/v1' || !settings.credentials[platform.credentialRef]) throw Error('Local Qwen settings required');
+  Object.assign(config,{provider:platform.provider,model:model.model,baseUrl:platform.baseUrl,apiKey:settings.credentials[platform.credentialRef],
+    httpConfirmed:platform.httpConfirmed,authMode:platform.authMode,contextWindow:model.contextWindow,maxOutputTokens:model.maxOutputTokens});
+}
+const lab = await SessionService.create(config, live ? undefined : fake.runtime);
 const workspace = await lab.workspaces.ensureWorkspace(task.id, 'probe', task.title);
 const session = await lab.createSession(workspace.id, 'probe');
 const app = await createApp(lab, true);
@@ -103,10 +114,18 @@ try {
     manifest.permissions = [...new Set([...manifest.permissions, 'tabs'])];
     manifest.optional_permissions = (manifest.optional_permissions || []).filter((v: string) => v !== 'tabs');
     manifest.host_permissions = [...new Set([...manifest.host_permissions, 'http://127.0.0.1/*'])];
+    if (live && process.argv.includes('--sites')) {
+      const {sitePatterns}=await import('./browser-sites.js');
+      manifest.host_permissions.push(...sitePatterns);
+    }
+    if (process.argv.includes('--transfers')) {
+      manifest.permissions.push('downloads');
+      manifest.optional_permissions=manifest.optional_permissions.filter((v:string)=>v!=='downloads');
+    }
     await writeFile(file, JSON.stringify(manifest));
   }
   const context = await chromium.launchPersistentContext('', {
-    channel: 'chromium', headless: true, viewport: { width: 380, height: 780 },
+    channel: 'chromium', headless: !process.argv.includes('--focus'), downloadsPath:join(dir,'downloads'), viewport: { width: 380, height: 780 },
     args,
   });
   try {
@@ -141,6 +160,18 @@ try {
     expect((await context.cookies(origin)).find(cookie => cookie.name === 'axon.session'))
       .toMatchObject({ secure: tls, httpOnly: true, sameSite: 'Strict' });
     console.log('Axon probe', context.browser()?.version(), origin);
+    if (process.argv.includes('--focus')) {
+      await checkReads(context,page,frame,origin,session.id,secondTask.id,fake.calls,workspace.id,extension);
+    } else if (live && process.argv.includes('--sites')) {
+      const {checkSites}=await import('./browser-sites.js');
+      await checkSites(context,origin,async()=>(await lab.createSession(workspace.id,'probe')).id,dir);
+    } else if (live && process.argv.includes('--transfers')) {
+      const { checkTransfers }=await import('./browser-transfer-flow.js');
+      await checkTransfers(context,origin,session.id,workspace.id,lab.files,dir);
+    } else if (live) {
+      const { checkQueries } = await import('./browser-query-flow.js');
+      await checkQueries(context,page,frame,origin,workspace.id,session.id,(await lab.createSession(workspace.id, "probe")).id,dir);
+    } else {
     // Invalidate only the disposable test account's server-side session; browser still has the cookie.
     expect(lab.access!.db.prepare('UPDATE auth_sessions SET expires = 0 WHERE user_id IS NOT NULL').run().changes).toBe(1);
     await page.reload();
@@ -256,7 +287,7 @@ try {
     if (reads) {
       waitForStop = false;
       const second = await lab.createSession(workspace.id, 'probe');
-      await checkReads(context, page, frame, origin, session.id, second.id, fake.calls, workspace.id);
+      await checkReads(context, page, frame, origin, session.id, second.id, fake.calls, workspace.id, tls && process.argv.includes('--control') ? extension : undefined);
     }
     const other = await lab.createSession(workspace.id, 'probe');
     const unrelated = await context.newPage();
@@ -334,7 +365,8 @@ try {
       await chrome.sidePanel.open({ tabId: tab.id });
       return (await chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick;
     })()`);
-    expect(behavior).toBe(true);
+    expect(behavior).toBe(false);
+    expect(await worker.evaluate('chrome.action.onClicked.hasListeners()')).toBe(true);
     await expect.poll(() => worker.evaluate(
       "chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']}).then(items => items.map(i => i.documentUrl))"
     )).toEqual(expect.arrayContaining([expect.stringContaining(url)]));
@@ -364,6 +396,7 @@ try {
     await expect.poll(options).toBe(true);
     await loginTab.close();
     console.log('PASS: panel activation, iframe login, server expiry, reload, widths, chat, cancellation, shared session and logout on reload');
+    }
   } finally {
     await context.close();
   }

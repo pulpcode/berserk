@@ -1,17 +1,20 @@
+import { BrowserInstall } from './BrowserInstall';
+import { Panel } from './Resources';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Globe2, TextQuote, X } from 'lucide-react';
 import './browser-reference.css';
 import { checkResponse, useApi } from './api';
 import { randomUUID } from './random-uuid';
 
-interface Grant { scope?: 'selection' | 'document'; handle: string; title: string; domain: string }
+interface Grant { persistent?: boolean; scope?: 'selection' | 'document'; handle: string; title: string; domain: string }
 interface Reply extends Partial<Grant> {
+  capabilities?: { connect?: boolean; snapshot?: boolean };
   sessionId?: string;
   status: 'ok' | 'cancelled' | 'unavailable';
   result?: { source: { title: string; host: string; capturedAt: string }; coverage: { nextPage?: number; partial: boolean; reason: string } };
 }
-interface Scope { page?: number; sessionId: string; viewId: string }
-type Action = 'ping' | 'pick' | 'read' | 'revoke' | 'restore' | 'bind';
+interface Scope { browserReadId?: string; page?: number; sessionId: string; viewId: string }
+type Action = 'observe' | 'revoke-control' | 'control' | 'arm' | 'disarm' | 'ping' | 'pick' | 'read' | 'revoke' | 'restore' | 'bind';
 
 function bridge(scope: Scope, action: Action, signal: AbortSignal, handle?: string, label = ''): Promise<Reply> {
   const target = window.parent;
@@ -21,7 +24,7 @@ function bridge(scope: Scope, action: Action, signal: AbortSignal, handle?: stri
   }
   const id = randomUUID();
   return new Promise(resolve => {
-    const timeout = window.setTimeout(cancel, action === 'pick' ? 125000 : action === 'ping' ? 5000 : 15000);
+    const timeout = window.setTimeout(cancel, action === 'pick' || action === 'observe' || action === 'control' ? 125000 : action === 'ping' ? 5000 : 15000);
     function finish(reply: Reply) {
       window.clearTimeout(timeout);
       window.removeEventListener('message', receive);
@@ -41,7 +44,7 @@ function bridge(scope: Scope, action: Action, signal: AbortSignal, handle?: stri
 function grantOf(reply: Reply): Grant | undefined {
   const { handle, domain, title } = reply;
   if (reply.status === 'ok' && typeof handle === 'string' && typeof domain === 'string') {
-    return { handle, domain, scope: reply.scope, title: typeof title === 'string' ? title : '' };
+    return { handle, domain, persistent: reply.persistent, scope: reply.scope, title: typeof title === 'string' ? title : '' };
   }
 }
 
@@ -55,6 +58,9 @@ export function useBrowserReference(sessionId: string, draft = '') {
   const viewId = headers['x-axon-view'];
   const [owner, setOwner] = useState<{ sessionId: string; lifetime: AbortSignal }>();
   const available = owner?.sessionId === sessionId && !owner.lifetime.aborted;
+  const [installFor,setInstallFor] = useState('');
+  const [canConnect, setCanConnect] = useState(false);
+  const [connection, setConnection] = useState<{ id: string; handle: string; signal: AbortSignal }>();
   const [grant, setGrant] = useState<Grant>();
   // WebSelection drafts can be restored after a panel reload. Keep them text-only.
   const paused = /^网页摘录（.+）$/m.test(draft);
@@ -77,6 +83,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
     const reply = await bridge({ sessionId, viewId }, 'ping', signal);
     if (signal.aborted) return;
     setOwner(reply.status === 'ok' ? { sessionId, lifetime: current.signal } : undefined);
+    setCanConnect(reply.capabilities?.snapshot === true);
     setGrant(grantOf(reply));
     setPicking(false);
     setNotice('');
@@ -111,6 +118,10 @@ export function useBrowserReference(sessionId: string, draft = '') {
     const reply = await bridge({ sessionId, viewId }, action, signal, grant?.handle, label);
     if (signal.aborted) return;
     setPicking(false);
+    if (action==='pick' && reply.status==='ok' && lifetime.current && !lifetime.current.signal.aborted) {
+      setOwner({ sessionId, lifetime: lifetime.current.signal });
+      setCanConnect(reply.capabilities?.snapshot===true);
+    }
     if (companion && lifetime.current && !lifetime.current.signal.aborted) {
       setOwner({ sessionId, lifetime: lifetime.current.signal });
     }
@@ -140,23 +151,44 @@ export function useBrowserReference(sessionId: string, draft = '') {
     }
     const browserReadId = randomUUID();
     const signal = reset();
+    const browserSnapshot = canConnect && grant.scope === 'document';
+    if (browserSnapshot) {
+      const scope = { sessionId, viewId, browserReadId };
+      void bridge(scope, 'arm', signal, grant.handle).then(reply => {
+        if (reply.status === 'ok' && !signal.aborted) setConnection({ id: browserReadId, handle: grant.handle, signal });
+      });
+      signal.addEventListener('abort', () => {
+        void bridge(scope, 'disarm', new AbortController().signal, grant.handle);
+      }, { once: true });
+    }
     setNotice('等待按需读取');
     const post = async (payload = {}) => {
       const response = await checkResponse(await request(url('/api/sessions/' + encodeURIComponent(sessionId) + '/browser-read'), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ browserReadId, ...payload }), signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
       }));
-      return await response.json() as { page?: number; state: 'waiting' | 'read' | 'done' };
+      return await response.json() as { page?: number; state: 'waiting' | 'read' | 'observe' | 'done' };
     };
     async function poll(handle: string) {
-      let received = false;
+      let received = false, notified = false;
       const deadline = Date.now() + 120000;
-      while (!signal.aborted && Date.now() < deadline) {
+      while (!signal.aborted && (Date.now() < deadline || (browserSnapshot && running()))) {
         const { state, page } = await post();
         if (signal.aborted) return;
         if (state === 'done' || !running()) {
           if (!received) setNotice('本轮未读取网页');
           return;
+        }
+        if (state === 'observe' && !notified) {
+          notified = true;
+          setConnection(undefined);
+          setNotice('等待扩展确认网站许可');
+          const reply = await bridge({sessionId, viewId, browserReadId}, 'observe', signal, handle);
+          if (signal.aborted) return;
+          if (reply.persistent) setGrant(old => old?.handle === handle ? {...old,persistent:true} : old);
+          if (reply.status !== 'ok') await post({error:'observation_unavailable'});
+          received = true;
+          setNotice(reply.status === 'ok' ? '已连接网页' : '未建立观察连接');
         }
         if (state === 'read') {
           setNotice('正在读取网页…');
@@ -178,7 +210,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
           const { source, coverage } = result;
           setNotice('已读取 ' + source.title + ' · ' + source.host + ' · ' + new Date(source.capturedAt).toLocaleTimeString()
             + (coverage.partial ? ' · 部分内容（' + coverage.reason + '）' : ''));
-          if (!coverage.nextPage) return;
+          if (!browserSnapshot && !coverage.nextPage) return;
         }
         await new Promise(resolve => window.setTimeout(resolve, 800));
       }
@@ -188,10 +220,23 @@ export function useBrowserReference(sessionId: string, draft = '') {
     void poll(grant.handle).catch(() => {
       if (!signal.aborted) setNotice('网页读取连接中断，请重试。');
     }).finally(() => { if (!signal.aborted) setReadSignal(undefined); });
-    return browserReadId;
-  }, [owner, attached, grant, sessionId, viewId, request, url, reset]);
+    return { browserReadId, ...(browserSnapshot ? {browserSnapshot:true} : {}) };
+  }, [canConnect, owner, attached, grant, sessionId, viewId, request, url, reset]);
 
-  return { refresh, reading: Boolean(readSignal && !readSignal.aborted), available, grant, attached: available && attached, picking: available && picking, notice, begin, stop, choose };
+  const probe = connection && !connection.signal.aborted && grant?.handle === connection.handle ? async () => {
+    setConnection(undefined);
+    const reply = await bridge({ sessionId, viewId, browserReadId: connection.id }, 'control', connection.signal, connection.handle);
+    if (reply.persistent) setGrant(old => old?.handle === connection.handle ? { ...old, persistent: true } : old);
+    if (!connection.signal.aborted && reply.status !== 'ok') setNotice('未建立操作连接，仍可读取网页。');
+  } : undefined;
+  const revokeControl = grant?.persistent ? async () => {
+    const reply = await bridge({ sessionId, viewId }, 'revoke-control', new AbortController().signal, grant.handle);
+    if (reply.status === 'ok') setGrant(old => old?.handle === grant.handle ? { ...old, persistent: false } : old);
+    else setNotice('未确认撤销，请重试。');
+  } : undefined;
+  const openBrowser = !companion && sessionId && viewId && location.protocol==='https:' ?
+    () => available ? void choose('pick','') : setInstallFor(sessionId) : undefined;
+  return { openBrowser, installing: Boolean(sessionId && installFor===sessionId), closeInstall:()=>setInstallFor(''), refresh, probe, revokeControl, reading: Boolean(readSignal && !readSignal.aborted), available, grant, attached: available && attached, picking: available && picking, notice, begin, stop, choose };
 }
 
 export function BrowserReference({ browser, companion, busy, label }: {
@@ -199,10 +244,18 @@ export function BrowserReference({ browser, companion, busy, label }: {
 }) {
   const { grant, attached, picking, notice } = browser;
   const Icon = grant?.scope === 'selection' ? TextQuote : Globe2;
+  if (browser.installing && !busy) return <Panel title="引用网页" close={browser.closeInstall}>
+    <BrowserInstall select={()=>{browser.closeInstall();void browser.choose('pick',label);}}/>
+  </Panel>;
   if (!browser.available) return null;
   const name = grant && [grant.scope === 'selection' ? '选区' : '网页', grant.title, grant.domain].filter(Boolean).join(' · ');
+  const probe = <>
+    {busy && browser.probe && <button type="button" onClick={browser.probe}>测试操作连接</button>}
+    {browser.revokeControl && <button type="button" onClick={browser.revokeControl}>撤销操作许可</button>}
+  </>;
   if (companion) {
     return <div className="companion-source">
+      {probe}
       {grant ? <div className="source-chip" title={name}>
         <Icon size={14} aria-hidden="true" />
         <span>{grant.title || grant.domain}</span>
@@ -216,6 +269,7 @@ export function BrowserReference({ browser, companion, busy, label }: {
     </div>;
   }
   return <div className="browser-reference">
+    {probe}
     {!grant ? <button type="button" className="page-pick" disabled={busy || picking}
       aria-label="@网页" title="选择要引用的网页" onClick={() => void browser.choose('pick', label)}>
       <Globe2 size={14} aria-hidden="true" />引用网页

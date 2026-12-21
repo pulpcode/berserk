@@ -968,9 +968,9 @@ export function useChat(enabled = true, authenticated = false, visible = true, c
     if ((draftsRef.current[id] || '').trim() === question) draft(id, '');
     const messages: PublicMessage[] = [...before.messages, { id: 'sending-user', role: 'user', text, ...(hasConnectorRefs ? { connectorRefs: picks.connectorRefs } : {}) }];
     put({ ...before, messages, lastResult: null });
-    const browserReadId = targetSessionId || quote ? undefined : beginBrowserRead(() =>
+    const browserInput = targetSessionId || quote ? undefined : beginBrowserRead(() =>
       Boolean(streams.current.has(id) || submissions.get(id) || snapshotsRef.current[id]?.active));
-    const inputs = { ...(browserReadId ? { browserReadId } : {}), ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) };
+    const inputs = { ...browserInput, ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) };
     if (info?.chatStreamReconnect) {
       const marker = submissions.begin(id, { text, ...inputs });
       streams.current.delete(id);

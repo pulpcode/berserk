@@ -1,0 +1,35 @@
+[
+  {
+    "mode": "nano",
+    "variant": "normal",
+    "observed": "  [a8] button \"切换至下一时次\"",
+    "state": "6.83"
+  },
+  {
+    "mode": "nano",
+    "variant": "pin",
+    "observed": "  [a16] button \"切换至下一时次\"",
+    "error": "worker.evaluate: Error: {\"code\":\"NODE_DETACHED\",\"message\":\"button «切换至下一时次» is no longer in the page\",\"delivered\":false,\"hint\":\"The element is no longer in the page. Take a new snapshot and choose again.\"}",
+    "state": "6.42"
+  },
+  {
+    "mode": "nano",
+    "variant": "lookup",
+    "observed": "  [a24] button \"切换至下一时次\"",
+    "error": "worker.evaluate: Error: {\"code\":\"NODE_DETACHED\",\"message\":\"button «切换至下一时次» is no longer in the page\",\"delivered\":false,\"hint\":\"The element is no longer in the page. Take a new snapshot and choose again.\"}",
+    "state": "6.42"
+  },
+  {
+    "mode": "nano",
+    "variant": "pin-late",
+    "observed": "  [a32] button \"切换至下一时次\"",
+    "error": "worker.evaluate: Error: {\"code\":\"NODE_DETACHED\",\"message\":\"button «切换至下一时次» is no longer in the page\",\"delivered\":false,\"hint\":\"The element is no longer in the page. Take a new snapshot and choose again.\"}",
+    "state": "6.42"
+  },
+  {
+    "mode": "nano",
+    "variant": "lookup-late",
+    "observed": "  [a40] button \"切换至下一时次\"",
+    "state": "clicked"
+  }
+]

@@ -1,0 +1,604 @@
+{
+  "model": "Qwen4-35B-A3B-oQ4e-mtp",
+  "browser": "153.0.8010.12",
+  "turns": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "ms": 26212,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "result": "结果时次 2026-12-17 08:00 第1页",
+      "detached": true,
+      "passed": true,
+      "answer": "已完成，用时 25 秒\n\n已完成两天的查询并核实结果时次，对比如下：\n\n日期（结果时次）\t南桥站水位\n2026-12-18 08:00\t6.42 米\n2026-12-17 08:00\t6.31 米\n网页来源：页面《南桥水情日报》（标题“南桥水情”，主机 127.0.0.1），两次均为第 1 页、各读取 1 行，页面内容完整。\n采集时间：2026-12-18 时次于 2026-12-20 10:17:40 UTC 读取；2026-12-17 时次于 10:17:49 UTC 读取。采集时间是本次读取时间，不代表数据更新时间；结果时次以页面标题核实为准（12-18 查询确认显示“结果时次 2026-12-18 08:00”，12-17 查询确认“结果时次 2026-12-17 08:00”）。\n对比结论（模型分析）：两天同为 08:00 时次，12-18 水位比 12-17 上升 0.11 米。",
+      "calls": 8,
+      "totalTokens": 215808,
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_click",
+        "browser_read",
+        "browser_set",
+        "browser_click",
+        "browser_read"
+      ]
+    },
+    {
+      "entry": "panel",
+      "round": 1,
+      "ms": 15068,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17",
+        "set 2026-12-18",
+        "query 2026-12-18",
+        "next"
+      ],
+      "result": "结果时次 2026-12-18 08:00 第2页",
+      "detached": true,
+      "passed": true,
+      "answer": "已完成，用时 14 秒\n\n已按您的步骤操作并核实：\n\n北湾站水位\n\n数值：3.80 米\n结果时次：页面标题核实为“结果时次 2026-12-18 08:00 第2页”，即所选日期 2026-12-18 的 08:00 时次\n网页来源：《南桥水情日报》（主机 127.0.0.1），采集时间 2026-12-20 10:18:06 UTC（为本次读取时间，不代表数据更新时间），第 2 页共读取 1 行，内容完整\n\n说明：点击查询后翻到第 2 页即最后一页（“下一页”按钮此时已禁用），本次仅读取该页第 2 页数据；第 1 页为南桥站。",
+      "calls": 6,
+      "totalTokens": 170460,
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_click",
+        "browser_click",
+        "browser_read"
+      ]
+    },
+    {
+      "entry": "work",
+      "round": 0,
+      "ms": 27129,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "result": "结果时次 2026-12-17 08:00 第1页",
+      "detached": true,
+      "passed": true,
+      "answer": "已完成，用时 26 秒\n\n已完成两次查询并核实结果时次，比较如下：\n\n日期\t结果时次\t南桥站水位（米）\n2026-12-17（昨天）\t2026-12-17 08:00\t6.31\n2026-12-18（今天）\t2026-12-18 08:00\t6.42\n\n网页来源与核实情况\n\n页面：《南桥水情日报》（站点标题\"南桥水情\"，域名 127.0.0.1）\n两次读取分别采集于 2026-12-20 10:18:22 UTC 和 10:18:32 UTC，页面标题为\"结果时次 2026-12-18 08:00\"与\"结果时次 2026-12-17 08:00\"，各读取表格第 1 页共 1 行（南桥），无缺行、无翻页遗漏\n采集时间不代表数据更新时间\n\n结论：两天 08:00 对比，南桥站水位由昨日 6.31 米升至今日 6.42 米，上涨 0.11 米。",
+      "calls": 8,
+      "totalTokens": 216100,
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_click",
+        "browser_read",
+        "browser_set",
+        "browser_click",
+        "browser_read"
+      ]
+    },
+    {
+      "entry": "work",
+      "round": 1,
+      "ms": 13009,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17",
+        "set 2026-12-18",
+        "query 2026-12-18",
+        "next"
+      ],
+      "result": "结果时次 2026-12-18 08:00 第2页",
+      "detached": true,
+      "passed": true,
+      "answer": "已完成，用时 12 秒\n\n已完成选回 2026-12-18、点击查询并翻到下一页，核对结果如下：\n\n北湾站水位\n\n数值：3.80 米\n结果时次：页面标题显示\"结果时次 2026-12-18 08:00\"，与所选日期一致，为第 2 页\n本页仅 1 行（北湾），无缺行；\"下一页\"按钮已禁用，说明已到末页\n\n网页来源\n\n页面：《南桥水情日报》（站点标题\"南桥水情\"，域名 127.0.0.1）\n采集时间：2026-12-20 10:18:47 UTC（采集时间不代表数据更新时间）",
+      "calls": 6,
+      "totalTokens": 170044,
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_click",
+        "browser_click",
+        "browser_read"
+      ]
+    }
+  ],
+  "usage": [
+    {
+      "at": 1797761848482,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 711,
+      "output": 44,
+      "usage": 26229,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "at": 1797761850867,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 101,
+      "output": 259,
+      "usage": 26541,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "at": 1797761854984,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 329,
+      "output": 44,
+      "usage": 26651,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761858802,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 118,
+      "output": 15,
+      "usage": 26736,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "at": 1797761860086,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 238,
+      "usage": 27142,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "at": 1797761864580,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 310,
+      "output": 29,
+      "usage": 27239,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761868450,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 106,
+      "output": 15,
+      "usage": 27327,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "at": 1797761869121,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 448,
+      "usage": 27943,
+      "tools": []
+    },
+    {
+      "at": 1797761874631,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 503,
+      "output": 95,
+      "usage": 28089,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "at": 1797761877886,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 152,
+      "output": 48,
+      "usage": 28190,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "at": 1797761879560,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 117,
+      "output": 28,
+      "usage": 28283,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761882656,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 102,
+      "output": 28,
+      "usage": 28381,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761884354,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 101,
+      "output": 120,
+      "usage": 28570,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "at": 1797761886224,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 292,
+      "output": 209,
+      "usage": 28947,
+      "tools": []
+    },
+    {
+      "at": 1797761890046,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 711,
+      "output": 78,
+      "usage": 26263,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "at": 1797761893305,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 135,
+      "output": 235,
+      "usage": 26551,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "at": 1797761897433,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 305,
+      "output": 56,
+      "usage": 26673,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761901255,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 130,
+      "output": 15,
+      "usage": 26758,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "at": 1797761902455,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 290,
+      "usage": 27216,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "at": 1797761906994,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 362,
+      "output": 29,
+      "usage": 27313,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761910822,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 106,
+      "output": 15,
+      "usage": 27401,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "at": 1797761912252,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 356,
+      "usage": 27925,
+      "tools": []
+    },
+    {
+      "at": 1797761917177,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 412,
+      "output": 81,
+      "usage": 28058,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "at": 1797761919629,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 138,
+      "output": 48,
+      "usage": 28159,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "at": 1797761921306,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 117,
+      "output": 28,
+      "usage": 28252,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761924312,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 102,
+      "output": 28,
+      "usage": 28350,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "at": 1797761925991,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 101,
+      "output": 15,
+      "usage": 28434,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "at": 1797761927102,
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 189,
+      "usage": 28791,
+      "tools": []
+    }
+  ],
+  "toolResults": [
+    {
+      "at": 1797761850863,
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "at": 1797761854982,
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "at": 1797761858800,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761860083,
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "at": 1797761864578,
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "at": 1797761868448,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761869119,
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "at": 1797761877883,
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "at": 1797761879558,
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "at": 1797761882654,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761884352,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761886222,
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "at": 1797761893302,
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "at": 1797761897431,
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "at": 1797761901252,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761902453,
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "at": 1797761906992,
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "at": 1797761910820,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761912249,
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "at": 1797761919627,
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "at": 1797761921304,
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "at": 1797761924309,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761925989,
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "at": 1797761927099,
+      "tool": "browser_read",
+      "failed": false
+    }
+  ],
+  "boundaryChecks": [
+    {
+      "name": "already met #check",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met #radio",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met [role=switch]",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced after approval",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 0",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 1",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "key 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "key 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial input",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial retry",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "lost acknowledgement",
+      "events": 1,
+      "dispatch": "unknown"
+    },
+    {
+      "name": "lost replay",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "observation failed",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "manual date change",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "same value new period",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "busy timeout",
+      "events": 1,
+      "dispatch": "sent"
+    }
+  ]
+}

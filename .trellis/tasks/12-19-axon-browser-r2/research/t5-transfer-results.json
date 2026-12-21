@@ -1,0 +1,271 @@
+{
+  "browser": "153.0.8010.12",
+  "entry": "workbench",
+  "fixture": "isolated",
+  "decisions": [
+    "approve",
+    "approve",
+    "approve",
+    "approve",
+    "approve",
+    "reject"
+  ],
+  "turns": [
+    {
+      "turn": 0,
+      "ms": 22396,
+      "events": [
+        "saved",
+        "uploaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 1,
+      "ms": 7972,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 2,
+      "ms": 8756,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击",
+        "下载文件"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 3,
+      "ms": 8321,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded",
+        "downloaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击",
+        "下载文件",
+        "下载文件"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 4,
+      "ms": 4731,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded",
+        "downloaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击",
+        "下载文件",
+        "下载文件",
+        "下载文件"
+      ],
+      "verified": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 26631,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 26803,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27228,
+      "tools": [
+        "browser_upload"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27564,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27907,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27984,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28091,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28250,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28542,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28723,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28842,
+      "tools": [
+        "browser_download"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29138,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29209,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29328,
+      "tools": [
+        "browser_download"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29744,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29834,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29953,
+      "tools": [
+        "browser_download"
+      ]
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 30015,
+      "tools": []
+    }
+  ],
+  "results": [
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "tool": "browser_upload",
+      "failed": false
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "tool": "browser_download",
+      "failed": false
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "tool": "browser_download",
+      "failed": false
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "tool": "browser_download",
+      "failed": true
+    }
+  ]
+}

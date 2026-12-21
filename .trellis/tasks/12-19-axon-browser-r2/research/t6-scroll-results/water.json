@@ -1,0 +1,113 @@
+[
+ {
+  "group": "0.7.2",
+  "entry": "panel",
+  "round": 0,
+  "ms": 21130,
+  "passed": true,
+  "failedTools": [],
+  "events": [
+   "set 2026-12-17",
+   "query 2026-12-17"
+  ],
+  "permits": 1,
+  "detached": true,
+  "calls": 6,
+  "snap": 1,
+  "tools": [
+   "snapshot",
+   "read",
+   "set",
+   "click",
+   "read"
+  ],
+  "usage": 164318,
+  "cacheRead": 161405,
+  "net": 2913
+ },
+ {
+  "group": "0.7.2",
+  "entry": "panel",
+  "round": 1,
+  "ms": 19970,
+  "passed": true,
+  "failedTools": [],
+  "events": [
+   "set 2026-12-17",
+   "query 2026-12-17",
+   "set 2026-12-18",
+   "query 2026-12-18",
+   "next"
+  ],
+  "permits": 1,
+  "detached": true,
+  "calls": 7,
+  "snap": 1,
+  "tools": [
+   "snapshot",
+   "set",
+   "click",
+   "read",
+   "click",
+   "read"
+  ],
+  "usage": 200983,
+  "cacheRead": 198906,
+  "net": 2077
+ },
+ {
+  "group": "0.7.2",
+  "entry": "work",
+  "round": 0,
+  "ms": 18036,
+  "passed": true,
+  "failedTools": [],
+  "events": [
+   "set 2026-12-17",
+   "query 2026-12-17"
+  ],
+  "permits": 1,
+  "detached": true,
+  "calls": 6,
+  "snap": 1,
+  "tools": [
+   "snapshot",
+   "read",
+   "set",
+   "click",
+   "read"
+  ],
+  "usage": 163236,
+  "cacheRead": 160777,
+  "net": 2459
+ },
+ {
+  "group": "0.7.2",
+  "entry": "work",
+  "round": 1,
+  "ms": 14866,
+  "passed": true,
+  "failedTools": [],
+  "events": [
+   "set 2026-12-17",
+   "query 2026-12-17",
+   "set 2026-12-18",
+   "query 2026-12-18",
+   "next"
+  ],
+  "permits": 1,
+  "detached": true,
+  "calls": 6,
+  "snap": 1,
+  "tools": [
+   "snapshot",
+   "set",
+   "click",
+   "click",
+   "read"
+  ],
+  "usage": 170112,
+  "cacheRead": 168538,
+  "net": 1574
+ }
+]

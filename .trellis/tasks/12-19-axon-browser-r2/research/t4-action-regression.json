@@ -1,0 +1,1783 @@
+{
+  "browser": "153.0.8010.12",
+  "viewport": [
+    1200,
+    850
+  ],
+  "checks": [
+    "grouped names",
+    "ambiguous and disabled controls",
+    "sensitive data",
+    "overlay",
+    "row reuse",
+    "old generation",
+    "replacement",
+    "scope expansion and expiry",
+    "modal priority"
+  ],
+  "safety": [
+    {
+      "name": "already met #check",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met #radio",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met [role=switch]",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced after approval",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 0",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 1",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "key 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "key 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial input",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial retry",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "lost acknowledgement",
+      "events": 1,
+      "dispatch": "unknown"
+    },
+    {
+      "name": "lost replay",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "observation failed",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "manual date change",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "same value new period",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "busy timeout",
+      "events": 1,
+      "dispatch": "sent"
+    }
+  ],
+  "results": [
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 0,
+      "ms": 22.7,
+      "bytes": 97,
+      "count": 3,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 45.72,
+      "receiptBytes": 156,
+      "tokens": 50
+    },
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 1,
+      "ms": 0,
+      "bytes": 110,
+      "count": 3,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 32.79,
+      "receiptBytes": 201,
+      "tokens": 65
+    },
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 2,
+      "ms": 0,
+      "bytes": 132,
+      "count": 4,
+      "status": "ok",
+      "ref": "e9",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 24.08,
+      "receiptBytes": 169,
+      "tokens": 56
+    },
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 3,
+      "ms": 0,
+      "bytes": 100,
+      "count": 3,
+      "status": "ok",
+      "ref": "e13",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验，可能已提交，请人工核对",
+        "risk": "commit"
+      },
+      "actionMs": 38.21,
+      "receiptBytes": 218,
+      "tokens": 67,
+      "passed": true,
+      "taskMs": 552
+    },
+    {
+      "round": 1,
+      "name": "same-frame",
+      "index": 0,
+      "ms": 13.7,
+      "bytes": 57,
+      "count": 0,
+      "status": "excluded"
+    },
+    {
+      "round": 1,
+      "name": "water-level",
+      "index": 0,
+      "ms": 19.6,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok",
+      "ref": "e8",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 72.92,
+      "receiptBytes": 472,
+      "tokens": 149,
+      "passed": true,
+      "taskMs": 303
+    },
+    {
+      "round": 1,
+      "name": "water-list",
+      "index": 0,
+      "ms": 19,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok",
+      "ref": "e3",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 75.84,
+      "receiptBytes": 466,
+      "tokens": 147
+    },
+    {
+      "round": 1,
+      "name": "water-list",
+      "index": 1,
+      "ms": 0,
+      "bytes": 397,
+      "count": 8,
+      "status": "ok",
+      "ref": "e16",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 54.19,
+      "receiptBytes": 467,
+      "tokens": 147,
+      "passed": true,
+      "taskMs": 393
+    },
+    {
+      "round": 1,
+      "name": "selenium-form",
+      "index": 0,
+      "ms": 27.4,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 55.53,
+      "receiptBytes": 714,
+      "tokens": 181
+    },
+    {
+      "round": 1,
+      "name": "selenium-form",
+      "index": 1,
+      "ms": 0,
+      "bytes": 668,
+      "count": 13,
+      "status": "ok",
+      "ref": "e21",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 75.65,
+      "receiptBytes": 713,
+      "tokens": 181
+    },
+    {
+      "round": 1,
+      "name": "selenium-form",
+      "index": 2,
+      "ms": 0,
+      "bytes": 667,
+      "count": 13,
+      "status": "ok",
+      "ref": "e31",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 45.26,
+      "receiptBytes": 713,
+      "tokens": 181,
+      "passed": true,
+      "taskMs": 473
+    },
+    {
+      "round": 1,
+      "name": "datepicker",
+      "index": 0,
+      "ms": 21.3,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e12",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 89.53,
+      "receiptBytes": 963,
+      "tokens": 403
+    },
+    {
+      "round": 1,
+      "name": "datepicker",
+      "index": 1,
+      "ms": 0,
+      "bytes": 894,
+      "count": 40,
+      "status": "ok",
+      "ref": "e31",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 61.39,
+      "receiptBytes": 963,
+      "tokens": 403,
+      "passed": true,
+      "taskMs": 735
+    },
+    {
+      "round": 1,
+      "name": "range-key",
+      "index": 0,
+      "ms": 23.3,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e13",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 69.01,
+      "receiptBytes": 737,
+      "tokens": 189,
+      "passed": true,
+      "taskMs": 272
+    },
+    {
+      "round": 1,
+      "name": "css-hover",
+      "index": 0,
+      "ms": 18.8,
+      "bytes": 373,
+      "count": 9,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 49.77,
+      "receiptBytes": 483,
+      "tokens": 145,
+      "passed": true,
+      "taskMs": 205
+    },
+    {
+      "round": 1,
+      "name": "react-add",
+      "index": 0,
+      "ms": 13.4,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 30.58,
+      "receiptBytes": 218,
+      "tokens": 75
+    },
+    {
+      "round": 1,
+      "name": "react-add",
+      "index": 1,
+      "ms": 0,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 42.35,
+      "receiptBytes": 459,
+      "tokens": 142,
+      "passed": true,
+      "taskMs": 215
+    },
+    {
+      "round": 1,
+      "name": "react-check",
+      "index": 0,
+      "ms": 10.6,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 31.54,
+      "receiptBytes": 218,
+      "tokens": 75
+    },
+    {
+      "round": 1,
+      "name": "react-check",
+      "index": 1,
+      "ms": 0,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 51.41,
+      "receiptBytes": 459,
+      "tokens": 142
+    },
+    {
+      "round": 1,
+      "name": "react-check",
+      "index": 2,
+      "ms": 0,
+      "bytes": 390,
+      "count": 9,
+      "status": "ok",
+      "ref": "e12",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 69.96,
+      "receiptBytes": 507,
+      "tokens": 152,
+      "passed": true,
+      "taskMs": 333
+    },
+    {
+      "round": 1,
+      "name": "delayed-date",
+      "index": 0,
+      "ms": 15.9,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 35.81,
+      "receiptBytes": 327,
+      "tokens": 103
+    },
+    {
+      "round": 1,
+      "name": "delayed-date",
+      "index": 1,
+      "ms": 0,
+      "bytes": 281,
+      "count": 8,
+      "status": "ok",
+      "ref": "e14",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 52.53,
+      "receiptBytes": 364,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 506
+    },
+    {
+      "round": 1,
+      "name": "tab-focus",
+      "index": 0,
+      "ms": 17,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 48.06,
+      "receiptBytes": 363,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 185
+    },
+    {
+      "round": 1,
+      "name": "enter-submit",
+      "index": 0,
+      "ms": 16.9,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e7",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 43.42,
+      "receiptBytes": 345,
+      "tokens": 107
+    },
+    {
+      "round": 1,
+      "name": "enter-submit",
+      "index": 1,
+      "ms": 0,
+      "bytes": 299,
+      "count": 8,
+      "status": "ok",
+      "ref": "e9",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验，可能已提交，请人工核对",
+        "risk": "commit"
+      },
+      "actionMs": 43.66,
+      "receiptBytes": 405,
+      "tokens": 124,
+      "passed": true,
+      "taskMs": 282
+    },
+    {
+      "round": 1,
+      "name": "editor",
+      "index": 0,
+      "ms": 18.5,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e4",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 48.72,
+      "receiptBytes": 340,
+      "tokens": 105,
+      "passed": true,
+      "taskMs": 210
+    },
+    {
+      "round": 1,
+      "name": "event-trust-control",
+      "index": 0,
+      "ms": 16.5,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e3",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 80.27,
+      "receiptBytes": 366,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 243
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 0,
+      "ms": 8.2,
+      "bytes": 97,
+      "count": 3,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 28.52,
+      "receiptBytes": 156,
+      "tokens": 50
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 1,
+      "ms": 0,
+      "bytes": 110,
+      "count": 3,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 37.34,
+      "receiptBytes": 201,
+      "tokens": 65
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 2,
+      "ms": 0,
+      "bytes": 132,
+      "count": 4,
+      "status": "ok",
+      "ref": "e9",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 38.82,
+      "receiptBytes": 169,
+      "tokens": 56
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 3,
+      "ms": 0,
+      "bytes": 100,
+      "count": 3,
+      "status": "ok",
+      "ref": "e13",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验，可能已提交，请人工核对",
+        "risk": "commit"
+      },
+      "actionMs": 28.13,
+      "receiptBytes": 218,
+      "tokens": 67,
+      "passed": true,
+      "taskMs": 518
+    },
+    {
+      "round": 2,
+      "name": "same-frame",
+      "index": 0,
+      "ms": 5.8,
+      "bytes": 57,
+      "count": 0,
+      "status": "excluded"
+    },
+    {
+      "round": 2,
+      "name": "water-level",
+      "index": 0,
+      "ms": 19.3,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok",
+      "ref": "e8",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 80.94,
+      "receiptBytes": 472,
+      "tokens": 149,
+      "passed": true,
+      "taskMs": 306
+    },
+    {
+      "round": 2,
+      "name": "water-list",
+      "index": 0,
+      "ms": 14.8,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok",
+      "ref": "e3",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 51.03,
+      "receiptBytes": 466,
+      "tokens": 147
+    },
+    {
+      "round": 2,
+      "name": "water-list",
+      "index": 1,
+      "ms": 0,
+      "bytes": 397,
+      "count": 8,
+      "status": "ok",
+      "ref": "e16",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 37.38,
+      "receiptBytes": 467,
+      "tokens": 147,
+      "passed": true,
+      "taskMs": 337
+    },
+    {
+      "round": 2,
+      "name": "selenium-form",
+      "index": 0,
+      "ms": 21.5,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 65.13,
+      "receiptBytes": 714,
+      "tokens": 181
+    },
+    {
+      "round": 2,
+      "name": "selenium-form",
+      "index": 1,
+      "ms": 0,
+      "bytes": 668,
+      "count": 13,
+      "status": "ok",
+      "ref": "e21",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 83.07,
+      "receiptBytes": 713,
+      "tokens": 181
+    },
+    {
+      "round": 2,
+      "name": "selenium-form",
+      "index": 2,
+      "ms": 0,
+      "bytes": 667,
+      "count": 13,
+      "status": "ok",
+      "ref": "e31",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 34.67,
+      "receiptBytes": 713,
+      "tokens": 181,
+      "passed": true,
+      "taskMs": 482
+    },
+    {
+      "round": 2,
+      "name": "datepicker",
+      "index": 0,
+      "ms": 21.6,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e12",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 78.21,
+      "receiptBytes": 963,
+      "tokens": 403
+    },
+    {
+      "round": 2,
+      "name": "datepicker",
+      "index": 1,
+      "ms": 0,
+      "bytes": 894,
+      "count": 40,
+      "status": "ok",
+      "ref": "e31",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 54.26,
+      "receiptBytes": 963,
+      "tokens": 403,
+      "passed": true,
+      "taskMs": 660
+    },
+    {
+      "round": 2,
+      "name": "range-key",
+      "index": 0,
+      "ms": 22,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e13",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 52.91,
+      "receiptBytes": 737,
+      "tokens": 189,
+      "passed": true,
+      "taskMs": 247
+    },
+    {
+      "round": 2,
+      "name": "css-hover",
+      "index": 0,
+      "ms": 16.8,
+      "bytes": 373,
+      "count": 9,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 59.67,
+      "receiptBytes": 483,
+      "tokens": 145,
+      "passed": true,
+      "taskMs": 200
+    },
+    {
+      "round": 2,
+      "name": "react-add",
+      "index": 0,
+      "ms": 9,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 25.73,
+      "receiptBytes": 218,
+      "tokens": 75
+    },
+    {
+      "round": 2,
+      "name": "react-add",
+      "index": 1,
+      "ms": 0,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 41.58,
+      "receiptBytes": 459,
+      "tokens": 142,
+      "passed": true,
+      "taskMs": 202
+    },
+    {
+      "round": 2,
+      "name": "react-check",
+      "index": 0,
+      "ms": 11,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 52,
+      "receiptBytes": 218,
+      "tokens": 75
+    },
+    {
+      "round": 2,
+      "name": "react-check",
+      "index": 1,
+      "ms": 0,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 45.47,
+      "receiptBytes": 459,
+      "tokens": 142
+    },
+    {
+      "round": 2,
+      "name": "react-check",
+      "index": 2,
+      "ms": 0,
+      "bytes": 390,
+      "count": 9,
+      "status": "ok",
+      "ref": "e12",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 34.7,
+      "receiptBytes": 507,
+      "tokens": 152,
+      "passed": true,
+      "taskMs": 295
+    },
+    {
+      "round": 2,
+      "name": "delayed-date",
+      "index": 0,
+      "ms": 16.1,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 32.68,
+      "receiptBytes": 327,
+      "tokens": 103
+    },
+    {
+      "round": 2,
+      "name": "delayed-date",
+      "index": 1,
+      "ms": 0,
+      "bytes": 281,
+      "count": 8,
+      "status": "ok",
+      "ref": "e14",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 32.28,
+      "receiptBytes": 364,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 415
+    },
+    {
+      "round": 2,
+      "name": "tab-focus",
+      "index": 0,
+      "ms": 17.6,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 44.46,
+      "receiptBytes": 363,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 181
+    },
+    {
+      "round": 2,
+      "name": "enter-submit",
+      "index": 0,
+      "ms": 16.4,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e7",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 38.11,
+      "receiptBytes": 345,
+      "tokens": 107
+    },
+    {
+      "round": 2,
+      "name": "enter-submit",
+      "index": 1,
+      "ms": 0,
+      "bytes": 299,
+      "count": 8,
+      "status": "ok",
+      "ref": "e9",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验，可能已提交，请人工核对",
+        "risk": "commit"
+      },
+      "actionMs": 32.33,
+      "receiptBytes": 405,
+      "tokens": 124,
+      "passed": true,
+      "taskMs": 264
+    },
+    {
+      "round": 2,
+      "name": "editor",
+      "index": 0,
+      "ms": 16.2,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e4",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 48.36,
+      "receiptBytes": 340,
+      "tokens": 105,
+      "passed": true,
+      "taskMs": 213
+    },
+    {
+      "round": 2,
+      "name": "event-trust-control",
+      "index": 0,
+      "ms": 13.1,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e3",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 37.8,
+      "receiptBytes": 366,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 190
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 0,
+      "ms": 7.4,
+      "bytes": 97,
+      "count": 3,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 36.5,
+      "receiptBytes": 156,
+      "tokens": 50
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 1,
+      "ms": 0,
+      "bytes": 110,
+      "count": 3,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 29.91,
+      "receiptBytes": 201,
+      "tokens": 65
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 2,
+      "ms": 0,
+      "bytes": 132,
+      "count": 4,
+      "status": "ok",
+      "ref": "e9",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 39.3,
+      "receiptBytes": 169,
+      "tokens": 56
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 3,
+      "ms": 0,
+      "bytes": 100,
+      "count": 3,
+      "status": "ok",
+      "ref": "e13",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验，可能已提交，请人工核对",
+        "risk": "commit"
+      },
+      "actionMs": 35.64,
+      "receiptBytes": 218,
+      "tokens": 67,
+      "passed": true,
+      "taskMs": 532
+    },
+    {
+      "round": 3,
+      "name": "same-frame",
+      "index": 0,
+      "ms": 6.9,
+      "bytes": 57,
+      "count": 0,
+      "status": "excluded"
+    },
+    {
+      "round": 3,
+      "name": "water-level",
+      "index": 0,
+      "ms": 17.8,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok",
+      "ref": "e8",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 37.37,
+      "receiptBytes": 472,
+      "tokens": 149,
+      "passed": true,
+      "taskMs": 265
+    },
+    {
+      "round": 3,
+      "name": "water-list",
+      "index": 0,
+      "ms": 15,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok",
+      "ref": "e3",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 51.7,
+      "receiptBytes": 466,
+      "tokens": 147
+    },
+    {
+      "round": 3,
+      "name": "water-list",
+      "index": 1,
+      "ms": 0,
+      "bytes": 397,
+      "count": 8,
+      "status": "ok",
+      "ref": "e16",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 36.28,
+      "receiptBytes": 467,
+      "tokens": 147,
+      "passed": true,
+      "taskMs": 365
+    },
+    {
+      "round": 3,
+      "name": "selenium-form",
+      "index": 0,
+      "ms": 16.6,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 53.69,
+      "receiptBytes": 714,
+      "tokens": 181
+    },
+    {
+      "round": 3,
+      "name": "selenium-form",
+      "index": 1,
+      "ms": 0,
+      "bytes": 668,
+      "count": 13,
+      "status": "ok",
+      "ref": "e21",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 79.18,
+      "receiptBytes": 713,
+      "tokens": 181
+    },
+    {
+      "round": 3,
+      "name": "selenium-form",
+      "index": 2,
+      "ms": 0,
+      "bytes": 667,
+      "count": 13,
+      "status": "ok",
+      "ref": "e31",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 36.5,
+      "receiptBytes": 713,
+      "tokens": 181,
+      "passed": true,
+      "taskMs": 431
+    },
+    {
+      "round": 3,
+      "name": "datepicker",
+      "index": 0,
+      "ms": 22.7,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e12",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 90.26,
+      "receiptBytes": 963,
+      "tokens": 403
+    },
+    {
+      "round": 3,
+      "name": "datepicker",
+      "index": 1,
+      "ms": 0,
+      "bytes": 894,
+      "count": 40,
+      "status": "ok",
+      "ref": "e31",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 59.75,
+      "receiptBytes": 963,
+      "tokens": 403,
+      "passed": true,
+      "taskMs": 715
+    },
+    {
+      "round": 3,
+      "name": "range-key",
+      "index": 0,
+      "ms": 21.4,
+      "bytes": 646,
+      "count": 13,
+      "status": "ok",
+      "ref": "e13",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 43.99,
+      "receiptBytes": 737,
+      "tokens": 189,
+      "passed": true,
+      "taskMs": 235
+    },
+    {
+      "round": 3,
+      "name": "css-hover",
+      "index": 0,
+      "ms": 12.7,
+      "bytes": 373,
+      "count": 9,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 58.79,
+      "receiptBytes": 483,
+      "tokens": 145,
+      "passed": true,
+      "taskMs": 190
+    },
+    {
+      "round": 3,
+      "name": "react-add",
+      "index": 0,
+      "ms": 15.1,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 23.47,
+      "receiptBytes": 218,
+      "tokens": 75
+    },
+    {
+      "round": 3,
+      "name": "react-add",
+      "index": 1,
+      "ms": 0,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 44.53,
+      "receiptBytes": 459,
+      "tokens": 142,
+      "passed": true,
+      "taskMs": 214
+    },
+    {
+      "round": 3,
+      "name": "react-check",
+      "index": 0,
+      "ms": 15.1,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 24.67,
+      "receiptBytes": 218,
+      "tokens": 75
+    },
+    {
+      "round": 3,
+      "name": "react-check",
+      "index": 1,
+      "ms": 0,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 46.83,
+      "receiptBytes": 459,
+      "tokens": 142
+    },
+    {
+      "round": 3,
+      "name": "react-check",
+      "index": 2,
+      "ms": 0,
+      "bytes": 390,
+      "count": 9,
+      "status": "ok",
+      "ref": "e12",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 43.44,
+      "receiptBytes": 507,
+      "tokens": 152,
+      "passed": true,
+      "taskMs": 278
+    },
+    {
+      "round": 3,
+      "name": "delayed-date",
+      "index": 0,
+      "ms": 16.1,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e5",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 28.19,
+      "receiptBytes": 327,
+      "tokens": 103
+    },
+    {
+      "round": 3,
+      "name": "delayed-date",
+      "index": 1,
+      "ms": 0,
+      "bytes": 281,
+      "count": 8,
+      "status": "ok",
+      "ref": "e14",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 30.6,
+      "receiptBytes": 364,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 385
+    },
+    {
+      "round": 3,
+      "name": "tab-focus",
+      "index": 0,
+      "ms": 18,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e1",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "routine"
+      },
+      "actionMs": 30.01,
+      "receiptBytes": 363,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 167
+    },
+    {
+      "round": 3,
+      "name": "enter-submit",
+      "index": 0,
+      "ms": 15.3,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e7",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 48.25,
+      "receiptBytes": 345,
+      "tokens": 107
+    },
+    {
+      "round": 3,
+      "name": "enter-submit",
+      "index": 1,
+      "ms": 0,
+      "bytes": 299,
+      "count": 8,
+      "status": "ok",
+      "ref": "e9",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验，可能已提交，请人工核对",
+        "risk": "commit"
+      },
+      "actionMs": 32.71,
+      "receiptBytes": 405,
+      "tokens": 124,
+      "passed": true,
+      "taskMs": 259
+    },
+    {
+      "round": 3,
+      "name": "editor",
+      "index": 0,
+      "ms": 19.9,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e4",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "changed",
+        "postcondition": "met",
+        "evidence": "控件状态已核对",
+        "risk": "uncertain"
+      },
+      "actionMs": 44.86,
+      "receiptBytes": 340,
+      "tokens": 105,
+      "passed": true,
+      "taskMs": 202
+    },
+    {
+      "round": 3,
+      "name": "event-trust-control",
+      "index": 0,
+      "ms": 15.8,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok",
+      "ref": "e3",
+      "receipt": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked",
+        "evidence": "已派发，业务结果未核验",
+        "risk": "uncertain"
+      },
+      "actionMs": 48.84,
+      "receiptBytes": 366,
+      "tokens": 113,
+      "passed": true,
+      "taskMs": 194
+    }
+  ]
+}

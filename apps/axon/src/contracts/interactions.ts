@@ -38,6 +38,7 @@ export interface InteractionOrigin {
 }
 export type NetworkTargetKind = 'public' | 'private' | 'loopback';
 export type ConfirmationPayload =
+  | { type: 'browser' }
   | { type: 'bash'; command: string; cwd: string; destructive: boolean; writeTargets?: string[]; sessionKey?: string }
   | { type: 'file'; operation: 'write' | 'edit' | 'annotation'; path?: string; sensitiveReason?: string }
   | { type: 'network'; host: string; port: number; protocol: 'http' | 'https'; targetKind?: NetworkTargetKind; resolvedAddresses?: string[]; skillId?: string; sessionKey: string }

@@ -1,0 +1,1019 @@
+{
+  "browser": "153.0.8010.12",
+  "extension": "0.6.0",
+  "initialInterruptedQuery": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "ms": 33227,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "result": "结果时次 2026-12-17 08:00 第1页",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "panel",
+      "round": 1,
+      "ms": 17093,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17",
+        "set 2026-12-18",
+        "query 2026-12-18",
+        "next"
+      ],
+      "result": "结果时次 2026-12-18 08:00 第2页",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 0,
+      "ms": 18896,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "result": "结果时次 2026-12-17 08:00 第1页",
+      "detached": true,
+      "passed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 2027,
+      "output": 61,
+      "usage": 26664,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 118,
+      "output": 74,
+      "usage": 26791,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 144,
+      "output": 142,
+      "usage": 26999,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 216,
+      "output": 15,
+      "usage": 27084,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 163,
+      "usage": 27415,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 235,
+      "output": 29,
+      "usage": 27512,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 106,
+      "output": 15,
+      "usage": 27600,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 396,
+      "usage": 28164,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 451,
+      "output": 62,
+      "usage": 28277,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 119,
+      "output": 48,
+      "usage": 28378,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 117,
+      "output": 28,
+      "usage": 28471,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 102,
+      "output": 15,
+      "usage": 28556,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 84,
+      "usage": 28808,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 157,
+      "output": 55,
+      "usage": 28932,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 227,
+      "output": 265,
+      "usage": 29365,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 2027,
+      "output": 52,
+      "usage": 26655,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 109,
+      "output": 35,
+      "usage": 26743,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 207,
+      "output": 300,
+      "usage": 27211,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 369,
+      "output": 28,
+      "usage": 27304,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 0,
+      "output": 0,
+      "usage": 0,
+      "tools": []
+    }
+  ],
+  "query": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "ms": 35032,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "result": "结果时次 2026-12-17 08:00 第1页",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "panel",
+      "round": 1,
+      "ms": 17889,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "query 2026-12-18",
+        "set 2026-12-17",
+        "query 2026-12-17",
+        "set 2026-12-18",
+        "query 2026-12-18",
+        "next"
+      ],
+      "result": "结果时次 2026-12-18 08:00 第2页",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 0,
+      "ms": 23016,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "result": "结果时次 2026-12-17 08:00 第1页",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 1,
+      "ms": 17986,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "set 2026-12-17",
+        "query 2026-12-17",
+        "set 2026-12-18",
+        "query 2026-12-18",
+        "next"
+      ],
+      "result": "结果时次 2026-12-18 08:00 第2页",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 2023,
+      "output": 136,
+      "usage": 26735,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 193,
+      "output": 166,
+      "usage": 26954,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 338,
+      "output": 348,
+      "usage": 27470,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 418,
+      "output": 154,
+      "usage": 27690,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 228,
+      "output": 15,
+      "usage": 27775,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 263,
+      "usage": 28206,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 335,
+      "output": 29,
+      "usage": 28303,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 106,
+      "output": 15,
+      "usage": 28391,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 388,
+      "usage": 28947,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 443,
+      "output": 98,
+      "usage": 29096,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 155,
+      "output": 48,
+      "usage": 29197,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 117,
+      "output": 28,
+      "usage": 29290,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 102,
+      "output": 15,
+      "usage": 29375,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 101,
+      "usage": 29644,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 174,
+      "output": 15,
+      "usage": 29728,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 237,
+      "usage": 30133,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 2023,
+      "output": 222,
+      "usage": 26821,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 279,
+      "output": 75,
+      "usage": 26949,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 247,
+      "output": 303,
+      "usage": 27420,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 372,
+      "output": 28,
+      "usage": 27513,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 102,
+      "output": 15,
+      "usage": 27598,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 430,
+      "usage": 28196,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 486,
+      "output": 65,
+      "usage": 28313,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 122,
+      "output": 48,
+      "usage": 28414,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 117,
+      "output": 28,
+      "usage": 28507,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 102,
+      "output": 15,
+      "usage": 28592,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 87,
+      "usage": 28847,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 158,
+      "output": 15,
+      "usage": 28929,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "input": 187,
+      "output": 310,
+      "usage": 29407,
+      "tools": []
+    }
+  ],
+  "transfers": [
+    {
+      "turn": 0,
+      "ms": 13826,
+      "events": [
+        "saved",
+        "uploaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 1,
+      "ms": 8638,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 2,
+      "ms": 9050,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击",
+        "下载文件"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 3,
+      "ms": 8627,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded",
+        "downloaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击",
+        "下载文件",
+        "下载文件"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 4,
+      "ms": 5084,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded",
+        "downloaded"
+      ],
+      "permissions": [
+        "填写或选择",
+        "上传文件",
+        "点击",
+        "下载文件",
+        "下载文件",
+        "下载文件"
+      ],
+      "verified": true
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 26669,
+      "tools": [
+        "browser_snapshot",
+        "browser_files"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "tool": "browser_files",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 26882,
+      "tools": [
+        "browser_set"
+      ]
+    },
+    {
+      "tool": "browser_set",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27042,
+      "tools": [
+        "browser_upload"
+      ]
+    },
+    {
+      "tool": "browser_upload",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27205,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27492,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27569,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27676,
+      "tools": [
+        "browser_click"
+      ]
+    },
+    {
+      "tool": "browser_click",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 27829,
+      "tools": [
+        "browser_read"
+      ]
+    },
+    {
+      "tool": "browser_read",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28107,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28224,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28343,
+      "tools": [
+        "browser_download"
+      ]
+    },
+    {
+      "tool": "browser_download",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28488,
+      "tools": [
+        "browser_files"
+      ]
+    },
+    {
+      "tool": "browser_files",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28607,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28757,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 28876,
+      "tools": [
+        "browser_download"
+      ]
+    },
+    {
+      "tool": "browser_download",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29223,
+      "tools": []
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29328,
+      "tools": [
+        "browser_snapshot"
+      ]
+    },
+    {
+      "tool": "browser_snapshot",
+      "failed": false
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29447,
+      "tools": [
+        "browser_download"
+      ]
+    },
+    {
+      "tool": "browser_download",
+      "failed": true
+    },
+    {
+      "model": "Qwen4-35B-A3B-oQ4e-mtp",
+      "total": 29537,
+      "tools": []
+    }
+  ],
+  "regression": [
+    "delayed iframe startup without premature postMessage",
+    "compact approval picker, all modes, persistence and 320px toolbar",
+    "explicit first choice, same tab restored, new tab isolated",
+    "selection queued before iframe loads reaches the restored conversation",
+    "web selection preview, cancellation, length limit, draft only",
+    "outdated and limited handshakes, update recovery and policy guidance",
+    "settings and composer install, retry, cancel, focus, refresh, draft and no implicit grant",
+    "Pi automatic query, mixed batch blocked, rejected save, one approved save",
+    "Pi browser_snapshot twice via approved extension, fresh generation, filtered result and release",
+    "cross-document replay rejected and permission revoked without losing reading",
+    "two windows, cancelled late attach and server disconnect",
+    "production ZIP, forged origin rejected, explicit consent, once/session, focus change and disconnect",
+    "workbench consent, tool call, table and grounded answer",
+    "workbench retains grant across turns, cancel replacement, revoke and navigation",
+    "inline consent, cancellation, explicit panel access, reload",
+    "floating selection, Escape, native opening and selected text",
+    "visible quote sent once and consumed, next turn restores page access",
+    "panel reads changed page twice without another attachment",
+    "same conversation in tab B cannot borrow tab A grant",
+    "wrong session, revoked handle and replaced document rejected",
+    "same-document route change invalidates authorization even after URL restoration",
+    "independent companion, refresh, selection-only, revoke and privacy",
+    "same-turn continuation reaches the embedded report",
+    "new conversation with one-click page consent",
+    "pending quote does not opt into full-page access",
+    "new and reused workbench, original tab, panel options, independent drafts",
+    "native panel visible → hidden → visible, remains closed after manual close",
+    "panel activation, iframe login, server expiry, reload, widths, chat, cancellation, shared session and logout on reload"
+  ],
+  "zip": "PASS: offline ZIP loaded unchanged, pinned extension ID, version, capabilities and wrong-port denial",
+  "vitest": [
+    "248 passed | 1 skipped (249)",
+    "      Tests  2528 passed | 7 skipped (2535)"
+  ]
+}

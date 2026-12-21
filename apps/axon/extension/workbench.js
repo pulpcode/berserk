@@ -2,12 +2,47 @@
 const origin = new URL(chrome.runtime.getManifest().homepage_url).origin;
 const panel = location.protocol === 'chrome-extension:';
 let shownHandle;
+let turn;
 const client = panel ? document.querySelector('iframe').contentWindow : window;
 if (panel || location.origin === origin) window.addEventListener('message', async event => {
   const data = event.data;
   if (event.source !== client || event.origin !== origin || data?.type !== 'axon-browser-request'
-      || typeof data.id !== 'string' || !['ping', 'pick', 'read', 'revoke', 'restore', 'bind'].includes(data.action)) return;
+      || typeof data.id !== 'string' || !['ping', 'pick', 'read', 'revoke', 'restore', 'bind', 'revoke-control', 'arm', 'control', 'observe', 'disarm'].includes(data.action)) return;
   const { id, action, viewId, sessionId, handle } = data;
+  if (['arm', 'control', 'observe', 'disarm'].includes(action)) {
+    const key = JSON.stringify([viewId, sessionId, handle, data.browserReadId]);
+    const reply = (status, persistent) => client.postMessage({type:'axon-browser-response', id, status, persistent}, origin);
+    if (action === 'arm' && handle && typeof data.browserReadId === 'string') {
+      turn?.port?.disconnect();
+      const port = chrome.runtime.connect({name:'browser-control'});
+      turn = { key, port };
+      let armed = false;
+      port.onDisconnect.addListener(() => {
+        if (!armed) reply('unavailable');
+        if (turn?.port === port) turn = undefined;
+      });
+      port.onMessage.addListener(message => {
+        if (message.status === 'armed') {
+          armed = true;
+          reply('ok');
+        }
+      });
+      port.postMessage({ type:'bridge', action, viewId, sessionId, handle, browserReadId:data.browserReadId });
+    } else if (key !== turn?.key) reply('unavailable');
+    else if (action === 'disarm') {
+      turn.port?.disconnect();
+      turn = undefined;
+      reply('ok');
+    } else if (turn.started || document.hidden || (action === 'control' && !navigator.userActivation.isActive)) reply('unavailable');
+    else {
+      turn.started = true;
+      const { port } = turn;
+      port.onDisconnect.addListener(() => reply('unavailable'));
+      port.onMessage.addListener(message => { if (message.status === 'connected') reply('ok', message.persistent); });
+      port.postMessage({ action:'control', automatic:action === 'observe' });
+    }
+    return;
+  }
   if (action === 'pick' && !panel && !navigator.userActivation.isActive) {
     client.postMessage({ type: 'axon-browser-response', id, status: 'unavailable' }, origin);
     return;
@@ -24,7 +59,7 @@ if (panel || location.origin === origin) window.addEventListener('message', asyn
     result = undefined;
     // Invalidated extension or background restart. Never replay a request.
   }
-  if (result?.status === 'ok' && ['pick', 'ping', 'bind', 'revoke'].includes(action)) {
+  if (sessionId && result?.status === 'ok' && ['pick', 'ping', 'bind', 'revoke'].includes(action)) {
     shownHandle = result.handle;
   }
   if (!url || url === location.href) {

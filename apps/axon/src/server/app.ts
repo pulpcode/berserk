@@ -30,6 +30,8 @@ import { randomUUID } from 'node:crypto';
 import { registerAuth, identityOf, accountIdentityOf, workspaceIdentityOf } from './auth.js';
 import { taskRoutes } from './task-routes.js';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from 'fastify';
+import { extensionOrigin, controlPath, archivePath, version as extensionVersion } from './browser-channel.js';
+import { companionArchive } from '../../scripts/companion-archive.js';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -82,7 +84,8 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
       return reply.code(403).send({ error: { code: 'LOCAL_ONLY', message: '访问地址不受信任。' } });
     }
     const origin = request.headers.origin;
-    if (origin && !trustedOrigins.has(origin)) {
+    const control = request.method === 'POST' && request.routeOptions.url === controlPath;
+    if (control ? origin !== extensionOrigin : origin && !trustedOrigins.has(origin)) {
       return reply.code(403).send({ error: { code: 'ORIGIN_REJECTED', message: '请求来源不受信任。' } });
     }
     reply.header('Cache-Control', 'no-store');
@@ -149,6 +152,15 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
     lab.commands = await CommandService.open(lab, legacyEnv,input=>lab.connectors!.resolveLegacy(input));
   }
   if (lab.access) await commandRoutes(app, lab);
+  const deployment = lab.config.publicOrigin;
+  if (serveWeb && deployment?.startsWith('https://') && lab.access && lab.config.auth) {
+    let archive: Promise<Buffer> | undefined;
+    app.get('/api/extensions/chrome/version', async () => ({ version: extensionVersion, path: archivePath }));
+    app.get(archivePath, async (_request, reply) => {
+      archive ??= companionArchive(deployment).catch(error => { archive = undefined; throw error; });
+      return reply.type('application/zip').header('Content-Disposition', `attachment; filename="axon-${extensionVersion}.zip"`).send(await archive);
+    });
+  }
   if (serveWeb && existsSync(resolve('dist/index.html'))) {
     await app.register(fastifyStatic, { root: resolve('dist'), wildcard: true, list: false });
     app.get('/login',(_request,reply)=>reply.sendFile('index.html'));
@@ -395,7 +407,7 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
     }},
   }}, async request => lab.actOnInput(request.params.id, request.params.submissionId, request.body, scope.seat(request)));
   const composerAgent = { type: 'object', additionalProperties: false, required: ['name', 'hash'], properties: { name: { type: 'string', pattern: '^[a-z][a-z0-9_-]*$', maxLength: 256 }, hash: { type: 'string', pattern: '^[0-9a-f]{64}$' } } };
-  const messageProperties = { browserReadId: { type: 'string', format: 'uuid' }, text: { type: 'string', minLength: 1, maxLength: 16000 },
+  const messageProperties = { browserSnapshot: { type:'boolean' }, browserReadId: { type: 'string', format: 'uuid' }, text: { type: 'string', minLength: 1, maxLength: 16000 },
       authoring: { type: 'object', additionalProperties: false, required: ['kind'], properties: { kind: { enum: ['expert','skill'] }, targetId: { type: 'string', minLength: 1, maxLength: 160 }, baseline: { type:'object', additionalProperties:false, required:['draftRevision','digest'], properties:{draftRevision:{type:'integer',minimum:1},digest:{type:'string',pattern:'^[0-9a-f]{64}$'}} } } },
       connectorIds: {type:'array',maxItems:8,uniqueItems:true,items:{type:'string',minLength:1,maxLength:160}},
       ...(lab.config.intelOnly ? {} : {
@@ -409,12 +421,12 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
       agents: { type: 'array', maxItems: 32, items: composerAgent },
   };
   registerTurnRoutes(app, lab, scope, messageProperties);
-  app.post<{ Params: { id: string }; Body: ComposerSelection & { browserReadId?: string; text: string; uploadIds?: string[]; fileRefs?: { path: string }[] } }>(`${scope.base}/sessions/:id/messages`, {
+  app.post<{ Params: { id: string }; Body: ComposerSelection & { browserSnapshot?: boolean; browserReadId?: string; text: string; uploadIds?: string[]; fileRefs?: { path: string }[] } }>(`${scope.base}/sessions/:id/messages`, {
     schema: { params, body: { type: 'object', properties: messageProperties, required: ['text'], additionalProperties: false } },
   }, async (request, reply) => {
     const text = request.body.text.trim();
     if (!text) throw new RequestError('EMPTY_MESSAGE', '请输入消息。');
-    const execution = lab.start(request.params.id, text, { browserReadId: request.body.browserReadId, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
+    const execution = lab.start(request.params.id, text, { browserSnapshot: request.body.browserSnapshot, browserReadId: request.body.browserReadId, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
     reply.hijack();
     const stream = reply.raw;
     stream.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });

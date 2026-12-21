@@ -1,0 +1,1874 @@
+{
+  "model": "Qwen4-35B-A3B-oQ4e-mtp",
+  "browser": "153.0.8010.12",
+  "version": "0.7.0",
+  "websiteTasks": [
+    {
+      "name": "inputs",
+      "round": 1,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 23,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 15520,
+      "calls": 4,
+      "totalTokens": 109038,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "inputs",
+      "round": 2,
+      "permits": 0,
+      "approvals": 0,
+      "denied": 0,
+      "blockedWrites": 20,
+      "passed": false,
+      "verified": false,
+      "detached": false,
+      "stage": "pick",
+      "ms": 16785,
+      "calls": 0,
+      "totalTokens": 0,
+      "stopReasons": [],
+      "httpStatus": [],
+      "tools": [],
+      "receipts": [],
+      "category": "未通过"
+    },
+    {
+      "name": "inputs",
+      "round": 3,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 20,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 16639,
+      "calls": 6,
+      "totalTokens": 165517,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set",
+        "browser_snapshot",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "table",
+      "round": 1,
+      "permits": 1,
+      "approvals": 1,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 25531,
+      "calls": 9,
+      "totalTokens": 276335,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标在当前视口下方",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": null,
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "table",
+      "round": 2,
+      "permits": 1,
+      "approvals": 1,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 21448,
+      "calls": 8,
+      "totalTokens": 244840,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标在当前视口下方",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "table",
+      "round": 3,
+      "permits": 1,
+      "approvals": 0,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": false,
+      "verified": false,
+      "detached": false,
+      "stage": "model",
+      "ms": 125189,
+      "calls": 19,
+      "totalTokens": 742941,
+      "stopReasons": [],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_scroll",
+        "browser_scroll",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标在当前视口下方",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "未通过"
+    },
+    {
+      "name": "select",
+      "round": 1,
+      "permits": 1,
+      "approvals": 0,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": false,
+      "verified": false,
+      "detached": true,
+      "stage": "done",
+      "ms": 9063,
+      "calls": 2,
+      "totalTokens": 26693,
+      "stopReasons": [
+        "error"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "未通过"
+    },
+    {
+      "name": "select",
+      "round": 2,
+      "permits": 0,
+      "approvals": 0,
+      "denied": 0,
+      "blockedWrites": 0,
+      "passed": false,
+      "verified": false,
+      "detached": true,
+      "stage": "done",
+      "ms": 2671,
+      "calls": 1,
+      "totalTokens": 0,
+      "stopReasons": [
+        "error"
+      ],
+      "httpStatus": [],
+      "tools": [],
+      "receipts": [],
+      "category": "未通过"
+    },
+    {
+      "name": "select",
+      "round": 3,
+      "permits": 1,
+      "approvals": 3,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 27650,
+      "excludedLateRecords": [
+        "browser_scroll",
+        "aborted"
+      ],
+      "calls": 6,
+      "totalTokens": 171679,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_click",
+        "browser_set",
+        "browser_snapshot",
+        "browser_press"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_press",
+          "status": "sent",
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    }
+  ],
+  "priorCompleteRun": [
+    {
+      "name": "inputs",
+      "round": 1,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 23,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 16116,
+      "calls": 4,
+      "totalTokens": 109448,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "inputs",
+      "round": 2,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 22,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 16038,
+      "calls": 5,
+      "totalTokens": 137115,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set",
+        "browser_snapshot"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "inputs",
+      "round": 3,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 20,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 14234,
+      "calls": 5,
+      "totalTokens": 137043,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set",
+        "browser_snapshot"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "table",
+      "round": 1,
+      "permits": 1,
+      "approvals": 1,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 23198,
+      "calls": 8,
+      "totalTokens": 245223,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标不在视口",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "table",
+      "round": 2,
+      "permits": 1,
+      "approvals": 1,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 106199,
+      "calls": 23,
+      "totalTokens": 957746,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_scroll",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_read",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标不在视口",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标不在视口",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标不在视口",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标不在视口",
+          "error": true
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标不在视口",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "table",
+      "round": 3,
+      "permits": 1,
+      "approvals": 1,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 29730,
+      "calls": 8,
+      "totalTokens": 245408,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_scroll",
+        "browser_snapshot",
+        "browser_click",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "目标不在视口",
+          "error": true
+        },
+        {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "select",
+      "round": 1,
+      "permits": 1,
+      "approvals": 1,
+      "denied": 0,
+      "blockedWrites": 2,
+      "passed": false,
+      "verified": false,
+      "detached": true,
+      "stage": "done",
+      "ms": 32204,
+      "calls": 6,
+      "totalTokens": 139344,
+      "stopReasons": [
+        "error"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_read",
+        "browser_snapshot",
+        "browser_set",
+        "browser_read"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "未通过"
+    },
+    {
+      "name": "select",
+      "round": 2,
+      "permits": 0,
+      "approvals": 0,
+      "denied": 0,
+      "blockedWrites": 0,
+      "passed": false,
+      "verified": false,
+      "detached": true,
+      "stage": "done",
+      "ms": 2311,
+      "calls": 1,
+      "totalTokens": 0,
+      "stopReasons": [
+        "error"
+      ],
+      "httpStatus": [],
+      "tools": [],
+      "receipts": [],
+      "category": "未通过"
+    },
+    {
+      "name": "select",
+      "round": 3,
+      "permits": 0,
+      "approvals": 0,
+      "denied": 0,
+      "blockedWrites": 0,
+      "passed": false,
+      "verified": false,
+      "detached": true,
+      "stage": "done",
+      "ms": 2211,
+      "calls": 1,
+      "totalTokens": 0,
+      "stopReasons": [
+        "error"
+      ],
+      "httpStatus": [],
+      "tools": [],
+      "receipts": [],
+      "category": "未通过"
+    }
+  ],
+  "discardedProbeRuns": [
+    [
+      {
+        "name": "inputs",
+        "round": 1,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 43,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 29269,
+        "calls": 5,
+        "totalTokens": 138307,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_set",
+          "browser_set",
+          "browser_set",
+          "browser_click"
+        ],
+        "receipts": [],
+        "category": "未通过"
+      },
+      {
+        "name": "inputs",
+        "round": 2,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 20,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 15733,
+        "calls": 4,
+        "totalTokens": 108993,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_set",
+          "browser_set",
+          "browser_click"
+        ],
+        "receipts": [],
+        "category": "未通过"
+      },
+      {
+        "name": "inputs",
+        "round": 3,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 22,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 16357,
+        "calls": 5,
+        "totalTokens": 137023,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_set",
+          "browser_set",
+          "browser_set",
+          "browser_click"
+        ],
+        "receipts": [],
+        "category": "未通过"
+      },
+      {
+        "name": "table",
+        "round": 1,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 2,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 56197,
+        "calls": 14,
+        "totalTokens": 469471,
+        "stopReasons": [
+          "stop"
+        ],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_snapshot",
+          "browser_click",
+          "browser_snapshot",
+          "browser_click",
+          "browser_snapshot",
+          "browser_click",
+          "browser_snapshot",
+          "browser_click",
+          "browser_hover",
+          "browser_snapshot",
+          "browser_press",
+          "browser_read"
+        ],
+        "receipts": [],
+        "category": "未通过"
+      },
+      {
+        "name": "table",
+        "round": 2,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 2,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 29539,
+        "calls": 8,
+        "totalTokens": 243140,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_snapshot",
+          "browser_click",
+          "browser_snapshot",
+          "browser_click",
+          "browser_scroll",
+          "browser_snapshot",
+          "browser_click"
+        ],
+        "receipts": [],
+        "category": "未通过"
+      },
+      {
+        "name": "table",
+        "round": 3,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 2,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "model",
+        "ms": 14834,
+        "calls": 5,
+        "totalTokens": 143293,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_snapshot",
+          "browser_click",
+          "browser_snapshot",
+          "browser_click"
+        ],
+        "receipts": [],
+        "category": "未通过"
+      }
+    ],
+    [
+      {
+        "name": "inputs",
+        "round": 1,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 19,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 11236,
+        "calls": 2,
+        "totalTokens": 53630,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_set"
+        ],
+        "receipts": [
+          {
+            "tool": "browser_snapshot",
+            "status": null,
+            "error": false
+          }
+        ],
+        "category": "未通过"
+      },
+      {
+        "name": "inputs",
+        "round": 2,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 12,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 10624,
+        "calls": 2,
+        "totalTokens": 53660,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_set"
+        ],
+        "receipts": [
+          {
+            "tool": "browser_snapshot",
+            "status": null,
+            "error": false
+          }
+        ],
+        "category": "未通过"
+      },
+      {
+        "name": "inputs",
+        "round": 3,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 12,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 10566,
+        "calls": 2,
+        "totalTokens": 53632,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_set"
+        ],
+        "receipts": [
+          {
+            "tool": "browser_snapshot",
+            "status": null,
+            "error": false
+          }
+        ],
+        "category": "未通过"
+      },
+      {
+        "name": "table",
+        "round": 1,
+        "permits": 1,
+        "approvals": 0,
+        "denied": 0,
+        "blockedWrites": 2,
+        "passed": false,
+        "verified": false,
+        "detached": false,
+        "stage": "assert",
+        "ms": 17863,
+        "calls": 6,
+        "totalTokens": 175965,
+        "stopReasons": [],
+        "httpStatus": [],
+        "tools": [
+          "browser_snapshot",
+          "browser_snapshot",
+          "browser_click",
+          "browser_scroll",
+          "browser_snapshot",
+          "browser_click"
+        ],
+        "receipts": [
+          {
+            "tool": "browser_snapshot",
+            "status": null,
+            "error": false
+          },
+          {
+            "tool": "browser_snapshot",
+            "status": null,
+            "error": false
+          },
+          {
+            "tool": "browser_click",
+            "status": "目标不在视口",
+            "error": true
+          },
+          {
+            "tool": "browser_scroll",
+            "status": "sent",
+            "error": false
+          },
+          {
+            "tool": "browser_snapshot",
+            "status": null,
+            "error": false
+          }
+        ],
+        "category": "未通过"
+      }
+    ]
+  ],
+  "snapshot": [
+    "grouped names",
+    "ambiguous and disabled controls",
+    "sensitive data",
+    "overlay",
+    "row reuse",
+    "old generation",
+    "replacement",
+    "scope expansion and expiry",
+    "non-modal dialog",
+    "aria modal isolation",
+    "modal priority",
+    "stable ordinal across focus"
+  ],
+  "actions": [
+    {
+      "name": "already met #check",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met #radio",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met [role=switch]",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced after approval",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 0",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 1",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "key 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "key 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial input",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial retry",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "lost acknowledgement",
+      "events": 1,
+      "dispatch": "unknown"
+    },
+    {
+      "name": "lost replay",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "observation failed",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "manual date change",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "same value new period",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "busy timeout",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "date confirmation / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "delete confirmation / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "search enter / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "send enter / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "plain edit / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "auto save / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "query submit / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "query button / routine",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #cross",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #blob",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #export",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "changed field invalidates submission",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced file input",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "changed link",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "revocation before transfer",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "bounded numeric input",
+      "events": 1,
+      "dispatch": "sent"
+    }
+  ],
+  "deterministicPass": 42,
+  "excluded": 3,
+  "extensionRegression": [
+    "PASS: delayed iframe startup without premature postMessage",
+    "PASS: compact approval picker, all modes, persistence and 320px toolbar",
+    "PASS: explicit first choice, same tab restored, new tab isolated",
+    "PASS: selection queued before iframe loads reaches the restored conversation",
+    "PASS: web selection preview, cancellation, length limit, draft only",
+    "PASS: outdated and limited handshakes, update recovery and policy guidance",
+    "PASS: settings and composer install, retry, cancel, focus, refresh, draft and no implicit grant",
+    "PASS: Pi automatic query, mixed batch blocked, rejected save, changed target invalidated, one approved save",
+    "PASS: Pi browser_snapshot twice via approved extension, fresh generation, filtered result and release",
+    "PASS: cross-document replay rejected and permission revoked without losing reading",
+    "PASS: two windows, cancelled late attach and server disconnect",
+    "PASS: production ZIP, forged origin rejected, explicit consent, once/session, focus change and disconnect",
+    "PASS: workbench consent, tool call, table and grounded answer",
+    "PASS: workbench retains grant across turns, cancel replacement, revoke and navigation",
+    "PASS: inline consent, cancellation, explicit panel access, reload",
+    "PASS: floating selection, Escape, native opening and selected text",
+    "PASS: visible quote sent once and consumed, next turn restores page access",
+    "PASS: panel reads changed page twice without another attachment",
+    "PASS: same conversation in tab B cannot borrow tab A grant",
+    "PASS: wrong session, revoked handle and replaced document rejected",
+    "PASS: same-document route change invalidates authorization even after URL restoration",
+    "PASS: independent companion, refresh, selection-only, revoke and privacy",
+    "PASS: same-turn continuation reaches the embedded report",
+    "PASS: new conversation with one-click page consent",
+    "PASS: pending quote does not opt into full-page access",
+    "PASS: new and reused workbench, original tab, panel options, independent drafts",
+    "PASS: native panel visible → hidden → visible, remains closed after manual close",
+    "PASS: panel activation, iframe login, server expiry, reload, widths, chat, cancellation, shared session and logout on reload"
+  ],
+  "transfer": [
+    {
+      "turn": 0,
+      "ms": 17742,
+      "events": [
+        "saved",
+        "uploaded"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 1,
+      "ms": 9031,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 2,
+      "ms": 11121,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 3,
+      "ms": 10455,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded",
+        "downloaded"
+      ],
+      "verified": true
+    },
+    {
+      "turn": 4,
+      "ms": 7919,
+      "events": [
+        "saved",
+        "uploaded",
+        "submitted",
+        "downloaded",
+        "downloaded"
+      ],
+      "verified": true
+    }
+  ],
+  "navigationInitial": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "ms": 10008,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询"
+      ],
+      "result": "南桥站昨日水位 6.37 米",
+      "detached": true,
+      "passed": false
+    }
+  ],
+  "navigationRetry": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "ms": 9394,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询"
+      ],
+      "result": "南桥站昨日水位 6.37 米",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "panel",
+      "round": 1,
+      "ms": 6910,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询",
+        "详情"
+      ],
+      "result": "北湾站昨日水位 3.87 米",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "panel",
+      "round": 2,
+      "ms": 7820,
+      "slowRequests": 1,
+      "detached": true,
+      "manual": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 0,
+      "ms": 7984,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询"
+      ],
+      "result": "南桥站昨日水位 6.37 米",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 1,
+      "ms": 6963,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询",
+        "详情"
+      ],
+      "result": "北湾站昨日水位 3.87 米",
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 2,
+      "ms": 9801,
+      "slowRequests": 1,
+      "detached": true,
+      "manual": true,
+      "passed": true
+    }
+  ],
+  "inputsRetry": [
+    {
+      "name": "inputs",
+      "round": 1,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 23,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 14694,
+      "calls": 4,
+      "totalTokens": 108978,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "inputs",
+      "round": 2,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 14,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 13267,
+      "calls": 5,
+      "totalTokens": 137035,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set",
+        "browser_snapshot"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    },
+    {
+      "name": "inputs",
+      "round": 3,
+      "permits": 1,
+      "approvals": 2,
+      "denied": 0,
+      "blockedWrites": 20,
+      "passed": true,
+      "verified": true,
+      "detached": true,
+      "stage": "done",
+      "ms": 14133,
+      "calls": 4,
+      "totalTokens": 109286,
+      "stopReasons": [
+        "stop"
+      ],
+      "httpStatus": [],
+      "tools": [
+        "browser_snapshot",
+        "browser_set",
+        "browser_set"
+      ],
+      "receipts": [
+        {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        },
+        {
+          "tool": "browser_set",
+          "status": "sent",
+          "error": false
+        }
+      ],
+      "category": "经审批完成"
+    }
+  ],
+  "controlFinal": [
+    "PASS: delayed iframe startup without premature postMessage",
+    "PASS: compact approval picker, all modes, persistence and 320px toolbar",
+    "PASS: explicit first choice, same tab restored, new tab isolated",
+    "PASS: selection queued before iframe loads reaches the restored conversation",
+    "PASS: web selection preview, cancellation, length limit, draft only",
+    "PASS: outdated and limited handshakes, update recovery and policy guidance",
+    "PASS: settings and composer install, retry, cancel, focus, refresh, draft and no implicit grant",
+    "PASS: Pi automatic query, mixed batch blocked, rejected save, changed target invalidated, one approved save",
+    "PASS: Pi browser_snapshot twice via approved extension, fresh generation, filtered result and release",
+    "PASS: cross-document replay rejected and permission revoked without losing reading",
+    "PASS: two windows, cancelled late attach and server disconnect",
+    "PASS: production ZIP, forged origin rejected, explicit consent, once/session, focus change and disconnect",
+    "PASS: workbench consent, tool call, table and grounded answer",
+    "PASS: workbench retains grant across turns, cancel replacement, revoke and navigation",
+    "PASS: inline consent, cancellation, explicit panel access, reload",
+    "PASS: floating selection, Escape, native opening and selected text",
+    "PASS: visible quote sent once and consumed, next turn restores page access",
+    "PASS: panel reads changed page twice without another attachment",
+    "PASS: same conversation in tab B cannot borrow tab A grant",
+    "PASS: wrong session, revoked handle and replaced document rejected",
+    "PASS: same-document route change invalidates authorization even after URL restoration",
+    "PASS: independent companion, refresh, selection-only, revoke and privacy",
+    "PASS: same-turn continuation reaches the embedded report",
+    "PASS: new conversation with one-click page consent",
+    "PASS: pending quote does not opt into full-page access",
+    "PASS: new and reused workbench, original tab, panel options, independent drafts",
+    "PASS: native panel visible → hidden → visible, remains closed after manual close",
+    "PASS: panel activation, iframe login, server expiry, reload, widths, chat, cancellation, shared session and logout on reload"
+  ]
+}

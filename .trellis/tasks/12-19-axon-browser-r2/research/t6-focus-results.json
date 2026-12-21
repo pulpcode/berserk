@@ -1,0 +1,447 @@
+{
+  "date": "2026-12-20",
+  "version": "0.7.1",
+  "browser": "153.0.8010.12",
+  "focusBaseline": [
+    [
+      {
+        "mode": "direct",
+        "closed": false,
+        "clicked": true,
+        "retained": false,
+        "detached": true
+      },
+      {
+        "mode": "focus",
+        "closed": true,
+        "clicked": false,
+        "retained": true,
+        "detached": true
+      }
+    ],
+    [
+      {
+        "mode": "other",
+        "closed": true,
+        "clicked": false,
+        "retained": true,
+        "detached": true
+      },
+      {
+        "mode": "reuse",
+        "closed": false,
+        "clicked": true,
+        "retained": false,
+        "detached": true
+      },
+      {
+        "mode": "direct",
+        "closed": false,
+        "clicked": true,
+        "retained": false,
+        "detached": true
+      },
+      {
+        "mode": "focus",
+        "closed": true,
+        "clicked": false,
+        "retained": true,
+        "detached": true
+      }
+    ]
+  ],
+  "focus": [
+    {
+      "mode": "other",
+      "closed": true,
+      "clicked": false,
+      "retained": true,
+      "detached": true
+    },
+    {
+      "mode": "reuse",
+      "closed": false,
+      "clicked": true,
+      "retained": false,
+      "detached": true
+    },
+    {
+      "mode": "direct",
+      "closed": false,
+      "clicked": true,
+      "retained": false,
+      "detached": true
+    },
+    {
+      "mode": "focus",
+      "closed": false,
+      "clicked": true,
+      "retained": false,
+      "detached": true
+    },
+    {
+      "mode": "close",
+      "closed": false,
+      "clicked": false,
+      "retained": true,
+      "detached": true
+    },
+    {
+      "mode": "reuse",
+      "closed": false,
+      "clicked": true,
+      "retained": false,
+      "detached": true
+    },
+    {
+      "mode": "focus",
+      "closed": false,
+      "clicked": true,
+      "retained": false,
+      "detached": true
+    },
+    {
+      "mode": "focus",
+      "closed": false,
+      "clicked": true,
+      "retained": false,
+      "detached": true
+    }
+  ],
+  "model": "Qwen4-35B-A3B-oQ4e-mtp",
+  "session": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "ms": 18185,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询"
+      ],
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "panel",
+      "round": 1,
+      "ms": 7839,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询",
+        "详情"
+      ],
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "panel",
+      "round": 2,
+      "ms": 6798,
+      "slowRequests": 1,
+      "detached": true,
+      "manual": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 0,
+      "ms": 8968,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询"
+      ],
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 1,
+      "ms": 6000,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询",
+        "详情"
+      ],
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 2,
+      "ms": 6751,
+      "slowRequests": 1,
+      "detached": true,
+      "manual": true,
+      "passed": true
+    }
+  ],
+  "once": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "ms": 10042,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询",
+        "详情"
+      ],
+      "detached": true,
+      "passed": true
+    },
+    {
+      "entry": "work",
+      "round": 0,
+      "ms": 9356,
+      "permits": 1,
+      "decisions": 0,
+      "events": [
+        "历史查询",
+        "详情"
+      ],
+      "detached": true,
+      "passed": true
+    }
+  ],
+  "checks": [
+    "grouped names",
+    "ambiguous and disabled controls",
+    "sensitive data",
+    "overlay",
+    "row reuse",
+    "old generation",
+    "replacement",
+    "scope expansion and expiry",
+    "non-modal dialog",
+    "aria modal isolation",
+    "modal priority",
+    "stable ordinal across focus"
+  ],
+  "actions": [
+    {
+      "name": "already met #check",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met #radio",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met [role=switch]",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced after approval",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 0",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 1",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "key 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "key 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial input",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial retry",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "lost acknowledgement",
+      "events": 1,
+      "dispatch": "unknown"
+    },
+    {
+      "name": "lost replay",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "observation failed",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "manual date change",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "same value new period",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "busy timeout",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "date confirmation / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "delete confirmation / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "search enter / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "send enter / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "plain edit / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "auto save / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "query submit / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "query button / routine",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #cross",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #blob",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #export",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "changed field invalidates submission",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced file input",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "changed link",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "revocation before transfer",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "bounded numeric input",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "inline result with cancelled default",
+      "events": 1,
+      "dispatch": "sent",
+      "elapsed": 25
+    },
+    {
+      "name": "SPA with cancelled default",
+      "events": 1,
+      "dispatch": "sent",
+      "elapsed": 186
+    },
+    {
+      "name": "other base target",
+      "events": 0,
+      "dispatch": "not_sent"
+    }
+  ],
+  "passed": 42,
+  "excluded": 3,
+  "control": [
+    "PASS: delayed iframe startup without premature postMessage",
+    "PASS: compact approval picker, all modes, persistence and 320px toolbar",
+    "PASS: explicit first choice, same tab restored, new tab isolated",
+    "PASS: selection queued before iframe loads reaches the restored conversation",
+    "PASS: web selection preview, cancellation, length limit, draft only",
+    "PASS: outdated and limited handshakes, update recovery and policy guidance",
+    "PASS: settings and composer install, retry, cancel, focus, refresh, draft and no implicit grant",
+    "PASS: Pi automatic query, mixed batch blocked, rejected save, changed target invalidated, one approved save",
+    "PASS: Pi browser_snapshot twice via approved extension, fresh generation, filtered result and release",
+    "PASS: cross-document replay rejected and permission revoked without losing reading",
+    "PASS: two windows, cancelled late attach and server disconnect",
+    "PASS: production ZIP, forged origin rejected, explicit consent, once/session, focus change and disconnect",
+    "PASS: workbench consent, tool call, table and grounded answer",
+    "PASS: workbench retains grant across turns, cancel replacement, revoke and navigation",
+    "PASS: inline consent, cancellation, explicit panel access, reload",
+    "PASS: floating selection, Escape, native opening and selected text",
+    "PASS: visible quote sent once and consumed, next turn restores page access",
+    "PASS: panel reads changed page twice without another attachment",
+    "PASS: same conversation in tab B cannot borrow tab A grant",
+    "PASS: wrong session, revoked handle and replaced document rejected",
+    "PASS: same-document route change invalidates authorization even after URL restoration",
+    "PASS: independent companion, refresh, selection-only, revoke and privacy",
+    "PASS: same-turn continuation reaches the embedded report",
+    "PASS: new conversation with one-click page consent",
+    "PASS: pending quote does not opt into full-page access",
+    "PASS: new and reused workbench, original tab, panel options, independent drafts",
+    "PASS: native panel visible → hidden → visible, remains closed after manual close",
+    "PASS: panel activation, iframe login, server expiry, reload, widths, chat, cancellation, shared session and logout on reload"
+  ],
+  "package": "PASS: offline ZIP loaded unchanged, pinned extension ID, version, capabilities and wrong-port denial",
+  "unit": "6 passed (6)\n      Tests  40 passed (40)"
+}

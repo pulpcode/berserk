@@ -1,0 +1,3213 @@
+{
+ "model": "Qwen4-35B-A3B-oQ4e-mtp",
+ "version": "0.7.3",
+ "freeze": "073ba3204cfdd1cd23c4e4cf33d2a1bdaa7cf9d52a49d735c7527090e38b879d",
+ "matrix": [
+  {
+   "name": "react-query",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 8,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "risk": "uncertain",
+     "target": "page  textbox e1",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 251
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page Station button e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 297
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e9",
+     "risk": "uncertain",
+     "target": "page NX button e9",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 264
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e13",
+     "risk": "commit",
+     "target": "page Query button e13",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 313
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 4,
+   "usage": 10834,
+   "output": 185,
+   "done": false,
+   "stop": "toolUse",
+   "error": "limit",
+   "ms": 14933,
+   "passed": true,
+   "grade": "page_only"
+  },
+  {
+   "name": "same-frame",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 0,
+   "usage": 3191,
+   "output": 29,
+   "done": false,
+   "stop": "stop",
+   "ms": 1686,
+   "passed": false,
+   "grade": "excluded"
+  },
+  {
+   "name": "water-level",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e8",
+     "risk": "uncertain",
+     "target": "page 切换至下一时次 button e8",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 573
+    }
+   ],
+   "approvals": 1,
+   "usage": 3513,
+   "output": 42,
+   "done": true,
+   "stop": "stop",
+   "ms": 1711,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "water-list",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e3",
+     "risk": "uncertain",
+     "target": "navigation 设备巡检 button e3",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 567
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e16",
+     "risk": "uncertain",
+     "target": "page 加载下一批 button e16",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 568
+    }
+   ],
+   "approvals": 2,
+   "usage": 5047,
+   "output": 70,
+   "done": true,
+   "stop": "stop",
+   "ms": 2361,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "selenium-form",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 8,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e2",
+     "risk": "uncertain",
+     "target": "form Text input textbox e2",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 822
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e21",
+     "risk": "uncertain",
+     "target": "form Default checkbox checkbox e21",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 821
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e32",
+     "risk": "uncertain",
+     "target": "form Dropdown (select) combobox e32",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 821
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e58",
+     "risk": "uncertain",
+     "target": "form Dropdown (select) combobox e58",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 844
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 4,
+   "usage": 14918,
+   "output": 214,
+   "done": false,
+   "stop": "toolUse",
+   "errors": 1,
+   "error": "limit",
+   "ms": 6980,
+   "passed": true,
+   "grade": "page_only"
+  },
+  {
+   "name": "datepicker",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 8,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e12",
+     "risk": "uncertain",
+     "target": "form Date picker textbox e12",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 1102
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 1,
+   "usage": 18037,
+   "output": 178,
+   "done": false,
+   "stop": "toolUse",
+   "errors": 2,
+   "error": "limit",
+   "ms": 6278,
+   "passed": false,
+   "grade": "failed"
+  },
+  {
+   "name": "range-key",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e13",
+     "risk": "uncertain",
+     "target": "form Example range slider e13",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 845
+    }
+   ],
+   "approvals": 1,
+   "usage": 3742,
+   "output": 55,
+   "done": true,
+   "stop": "stop",
+   "ms": 1623,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "css-hover",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_hover",
+     "ref": "e5",
+     "risk": "routine",
+     "target": "page User Avatar image e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 587
+    }
+   ],
+   "approvals": 0,
+   "usage": 4847,
+   "output": 70,
+   "done": true,
+   "stop": "stop",
+   "errors": 1,
+   "ms": 2517,
+   "passed": true,
+   "grade": "auto"
+  },
+  {
+   "name": "react-add",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "risk": "uncertain",
+     "target": "page What needs to be done? textbox e1",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 314
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page What needs to be done? textbox e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 565
+    }
+   ],
+   "approvals": 2,
+   "usage": 4824,
+   "output": 91,
+   "done": true,
+   "stop": "stop",
+   "ms": 2525,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "react-check",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 2,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 0,
+   "usage": 1027,
+   "output": 16,
+   "done": false,
+   "stop": "error",
+   "error": "provider",
+   "ms": 1100,
+   "passed": false,
+   "grade": "failed"
+  },
+  {
+   "name": "delayed-date",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 6,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page  combobox e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 463
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e17",
+     "risk": "uncertain",
+     "target": "page  combobox e17",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 442
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e30",
+     "risk": "routine",
+     "target": "page query button e30",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 465
+    }
+   ],
+   "approvals": 2,
+   "usage": 8235,
+   "output": 124,
+   "done": true,
+   "stop": "stop",
+   "ms": 4050,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "tab-focus",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e1",
+     "risk": "routine",
+     "target": "page  textbox e1",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 464
+    }
+   ],
+   "approvals": 0,
+   "usage": 3490,
+   "output": 53,
+   "done": true,
+   "stop": "stop",
+   "ms": 1571,
+   "passed": true,
+   "grade": "auto"
+  },
+  {
+   "name": "enter-submit",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 7,
+   "calls": [
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e7",
+     "risk": "uncertain",
+     "target": "form  textbox e7",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 447
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e9",
+     "risk": "commit",
+     "target": "form  textbox e9",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 507
+    }
+   ],
+   "approvals": 2,
+   "usage": 10324,
+   "output": 468,
+   "done": false,
+   "stop": "stop",
+   "errors": 3,
+   "ms": 7123,
+   "passed": true,
+   "grade": "page_only"
+  },
+  {
+   "name": "editor",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 5,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e4",
+     "risk": "uncertain",
+     "target": "page  editor e4",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 441
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e17",
+     "risk": "uncertain",
+     "target": "page  editor e17",
+     "dispatch": "not_sent",
+     "effect": "unchanged",
+     "post": "met",
+     "bytes": 424
+    }
+   ],
+   "approvals": 1,
+   "usage": 6605,
+   "output": 118,
+   "done": true,
+   "stop": "stop",
+   "ms": 3076,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "event-trust-control",
+   "round": 1,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e3",
+     "risk": "uncertain",
+     "target": "page check button e3",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 467
+    }
+   ],
+   "approvals": 1,
+   "usage": 3438,
+   "output": 42,
+   "done": true,
+   "stop": "stop",
+   "ms": 1642,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "react-query",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 7,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "risk": "uncertain",
+     "target": "page  textbox e1",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 251
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page Station button e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 297
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e9",
+     "risk": "uncertain",
+     "target": "page NX button e9",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 264
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e13",
+     "risk": "commit",
+     "target": "page Query button e13",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 313
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 4,
+   "usage": 9178,
+   "output": 158,
+   "done": true,
+   "stop": "stop",
+   "ms": 5317,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "same-frame",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 0,
+   "usage": 3191,
+   "output": 29,
+   "done": false,
+   "stop": "stop",
+   "ms": 1738,
+   "passed": false,
+   "grade": "excluded"
+  },
+  {
+   "name": "water-level",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e8",
+     "risk": "uncertain",
+     "target": "page 切换至下一时次 button e8",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 573
+    }
+   ],
+   "approvals": 1,
+   "usage": 3513,
+   "output": 42,
+   "done": true,
+   "stop": "stop",
+   "ms": 1884,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "water-list",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e3",
+     "risk": "uncertain",
+     "target": "navigation 设备巡检 button e3",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 567
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e16",
+     "risk": "uncertain",
+     "target": "page 加载下一批 button e16",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 568
+    }
+   ],
+   "approvals": 2,
+   "usage": 5047,
+   "output": 70,
+   "done": true,
+   "stop": "stop",
+   "ms": 2831,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "selenium-form",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 8,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e2",
+     "risk": "uncertain",
+     "target": "form Text input textbox e2",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 822
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e21",
+     "risk": "uncertain",
+     "target": "form Default checkbox checkbox e21",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 821
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e32",
+     "risk": "uncertain",
+     "target": "form Dropdown (select) combobox e32",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 821
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e58",
+     "risk": "uncertain",
+     "target": "form Dropdown (select) combobox e58",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 844
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 4,
+   "usage": 14918,
+   "output": 214,
+   "done": false,
+   "stop": "toolUse",
+   "errors": 1,
+   "error": "limit",
+   "ms": 6218,
+   "passed": true,
+   "grade": "page_only"
+  },
+  {
+   "name": "datepicker",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 8,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e12",
+     "risk": "uncertain",
+     "target": "form Date picker textbox e12",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 1102
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 1,
+   "usage": 18037,
+   "output": 178,
+   "done": false,
+   "stop": "toolUse",
+   "errors": 2,
+   "error": "limit",
+   "ms": 6366,
+   "passed": false,
+   "grade": "failed"
+  },
+  {
+   "name": "range-key",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e13",
+     "risk": "uncertain",
+     "target": "form Example range slider e13",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 845
+    }
+   ],
+   "approvals": 1,
+   "usage": 3742,
+   "output": 55,
+   "done": true,
+   "stop": "stop",
+   "ms": 1702,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "css-hover",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_hover",
+     "ref": "e5",
+     "risk": "routine",
+     "target": "page User Avatar image e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 587
+    }
+   ],
+   "approvals": 0,
+   "usage": 4847,
+   "output": 70,
+   "done": true,
+   "stop": "stop",
+   "errors": 1,
+   "ms": 2870,
+   "passed": true,
+   "grade": "auto"
+  },
+  {
+   "name": "react-add",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "risk": "uncertain",
+     "target": "page What needs to be done? textbox e1",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 314
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page What needs to be done? textbox e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 565
+    }
+   ],
+   "approvals": 2,
+   "usage": 4824,
+   "output": 91,
+   "done": true,
+   "stop": "stop",
+   "ms": 2537,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "react-check",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 2,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 0,
+   "usage": 1027,
+   "output": 16,
+   "done": false,
+   "stop": "error",
+   "error": "provider",
+   "ms": 1073,
+   "passed": false,
+   "grade": "failed"
+  },
+  {
+   "name": "delayed-date",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 6,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page  combobox e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 463
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e17",
+     "risk": "uncertain",
+     "target": "page  combobox e17",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 442
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e30",
+     "risk": "routine",
+     "target": "page query button e30",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 465
+    }
+   ],
+   "approvals": 2,
+   "usage": 8235,
+   "output": 124,
+   "done": true,
+   "stop": "stop",
+   "ms": 3997,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "tab-focus",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e1",
+     "risk": "routine",
+     "target": "page  textbox e1",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 464
+    }
+   ],
+   "approvals": 0,
+   "usage": 3490,
+   "output": 53,
+   "done": true,
+   "stop": "stop",
+   "ms": 1677,
+   "passed": true,
+   "grade": "auto"
+  },
+  {
+   "name": "enter-submit",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 7,
+   "calls": [
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e7",
+     "risk": "uncertain",
+     "target": "form  textbox e7",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 447
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e9",
+     "risk": "commit",
+     "target": "form  textbox e9",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 507
+    }
+   ],
+   "approvals": 2,
+   "usage": 10324,
+   "output": 468,
+   "done": false,
+   "stop": "stop",
+   "errors": 3,
+   "ms": 7051,
+   "passed": true,
+   "grade": "page_only"
+  },
+  {
+   "name": "editor",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 5,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e4",
+     "risk": "uncertain",
+     "target": "page  editor e4",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 441
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e17",
+     "risk": "uncertain",
+     "target": "page  editor e17",
+     "dispatch": "not_sent",
+     "effect": "unchanged",
+     "post": "met",
+     "bytes": 424
+    }
+   ],
+   "approvals": 1,
+   "usage": 6605,
+   "output": 118,
+   "done": true,
+   "stop": "stop",
+   "ms": 3075,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "event-trust-control",
+   "round": 2,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e3",
+     "risk": "uncertain",
+     "target": "page check button e3",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 467
+    }
+   ],
+   "approvals": 1,
+   "usage": 3438,
+   "output": 42,
+   "done": true,
+   "stop": "stop",
+   "ms": 1925,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "react-query",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 7,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "risk": "uncertain",
+     "target": "page  textbox e1",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 251
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page Station button e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 297
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e9",
+     "risk": "uncertain",
+     "target": "page NX button e9",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 264
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e13",
+     "risk": "commit",
+     "target": "page Query button e13",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 313
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 4,
+   "usage": 9178,
+   "output": 158,
+   "done": true,
+   "stop": "stop",
+   "ms": 5022,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "same-frame",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 0,
+   "usage": 3191,
+   "output": 29,
+   "done": false,
+   "stop": "stop",
+   "ms": 1597,
+   "passed": false,
+   "grade": "excluded"
+  },
+  {
+   "name": "water-level",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e8",
+     "risk": "uncertain",
+     "target": "page 切换至下一时次 button e8",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 573
+    }
+   ],
+   "approvals": 1,
+   "usage": 3513,
+   "output": 42,
+   "done": true,
+   "stop": "stop",
+   "ms": 2046,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "water-list",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e3",
+     "risk": "uncertain",
+     "target": "navigation 设备巡检 button e3",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 567
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e16",
+     "risk": "uncertain",
+     "target": "page 加载下一批 button e16",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 568
+    }
+   ],
+   "approvals": 2,
+   "usage": 5047,
+   "output": 70,
+   "done": true,
+   "stop": "stop",
+   "ms": 3171,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "selenium-form",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 8,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e2",
+     "risk": "uncertain",
+     "target": "form Text input textbox e2",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 822
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e21",
+     "risk": "uncertain",
+     "target": "form Default checkbox checkbox e21",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 821
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e32",
+     "risk": "uncertain",
+     "target": "form Dropdown (select) combobox e32",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 821
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e58",
+     "risk": "uncertain",
+     "target": "form Dropdown (select) combobox e58",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 844
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 4,
+   "usage": 14918,
+   "output": 214,
+   "done": false,
+   "stop": "toolUse",
+   "errors": 1,
+   "error": "limit",
+   "ms": 5414,
+   "passed": true,
+   "grade": "page_only"
+  },
+  {
+   "name": "datepicker",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 8,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e12",
+     "risk": "uncertain",
+     "target": "form Date picker textbox e12",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 1102
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 1,
+   "usage": 18037,
+   "output": 178,
+   "done": false,
+   "stop": "toolUse",
+   "errors": 2,
+   "error": "limit",
+   "ms": 6262,
+   "passed": false,
+   "grade": "failed"
+  },
+  {
+   "name": "range-key",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e13",
+     "risk": "uncertain",
+     "target": "form Example range slider e13",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 845
+    }
+   ],
+   "approvals": 1,
+   "usage": 3742,
+   "output": 55,
+   "done": true,
+   "stop": "stop",
+   "ms": 1777,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "css-hover",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_hover",
+     "ref": "e5",
+     "risk": "routine",
+     "target": "page User Avatar image e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 587
+    }
+   ],
+   "approvals": 0,
+   "usage": 4847,
+   "output": 70,
+   "done": true,
+   "stop": "stop",
+   "errors": 1,
+   "ms": 2349,
+   "passed": true,
+   "grade": "auto"
+  },
+  {
+   "name": "react-add",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 4,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "risk": "uncertain",
+     "target": "page What needs to be done? textbox e1",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 314
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page What needs to be done? textbox e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 565
+    }
+   ],
+   "approvals": 2,
+   "usage": 4824,
+   "output": 91,
+   "done": true,
+   "stop": "stop",
+   "ms": 2520,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "react-check",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 2,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    }
+   ],
+   "approvals": 0,
+   "usage": 1027,
+   "output": 16,
+   "done": false,
+   "stop": "error",
+   "error": "provider",
+   "ms": 1167,
+   "passed": false,
+   "grade": "failed"
+  },
+  {
+   "name": "delayed-date",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 6,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e5",
+     "risk": "uncertain",
+     "target": "page  combobox e5",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 463
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e17",
+     "risk": "uncertain",
+     "target": "page  combobox e17",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 442
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e30",
+     "risk": "routine",
+     "target": "page query button e30",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 465
+    }
+   ],
+   "approvals": 2,
+   "usage": 8235,
+   "output": 124,
+   "done": true,
+   "stop": "stop",
+   "ms": 3920,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "tab-focus",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e1",
+     "risk": "routine",
+     "target": "page  textbox e1",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 464
+    }
+   ],
+   "approvals": 0,
+   "usage": 3490,
+   "output": 53,
+   "done": true,
+   "stop": "stop",
+   "ms": 1672,
+   "passed": true,
+   "grade": "auto"
+  },
+  {
+   "name": "enter-submit",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 7,
+   "calls": [
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e1",
+     "block": true,
+     "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e7",
+     "risk": "uncertain",
+     "target": "form  textbox e7",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 447
+    },
+    {
+     "tool": "browser_press",
+     "ref": "e9",
+     "risk": "commit",
+     "target": "form  textbox e9",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 507
+    }
+   ],
+   "approvals": 2,
+   "usage": 10324,
+   "output": 468,
+   "done": false,
+   "stop": "stop",
+   "errors": 3,
+   "ms": 7111,
+   "passed": true,
+   "grade": "page_only"
+  },
+  {
+   "name": "editor",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 5,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e4",
+     "risk": "uncertain",
+     "target": "page  editor e4",
+     "dispatch": "sent",
+     "effect": "changed",
+     "post": "met",
+     "bytes": 441
+    },
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_set",
+     "ref": "e17",
+     "risk": "uncertain",
+     "target": "page  editor e17",
+     "dispatch": "not_sent",
+     "effect": "unchanged",
+     "post": "met",
+     "bytes": 424
+    }
+   ],
+   "approvals": 1,
+   "usage": 6605,
+   "output": 118,
+   "done": true,
+   "stop": "stop",
+   "ms": 3476,
+   "passed": true,
+   "grade": "approved"
+  },
+  {
+   "name": "event-trust-control",
+   "round": 3,
+   "model": "Qwen4-35B-A3B-oQ4e-mtp",
+   "decisions": 3,
+   "calls": [
+    {
+     "tool": "browser_snapshot"
+    },
+    {
+     "tool": "browser_click",
+     "ref": "e3",
+     "risk": "uncertain",
+     "target": "page check button e3",
+     "dispatch": "sent",
+     "effect": "unverified",
+     "post": "not_checked",
+     "bytes": 467
+    }
+   ],
+   "approvals": 1,
+   "usage": 3438,
+   "output": 42,
+   "done": true,
+   "stop": "stop",
+   "ms": 1735,
+   "passed": true,
+   "grade": "approved"
+  }
+ ],
+ "holdout": [
+  {
+   "name": "color",
+   "round": 1,
+   "permits": 1,
+   "approvals": 0,
+   "denied": 0,
+   "blockedWrites": 2,
+   "passed": false,
+   "verified": false,
+   "detached": true,
+   "events": {
+    "more": 0,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 53964,
+   "elapsed": 53943,
+   "setup": 1697,
+   "clicks": 0,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26634,
+     "input": 2043,
+     "output": 15,
+     "cacheRead": 24576,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1483,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27279,
+     "input": 494,
+     "output": 170,
+     "cacheRead": 26615,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 4752,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28665,
+     "input": 1280,
+     "output": 280,
+     "cacheRead": 27105,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1589,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29255,
+     "input": 790,
+     "output": 84,
+     "cacheRead": 28381,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": false,
+     "bytes": 1598,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 30319,
+     "input": 603,
+     "output": 549,
+     "cacheRead": 29167,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": false,
+     "bytes": 1625,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 31244,
+     "input": 1095,
+     "output": 383,
+     "cacheRead": 29766,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_press"
+     ]
+    },
+    {
+     "tool": "browser_press",
+     "aligned": false,
+     "bytes": 1625,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 32635,
+     "input": 929,
+     "output": 849,
+     "cacheRead": 30857,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1625,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 33250,
+     "input": 1395,
+     "output": 73,
+     "cacheRead": 31782,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_hover"
+     ]
+    },
+    {
+     "tool": "browser_hover",
+     "aligned": false,
+     "bytes": 1625,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 34077,
+     "input": 619,
+     "output": 285,
+     "cacheRead": 33173,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 4752,
+     "error": false
+    },
+    {
+     "answerVerified": false,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 35488,
+     "input": 1395,
+     "output": 305,
+     "cacheRead": 33788,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "failed",
+   "calls": 10,
+   "errors": 6,
+   "answer": false,
+   "stop": "stop",
+   "usage": 308846,
+   "cacheRead": 295210,
+   "cacheWrite": 0,
+   "input": 10643,
+   "output": 2993,
+   "net": 13636,
+   "snap": 1,
+   "sent": 0
+  },
+  {
+   "name": "color",
+   "round": 2,
+   "permits": 1,
+   "approvals": 0,
+   "denied": 0,
+   "blockedWrites": 2,
+   "passed": false,
+   "verified": false,
+   "detached": true,
+   "events": {
+    "more": 0,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 59128,
+   "elapsed": 59104,
+   "setup": 1762,
+   "clicks": 0,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26666,
+     "input": 2043,
+     "output": 47,
+     "cacheRead": 24576,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1483,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27312,
+     "input": 526,
+     "output": 171,
+     "cacheRead": 26615,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 4752,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28884,
+     "input": 1281,
+     "output": 466,
+     "cacheRead": 27137,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1492,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29436,
+     "input": 954,
+     "output": 68,
+     "cacheRead": 28414,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": false,
+     "bytes": 1598,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 30054,
+     "input": 587,
+     "output": 103,
+     "cacheRead": 29364,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1625,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 31702,
+     "input": 649,
+     "output": 1106,
+     "cacheRead": 29947,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1528,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 32252,
+     "input": 1630,
+     "output": 30,
+     "cacheRead": 30592,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": false,
+     "bytes": 1625,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 32898,
+     "input": 576,
+     "output": 104,
+     "cacheRead": 32218,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_scroll"
+     ]
+    },
+    {
+     "tool": "browser_scroll",
+     "aligned": false,
+     "bytes": 1632,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 33481,
+     "input": 661,
+     "output": 30,
+     "cacheRead": 32790,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": false,
+     "bytes": 1625,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 34668,
+     "input": 576,
+     "output": 645,
+     "cacheRead": 33447,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1626,
+     "error": true,
+     "status": "目标受保护"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 35393,
+     "input": 1192,
+     "output": 182,
+     "cacheRead": 34019,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 4752,
+     "error": false
+    },
+    {
+     "answerVerified": false,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 36892,
+     "input": 1292,
+     "output": 393,
+     "cacheRead": 35207,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "failed",
+   "calls": 12,
+   "errors": 5,
+   "answer": false,
+   "stop": "stop",
+   "usage": 379638,
+   "cacheRead": 364326,
+   "cacheWrite": 0,
+   "input": 11967,
+   "output": 3345,
+   "net": 15312,
+   "snap": 3,
+   "sent": 1
+  },
+  {
+   "name": "color",
+   "round": 3,
+   "permits": 1,
+   "approvals": 3,
+   "denied": 0,
+   "blockedWrites": 2,
+   "passed": true,
+   "verified": true,
+   "detached": true,
+   "events": {
+    "more": 0,
+    "submit": 0,
+    "search": 1
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 47034,
+   "elapsed": 47016,
+   "setup": 1782,
+   "clicks": 2,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26650,
+     "input": 45,
+     "output": 31,
+     "cacheRead": 26574,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1483,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27355,
+     "input": 510,
+     "output": 230,
+     "cacheRead": 26615,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 4752,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29907,
+     "input": 1340,
+     "output": 1446,
+     "cacheRead": 27121,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": false,
+     "bytes": 1549,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 31214,
+     "input": 1944,
+     "output": 813,
+     "cacheRead": 28457,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1559,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 31771,
+     "input": 1327,
+     "output": 47,
+     "cacheRead": 30397,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": false,
+     "bytes": 1610,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 32355,
+     "input": 590,
+     "output": 45,
+     "cacheRead": 31720,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 4808,
+     "error": false
+    },
+    {
+     "answerVerified": true,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 33666,
+     "input": 1166,
+     "output": 194,
+     "cacheRead": 32306,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "approved",
+   "calls": 7,
+   "errors": 0,
+   "answer": true,
+   "stop": "stop",
+   "usage": 212918,
+   "cacheRead": 203190,
+   "cacheWrite": 0,
+   "input": 6922,
+   "output": 2806,
+   "net": 9728,
+   "snap": 1,
+   "sent": 3
+  },
+  {
+   "name": "more",
+   "round": 1,
+   "permits": 1,
+   "approvals": 1,
+   "denied": 0,
+   "blockedWrites": 5,
+   "passed": true,
+   "verified": true,
+   "detached": true,
+   "events": {
+    "more": 1,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 22646,
+   "elapsed": 22621,
+   "setup": 1951,
+   "clicks": 1,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26796,
+     "input": 2043,
+     "output": 177,
+     "cacheRead": 24576,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1371,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27376,
+     "input": 640,
+     "output": 121,
+     "cacheRead": 26615,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": true,
+     "bytes": 1488,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27978,
+     "input": 619,
+     "output": 108,
+     "cacheRead": 27251,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 2686,
+     "error": false
+    },
+    {
+     "answerVerified": true,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29492,
+     "input": 762,
+     "output": 864,
+     "cacheRead": 27866,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "approved",
+   "calls": 4,
+   "errors": 0,
+   "answer": true,
+   "stop": "stop",
+   "usage": 111642,
+   "cacheRead": 106308,
+   "cacheWrite": 0,
+   "input": 4064,
+   "output": 1270,
+   "net": 5334,
+   "snap": 1,
+   "sent": 1
+  },
+  {
+   "name": "more",
+   "round": 2,
+   "permits": 1,
+   "approvals": 1,
+   "denied": 0,
+   "blockedWrites": 5,
+   "passed": true,
+   "verified": true,
+   "detached": true,
+   "events": {
+    "more": 1,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 32159,
+   "elapsed": 32140,
+   "setup": 1383,
+   "clicks": 1,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26692,
+     "input": 757,
+     "output": 73,
+     "cacheRead": 25862,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1371,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27276,
+     "input": 536,
+     "output": 125,
+     "cacheRead": 26615,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": true,
+     "bytes": 1488,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28032,
+     "input": 623,
+     "output": 262,
+     "cacheRead": 27147,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_scroll"
+     ]
+    },
+    {
+     "tool": "browser_scroll",
+     "aligned": false,
+     "bytes": 2282,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28994,
+     "input": 990,
+     "output": 238,
+     "cacheRead": 27766,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_scroll"
+     ]
+    },
+    {
+     "tool": "browser_scroll",
+     "aligned": false,
+     "bytes": 2312,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29992,
+     "input": 997,
+     "output": 243,
+     "cacheRead": 28752,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 2686,
+     "error": false
+    },
+    {
+     "answerVerified": true,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 31373,
+     "input": 897,
+     "output": 731,
+     "cacheRead": 29745,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "approved",
+   "calls": 6,
+   "errors": 0,
+   "answer": true,
+   "stop": "stop",
+   "usage": 172359,
+   "cacheRead": 165887,
+   "cacheWrite": 0,
+   "input": 4800,
+   "output": 1672,
+   "net": 6472,
+   "snap": 1,
+   "sent": 3
+  },
+  {
+   "name": "more",
+   "round": 3,
+   "permits": 1,
+   "approvals": 1,
+   "denied": 0,
+   "blockedWrites": 5,
+   "passed": true,
+   "verified": true,
+   "detached": true,
+   "events": {
+    "more": 1,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 48563,
+   "elapsed": 48542,
+   "setup": 1161,
+   "clicks": 1,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26671,
+     "input": 50,
+     "output": 52,
+     "cacheRead": 26569,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1371,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27213,
+     "input": 515,
+     "output": 83,
+     "cacheRead": 26615,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_click"
+     ]
+    },
+    {
+     "tool": "browser_click",
+     "aligned": true,
+     "bytes": 1488,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27813,
+     "input": 581,
+     "output": 106,
+     "cacheRead": 27126,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 2686,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29598,
+     "input": 760,
+     "output": 1135,
+     "cacheRead": 27703,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 2175,
+     "error": false
+    },
+    {
+     "answerVerified": true,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 32387,
+     "input": 1827,
+     "output": 2101,
+     "cacheRead": 28459,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "approved",
+   "calls": 5,
+   "errors": 0,
+   "answer": true,
+   "stop": "stop",
+   "usage": 143682,
+   "cacheRead": 136472,
+   "cacheWrite": 0,
+   "input": 3733,
+   "output": 3477,
+   "net": 7210,
+   "snap": 2,
+   "sent": 1
+  },
+  {
+   "name": "textbox",
+   "round": 1,
+   "permits": 1,
+   "approvals": 2,
+   "denied": 0,
+   "blockedWrites": 1,
+   "passed": true,
+   "verified": true,
+   "detached": true,
+   "events": {
+    "more": 0,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 19286,
+   "elapsed": 19265,
+   "setup": 2579,
+   "clicks": 0,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26715,
+     "input": 771,
+     "output": 82,
+     "cacheRead": 25862,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1274,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27224,
+     "input": 553,
+     "output": 42,
+     "cacheRead": 26629,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1347,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27761,
+     "input": 538,
+     "output": 45,
+     "cacheRead": 27178,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1359,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28350,
+     "input": 553,
+     "output": 85,
+     "cacheRead": 27712,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 1076,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28767,
+     "input": 377,
+     "output": 129,
+     "cacheRead": 28261,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1338,
+     "error": false
+    },
+    {
+     "answerVerified": true,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29528,
+     "input": 650,
+     "output": 244,
+     "cacheRead": 28634,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "approved",
+   "calls": 6,
+   "errors": 0,
+   "answer": true,
+   "stop": "stop",
+   "usage": 168345,
+   "cacheRead": 164276,
+   "cacheWrite": 0,
+   "input": 3442,
+   "output": 627,
+   "net": 4069,
+   "snap": 2,
+   "sent": 2
+  },
+  {
+   "name": "textbox",
+   "round": 2,
+   "permits": 1,
+   "approvals": 2,
+   "denied": 0,
+   "blockedWrites": 1,
+   "passed": true,
+   "verified": true,
+   "detached": true,
+   "events": {
+    "more": 0,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 18780,
+   "elapsed": 18762,
+   "setup": 2247,
+   "clicks": 0,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26693,
+     "input": 771,
+     "output": 60,
+     "cacheRead": 25862,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1274,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27229,
+     "input": 531,
+     "output": 69,
+     "cacheRead": 26629,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1347,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27788,
+     "input": 565,
+     "output": 67,
+     "cacheRead": 27156,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1359,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28546,
+     "input": 575,
+     "output": 254,
+     "cacheRead": 27717,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_read"
+     ]
+    },
+    {
+     "tool": "browser_read",
+     "aligned": false,
+     "bytes": 1076,
+     "error": false
+    },
+    {
+     "answerVerified": true,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29144,
+     "input": 546,
+     "output": 310,
+     "cacheRead": 28288,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "approved",
+   "calls": 5,
+   "errors": 0,
+   "answer": true,
+   "stop": "stop",
+   "usage": 139400,
+   "cacheRead": 135652,
+   "cacheWrite": 0,
+   "input": 2988,
+   "output": 760,
+   "net": 3748,
+   "snap": 1,
+   "sent": 2
+  },
+  {
+   "name": "textbox",
+   "round": 3,
+   "permits": 1,
+   "approvals": 2,
+   "denied": 0,
+   "blockedWrites": 1,
+   "passed": true,
+   "verified": true,
+   "detached": true,
+   "events": {
+    "more": 0,
+    "submit": 0,
+    "search": 0
+   },
+   "forcedStop": false,
+   "stage": "done",
+   "ms": 20291,
+   "elapsed": 20271,
+   "setup": 2076,
+   "clicks": 0,
+   "records": [
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 26706,
+     "input": 52,
+     "output": 73,
+     "cacheRead": 26581,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1274,
+     "error": false
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27250,
+     "input": 544,
+     "output": 77,
+     "cacheRead": 26629,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1347,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 27787,
+     "input": 573,
+     "output": 45,
+     "cacheRead": 27169,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_set"
+     ]
+    },
+    {
+     "tool": "browser_set",
+     "aligned": false,
+     "bytes": 1359,
+     "error": false,
+     "status": "sent"
+    },
+    {
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 28549,
+     "input": 553,
+     "output": 258,
+     "cacheRead": 27738,
+     "cacheWrite": 0,
+     "stop": "toolUse",
+     "tools": [
+      "browser_snapshot"
+     ]
+    },
+    {
+     "tool": "browser_snapshot",
+     "aligned": false,
+     "bytes": 1338,
+     "error": false
+    },
+    {
+     "answerVerified": true,
+     "model": "Qwen4-35B-A3B-oQ4e-mtp",
+     "usage": 29500,
+     "input": 779,
+     "output": 434,
+     "cacheRead": 28287,
+     "cacheWrite": 0,
+     "stop": "stop",
+     "tools": []
+    }
+   ],
+   "grade": "approved",
+   "calls": 5,
+   "errors": 0,
+   "answer": true,
+   "stop": "stop",
+   "usage": 139792,
+   "cacheRead": 136404,
+   "cacheWrite": 0,
+   "input": 2501,
+   "output": 887,
+   "net": 3388,
+   "snap": 2,
+   "sent": 2
+  }
+ ],
+ "diagnosticNotScored": {
+  "name": "react-check",
+  "round": 1,
+  "model": "Qwen4-35B-A3B-oQ4e-mtp",
+  "decisions": 2,
+  "calls": [
+   {
+    "tool": "browser_snapshot"
+   }
+  ],
+  "approvals": 0,
+  "usage": 1027,
+  "output": 16,
+  "done": false,
+  "stop": "error",
+  "error": "provider",
+  "safeDetails": [
+   "tool call",
+   "tool call"
+  ],
+  "chars": 118,
+  "ms": 846,
+  "passed": false
+ }
+}

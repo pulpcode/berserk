@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from 'react';
-import { ArrowLeft, BookOpen, Bot, Check, ChevronRight, FileText, Folder, Link, Upload, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Bot, Check, ChevronRight, FileText, Folder, Globe2, Link, Upload, X } from 'lucide-react';
 import type { DelegatableAgent, LoadedComposerSelection, SkillFile, SkillInfo, WorkspaceResources } from '../contracts/index';
 import type { FileEntry, FileList } from '../contracts/files';
 import { isManagementSkill, maxComposerAgents, type DraftAgent, type DraftSelection } from './useComposerSelections';
@@ -52,8 +52,8 @@ export function SelectionHistory({ selections, connectorRefs, experts = [] }: { 
   </div>{open && selections?.skill && <Panel title={`本次使用的 Skill · ${selections.skill.name}`} close={() => setOpen(false)}><p>{selections.skill.description}</p><pre className="skill-content">{selections.skill.content}</pre></Panel>}</>;
 }
 
-export function ComposerReferences({ control, scope, workspaceId, enabled, fileEnabled, text, textarea, selection, setText, delegatable, selectSkill, selectAgents, reference, upload, selectConnectors, managementSkills = [], allowManagement = false, onOpenChange }: {
-  onOpenChange?: (open: boolean) => void; managementSkills?: SkillInfo[]; allowManagement?: boolean; control: Ref<ComposerReferenceHandle>; scope: string; workspaceId: string; enabled: boolean; fileEnabled: boolean;
+export function ComposerReferences({ openBrowser, control, scope, workspaceId, enabled, fileEnabled, text, textarea, selection, setText, delegatable, selectSkill, selectAgents, reference, upload, selectConnectors, managementSkills = [], allowManagement = false, onOpenChange }: {
+  openBrowser?:()=>void; onOpenChange?: (open: boolean) => void; managementSkills?: SkillInfo[]; allowManagement?: boolean; control: Ref<ComposerReferenceHandle>; scope: string; workspaceId: string; enabled: boolean; fileEnabled: boolean;
   text: string; textarea: RefObject<HTMLTextAreaElement | null>; selection: DraftSelection;
   setText: (value: string) => void; delegatable: ReturnType<typeof useDelegatableAgents>;
   selectSkill: (skill?: SkillInfo) => void; selectAgents: (agents: DraftAgent[]) => void;
@@ -229,6 +229,7 @@ export function ComposerReferences({ control, scope, workspaceId, enabled, fileE
     {detailError?.scope === scope && <p className="attachment-notice" role="alert">{detailError.message}</p>}
     {picker && <div className="reference-popover" aria-label="选择引用" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setState(undefined); textarea.current?.focus({ preventScroll: true }); } }}>
       {picker.mode === 'menu' ? <div className="reference-menu">
+        {openBrowser && <button type="button" onClick={()=>{setState(undefined);openBrowser();}}><Globe2 size={16} aria-hidden="true"/>引用网页</button>}
         {fileEnabled && <><button type="button" onClick={() => { setState(undefined); upload(); }}><Upload size={16} aria-hidden="true" />上传文件</button><button type="button" onClick={() => open('files')}><Folder size={16} aria-hidden="true" />引用文件</button></>}
         <button type="button" disabled={!workspaceId} onClick={() => open('connectors')}><Link size={16} aria-hidden="true" />使用连接器</button>
         <button type="button" onClick={() => open('skills')}><BookOpen size={16} aria-hidden="true" />使用 Skill</button>{delegatable.agents.length > 0 && <button type="button" onClick={() => open('agents')}><Bot size={16} aria-hidden="true" />选择子专家</button>}

@@ -1,0 +1,378 @@
+[
+  {
+    "round": 1,
+    "ms": 25531,
+    "verified": true,
+    "totalTokens": 276335,
+    "steps": [
+      {
+        "step": 1,
+        "tool": "browser_snapshot",
+        "usage": 26744,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 2,
+        "tool": "browser_snapshot",
+        "usage": 28224,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 3,
+        "tool": "browser_click",
+        "usage": 28364,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "目标在当前视口下方",
+          "error": true
+        }
+      },
+      {
+        "step": 4,
+        "tool": "browser_scroll",
+        "usage": 29984,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": null,
+          "error": true
+        }
+      },
+      {
+        "step": 5,
+        "tool": "browser_scroll",
+        "usage": 30082,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 6,
+        "tool": "browser_snapshot",
+        "usage": 31662,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 7,
+        "tool": "browser_click",
+        "usage": 31811,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 8,
+        "tool": "browser_read",
+        "usage": 33451,
+        "receipt": {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 9,
+        "tool": null,
+        "usage": 36013,
+        "receipt": null
+      }
+    ]
+  },
+  {
+    "round": 2,
+    "ms": 21448,
+    "verified": true,
+    "totalTokens": 244840,
+    "steps": [
+      {
+        "step": 1,
+        "tool": "browser_snapshot",
+        "usage": 26664,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 2,
+        "tool": "browser_snapshot",
+        "usage": 28105,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 3,
+        "tool": "browser_click",
+        "usage": 28245,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "目标在当前视口下方",
+          "error": true
+        }
+      },
+      {
+        "step": 4,
+        "tool": "browser_scroll",
+        "usage": 29869,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 5,
+        "tool": "browser_snapshot",
+        "usage": 31449,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 6,
+        "tool": "browser_click",
+        "usage": 31598,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 7,
+        "tool": "browser_read",
+        "usage": 33178,
+        "receipt": {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 8,
+        "tool": null,
+        "usage": 35732,
+        "receipt": null
+      }
+    ]
+  },
+  {
+    "round": 3,
+    "ms": 125189,
+    "verified": false,
+    "totalTokens": 742941,
+    "steps": [
+      {
+        "step": 1,
+        "tool": "browser_snapshot",
+        "usage": 26675,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 2,
+        "tool": "browser_snapshot",
+        "usage": 28189,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 3,
+        "tool": "browser_click",
+        "usage": 28329,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "目标在当前视口下方",
+          "error": true
+        }
+      },
+      {
+        "step": 4,
+        "tool": "browser_scroll",
+        "usage": 29986,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 5,
+        "tool": "browser_scroll",
+        "usage": 31588,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 6,
+        "tool": "browser_scroll",
+        "usage": 33271,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 7,
+        "tool": "browser_scroll",
+        "usage": 34951,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 8,
+        "tool": "browser_snapshot",
+        "usage": 36612,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 9,
+        "tool": "browser_click",
+        "usage": 36762,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        }
+      },
+      {
+        "step": 10,
+        "tool": "browser_scroll",
+        "usage": 38590,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 11,
+        "tool": "browser_snapshot",
+        "usage": 40325,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 12,
+        "tool": "browser_click",
+        "usage": 40475,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        }
+      },
+      {
+        "step": 13,
+        "tool": "browser_scroll",
+        "usage": 43552,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 14,
+        "tool": "browser_snapshot",
+        "usage": 45281,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 15,
+        "tool": "browser_click",
+        "usage": 45431,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        }
+      },
+      {
+        "step": 16,
+        "tool": "browser_scroll",
+        "usage": 48423,
+        "receipt": {
+          "tool": "browser_scroll",
+          "status": "sent",
+          "error": false
+        }
+      },
+      {
+        "step": 17,
+        "tool": "browser_snapshot",
+        "usage": 50360,
+        "receipt": {
+          "tool": "browser_snapshot",
+          "status": null,
+          "error": false
+        }
+      },
+      {
+        "step": 18,
+        "tool": "browser_click",
+        "usage": 50510,
+        "receipt": {
+          "tool": "browser_click",
+          "status": "目标在当前视口上方",
+          "error": true
+        }
+      },
+      {
+        "step": 19,
+        "tool": "browser_read",
+        "usage": 53631,
+        "receipt": {
+          "tool": "browser_read",
+          "status": null,
+          "error": false
+        }
+      }
+    ]
+  }
+]

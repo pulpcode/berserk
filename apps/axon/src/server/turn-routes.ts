@@ -1,3 +1,5 @@
+import { controlPath, extensionOrigin } from './browser-channel.js';
+import { connectionDenied, type ConnectionRequest } from '../session/browser-channel.js';
 import type { BrowserReadBody } from '../pi/browser-read.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ComposerSelection } from '../contracts/index.js';
@@ -14,7 +16,7 @@ export const chatHeartbeatMs = 15_000;
 
 type SessionParams = { id: string };
 type TurnParams = SessionParams & { requestId: string };
-type SubmissionBody = ComposerSelection & { text: string; browserReadId?: string; submissionId: string; uploadIds?: string[]; fileRefs?: {path: string}[] };
+type SubmissionBody = ComposerSelection & { text: string; browserSnapshot?: boolean; browserReadId?: string; submissionId: string; uploadIds?: string[]; fileRefs?: {path: string}[] };
 
 export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, scope: ReturnType<typeof apiScope>, messageProperties: Record<string, unknown>) {
   const receipts = new SubmissionReceipts(lab.config.dataDir);
@@ -40,12 +42,27 @@ export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, sc
     return { seatId, userId, actorId: userId ? `user:${userId}` : `seat:${seatId}`, authorize };
   }
 
+  if (lab.access && lab.config.auth && lab.config.publicOrigin?.startsWith('https://') && scope.base === '/api') {
+    app.post<{ Params: SessionParams; Body: ConnectionRequest }>(controlPath, {
+      bodyLimit: 128 * 1024,
+      schema: { params: scope.params({ id: uuid }), querystring,
+        body: { type: 'object', additionalProperties: false, required: ['phase', 'binding', 'browserReadId', 'site'],
+          properties: { site: {type:'string',minLength:1,maxLength:512}, phase: { enum: ['prepare', 'claim', 'check', 'release'] }, browserReadId: uuid,
+            ready: {type:'boolean'}, automatic: {type:'boolean'}, observationId: uuid, text: {type:'string',minLength:1,maxLength:110592},
+            binding: { type: 'string', pattern: '^[a-f0-9]{64}$' }, ticket: uuid } } },
+    }, request => {
+      const { seatId, userId } = owner(request, request.params.id);
+      if (request.headers.origin !== extensionOrigin || !userId || !request.authValid?.()) return connectionDenied();
+      return lab.browserConnection(request.params.id, seatId, userId, request.body);
+    });
+  }
+
   app.post<{Params: SessionParams; Body: BrowserReadBody}>(`${base}/browser-read`, {
     bodyLimit: 36 * 1024,
     schema: {
       params: scope.params({id: uuid}), querystring,
       body: { type: 'object', additionalProperties: false, required: ['browserReadId'],
-        properties: {browserReadId: uuid, result: {type: 'object'}, error: {const: 'unavailable'}} },
+        properties: {browserReadId: uuid, result: {type: 'object'}, error: {enum: ['unavailable', 'observation_unavailable']}} },
     },
   }, request => {
     const {seatId, userId} = owner(request, request.params.id);

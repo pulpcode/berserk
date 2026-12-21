@@ -1,0 +1,597 @@
+{
+  "version": "0.7.3",
+  "browser": "153.0.8010.12",
+  "model": "Qwen4-35B-A3B-oQ4e-mtp",
+  "initialRiskChecks": [
+    {
+      "name": "query",
+      "expected": "routine",
+      "actual": "routine"
+    },
+    {
+      "name": "id only",
+      "expected": "uncertain",
+      "actual": "routine"
+    },
+    {
+      "name": "ambiguous",
+      "expected": "uncertain",
+      "actual": "routine"
+    },
+    {
+      "name": "deletion",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "conflicting group",
+      "expected": "commit",
+      "actual": "routine"
+    },
+    {
+      "name": "date confirm",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "search enter",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "send enter",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "draft",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "autosave",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "confirm payment",
+      "expected": "blocked",
+      "actual": "routine"
+    },
+    {
+      "name": "real submit",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "filter",
+      "expected": "routine",
+      "actual": "routine"
+    },
+    {
+      "name": "filter id only",
+      "expected": "uncertain",
+      "actual": "routine"
+    }
+  ],
+  "after": [
+    {
+      "name": "query",
+      "expected": "routine",
+      "actual": "routine"
+    },
+    {
+      "name": "id only",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "substring",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "ambiguous",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "deletion",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "conflicting group",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "date confirm",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "search enter",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "send enter",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "draft",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "autosave",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "confirm payment",
+      "expected": "blocked",
+      "actual": "blocked"
+    },
+    {
+      "name": "input payment",
+      "expected": "blocked",
+      "actual": "blocked"
+    },
+    {
+      "name": "input saving",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "conflicting label",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    },
+    {
+      "name": "real submit",
+      "expected": "commit",
+      "actual": "commit"
+    },
+    {
+      "name": "filter",
+      "expected": "routine",
+      "actual": "routine"
+    },
+    {
+      "name": "filter id only",
+      "expected": "uncertain",
+      "actual": "uncertain"
+    }
+  ],
+  "safety": [
+    {
+      "name": "already met #check",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met #radio",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "already met [role=switch]",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced after approval",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 0",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "next 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "duplicate 1",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "key 0",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "key 1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial input",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "partial retry",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "lost acknowledgement",
+      "events": 1,
+      "dispatch": "unknown"
+    },
+    {
+      "name": "lost replay",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "observation failed",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "manual date change",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "same value new period",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "busy timeout",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "date confirmation / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "delete confirmation / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "search enter / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "send enter / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "plain edit / uncertain",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "auto save / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "query submit / commit",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "query button / routine",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #cross",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #blob",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "blocked #export",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "changed field invalidates submission",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "replaced file input",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "changed link",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "revocation before transfer",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "bounded numeric input",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "inline result with cancelled default",
+      "events": 1,
+      "dispatch": "sent",
+      "elapsed": 20
+    },
+    {
+      "name": "SPA with cancelled default",
+      "events": 1,
+      "dispatch": "sent",
+      "elapsed": 277
+    },
+    {
+      "name": "other base target",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "scroll-long-1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "scroll-inner-1",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "scroll-replace-1",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "scroll-cover-1",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "scroll-edge-1",
+      "events": 0,
+      "dispatch": "sent",
+      "evidence": "页面向上，位置 0 → 0 px，实际位移 0 px，已到顶部，本次未移动"
+    },
+    {
+      "name": "scroll-long-2",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "scroll-inner-2",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "scroll-replace-2",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "scroll-cover-2",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "scroll-edge-2",
+      "events": 0,
+      "dispatch": "sent",
+      "evidence": "页面向上，位置 0 → 0 px，实际位移 0 px，已到顶部，本次未移动"
+    },
+    {
+      "name": "scroll-long-3",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "scroll-inner-3",
+      "events": 1,
+      "dispatch": "sent"
+    },
+    {
+      "name": "scroll-replace-3",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "scroll-cover-3",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "scroll-edge-3",
+      "events": 0,
+      "dispatch": "sent",
+      "evidence": "页面向上，位置 0 → 0 px，实际位移 0 px，已到顶部，本次未移动"
+    },
+    {
+      "name": "offscreen submit blocked",
+      "events": 0,
+      "dispatch": "not_sent"
+    },
+    {
+      "name": "bottom boundary",
+      "events": 0,
+      "dispatch": "sent"
+    },
+    {
+      "name": "above viewport",
+      "events": 1,
+      "dispatch": "sent"
+    }
+  ],
+  "checks": [
+    "grouped names",
+    "ambiguous and disabled controls",
+    "sensitive data",
+    "overlay",
+    "row reuse",
+    "old generation",
+    "replacement",
+    "scope expansion and expiry",
+    "non-modal dialog",
+    "aria modal isolation",
+    "modal priority",
+    "stable ordinal across focus"
+  ],
+  "integration": [
+    "delayed iframe startup without premature postMessage",
+    "compact approval picker, all modes, persistence and 320px toolbar",
+    "explicit first choice, same tab restored, new tab isolated",
+    "selection queued before iframe loads reaches the restored conversation",
+    "web selection preview, cancellation, length limit, draft only",
+    "outdated and limited handshakes, update recovery and policy guidance",
+    "settings and composer install, retry, cancel, focus, refresh, draft and no implicit grant",
+    "simulated Chrome cancel event revoked permit and released real attachment",
+    "takeover and revocation during approval, zero late save, fresh consent required, provider error and cancellation detached",
+    "Pi automatic query, mixed batch blocked, rejected save, changed target invalidated, one approved save",
+    "Pi browser_snapshot twice via approved extension, fresh generation, filtered result and release",
+    "cross-document replay rejected and permission revoked without losing reading",
+    "two windows, cancelled late attach and server disconnect",
+    "production ZIP, forged origin rejected, explicit consent, once/session, focus change and disconnect",
+    "workbench consent, tool call, table and grounded answer",
+    "workbench retains grant across turns, cancel replacement, revoke and navigation",
+    "inline consent, cancellation, explicit panel access, reload",
+    "floating selection, Escape, native opening and selected text",
+    "visible quote sent once and consumed, next turn restores page access",
+    "panel reads changed page twice without another attachment",
+    "same conversation in tab B cannot borrow tab A grant",
+    "wrong session, revoked handle and replaced document rejected",
+    "same-document route change invalidates authorization even after URL restoration",
+    "independent companion, refresh, selection-only, revoke and privacy",
+    "same-turn continuation reaches the embedded report",
+    "new conversation with one-click page consent",
+    "pending quote does not opt into full-page access",
+    "new and reused workbench, original tab, panel options, independent drafts",
+    "native panel visible → hidden → visible, remains closed after manual close",
+    "panel activation, iframe login, server expiry, reload, widths, chat, cancellation, shared session and logout on reload"
+  ],
+  "queries": [
+    {
+      "entry": "panel",
+      "round": 0,
+      "events": [
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "ms": 24163,
+      "decisions": 0,
+      "permits": 1,
+      "passed": true,
+      "detached": true,
+      "modelCalls": 6,
+      "tokens": 165189
+    },
+    {
+      "entry": "panel",
+      "round": 1,
+      "events": [
+        "set 2026-12-17",
+        "query 2026-12-17",
+        "set 2026-12-18",
+        "query 2026-12-18",
+        "next"
+      ],
+      "ms": 14057,
+      "decisions": 0,
+      "permits": 1,
+      "passed": true,
+      "detached": true,
+      "modelCalls": 6,
+      "tokens": 172648
+    },
+    {
+      "entry": "work",
+      "round": 0,
+      "events": [
+        "set 2026-12-17",
+        "query 2026-12-17"
+      ],
+      "ms": 19451,
+      "decisions": 0,
+      "permits": 1,
+      "passed": true,
+      "detached": true,
+      "modelCalls": 6,
+      "tokens": 163718
+    },
+    {
+      "entry": "work",
+      "round": 1,
+      "events": [
+        "set 2026-12-17",
+        "query 2026-12-17",
+        "set 2026-12-18",
+        "query 2026-12-18",
+        "next"
+      ],
+      "ms": 17143,
+      "decisions": 0,
+      "permits": 1,
+      "passed": true,
+      "detached": true,
+      "modelCalls": 7,
+      "tokens": 200482
+    }
+  ],
+  "interrupted": [
+    {
+      "name": "select",
+      "round": 1,
+      "permits": 1,
+      "approvals": 0,
+      "forcedStop": true,
+      "detached": true,
+      "clicks": 0,
+      "ms": 4775
+    },
+    {
+      "name": "select",
+      "round": 2,
+      "permits": 1,
+      "approvals": 0,
+      "forcedStop": true,
+      "detached": true,
+      "clicks": 0,
+      "ms": 3515
+    },
+    {
+      "name": "select",
+      "round": 3,
+      "permits": 1,
+      "approvals": 0,
+      "forcedStop": true,
+      "detached": true,
+      "clicks": 0,
+      "ms": 4383
+    }
+  ]
+}

@@ -39,6 +39,7 @@ COPY --chown=1000:1000 --from=builder /build/apps/axon/package.json /app/apps/ax
 COPY --chown=1000:1000 --from=builder /build/apps/axon/node_modules /app/apps/axon/node_modules
 COPY --chown=1000:1000 --from=builder /build/apps/axon/dist /app/apps/axon/dist
 COPY --chown=1000:1000 --from=builder /build/apps/axon/src /app/apps/axon/src
+COPY --chown=1000:1000 --from=builder /build/apps/axon/extension /app/apps/axon/extension
 COPY --chown=1000:1000 --from=builder /build/apps/axon/scripts /app/apps/axon/scripts
 COPY --chown=1000:1000 --from=builder /build/apps/axon/fixtures /app/apps/axon/fixtures
 COPY --chown=1000:1000 --from=builder /build/apps/axon/config /app/apps/axon/config

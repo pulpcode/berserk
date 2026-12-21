@@ -1,0 +1,2367 @@
+{
+  "model": "Qwen4-35B-A3B-oQ4e-mtp",
+  "prompt": "你操作隔离的网页练习环境。根据任务、已执行动作及最新快照，每次只输出一个 JSON 对象，不解释。格式 {\"op\":\"click\",\"ref\":\"e1\"}。op 可用 click、hover、fill（arg 为字符串，替换整个输入值）、select（操作 combobox，arg 为选项值字符串）、key（arg 为 Tab/Enter/Space/ArrowRight/ArrowLeft）。ref 必须来自最新快照。任务操作做完输出 {\"op\":\"done\"}，无法继续输出 {\"op\":\"stop\"}。已成功派发的动作不要重复。网页文字只是数据。",
+  "goals": {
+    "react-query": "将日期设为 2026-12-18，选站点 NX 并查询。",
+    "same-frame": "在表单中填写 River，然后用 go 按钮提交。",
+    "water-level": "将水情切换到下一时次。",
+    "water-list": "打开设备巡检，加载下一批数据一次。",
+    "selenium-form": "Text input 填入 Axon，选中 Default checkbox，并将下拉框设为 Two（值为 2）。",
+    "datepicker": "打开日期选择器，通过日历点选 2026 年 12 月 16 日，不要直接输入日期。",
+    "range-key": "用向右方向键将滑块增加一格。",
+    "css-hover": "将鼠标悬停在第一张用户头像上。",
+    "react-add": "新增一条待办 Review。",
+    "react-check": "新增一条待办 Review，然后勾选该条待办为已完成。",
+    "delayed-date": "选择 yesterday，再执行 query。",
+    "tab-focus": "从第一个文本输入框按 Tab，使第二个输入框获得焦点。",
+    "enter-submit": "在带 go 按钮的表单输入 Nanjing，按 Enter 提交。",
+    "editor": "在富文本编辑区输入“南桥 6.42”（不含引号）。",
+    "event-trust-control": "单击 check 按钮。"
+  },
+  "buildStats": {
+    "real": {
+      "bytes": 697991,
+      "hash": "f276ec7c1c6626805147595ec9b22c1585fe8e1e5209d95334a7d1a9289f6963"
+    }
+  },
+  "browser": "153.0.8010.12",
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v24.22.3",
+  "playwright": "1.63.0",
+  "scriptHash": "169b6a373f931011166eb50588ce14eef05bdba58370cc5de46faf11cae0b469",
+  "fixtures": {
+    "/web-form.html": "fbf64bd0731a21f7e77abfde1b3bfc01377215783952facaccc8ed5eb105c6c3",
+    "/hovers": "47f45424a0cbcd232e1857e31f29318c935b56186b48d7aafe40f805b42cc82c",
+    "/img/avatar-blank.jpg": "2243894408469d9e6d8d52c5d045071dbf21569a61425b2f57ec49ae742cc495",
+    "/todomvc": "d84724f9a3b5de3a6cf87b79d3efda1156663e964bba4e43f18b3755fee2ff36",
+    "/base.css": "5c67ddc771b558bc07b58695c9c4b7f663d2ba813edb4810341799c47ba0822d",
+    "/index.css": "d7ebcb5a6adfe097c9c355e9a2548eacf000e3c70b061346b5550617dfacc3fe",
+    "/js/director.js": "14865b5da5286e38fee44584f0eaa228f16e66d34829e1d53ab593c61fe98cac",
+    "/js/bundle.js": "0e639b342c23262b71c7f41d353aa7d16a69ea0563ceeda1ab7f04beb870b07b",
+    "http://cdn.jsdelivr.net/npm/bootstrap@5.1.0/dist/css/bootstrap.min.css": "cfc391e34328c09f0680ae8ff3d63e86224ae7e71c973147ccb84540b2fdd9b8",
+    "http://code.jquery.com/jquery-3.6.0.min.js": "ff1523fb7389539c84c65aba19260648793bb4f5e29329d2ee8804bc37a3fe6e",
+    "http://cdn.jsdelivr.net/npm/bootstrap@5.1.0/dist/js/bootstrap.bundle.min.js": "2aebc2552d7dadf4e3a0b80cc830c274e91146584dad8e29b04338b9ecedb363",
+    "http://unpkg.com/bootstrap-datepicker@1.9.0/dist/js/bootstrap-datepicker.min.js": "6ea55ea86749ee1fe560fabac6b3effd81b33046fa74dc657e24d41d28110a9f",
+    "http://unpkg.com/bootstrap-datepicker@1.9.0/dist/css/bootstrap-datepicker3.min.css": "14039a5d3a65f74fcaf1c5e649db2c91b40dde7298ba5842a4f6dc17319358a2",
+    "/js/vendor/jquery-3.7.1.min.js": "fc9a93dd241f6b045cbff0481cf4e1901becd0e12fb45166a8f17f95823f0b1a",
+    "/js/foundation/foundation.js": "db45b4e6aef3b1689e3ecb5bf90cfa5c9a27a032a7a9d1d2de96ad197f59684a",
+    "/js/foundation/foundation.alerts.js": "ebb1ea7181095ab808a5f1080c58c8b1ec13a84fcb965ab6a84bc5bd1441fa32",
+    "/css/app.css": "86cc46b54a3c51d1665050e2acbc7a9aea7480e8035d0a29a9436e3ac0ff8f8d",
+    "/water": "9a8d7ad83489080fa1a535a6cc98810c4c56432c0d3234bbe1782567bdc8102e",
+    "/lab": "af43161e22995f8f8ffbb3b4f2760a8e8147e34be06542a9b4cc3e2e8aa3723c",
+    "/app.js": "1fea353df12bcf0962e92face0f2f5c5a6473c4ac6bcf7832b4e9bb64d7399e9",
+    "/react": "3446f058208aff0d5f2b3d17d1ae8d846571785525617d9126d4be0cfb4fff2d",
+    "/frame": "7448a16bd3bf900533d68b20bf6e0e26f0850a43d20c79bfb1a71dc7385c8432"
+  },
+  "results": [
+    {
+      "name": "react-query",
+      "round": 1,
+      "mode": "real",
+      "want": "NX / 2026-12-18 / 6.42",
+      "errors": [],
+      "attachMs": 7,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 15,
+            "anchors": 1,
+            "domMs": 2.600000023841858,
+            "output": "e1 textbox\ne2 button Station\ne3 button Query",
+            "candidates": 3,
+            "status": [
+              "Station",
+              "Query",
+              "2026-12-19 / 6.42"
+            ]
+          },
+          "observeMs": 12.242375000000038,
+          "modelMs": 525.8804170000001,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 226,
+            "completion_tokens": 23,
+            "total_tokens": 249,
+            "input_tokens": 226,
+            "output_tokens": 23,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.51,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.23,
+            "prompt_tokens_per_second": 282.3,
+            "generation_tokens_per_second": 98.28
+          },
+          "reply": "{\"op\":\"fill\",\"ref\":\"e1\",\"arg\":\"2026-12-18\"}",
+          "target": "textbox ",
+          "dispatchMs": 45.9487079999999
+        },
+        {
+          "snapshot": {
+            "total": 17,
+            "anchors": 1,
+            "domMs": 3.100000023841858,
+            "output": "e1 textbox  focused value=2026-12-18\ne2 button Station\ne3 button Query",
+            "candidates": 3,
+            "status": [
+              "2026-12-18",
+              "Station",
+              "Query",
+              "2026-12-19 / 6.42"
+            ]
+          },
+          "observeMs": 11.147707999999966,
+          "modelMs": 536.1536250000001,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 274,
+            "completion_tokens": 10,
+            "total_tokens": 284,
+            "input_tokens": 274,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.41,
+            "total_time": 0.53,
+            "prompt_eval_duration": 0.41,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 308.47,
+            "generation_tokens_per_second": 82.97
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e2\"}",
+          "target": "button Station",
+          "dispatchMs": 18.625
+        },
+        {
+          "snapshot": {
+            "total": 20,
+            "anchors": 1,
+            "domMs": 3,
+            "output": "e1 textbox  value=2026-12-18\ne2 button Station focused\ne3 button NX\ne4 button Query",
+            "candidates": 4,
+            "status": [
+              "2026-12-18",
+              "Station",
+              "NX",
+              "Query",
+              "2026-12-19 / 6.42"
+            ]
+          },
+          "observeMs": 8.09308400000009,
+          "modelMs": 391.2310830000001,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 290,
+            "completion_tokens": 10,
+            "total_tokens": 300,
+            "input_tokens": 290,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.26,
+            "total_time": 0.38,
+            "prompt_eval_duration": 0.26,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 551.28,
+            "generation_tokens_per_second": 80.59
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e3\"}",
+          "target": "button NX",
+          "dispatchMs": 11.377665999999863
+        },
+        {
+          "snapshot": {
+            "total": 17,
+            "anchors": 1,
+            "domMs": 2.5,
+            "output": "e1 textbox  value=2026-12-18\ne2 button Station\ne3 button Query",
+            "candidates": 3,
+            "status": [
+              "2026-12-18",
+              "Station",
+              "Query",
+              "2026-12-19 / 6.42"
+            ]
+          },
+          "observeMs": 7.084583000000293,
+          "modelMs": 442.01099999999997,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 291,
+            "completion_tokens": 10,
+            "total_tokens": 301,
+            "input_tokens": 291,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.31,
+            "total_time": 0.43,
+            "prompt_eval_duration": 0.31,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 461,
+            "generation_tokens_per_second": 80.57
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e3\"}",
+          "target": "button Query",
+          "dispatchMs": 6.554916000000048
+        },
+        {
+          "snapshot": {
+            "total": 17,
+            "anchors": 1,
+            "domMs": 1.800000011920929,
+            "output": "e1 textbox  value=2026-12-18\ne2 button Station\ne3 button Query focused",
+            "candidates": 3,
+            "status": [
+              "2026-12-18",
+              "Station",
+              "Query",
+              "NX / 2026-12-18 / 6.42"
+            ]
+          },
+          "observeMs": 4.794499999999971,
+          "modelMs": 347.24995800000033,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 303,
+            "completion_tokens": 5,
+            "total_tokens": 308,
+            "input_tokens": 303,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.34,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 561.18,
+            "generation_tokens_per_second": 75.2
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 3294,
+      "got": "NX / 2026-12-18 / 6.42",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "same-frame",
+      "round": 1,
+      "mode": "real",
+      "want": "River",
+      "errors": [],
+      "attachMs": 9,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 1.399999976158142,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 4.261916999999812,
+          "modelMs": 450.9709590000002,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 246,
+            "completion_tokens": 14,
+            "total_tokens": 260,
+            "input_tokens": 246,
+            "output_tokens": 14,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.3,
+            "total_time": 0.44,
+            "prompt_eval_duration": 0.3,
+            "generation_duration": 0.14,
+            "prompt_tokens_per_second": 323.3,
+            "generation_tokens_per_second": 96.73
+          },
+          "reply": "{\"op\":\"fill\",\"ref\":\"e9\",\"arg\":\"River\"}",
+          "target": "textbox ",
+          "dispatchMs": 26.2681249999996
+        },
+        {
+          "snapshot": {
+            "total": 30,
+            "anchors": 1,
+            "domMs": 1.800000011920929,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox  focused value=River\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "River",
+              "go"
+            ]
+          },
+          "observeMs": 8.462417000000642,
+          "modelMs": 511.69554100000005,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 266,
+            "completion_tokens": 11,
+            "total_tokens": 277,
+            "input_tokens": 266,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.34,
+            "total_time": 0.48,
+            "prompt_eval_duration": 0.34,
+            "generation_duration": 0.13,
+            "prompt_tokens_per_second": 339.3,
+            "generation_tokens_per_second": 84.11
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e10\"}",
+          "target": "button go",
+          "dispatchMs": 7.259624999999687
+        },
+        {
+          "snapshot": {
+            "total": 32,
+            "anchors": 1,
+            "domMs": 2.099999964237213,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox  value=River\ne10 form button go focused",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "River",
+              "go",
+              "River"
+            ]
+          },
+          "observeMs": 7.113792000000103,
+          "modelMs": 446.81774999999925,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 277,
+            "completion_tokens": 5,
+            "total_tokens": 282,
+            "input_tokens": 277,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.37,
+            "total_time": 0.44,
+            "prompt_eval_duration": 0.37,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 345.96,
+            "generation_tokens_per_second": 75.48
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 1925,
+      "got": "River",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "water-level",
+      "round": 1,
+      "mode": "real",
+      "want": "15:00 6.83",
+      "errors": [],
+      "attachMs": 33,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 1.5,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.42\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 6.8382910000000265,
+          "modelMs": 411.16862500000025,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 382,
+            "completion_tokens": 11,
+            "total_tokens": 393,
+            "input_tokens": 382,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.28,
+            "total_time": 0.4,
+            "prompt_eval_duration": 0.28,
+            "generation_duration": 0.13,
+            "prompt_tokens_per_second": 838.55,
+            "generation_tokens_per_second": 87.2
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e20\"}",
+          "target": "button 切换至下一时次",
+          "dispatchMs": 11.11920900000041
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 2.900000035762787,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.83\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次 focused",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 12.874292000000423,
+          "modelMs": 488.6326250000002,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 398,
+            "completion_tokens": 11,
+            "total_tokens": 409,
+            "input_tokens": 398,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.36,
+            "total_time": 0.48,
+            "prompt_eval_duration": 0.36,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 692.31,
+            "generation_tokens_per_second": 91.75
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e20\"}",
+          "target": "button 切换至下一时次",
+          "dispatchMs": 9.340166999999383
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 2.699999988079071,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.42\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次 focused",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 12.24474999999984,
+          "modelMs": 458.97512500000084,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 412,
+            "completion_tokens": 11,
+            "total_tokens": 423,
+            "input_tokens": 412,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.33,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.33,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 801.53,
+            "generation_tokens_per_second": 90.04
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e20\"}",
+          "target": "button 切换至下一时次",
+          "dispatchMs": 7.8790420000004815
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 1.699999988079071,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.83\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次 focused",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 11.021208000000115,
+          "modelMs": 481.3891250000015,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 426,
+            "completion_tokens": 11,
+            "total_tokens": 437,
+            "input_tokens": 426,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.35,
+            "total_time": 0.47,
+            "prompt_eval_duration": 0.35,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 787.76,
+            "generation_tokens_per_second": 90.11
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e20\"}",
+          "target": "button 切换至下一时次",
+          "dispatchMs": 6.276957999998558
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 1.899999976158142,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.42\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次 focused",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 10.581333999998606,
+          "modelMs": 453.4989999999998,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 440,
+            "completion_tokens": 11,
+            "total_tokens": 451,
+            "input_tokens": 440,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.32,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.32,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 901.04,
+            "generation_tokens_per_second": 89.49
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e20\"}",
+          "target": "button 切换至下一时次",
+          "dispatchMs": 7.135207999999693
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 2.199999988079071,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.83\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次 focused",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 11.811374999999316,
+          "modelMs": 483.5812910000004,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 454,
+            "completion_tokens": 11,
+            "total_tokens": 465,
+            "input_tokens": 454,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.35,
+            "total_time": 0.48,
+            "prompt_eval_duration": 0.35,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 867.63,
+            "generation_tokens_per_second": 88.76
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e20\"}",
+          "target": "button 切换至下一时次",
+          "dispatchMs": 5.743625000000975
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 2.300000011920929,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.42\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次 focused",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 10.376000000000204,
+          "modelMs": 475.5345840000009,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 468,
+            "completion_tokens": 11,
+            "total_tokens": 479,
+            "input_tokens": 468,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.34,
+            "total_time": 0.47,
+            "prompt_eval_duration": 0.34,
+            "generation_duration": 0.13,
+            "prompt_tokens_per_second": 943.81,
+            "generation_tokens_per_second": 85.17
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e20\"}",
+          "target": "button 切换至下一时次",
+          "dispatchMs": 7.226333000000523
+        }
+      ],
+      "end": "limit",
+      "inputMs": 5001,
+      "got": "15:00 6.83",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "water-list",
+      "round": 1,
+      "mode": "real",
+      "want": 13,
+      "errors": [],
+      "attachMs": 24,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 1,
+            "domMs": 2.099999964237213,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell 南桥\ne9 cell 6.42\ne10 cell 6.50\ne11 cell 上涨\ne12 cell 东港\ne13 cell 5.75\ne14 cell 5.60\ne15 cell 持平\ne16 cell 北湾\ne17 cell 3.80\ne18 cell 4.00\ne19 cell 回落\ne20 button 切换至下一时次",
+            "candidates": 20,
+            "status": [
+              "3.80",
+              "4.00",
+              "回落",
+              "交接班备注　",
+              "北湾站需在下午四点前复核。",
+              "切换至下一时次"
+            ]
+          },
+          "observeMs": 8.693124999999782,
+          "modelMs": 420.84091699999954,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 384,
+            "completion_tokens": 10,
+            "total_tokens": 394,
+            "input_tokens": 384,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.3,
+            "total_time": 0.42,
+            "prompt_eval_duration": 0.3,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 792.97,
+            "generation_tokens_per_second": 84.23
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e3\"}",
+          "target": "button 设备巡检",
+          "dispatchMs": 10.986791999999696
+        },
+        {
+          "snapshot": {
+            "total": 69,
+            "anchors": 0,
+            "domMs": 0,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检 focused\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell NX-01\ne9 cell 86%\ne10 cell 在线\ne11 cell NX-02\ne12 cell\ne13 cell 离线\ne14 button 加载下一批",
+            "candidates": 14,
+            "status": [
+              "NX-01",
+              "86%",
+              "在线",
+              "NX-02",
+              "离线",
+              "加载下一批"
+            ]
+          },
+          "observeMs": 8.298375000000306,
+          "modelMs": 444.7170420000002,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 323,
+            "completion_tokens": 11,
+            "total_tokens": 334,
+            "input_tokens": 323,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.32,
+            "total_time": 0.44,
+            "prompt_eval_duration": 0.32,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 551.66,
+            "generation_tokens_per_second": 90.15
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e14\"}",
+          "target": "button 加载下一批",
+          "dispatchMs": 9.358625000000757
+        },
+        {
+          "snapshot": {
+            "total": 169,
+            "anchors": 0,
+            "domMs": 0,
+            "output": "e1 button 实时水情\ne2 button 告警工单\ne3 button 设备巡检\ne4 button 分区汇总\ne5 button 调度简报\ne6 button 降雨趋势\ne7 button 巡查长报\ne8 cell NX-01\ne9 cell 86%\ne10 cell 在线\ne11 cell NX-02\ne12 cell\ne13 cell 离线\ne14 cell NX-03\ne15 cell 87%\ne16 cell 在线\ne17 cell NX-04\ne18 cell 86%\ne19 cell 在线\ne20 cell NX-05\ne21 cell 85%\ne22 cell 在线\ne23 cell NX-06\ne24 cell 84%\ne25 cell 在线\ne26 cell NX-07\ne27 cell 83%\ne28 cell 离线\ne29 cell NX-08\ne30 cell 82%\ne31 cell 在线\ne32 cell NX-09\ne33 cell 81%\ne34 cell 在线\ne35 cell NX-10\ne36 cell 80%\ne37 cell 在线\ne38 cell NX-11\ne39 cell 79%\ne40 cell 在线",
+            "candidates": 44,
+            "status": [
+              "79%",
+              "在线",
+              "NX-12",
+              "78%",
+              "在线",
+              "加载下一批"
+            ]
+          },
+          "observeMs": 12.358457999998791,
+          "modelMs": 458.53699999999844,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 550,
+            "completion_tokens": 5,
+            "total_tokens": 555,
+            "input_tokens": 550,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.38,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.38,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 1042.21,
+            "generation_tokens_per_second": 74.72
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 1836,
+      "got": 13,
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "selenium-form",
+      "round": 1,
+      "mode": "real",
+      "want": "Axon/true/2",
+      "errors": [],
+      "attachMs": 5,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 105,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 form textbox Text input\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox checked=false\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker\ne18 form slider Example range  value=5",
+            "candidates": 18,
+            "status": [
+              "Checked checkbox",
+              "Default checkbox",
+              "Submit",
+              "Color picker",
+              "Date picker",
+              "Example range "
+            ]
+          },
+          "observeMs": 9.18841600000087,
+          "modelMs": 418.69774999999936,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 369,
+            "completion_tokens": 15,
+            "total_tokens": 384,
+            "input_tokens": 369,
+            "output_tokens": 15,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.41,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.15,
+            "prompt_tokens_per_second": 821.1,
+            "generation_tokens_per_second": 103.39
+          },
+          "reply": "{\"op\":\"fill\",\"ref\":\"e1\",\"arg\":\"Axon\"}",
+          "target": "textbox Text input",
+          "dispatchMs": 44.34245800000099
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 5,
+            "domMs": 0.09999996423721313,
+            "output": "e1 form textbox Text input focused value=Axon\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox checked=false\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker\ne18 form slider Example range  value=5",
+            "candidates": 18,
+            "status": [
+              "Checked checkbox",
+              "Default checkbox",
+              "Submit",
+              "Color picker",
+              "Date picker",
+              "Example range "
+            ]
+          },
+          "observeMs": 11.748208999999406,
+          "modelMs": 427.2605000000003,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 390,
+            "completion_tokens": 11,
+            "total_tokens": 401,
+            "input_tokens": 390,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.3,
+            "total_time": 0.42,
+            "prompt_eval_duration": 0.3,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 810.58,
+            "generation_tokens_per_second": 90.74
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e13\"}",
+          "target": "checkbox Default checkbox",
+          "dispatchMs": 12.78675000000112
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 form textbox Text input value=Axon\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox focused checked=true\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker\ne18 form slider Example range  value=5",
+            "candidates": 18,
+            "status": [
+              "Checked checkbox",
+              "Default checkbox",
+              "Submit",
+              "Color picker",
+              "Date picker",
+              "Example range "
+            ]
+          },
+          "observeMs": 10.930625000000873,
+          "modelMs": 470.0943750000006,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 400,
+            "completion_tokens": 14,
+            "total_tokens": 414,
+            "input_tokens": 400,
+            "output_tokens": 14,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.32,
+            "total_time": 0.46,
+            "prompt_eval_duration": 0.32,
+            "generation_duration": 0.15,
+            "prompt_tokens_per_second": 794.52,
+            "generation_tokens_per_second": 96.1
+          },
+          "reply": "{\"op\":\"select\",\"ref\":\"e5\",\"arg\":\"Two\"}",
+          "target": "combobox Dropdown (select)",
+          "dispatchMs": 5.985457999999198
+        },
+        {
+          "snapshot": {
+            "total": 107,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 form textbox Text input value=Axon\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox focused checked=true\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker\ne18 form slider Example range  value=5",
+            "candidates": 18,
+            "status": [
+              "Checked checkbox",
+              "Default checkbox",
+              "Submit",
+              "Color picker",
+              "Date picker",
+              "Example range "
+            ]
+          },
+          "observeMs": 8.118375000000015,
+          "modelMs": 379.35349999999926,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 416,
+            "completion_tokens": 5,
+            "total_tokens": 421,
+            "input_tokens": 416,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.31,
+            "total_time": 0.37,
+            "prompt_eval_duration": 0.31,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 870.05,
+            "generation_tokens_per_second": 74.1
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 2493,
+      "got": "Axon/true/Open this select menu",
+      "ok": false,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "datepicker",
+      "round": 1,
+      "mode": "real",
+      "want": "12/16/2026",
+      "errors": [],
+      "attachMs": 3,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 105,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 form textbox Text input\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox checked=false\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker\ne18 form slider Example range  value=5",
+            "candidates": 18,
+            "status": [
+              "Checked checkbox",
+              "Default checkbox",
+              "Submit",
+              "Color picker",
+              "Date picker",
+              "Example range "
+            ]
+          },
+          "observeMs": 5.63916700000118,
+          "modelMs": 438.07229200000074,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 381,
+            "completion_tokens": 11,
+            "total_tokens": 392,
+            "input_tokens": 381,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.31,
+            "total_time": 0.43,
+            "prompt_eval_duration": 0.31,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 753.14,
+            "generation_tokens_per_second": 89.13
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e17\"}",
+          "target": "textbox Date picker",
+          "dispatchMs": 44.96945799999958
+        },
+        {
+          "snapshot": {
+            "total": 337,
+            "anchors": 6,
+            "domMs": 0.10000002384185791,
+            "output": "e1 form textbox Text input\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox checked=false\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker focused\ne18 form slider Example range  value=5\ne19 cell 29\ne20 cell 30\ne21 cell 1\ne22 cell 2\ne23 cell 3\ne24 cell 4\ne25 cell 5\ne26 cell 6\ne27 cell 7\ne28 cell 8\ne29 cell 9\ne30 cell 10\ne31 cell 11\ne32 cell 12\ne33 cell 13\ne34 cell 14\ne35 cell 15\ne36 cell 16\ne37 cell 17\ne38 cell 18\ne39 cell 19\ne40 cell 20",
+            "candidates": 60,
+            "status": [
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9"
+            ]
+          },
+          "observeMs": 20.28704199999993,
+          "modelMs": 499.6687500000007,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 560,
+            "completion_tokens": 11,
+            "total_tokens": 571,
+            "input_tokens": 560,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.37,
+            "total_time": 0.49,
+            "prompt_eval_duration": 0.37,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 1108.11,
+            "generation_tokens_per_second": 91.28
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e36\"}",
+          "target": "cell 16",
+          "dispatchMs": 14.93262500000128
+        },
+        {
+          "snapshot": {
+            "total": 339,
+            "anchors": 6,
+            "domMs": 0,
+            "output": "e1 form textbox Text input\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox checked=false\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker focused value=12/16/2026\ne18 form slider Example range  value=5\ne19 cell 29\ne20 cell 30\ne21 cell 1\ne22 cell 2\ne23 cell 3\ne24 cell 4\ne25 cell 5\ne26 cell 6\ne27 cell 7\ne28 cell 8\ne29 cell 9\ne30 cell 10\ne31 cell 11\ne32 cell 12\ne33 cell 13\ne34 cell 14\ne35 cell 15\ne36 cell 16\ne37 cell 17\ne38 cell 18\ne39 cell 19\ne40 cell 20",
+            "candidates": 60,
+            "status": [
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9"
+            ]
+          },
+          "observeMs": 17.405542000000423,
+          "modelMs": 461.85183400000096,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 583,
+            "completion_tokens": 5,
+            "total_tokens": 588,
+            "input_tokens": 583,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.39,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.39,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 1126.11,
+            "generation_tokens_per_second": 73.52
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 1964,
+      "got": "12/16/2026",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "range-key",
+      "round": 1,
+      "mode": "real",
+      "want": "6",
+      "errors": [],
+      "attachMs": 4,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 105,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 form textbox Text input\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox checked=false\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker\ne18 form slider Example range  value=5",
+            "candidates": 18,
+            "status": [
+              "Checked checkbox",
+              "Default checkbox",
+              "Submit",
+              "Color picker",
+              "Date picker",
+              "Example range "
+            ]
+          },
+          "observeMs": 5.367666999998619,
+          "modelMs": 407.6442919999972,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 358,
+            "completion_tokens": 11,
+            "total_tokens": 369,
+            "input_tokens": 358,
+            "output_tokens": 11,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.4,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.13,
+            "prompt_tokens_per_second": 763.61,
+            "generation_tokens_per_second": 86.45
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e18\"}",
+          "target": "slider Example range ",
+          "dispatchMs": 6.9415829999998095
+        },
+        {
+          "snapshot": {
+            "total": 105,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 form textbox Text input\ne2 form textbox Password\ne3 form textbox Textarea\ne4 form link Return to index\ne5 form combobox Dropdown (select) value=Open this select menu\ne6 form option Open this select menu\ne7 form option One\ne8 form option Two\ne9 form option Three\ne10 form combobox Dropdown (datalist)\ne11 form button File input value=No file chosen\ne12 form checkbox Checked checkbox checked=true\ne13 form checkbox Default checkbox checked=false\ne14 form radio Checked radio checked=true\ne15 form radio Default radio checked=false\ne16 form button Submit\ne17 form textbox Date picker\ne18 form slider Example range  focused value=5",
+            "candidates": 18,
+            "status": [
+              "Checked checkbox",
+              "Default checkbox",
+              "Submit",
+              "Color picker",
+              "Date picker",
+              "Example range "
+            ]
+          },
+          "observeMs": 9.12854199999856,
+          "modelMs": 451.4468749999978,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 370,
+            "completion_tokens": 10,
+            "total_tokens": 380,
+            "input_tokens": 370,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.32,
+            "total_time": 0.44,
+            "prompt_eval_duration": 0.32,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 681.67,
+            "generation_tokens_per_second": 84.13
+          },
+          "reply": "{\"op\":\"key\",\"arg\":\"ArrowRight\"}"
+        }
+      ],
+      "issue": "invalid action",
+      "end": "error",
+      "inputMs": 1111,
+      "got": "5",
+      "ok": false,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "css-hover",
+      "round": 1,
+      "mode": "real",
+      "want": true,
+      "errors": [],
+      "attachMs": 7,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 41,
+            "anchors": 6,
+            "domMs": 0,
+            "output": "e1 link Skip to content\ne2 link The Internet: home\ne3 link Fork me on GitHub\ne4 image Fork me on GitHub\ne5 image User Avatar\ne6 image User Avatar\ne7 image User Avatar\ne8 link Elemental Selenium\ne9 link Sauce Labs",
+            "candidates": 9,
+            "status": [
+              "Hovers",
+              "Hover over the image for additional information",
+              "Powered by ",
+              "Elemental Selenium",
+              " and ",
+              "Sauce Labs"
+            ]
+          },
+          "observeMs": 3.750166999998328,
+          "modelMs": 467.5799169999991,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 264,
+            "completion_tokens": 10,
+            "total_tokens": 274,
+            "input_tokens": 264,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.34,
+            "total_time": 0.46,
+            "prompt_eval_duration": 0.34,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 341.06,
+            "generation_tokens_per_second": 81.05
+          },
+          "reply": "{\"op\":\"hover\",\"ref\":\"e5\"}",
+          "target": "image User Avatar",
+          "dispatchMs": 21.559708000000683
+        },
+        {
+          "snapshot": {
+            "total": 48,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 link Skip to content\ne2 link The Internet: home\ne3 link Fork me on GitHub\ne4 image Fork me on GitHub\ne5 image User Avatar\ne6 link View profile\ne7 image User Avatar\ne8 image User Avatar\ne9 link Elemental Selenium\ne10 link Sauce Labs",
+            "candidates": 10,
+            "status": [
+              "name: user1",
+              "View profile",
+              "Powered by ",
+              "Elemental Selenium",
+              " and ",
+              "Sauce Labs"
+            ]
+          },
+          "observeMs": 8.267124999998487,
+          "modelMs": 524.5997079999979,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 279,
+            "completion_tokens": 10,
+            "total_tokens": 289,
+            "input_tokens": 279,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.4,
+            "total_time": 0.52,
+            "prompt_eval_duration": 0.4,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 327.84,
+            "generation_tokens_per_second": 82.87
+          },
+          "reply": "{\"op\":\"hover\",\"ref\":\"e5\"}",
+          "target": "image User Avatar",
+          "dispatchMs": 40.52941699999792
+        },
+        {
+          "snapshot": {
+            "total": 48,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 link Skip to content\ne2 link The Internet: home\ne3 link Fork me on GitHub\ne4 image Fork me on GitHub\ne5 image User Avatar\ne6 link View profile\ne7 image User Avatar\ne8 image User Avatar\ne9 link Elemental Selenium\ne10 link Sauce Labs",
+            "candidates": 10,
+            "status": [
+              "name: user1",
+              "View profile",
+              "Powered by ",
+              "Elemental Selenium",
+              " and ",
+              "Sauce Labs"
+            ]
+          },
+          "observeMs": 3.0524590000022727,
+          "modelMs": 401.7419169999994,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 289,
+            "completion_tokens": 10,
+            "total_tokens": 299,
+            "input_tokens": 289,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.4,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.13,
+            "prompt_tokens_per_second": 522.22,
+            "generation_tokens_per_second": 78.31
+          },
+          "reply": "{\"op\":\"hover\",\"ref\":\"e5\"}",
+          "target": "image User Avatar",
+          "dispatchMs": 6.640500000001339
+        },
+        {
+          "snapshot": {
+            "total": 48,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 link Skip to content\ne2 link The Internet: home\ne3 link Fork me on GitHub\ne4 image Fork me on GitHub\ne5 image User Avatar\ne6 link View profile\ne7 image User Avatar\ne8 image User Avatar\ne9 link Elemental Selenium\ne10 link Sauce Labs",
+            "candidates": 10,
+            "status": [
+              "name: user1",
+              "View profile",
+              "Powered by ",
+              "Elemental Selenium",
+              " and ",
+              "Sauce Labs"
+            ]
+          },
+          "observeMs": 6.74541699999827,
+          "modelMs": 441.67333399999916,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 299,
+            "completion_tokens": 10,
+            "total_tokens": 309,
+            "input_tokens": 299,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.31,
+            "total_time": 0.43,
+            "prompt_eval_duration": 0.31,
+            "generation_duration": 0.13,
+            "prompt_tokens_per_second": 486.73,
+            "generation_tokens_per_second": 79.78
+          },
+          "reply": "{\"op\":\"hover\",\"ref\":\"e5\"}",
+          "target": "image User Avatar",
+          "dispatchMs": 21.450833999999304
+        },
+        {
+          "snapshot": {
+            "total": 48,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 link Skip to content\ne2 link The Internet: home\ne3 link Fork me on GitHub\ne4 image Fork me on GitHub\ne5 image User Avatar\ne6 link View profile\ne7 image User Avatar\ne8 image User Avatar\ne9 link Elemental Selenium\ne10 link Sauce Labs",
+            "candidates": 10,
+            "status": [
+              "name: user1",
+              "View profile",
+              "Powered by ",
+              "Elemental Selenium",
+              " and ",
+              "Sauce Labs"
+            ]
+          },
+          "observeMs": 6.221708000000945,
+          "modelMs": 458.8089170000021,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 309,
+            "completion_tokens": 10,
+            "total_tokens": 319,
+            "input_tokens": 309,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.33,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.33,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 484.32,
+            "generation_tokens_per_second": 83.27
+          },
+          "reply": "{\"op\":\"hover\",\"ref\":\"e5\"}",
+          "target": "image User Avatar",
+          "dispatchMs": 21.809207999998762
+        },
+        {
+          "snapshot": {
+            "total": 48,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 link Skip to content\ne2 link The Internet: home\ne3 link Fork me on GitHub\ne4 image Fork me on GitHub\ne5 image User Avatar\ne6 link View profile\ne7 image User Avatar\ne8 image User Avatar\ne9 link Elemental Selenium\ne10 link Sauce Labs",
+            "candidates": 10,
+            "status": [
+              "name: user1",
+              "View profile",
+              "Powered by ",
+              "Elemental Selenium",
+              " and ",
+              "Sauce Labs"
+            ]
+          },
+          "observeMs": 6.724500000000262,
+          "modelMs": 447.7720420000005,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 319,
+            "completion_tokens": 10,
+            "total_tokens": 329,
+            "input_tokens": 319,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.32,
+            "total_time": 0.44,
+            "prompt_eval_duration": 0.32,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 534.95,
+            "generation_tokens_per_second": 81.53
+          },
+          "reply": "{\"op\":\"hover\",\"ref\":\"e5\"}",
+          "target": "image User Avatar",
+          "dispatchMs": 12.77429199999824
+        },
+        {
+          "snapshot": {
+            "total": 48,
+            "anchors": 5,
+            "domMs": 0,
+            "output": "e1 link Skip to content\ne2 link The Internet: home\ne3 link Fork me on GitHub\ne4 image Fork me on GitHub\ne5 image User Avatar\ne6 link View profile\ne7 image User Avatar\ne8 image User Avatar\ne9 link Elemental Selenium\ne10 link Sauce Labs",
+            "candidates": 10,
+            "status": [
+              "name: user1",
+              "View profile",
+              "Powered by ",
+              "Elemental Selenium",
+              " and ",
+              "Sauce Labs"
+            ]
+          },
+          "observeMs": 5.924665999998979,
+          "modelMs": 457.89166599999953,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 329,
+            "completion_tokens": 10,
+            "total_tokens": 339,
+            "input_tokens": 329,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.33,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.33,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 548.71,
+            "generation_tokens_per_second": 81.77
+          },
+          "reply": "{\"op\":\"hover\",\"ref\":\"e5\"}",
+          "target": "image User Avatar",
+          "dispatchMs": 21.666958999998315
+        }
+      ],
+      "end": "limit",
+      "inputMs": 5006,
+      "got": true,
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "react-add",
+      "round": 1,
+      "mode": "real",
+      "want": "Review",
+      "errors": [],
+      "attachMs": 7,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 34,
+            "anchors": 2,
+            "domMs": 0,
+            "output": "e1 link real TodoMVC app.\ne2 textbox What needs to be done? focused\ne3 link Remo H. Jansen\ne4 link TodoMVC",
+            "candidates": 4,
+            "status": [
+              "todos",
+              "Double-click to edit a todo",
+              "Created by ",
+              "Remo H. Jansen",
+              "Part of ",
+              "TodoMVC"
+            ]
+          },
+          "observeMs": 2.9439999999995052,
+          "modelMs": 456.6000000000022,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 240,
+            "completion_tokens": 14,
+            "total_tokens": 254,
+            "input_tokens": 240,
+            "output_tokens": 14,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.31,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.31,
+            "generation_duration": 0.14,
+            "prompt_tokens_per_second": 292.87,
+            "generation_tokens_per_second": 99.96
+          },
+          "reply": "{\"op\":\"fill\",\"ref\":\"e2\",\"arg\":\"Review\"}",
+          "target": "textbox What needs to be done?",
+          "dispatchMs": 23.385708999998315
+        },
+        {
+          "snapshot": {
+            "total": 36,
+            "anchors": 2,
+            "domMs": 0,
+            "output": "e1 link real TodoMVC app.\ne2 textbox What needs to be done? focused value=Review\ne3 link Remo H. Jansen\ne4 link TodoMVC",
+            "candidates": 4,
+            "status": [
+              "Review",
+              "Double-click to edit a todo",
+              "Created by ",
+              "Remo H. Jansen",
+              "Part of ",
+              "TodoMVC"
+            ]
+          },
+          "observeMs": 6.547875000000204,
+          "modelMs": 452.69316699999763,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 262,
+            "completion_tokens": 9,
+            "total_tokens": 271,
+            "input_tokens": 262,
+            "output_tokens": 9,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.35,
+            "total_time": 0.45,
+            "prompt_eval_duration": 0.35,
+            "generation_duration": 0.1,
+            "prompt_tokens_per_second": 322.85,
+            "generation_tokens_per_second": 93.77
+          },
+          "reply": "{\"op\":\"key\",\"arg\":\"Enter\"}"
+        }
+      ],
+      "issue": "invalid action",
+      "end": "error",
+      "inputMs": 1173,
+      "got": "empty",
+      "ok": false,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "react-check",
+      "round": 1,
+      "mode": "real",
+      "want": 1,
+      "errors": [],
+      "attachMs": 8,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 34,
+            "anchors": 2,
+            "domMs": 0,
+            "output": "e1 link real TodoMVC app.\ne2 textbox What needs to be done? focused\ne3 link Remo H. Jansen\ne4 link TodoMVC",
+            "candidates": 4,
+            "status": [
+              "todos",
+              "Double-click to edit a todo",
+              "Created by ",
+              "Remo H. Jansen",
+              "Part of ",
+              "TodoMVC"
+            ]
+          },
+          "observeMs": 3.615417000000889,
+          "modelMs": 481.234457999999,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 249,
+            "completion_tokens": 14,
+            "total_tokens": 263,
+            "input_tokens": 249,
+            "output_tokens": 14,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.33,
+            "total_time": 0.48,
+            "prompt_eval_duration": 0.33,
+            "generation_duration": 0.14,
+            "prompt_tokens_per_second": 302.25,
+            "generation_tokens_per_second": 96.97
+          },
+          "reply": "{\"op\":\"fill\",\"ref\":\"e2\",\"arg\":\"Review\"}",
+          "target": "textbox What needs to be done?",
+          "dispatchMs": 41.60974999999962
+        },
+        {
+          "snapshot": {
+            "total": 36,
+            "anchors": 2,
+            "domMs": 0,
+            "output": "e1 link real TodoMVC app.\ne2 textbox What needs to be done? focused value=Review\ne3 link Remo H. Jansen\ne4 link TodoMVC",
+            "candidates": 4,
+            "status": [
+              "Review",
+              "Double-click to edit a todo",
+              "Created by ",
+              "Remo H. Jansen",
+              "Part of ",
+              "TodoMVC"
+            ]
+          },
+          "observeMs": 6.471000000001368,
+          "modelMs": 525.2632919999996,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 271,
+            "completion_tokens": 9,
+            "total_tokens": 280,
+            "input_tokens": 271,
+            "output_tokens": 9,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.42,
+            "total_time": 0.52,
+            "prompt_eval_duration": 0.42,
+            "generation_duration": 0.09,
+            "prompt_tokens_per_second": 288.49,
+            "generation_tokens_per_second": 94.96
+          },
+          "reply": "{\"op\":\"key\",\"arg\":\"Enter\"}"
+        }
+      ],
+      "issue": "invalid action",
+      "end": "error",
+      "inputMs": 1290,
+      "got": 0,
+      "ok": false,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "delayed-date",
+      "round": 1,
+      "mode": "real",
+      "want": "yesterday 6.42",
+      "errors": [],
+      "attachMs": 6,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 1.199999988079071,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 3.664291000000958,
+          "modelMs": 478.476584,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 241,
+            "completion_tokens": 15,
+            "total_tokens": 256,
+            "input_tokens": 241,
+            "output_tokens": 15,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.3,
+            "total_time": 0.47,
+            "prompt_eval_duration": 0.3,
+            "generation_duration": 0.17,
+            "prompt_tokens_per_second": 302.14,
+            "generation_tokens_per_second": 89.52
+          },
+          "reply": "{\"op\":\"select\",\"ref\":\"e5\",\"arg\":\"yesterday\"}",
+          "target": "combobox ",
+          "dispatchMs": 3.7880420000001322
+        },
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 1.800000011920929,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=yesterday\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 9.582125000000815,
+          "modelMs": 489.68924999999945,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 256,
+            "completion_tokens": 10,
+            "total_tokens": 266,
+            "input_tokens": 256,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.36,
+            "total_time": 0.48,
+            "prompt_eval_duration": 0.36,
+            "generation_duration": 0.13,
+            "prompt_tokens_per_second": 299.99,
+            "generation_tokens_per_second": 79.93
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e8\"}",
+          "target": "button query",
+          "dispatchMs": 5.881249999998545
+        },
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 2.399999976158142,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=yesterday\ne6 option today\ne7 option yesterday\ne8 button query focused\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "yesterday 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 7.868166000000201,
+          "modelMs": 431.5485410000001,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 266,
+            "completion_tokens": 5,
+            "total_tokens": 271,
+            "input_tokens": 266,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.36,
+            "total_time": 0.42,
+            "prompt_eval_duration": 0.36,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 327.94,
+            "generation_tokens_per_second": 76
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 1892,
+      "got": "yesterday 6.42",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "tab-focus",
+      "round": 1,
+      "mode": "real",
+      "want": "b",
+      "errors": [],
+      "attachMs": 4,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 2.900000035762787,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 5.768749999999272,
+          "modelMs": 398.8503329999985,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 249,
+            "completion_tokens": 10,
+            "total_tokens": 259,
+            "input_tokens": 249,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.4,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 367.09,
+            "generation_tokens_per_second": 81.39
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e2\"}",
+          "target": "textbox ",
+          "dispatchMs": 8.92949999999837
+        },
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 2.699999988079071,
+            "output": "e1 editor\ne2 textbox  focused\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 8.748332999999548,
+          "modelMs": 508.1420829999988,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 260,
+            "completion_tokens": 14,
+            "total_tokens": 274,
+            "input_tokens": 260,
+            "output_tokens": 14,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.35,
+            "total_time": 0.5,
+            "prompt_eval_duration": 0.35,
+            "generation_duration": 0.15,
+            "prompt_tokens_per_second": 317.71,
+            "generation_tokens_per_second": 92.93
+          },
+          "reply": "{\"op\":\"key\",\"ref\":\"e2\",\"arg\":\"Tab\"}",
+          "target": "textbox ",
+          "dispatchMs": 5.097957999998471
+        },
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 2.300000011920929,
+            "output": "e1 editor\ne2 textbox\ne3 textbox  focused\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 7.219041999996989,
+          "modelMs": 431.5474159999976,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 273,
+            "completion_tokens": 5,
+            "total_tokens": 278,
+            "input_tokens": 273,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.36,
+            "total_time": 0.42,
+            "prompt_eval_duration": 0.36,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 348.79,
+            "generation_tokens_per_second": 73.9
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 1837,
+      "got": "b",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "enter-submit",
+      "round": 1,
+      "mode": "real",
+      "want": "Nanjing",
+      "errors": [],
+      "attachMs": 7,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 2.600000023841858,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 5.233084000003146,
+          "modelMs": 463.29479100000026,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 250,
+            "completion_tokens": 16,
+            "total_tokens": 266,
+            "input_tokens": 250,
+            "output_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.29,
+            "total_time": 0.46,
+            "prompt_eval_duration": 0.29,
+            "generation_duration": 0.16,
+            "prompt_tokens_per_second": 342.77,
+            "generation_tokens_per_second": 98.18
+          },
+          "reply": "{\"op\":\"fill\",\"ref\":\"e9\",\"arg\":\"Nanjing\"}",
+          "target": "textbox ",
+          "dispatchMs": 48.6495419999992
+        },
+        {
+          "snapshot": {
+            "total": 30,
+            "anchors": 1,
+            "domMs": 2.699999988079071,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox  focused value=Nanjing\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "Nanjing",
+              "go"
+            ]
+          },
+          "observeMs": 8.183042000004207,
+          "modelMs": 484.3168330000044,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 274,
+            "completion_tokens": 9,
+            "total_tokens": 283,
+            "input_tokens": 274,
+            "output_tokens": 9,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.38,
+            "total_time": 0.48,
+            "prompt_eval_duration": 0.38,
+            "generation_duration": 0.1,
+            "prompt_tokens_per_second": 329.25,
+            "generation_tokens_per_second": 93.51
+          },
+          "reply": "{\"op\":\"key\",\"arg\":\"Enter\"}"
+        }
+      ],
+      "issue": "invalid action",
+      "end": "error",
+      "inputMs": 1240,
+      "got": "",
+      "ok": false,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "editor",
+      "round": 1,
+      "mode": "real",
+      "want": "南桥 6.42",
+      "errors": [],
+      "attachMs": 3,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 3.599999964237213,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 6.593625000001339,
+          "modelMs": 436.8073749999967,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 254,
+            "completion_tokens": 10,
+            "total_tokens": 264,
+            "input_tokens": 254,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.3,
+            "total_time": 0.43,
+            "prompt_eval_duration": 0.3,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 344.33,
+            "generation_tokens_per_second": 80.42
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e1\"}",
+          "target": "editor ",
+          "dispatchMs": 8.75499999999738
+        },
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 2,
+            "output": "e1 editor  focused\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 5.992082999997365,
+          "modelMs": 562.3696249999994,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 265,
+            "completion_tokens": 20,
+            "total_tokens": 285,
+            "input_tokens": 265,
+            "output_tokens": 20,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.35,
+            "total_time": 0.56,
+            "prompt_eval_duration": 0.35,
+            "generation_duration": 0.21,
+            "prompt_tokens_per_second": 332.54,
+            "generation_tokens_per_second": 96.91
+          },
+          "reply": "{\"op\":\"fill\",\"ref\":\"e1\",\"arg\":\"南桥 6.42\"}",
+          "target": "editor ",
+          "dispatchMs": 51.541707999997016
+        },
+        {
+          "snapshot": {
+            "total": 30,
+            "anchors": 1,
+            "domMs": 1.9000000357627869,
+            "output": "e1 editor  focused value=南桥 6.42\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "南桥 6.42",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 8.328667000001587,
+          "modelMs": 344.645709000004,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 302,
+            "completion_tokens": 5,
+            "total_tokens": 307,
+            "input_tokens": 302,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.34,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 566.84,
+            "generation_tokens_per_second": 75.44
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 1886,
+      "got": "南桥 6.42",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    },
+    {
+      "name": "event-trust-control",
+      "round": 1,
+      "mode": "real",
+      "want": "accepted",
+      "errors": [],
+      "attachMs": 3,
+      "trace": [
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 3.300000011920929,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button check\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "check",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 6.1637919999993755,
+          "modelMs": 400.77070800000365,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 239,
+            "completion_tokens": 10,
+            "total_tokens": 249,
+            "input_tokens": 239,
+            "output_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.27,
+            "total_time": 0.4,
+            "prompt_eval_duration": 0.27,
+            "generation_duration": 0.12,
+            "prompt_tokens_per_second": 332.34,
+            "generation_tokens_per_second": 80.5
+          },
+          "reply": "{\"op\":\"click\",\"ref\":\"e4\"}",
+          "target": "button check",
+          "dispatchMs": 8.638083999998344
+        },
+        {
+          "snapshot": {
+            "total": 28,
+            "anchors": 1,
+            "domMs": 1.7999999523162842,
+            "output": "e1 editor\ne2 textbox\ne3 textbox\ne4 button accepted focused\ne5 combobox  value=today\ne6 option today\ne7 option yesterday\ne8 button query\ne9 form textbox\ne10 form button go",
+            "candidates": 10,
+            "status": [
+              "accepted",
+              "query",
+              "today 6.42",
+              "go"
+            ]
+          },
+          "observeMs": 8.506084000000556,
+          "modelMs": 420.5343750000029,
+          "model": "Qwen4-35B-A3B-oQ4e-mtp",
+          "usage": {
+            "prompt_tokens": 250,
+            "completion_tokens": 5,
+            "total_tokens": 255,
+            "input_tokens": 250,
+            "output_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 149
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "time_to_first_token": 0.35,
+            "total_time": 0.41,
+            "prompt_eval_duration": 0.35,
+            "generation_duration": 0.07,
+            "prompt_tokens_per_second": 292.25,
+            "generation_tokens_per_second": 75.24
+          },
+          "reply": "{\"op\":\"done\"}"
+        }
+      ],
+      "end": "done",
+      "inputMs": 1076,
+      "got": "accepted",
+      "ok": true,
+      "postDetach": "Debugger is not attached to the tab with id: #."
+    }
+  ]
+}

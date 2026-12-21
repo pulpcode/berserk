@@ -1,0 +1,34 @@
+[
+  {
+    "mode": "crx",
+    "variant": "normal",
+    "observed": "found in accessibility snapshot",
+    "state": "6.83"
+  },
+  {
+    "mode": "crx",
+    "variant": "pin",
+    "observed": "found in accessibility snapshot",
+    "error": "worker.evaluate: Error: elementHandle.click: Element is not attached to the DOM",
+    "state": "6.42"
+  },
+  {
+    "mode": "crx",
+    "variant": "lookup",
+    "observed": "found in accessibility snapshot",
+    "state": "clicked"
+  },
+  {
+    "mode": "crx",
+    "variant": "pin-late",
+    "observed": "found in accessibility snapshot",
+    "error": "worker.evaluate: Error: elementHandle.click: Element is not attached to the DOM",
+    "state": "6.42"
+  },
+  {
+    "mode": "crx",
+    "variant": "lookup-late",
+    "observed": "found in accessibility snapshot",
+    "state": "clicked"
+  }
+]

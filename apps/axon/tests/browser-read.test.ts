@@ -96,3 +96,9 @@ it('only accepts requested sequential pages, caches each segment and rejects sta
   await expect(read(2)).resolves.toEqual(await two);
   await expect(read(3)).rejects.toThrow();
 });
+
+it('cannot read the old result after a timed out query',async()=>{
+  const read=new BrowserRead(randomUUID(),new AbortController().signal);
+  read.invalidate(true);
+  await expect(read.tool(()=>{}).execute('read',{},undefined,undefined,{} as never)).rejects.toThrow('本轮暂停读取');
+});

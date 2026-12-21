@@ -1,8 +1,12 @@
 # Browser 技术方案调研与设计决策
 
-[总规划](prd.md) · [阅读能力规划](reading-roadmap.md) · [R1 设计](../archive/2026-12/12-17-axon-browser-r1/design.md) · [T12 评测](../archive/2026-12/12-17-axon-browser-r1/research/water-ops.md)
+[框架选型报告](../12-19-axon-browser-r2/research/framework-selection.md) · [验证数据](../12-19-axon-browser-r2/research/framework-results.md)
+
+[总规划](prd.md) · [阅读能力规划](reading-roadmap.md) · [R1 设计](../archive/2026-12/12-17-axon-browser-r1/design.md) · [T12 评测](../archive/2026-12/12-17-axon-browser-r1/research/water-ops.md) · [本机浏览器控制与调试权限分析](../12-19-axon-browser-r2/research/browser-control.md) · [同类产品与 Cua 调研](../12-19-axon-browser-r2/research/control-products.md)
 
 ## 当前决定
+
+R2 · 已确认通过 Chrome Extension 的 chrome.debugger 接入 CDP，接受相应安装权限与运行提示。主自动化框架采用 Puppeteer Core + ExtensionTransport。保留 R1 的 scripting 阅读路径，不自研通用 CDP 驱动。 详见[设计](../12-19-axon-browser-r2/design.md)与[工具讨论稿](../12-19-axon-browser-r2/browser-tools.md)。
 
 R1 只向模型提供一个网页读取工具 `browser_read`。快照是某一时刻采集的页面信息，可以作为读取或操作工具的返回值。截图是像素图像。三个概念分别描述调用入口、状态数据和图像。
 
@@ -37,4 +41,6 @@ R1 只向模型提供一个网页读取工具 `browser_read`。快照是某一�
 
 R1 剩余阅读增强限定在[已有 T12](../archive/2026-12/12-17-axon-browser-r1/implement.md#t12-阅读增强验收)，限标准 HTML 合并表格、超长页续读或局部读取、同源 iframe。三项已完成[合成页面验证](../archive/2026-12/12-17-axon-browser-r1/research/water-ops.md#t12-阅读增强复测)，生产试点待定。R3 保留托管浏览器规划。
 
-R2 开发前用同一个水情查询场景比较两种接口。一个读取工具带视图参数，或保留 browser_read 并单设 browser_snapshot。先让模型回答当前水位，再选择日期、查询、等待结果、读取新表格。加入用户手动切换时次和旧引用失效两种情况。记录误用工具次数、额外模型往返、上下文用量、是否误用旧值，以及驱动权限与部署成本。若单工具满足两类任务，优先保留单入口。该比较属于 R2 选型，不新增建设轮次。
+R2 已确认[驱动隔离与迁移边界](../12-19-axon-browser-r2/design.md)。Puppeteer 依赖收敛在扩展驱动模块，保留跨框架回归资产，工具协议独立。暂不建设驱动注册中心、动态切换或第二套实现。
+
+R2 暂定保留 browser_read 并独立提供 browser_snapshot，取代早期优先单入口的设想。正文续读和操作引用各自管理，动作后直接返回局部观察。按水情查询及陌生站点任务验证成功率、耗时、兼容性和总 Token。见[工具取舍](../12-19-axon-browser-r2/browser-tools.md)与[Snapshot 详细设计](../12-19-axon-browser-r2/snapshot.md)。不新增建设轮次。

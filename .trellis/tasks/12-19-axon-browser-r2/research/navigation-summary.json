@@ -1,0 +1,214 @@
+{
+  "base": {
+    "reached": [
+      80,
+      80
+    ],
+    "network": [
+      48,
+      48
+    ],
+    "http": [
+      16,
+      16
+    ],
+    "pp": [
+      16,
+      16
+    ],
+    "tabSeesForeign": [
+      0,
+      12
+    ],
+    "postSent": [
+      4,
+      4
+    ],
+    "client": [
+      8,
+      8
+    ],
+    "clientFinalChainEmpty": [
+      8,
+      8
+    ],
+    "spaCDP": [
+      4,
+      4
+    ],
+    "spaTabs": [
+      4,
+      4
+    ],
+    "hashCDP": [
+      4,
+      4
+    ],
+    "hashTabs": [
+      4,
+      4
+    ],
+    "manualLikeAgent": [
+      4,
+      4
+    ],
+    "manualClicks": [
+      4,
+      4
+    ],
+    "competition": [
+      4,
+      4
+    ],
+    "history": [
+      4,
+      4
+    ],
+    "tabIdle": [
+      4,
+      4
+    ],
+    "recoveredPrevious": [
+      0,
+      8
+    ],
+    "childSeparated": [
+      4,
+      4
+    ],
+    "sameDestLikeAgent": [
+      4,
+      4
+    ],
+    "sameDestClicks": [
+      4,
+      4
+    ],
+    "stateOnlyCDP": [
+      4,
+      4
+    ],
+    "stateOnlyTabs": [
+      4,
+      4
+    ]
+  },
+  "webNavigation": {
+    "reached": [
+      80,
+      80
+    ],
+    "network": [
+      48,
+      48
+    ],
+    "http": [
+      16,
+      16
+    ],
+    "pp": [
+      16,
+      16
+    ],
+    "flag": [
+      16,
+      16
+    ],
+    "tabSeesForeign": [
+      0,
+      12
+    ],
+    "webSeesForeign": [
+      0,
+      12
+    ],
+    "postSent": [
+      4,
+      4
+    ],
+    "client": [
+      8,
+      8
+    ],
+    "clientFinalChainEmpty": [
+      8,
+      8
+    ],
+    "spaCDP": [
+      4,
+      4
+    ],
+    "spaTabs": [
+      4,
+      4
+    ],
+    "spaWeb": [
+      4,
+      4
+    ],
+    "hashCDP": [
+      4,
+      4
+    ],
+    "hashTabs": [
+      4,
+      4
+    ],
+    "hashWeb": [
+      4,
+      4
+    ],
+    "manualLikeAgent": [
+      4,
+      4
+    ],
+    "manualClicks": [
+      4,
+      4
+    ],
+    "competition": [
+      4,
+      4
+    ],
+    "history": [
+      4,
+      4
+    ],
+    "tabIdle": [
+      4,
+      4
+    ],
+    "recoveredPrevious": [
+      0,
+      8
+    ],
+    "previousRedirectFlag": [
+      8,
+      8
+    ],
+    "childSeparated": [
+      4,
+      4
+    ],
+    "sameDestLikeAgent": [
+      4,
+      4
+    ],
+    "sameDestClicks": [
+      4,
+      4
+    ],
+    "stateOnlyCDP": [
+      4,
+      4
+    ],
+    "stateOnlyTabs": [
+      4,
+      4
+    ],
+    "stateOnlyWeb": [
+      4,
+      4
+    ]
+  }
+}

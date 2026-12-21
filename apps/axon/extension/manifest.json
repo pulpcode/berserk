@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Axon",
-  "version": "0.1.0",
+  "version": "0.7.5",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwusBddeWFCH18MmhEc8I/zsnO/Lf2A7pJ6qfu5jLsjRTx/xbIqVZL1CQ76CLbr0XDO2abtuRAct720VC+03ktuVVzb2rNskGaXzozZpry2UApKSLfNG4ZFHNhwV6hNC6kmhssmX2Dj58NW7EMxBeDdYdpIBqGdfY15xLLZf7IkdFT65hEZonNy8DQBwU9ENfdcB+09J+zW7bUhZCt0IABHbgp72Fn0Kx136+qKeUj5MygbpiXhcPXBtZiknbaoLyFbze3LwVqnJWAV76idqGw2RR4WJA4+U1BAVPHl5PR9SzuACCDqMUs5+QCFxBEuu/LL7dQepDZnE+uxucrow0DwIDAQAB",
   "icons": { "128": "icon.png" },
   "minimum_chrome_version": "116",
   "homepage_url": "http://127.0.0.1:4310/",
   "permissions": ["sidePanel", "contextMenus", "scripting", "storage", "activeTab"],
   "host_permissions": ["http://127.0.0.1/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
-  "optional_permissions": ["tabs"],
+  "optional_permissions": ["tabs", "downloads"],
   "content_scripts": [{
     "matches": ["http://127.0.0.1/*"],
     "js": ["workbench.js", "handoff.js"],

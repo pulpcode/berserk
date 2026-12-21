@@ -1,3 +1,4 @@
+import { bundleDriver } from './companion-archive.js';
 import { mkdir, readFile, readdir, copyFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -21,6 +22,7 @@ export async function buildCompanion(raw: string, output: string) {
   if (!html.includes(local)) throw new Error('请检查侧栏模板中的嵌入地址。');
   // Match patterns omit ports. The worker must still check the full origin.
   const match = 'https://' + url.hostname + '/*';
+  manifest.permissions.push('debugger');
   manifest.homepage_url = url.origin + '/';
   manifest.host_permissions = [match];
   for (const entry of manifest.content_scripts ?? []) entry.matches = [match];
@@ -32,6 +34,7 @@ export async function buildCompanion(raw: string, output: string) {
     entry.isFile() && /\.(html|js|css|png)$/.test(entry.name) && entry.name !== 'sidepanel.html');
   await mkdir(output);
   for (const file of files) await copyFile(join(source, file.name), join(output, file.name));
+  await bundleDriver(output);
   await writeFile(join(output, 'sidepanel.html'), html.replace(local, url.origin + '/browser-companion'));
   await writeFile(join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 }

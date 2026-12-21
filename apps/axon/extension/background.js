@@ -1,8 +1,16 @@
 import './selection.js';
+import { connect, controlling, navigating, forget, handshake, permitted } from './control.js';
 /* global chrome */
 import { extractPage } from './extract.js';
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+// Chrome's automatic panel opening can skip the activeTab grant.
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+chrome.action.onClicked.addListener(tab => {
+  if (tab.id == null || tab.incognito || tab.url?.startsWith(origin + '/')) return;
+  void chrome.sidePanel.open({ tabId: tab.id }).catch(() => {
+    // The tab may have closed or become ineligible during activation.
+  });
+});
 const origin = new URL(chrome.runtime.getManifest().homepage_url).origin;
 const panelUrl = chrome.runtime.getURL('sidepanel.html');
 const pending = new Map();
@@ -16,7 +24,27 @@ async function grantFor(request) {
     if (binding?.sessionId !== request.sessionId || binding.handle !== grant?.handle ||
         (request.panelTab && grant?.tabId !== request.panelTab)) return;
   }
-  return grant;
+  if (!grant) return;
+  const name = 'landing:' + grant.handle;
+  const landing = (await chrome.storage.session.get(name))[name];
+  if (!landing) return grant;
+  if (controlling(grant.handle) || await permitted(grant.handle)) return {...grant,...landing};
+}
+
+// A landing never overwrites the original selection. Replacing or revoking
+// that selection makes even a late write to this handle unreachable.
+async function renewGrant(request, grant, url, signal) {
+  const [probe] = await chrome.scripting.executeScript({
+    target: {tabId:grant.tabId,frameIds:[0]}, func:documentProbe, args:['document'],
+  });
+  if (!probe?.documentId || probe.result?.url !== url) throw Error();
+  const landing = {renewed:true,documentId:probe.documentId,urlHash:await digest(url),
+    title:probe.result.title};
+  await activeDocument({...grant,...landing});
+  if ((await grantFor(request))?.handle !== grant.handle) throw Error();
+  signal.throwIfAborted();
+  await chrome.storage.session.set({['landing:' + grant.handle]:landing});
+  Object.assign(grant,landing);
 }
 
 async function bindingFor({ bindingKey }) {
@@ -70,7 +98,7 @@ async function digest(value) {
 
 function documentProbe(scope) {
   return {
-    url: location.href,
+    url: location.href, title: document.title.slice(0,160),
     selection: scope === 'selection' ? document.getSelection()?.toString().slice(0, 32769) : '',
   };
 }
@@ -88,6 +116,7 @@ async function activeDocument(grant) {
 
 async function read(request, grant) {
   await verify(request);
+  if (navigating(grant.tabId)) return unavailable;
   const expectedSelection = await activeDocument(grant);
   const [entry] = await chrome.scripting.executeScript({
     target: { tabId: grant.tabId, documentIds: [grant.documentId] },
@@ -96,7 +125,9 @@ async function read(request, grant) {
   if (!entry?.result?.blocks?.length) return unavailable;
   await verify(request);
   await activeDocument(grant);
-  if ((await grantFor(request))?.handle !== grant.handle) return unavailable;
+  const latest = await grantFor(request);
+  if (navigating(grant.tabId) || latest?.handle !== grant.handle ||
+      latest.documentId !== grant.documentId || latest.urlHash !== grant.urlHash) return unavailable;
   return { status: 'ok', result: entry.result };
 }
 
@@ -108,16 +139,16 @@ function finish(id, result) {
   item.resolve(result);
 }
 
-async function forgetTab(tabId, closed = false) {
+async function forgetTab(tabId, closed = false, keep) {
   const entries = await chrome.storage.session.get(null);
-  const keys = Object.keys(entries).filter(k => (k.startsWith('page:') && entries[k].tabId === tabId) ||
+  const keys = Object.keys(entries).filter(k => (k.startsWith('page:') && entries[k].tabId === tabId && entries[k].handle !== keep) ||
     (closed && k.startsWith('panel:') && k.endsWith(':' + tabId)));
   if (keys.length) await chrome.storage.session.remove(keys);
 }
 chrome.tabs.onRemoved.addListener(tabId => forgetTab(tabId, true));
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   // Invalidate even on SPA navigation back to the original URL.
-  if (change.url || change.status === 'loading') void forgetTab(tabId);
+  if (change.url || change.status === 'loading') void forgetTab(tabId,false,navigating(tabId));
 });
 
 chrome.windows.onRemoved.addListener(windowId => {
@@ -196,7 +227,7 @@ async function dispatch(request, sender) {
 
 // The extension document is tied to its tab by configureTab(). A standalone
 // extension page (integration probe) binds to the sender's tab instead.
-async function handleRequest(request, sender, navigated) {
+async function handleRequest(request, sender, navigated, port, lifetime) {
   if (request.type === 'picker-info' || request.type === 'picked') return picker(request, sender, navigated);
   const panel = sender.url?.replace(/\?tab=\d+$/, '') === panelUrl;
   if (request.type !== 'bridge' || (!panel && (sender.frameId !== 0 || sender.origin !== origin))) return unavailable;
@@ -242,14 +273,32 @@ async function handleRequest(request, sender, navigated) {
     await verify(request);
     try {
       await activeDocument(grant);
-      return publicGrant(grant);
+      return { ...publicGrant(grant), persistent: await permitted(grant.handle) };
     } catch {
       // A stale reference should not disable the page picker.
       return { status: 'ok' };
     }
   }
   if (!grant || request.handle !== grant.handle) return unavailable;
+  if (request.action === 'control' && port) {
+    lifetime.throwIfAborted();
+    return connect(request, sender, grant, async () => {
+      if ((await grantFor(request))?.handle !== grant.handle) throw Error();
+      await activeDocument(grant);
+    }, digest, verify, port, (url,signal)=>renewGrant(request,grant,url,signal), async ()=>{
+      const name = key(request);
+      if ((await chrome.storage.session.get(name))[name]?.handle === grant.handle) {
+        await chrome.storage.session.remove(name);
+      }
+    });
+  }
+  if (request.action === 'revoke-control') {
+    await forget(grant.handle);
+    if (grant.renewed) await chrome.storage.session.remove(key(request));
+    return { status: 'ok' };
+  }
   if (request.action === 'revoke') {
+    await forget(grant.handle);
     await chrome.storage.session.remove(key(request));
     return { status: 'ok' };
   }
@@ -259,10 +308,67 @@ async function handleRequest(request, sender, navigated) {
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (!['bridge', 'picker-info', 'picked'].includes(message.type)) return;
-  dispatch(message, sender).then(respond, () => respond(message.type === 'bridge' ? unavailable : null));
+  dispatch(message, sender).then(result => respond(['ping','pick'].includes(message.action) && result?.status === 'ok'
+    ? { ...result, ...handshake } : result), () => respond(message.type === 'bridge' ? unavailable : null));
   return true;
 });
 
+
+// Chrome may omit documentId on native side-panel ports. Resolve it only
+// from Chrome's own registry, never from a field supplied by the bridge.
+async function controlSender(sender) {
+  if (!sender || sender.id !== chrome.runtime.id) return;
+  if (sender.documentId) return sender;
+  if (sender.tab || sender.origin !== location.origin ||
+      !sender.url?.startsWith(panelUrl) || !/^\?tab=[1-9]\d*$/.test(sender.url.slice(panelUrl.length))) return;
+  const contexts = await chrome.runtime.getContexts({
+    contextTypes: ['SIDE_PANEL'], documentUrls: [sender.url], incognito: false,
+  });
+  if (contexts.length !== 1 || !contexts[0].documentId) return;
+  return { ...sender, documentId: contexts[0].documentId };
+}
+
+// Only the document that opened the port at submission may request the connection.
+const owners = new Map();
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name !== 'browser-control') return;
+  let turn, sender;
+  let started = false;
+  const lifetime = new AbortController();
+  port.onDisconnect.addListener(() => {
+    lifetime.abort();
+    if (turn && owners.get(turn.browserReadId) === port) owners.delete(turn.browserReadId);
+  });
+  let resolving = false;
+  port.onMessage.addListener(async message => {
+    if (!turn) {
+      if (resolving || message.action !== 'arm') {
+        port.disconnect();
+        return;
+      }
+      resolving = true;
+      sender = await controlSender(port.sender).catch(() => undefined);
+      if (lifetime.signal.aborted) return;
+      if (!sender ||
+          typeof message.browserReadId !== 'string' || owners.has(message.browserReadId)) {
+        port.disconnect();
+        return;
+      }
+      turn = message;
+      owners.set(turn.browserReadId, port);
+      port.postMessage({ status: 'armed' });
+      return;
+    }
+    if (started || message.action !== 'control') return;
+    started = true;
+    void handleRequest({ ...turn, action: 'control', automatic: message.automatic === true }, sender, undefined, port, lifetime.signal)
+      .catch(() => {})
+      .finally(() => {
+        if (owners.get(turn.browserReadId) === port) owners.delete(turn.browserReadId);
+        if (!lifetime.signal.aborted) port.disconnect();
+      });
+  });
+});
 
 // Use tab-specific panels. A global panel remains visible when another
 // tab has enabled:false in Chrome 153. Never open a panel on activation.
@@ -290,6 +396,10 @@ chrome.storage.session.onChanged.addListener(async changes => {
   const removed = Object.entries(changes).filter(([key, change]) =>
     key.startsWith('page:') && change.oldValue?.handle && change.oldValue.handle !== change.newValue?.handle);
   if (!removed.length) return;
+  for (const [, change] of removed) {
+    forget(change.oldValue.handle);
+    void chrome.storage.session.remove('landing:' + change.oldValue.handle);
+  }
   const site = new URL(origin);
   const tabs = await chrome.tabs.query({ url: site.protocol + '//' + site.hostname + '/*' });
   for (const tab of tabs) {

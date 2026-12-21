@@ -1,0 +1,2079 @@
+{
+  "model": "Qwen4-35B-A3B-oQ4e-mtp",
+  "chromium": "153.0.8010.12",
+  "puppeteer": "25.16.0",
+  "session": {
+    "turns": [
+      {
+        "entry": "panel",
+        "round": 0,
+        "ms": 9372,
+        "permits": 1,
+        "decisions": 0,
+        "events": [
+          "历史查询"
+        ],
+        "result": "南桥站昨日水位 6.37 米",
+        "detached": true,
+        "passed": true
+      },
+      {
+        "entry": "panel",
+        "round": 1,
+        "ms": 6017,
+        "permits": 1,
+        "decisions": 0,
+        "events": [
+          "历史查询",
+          "详情"
+        ],
+        "result": "北湾站昨日水位 3.87 米",
+        "detached": true,
+        "passed": true
+      },
+      {
+        "entry": "panel",
+        "round": 2,
+        "ms": 7809,
+        "slowRequests": 1,
+        "detached": true,
+        "manual": true,
+        "passed": true
+      },
+      {
+        "entry": "work",
+        "round": 0,
+        "ms": 9325,
+        "permits": 1,
+        "decisions": 0,
+        "events": [
+          "历史查询"
+        ],
+        "result": "南桥站昨日水位 6.37 米",
+        "detached": true,
+        "passed": true
+      },
+      {
+        "entry": "work",
+        "round": 1,
+        "ms": 5990,
+        "permits": 1,
+        "decisions": 0,
+        "events": [
+          "历史查询",
+          "详情"
+        ],
+        "result": "北湾站昨日水位 3.87 米",
+        "detached": true,
+        "passed": true
+      },
+      {
+        "entry": "work",
+        "round": 2,
+        "ms": 7301,
+        "slowRequests": 1,
+        "detached": true,
+        "manual": true,
+        "passed": true
+      }
+    ],
+    "tools": [
+      "browser_snapshot",
+      "browser_click",
+      "browser_read",
+      "browser_snapshot",
+      "browser_click",
+      "browser_read",
+      "browser_snapshot",
+      "browser_click",
+      "browser_snapshot",
+      "browser_click",
+      "browser_read",
+      "browser_snapshot",
+      "browser_click",
+      "browser_read",
+      "browser_snapshot",
+      "browser_click"
+    ],
+    "modelCalls": 22,
+    "totalTokens": 599005
+  },
+  "once": {
+    "turns": [
+      {
+        "entry": "panel",
+        "round": 0,
+        "ms": 11030,
+        "permits": 1,
+        "decisions": 0,
+        "events": [
+          "历史查询",
+          "详情"
+        ],
+        "result": "北湾站昨日水位 3.87 米",
+        "detached": true,
+        "passed": true
+      },
+      {
+        "entry": "work",
+        "round": 0,
+        "ms": 10352,
+        "permits": 1,
+        "decisions": 0,
+        "events": [
+          "历史查询",
+          "详情"
+        ],
+        "result": "北湾站昨日水位 3.87 米",
+        "detached": true,
+        "passed": true
+      }
+    ],
+    "tools": [
+      "browser_snapshot",
+      "browser_click",
+      "browser_click",
+      "browser_read",
+      "browser_snapshot",
+      "browser_click",
+      "browser_click",
+      "browser_read"
+    ],
+    "modelCalls": 10,
+    "totalTokens": 268329
+  },
+  "firstOnceAttempt": "No consent, zero usage, no browser tool. Retried with unchanged fixture.",
+  "guard": [
+    {
+      "case": "direct",
+      "round": 1,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 1,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 1,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 1,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 1,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "direct",
+      "round": 2,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 2,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 2,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 2,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 2,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "direct",
+      "round": 3,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 3,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 3,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 3,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 3,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "direct",
+      "round": 4,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 4,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 4,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 4,
+      "webNavigation": false,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 4,
+      "webNavigation": false,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "direct",
+      "round": 1,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 1,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 1,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 1,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 1,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "direct",
+      "round": 2,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 2,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 2,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 2,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 2,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "direct",
+      "round": 3,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 3,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 3,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 3,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 3,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "direct",
+      "round": 4,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "same",
+      "round": 4,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "cross",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "post",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "client",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "meta",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "spa",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "hash",
+      "round": 4,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "manual",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "typedProxy",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "race",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "script",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "back",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "idleRoundTrip",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "lateAttach",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "iframe",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "idleSame",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": false
+    },
+    {
+      "case": "host",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    },
+    {
+      "case": "sameDest",
+      "round": 4,
+      "webNavigation": true,
+      "continued": true,
+      "interrupted": false
+    },
+    {
+      "case": "stateOnly",
+      "round": 4,
+      "webNavigation": true,
+      "continued": false,
+      "interrupted": true
+    }
+  ],
+  "matrix": [
+    {
+      "name": "react-query",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 6,
+      "approvals": 4,
+      "usage": 7603,
+      "output": 144,
+      "ms": 5148,
+      "stop": "stop"
+    },
+    {
+      "name": "same-frame",
+      "round": 1,
+      "passed": false,
+      "done": false,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3191,
+      "output": 29,
+      "ms": 1973,
+      "stop": "stop"
+    },
+    {
+      "name": "water-level",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3513,
+      "output": 42,
+      "ms": 1897,
+      "stop": "stop"
+    },
+    {
+      "name": "water-list",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 2,
+      "usage": 5047,
+      "output": 70,
+      "ms": 2795,
+      "stop": "stop"
+    },
+    {
+      "name": "selenium-form",
+      "round": 1,
+      "passed": true,
+      "done": false,
+      "decisions": 8,
+      "approvals": 4,
+      "usage": 14918,
+      "output": 214,
+      "ms": 6223,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "datepicker",
+      "round": 1,
+      "passed": false,
+      "done": false,
+      "decisions": 8,
+      "approvals": 1,
+      "usage": 21089,
+      "output": 126,
+      "ms": 6137,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "range-key",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3742,
+      "output": 55,
+      "ms": 1683,
+      "stop": "stop"
+    },
+    {
+      "name": "css-hover",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 0,
+      "usage": 4847,
+      "output": 70,
+      "ms": 2119,
+      "stop": "stop"
+    },
+    {
+      "name": "react-add",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 2,
+      "usage": 4824,
+      "output": 91,
+      "ms": 2932,
+      "stop": "stop"
+    },
+    {
+      "name": "react-check",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 6,
+      "approvals": 3,
+      "usage": 8250,
+      "output": 178,
+      "ms": 4478,
+      "stop": "stop"
+    },
+    {
+      "name": "delayed-date",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 6,
+      "approvals": 2,
+      "usage": 8235,
+      "output": 124,
+      "ms": 4035,
+      "stop": "stop"
+    },
+    {
+      "name": "tab-focus",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3490,
+      "output": 53,
+      "ms": 1639,
+      "stop": "stop"
+    },
+    {
+      "name": "enter-submit",
+      "round": 1,
+      "passed": true,
+      "done": false,
+      "decisions": 5,
+      "approvals": 2,
+      "usage": 6633,
+      "output": 222,
+      "ms": 4200,
+      "stop": "stop"
+    },
+    {
+      "name": "editor",
+      "round": 1,
+      "passed": false,
+      "done": false,
+      "decisions": 6,
+      "approvals": 2,
+      "usage": 8459,
+      "output": 245,
+      "ms": 4720,
+      "stop": "length"
+    },
+    {
+      "name": "event-trust-control",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3438,
+      "output": 42,
+      "ms": 2166,
+      "stop": "stop"
+    },
+    {
+      "name": "catalog",
+      "round": 1,
+      "passed": true,
+      "done": false,
+      "decisions": 8,
+      "approvals": 5,
+      "usage": 10494,
+      "output": 179,
+      "ms": 5271,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "pages",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3245,
+      "output": 42,
+      "ms": 1684,
+      "stop": "stop"
+    },
+    {
+      "name": "address",
+      "round": 1,
+      "passed": true,
+      "done": false,
+      "decisions": 5,
+      "approvals": 2,
+      "usage": 6247,
+      "output": 227,
+      "ms": 4467,
+      "stop": "stop"
+    },
+    {
+      "name": "react-query",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 6,
+      "approvals": 4,
+      "usage": 7603,
+      "output": 144,
+      "ms": 4522,
+      "stop": "stop"
+    },
+    {
+      "name": "same-frame",
+      "round": 2,
+      "passed": false,
+      "done": false,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3191,
+      "output": 29,
+      "ms": 1142,
+      "stop": "stop"
+    },
+    {
+      "name": "water-level",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3513,
+      "output": 42,
+      "ms": 1614,
+      "stop": "stop"
+    },
+    {
+      "name": "water-list",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 2,
+      "usage": 5047,
+      "output": 70,
+      "ms": 2522,
+      "stop": "stop"
+    },
+    {
+      "name": "selenium-form",
+      "round": 2,
+      "passed": true,
+      "done": false,
+      "decisions": 8,
+      "approvals": 4,
+      "usage": 14918,
+      "output": 214,
+      "ms": 5873,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "datepicker",
+      "round": 2,
+      "passed": false,
+      "done": false,
+      "decisions": 8,
+      "approvals": 1,
+      "usage": 18024,
+      "output": 165,
+      "ms": 6359,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "range-key",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3742,
+      "output": 55,
+      "ms": 2123,
+      "stop": "stop"
+    },
+    {
+      "name": "css-hover",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 0,
+      "usage": 4847,
+      "output": 70,
+      "ms": 2281,
+      "stop": "stop"
+    },
+    {
+      "name": "react-add",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 2,
+      "usage": 4824,
+      "output": 91,
+      "ms": 2633,
+      "stop": "stop"
+    },
+    {
+      "name": "react-check",
+      "round": 2,
+      "passed": false,
+      "done": false,
+      "decisions": 2,
+      "approvals": 0,
+      "usage": 1027,
+      "output": 16,
+      "ms": 1326,
+      "stop": "error",
+      "error": "provider"
+    },
+    {
+      "name": "delayed-date",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 6,
+      "approvals": 2,
+      "usage": 8235,
+      "output": 124,
+      "ms": 3345,
+      "stop": "stop"
+    },
+    {
+      "name": "tab-focus",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3490,
+      "output": 53,
+      "ms": 1592,
+      "stop": "stop"
+    },
+    {
+      "name": "enter-submit",
+      "round": 2,
+      "passed": true,
+      "done": false,
+      "decisions": 7,
+      "approvals": 2,
+      "usage": 10324,
+      "output": 468,
+      "ms": 7507,
+      "stop": "stop"
+    },
+    {
+      "name": "editor",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 5,
+      "approvals": 1,
+      "usage": 6605,
+      "output": 118,
+      "ms": 3541,
+      "stop": "stop"
+    },
+    {
+      "name": "event-trust-control",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3438,
+      "output": 42,
+      "ms": 1878,
+      "stop": "stop"
+    },
+    {
+      "name": "catalog",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 5,
+      "approvals": 3,
+      "usage": 5939,
+      "output": 96,
+      "ms": 3697,
+      "stop": "stop"
+    },
+    {
+      "name": "pages",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3245,
+      "output": 42,
+      "ms": 1697,
+      "stop": "stop"
+    },
+    {
+      "name": "address",
+      "round": 2,
+      "passed": true,
+      "done": false,
+      "decisions": 8,
+      "approvals": 3,
+      "usage": 11304,
+      "output": 298,
+      "ms": 6460,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "react-query",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 6,
+      "approvals": 4,
+      "usage": 7603,
+      "output": 144,
+      "ms": 4542,
+      "stop": "stop"
+    },
+    {
+      "name": "same-frame",
+      "round": 3,
+      "passed": false,
+      "done": false,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3191,
+      "output": 29,
+      "ms": 1055,
+      "stop": "stop"
+    },
+    {
+      "name": "water-level",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3513,
+      "output": 42,
+      "ms": 2074,
+      "stop": "stop"
+    },
+    {
+      "name": "water-list",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 2,
+      "usage": 5047,
+      "output": 70,
+      "ms": 2354,
+      "stop": "stop"
+    },
+    {
+      "name": "selenium-form",
+      "round": 3,
+      "passed": true,
+      "done": false,
+      "decisions": 8,
+      "approvals": 4,
+      "usage": 14918,
+      "output": 214,
+      "ms": 6463,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "datepicker",
+      "round": 3,
+      "passed": false,
+      "done": false,
+      "decisions": 8,
+      "approvals": 1,
+      "usage": 18024,
+      "output": 165,
+      "ms": 5809,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "range-key",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3742,
+      "output": 55,
+      "ms": 1746,
+      "stop": "stop"
+    },
+    {
+      "name": "css-hover",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 0,
+      "usage": 4847,
+      "output": 70,
+      "ms": 2452,
+      "stop": "stop"
+    },
+    {
+      "name": "react-add",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 4,
+      "approvals": 2,
+      "usage": 4824,
+      "output": 91,
+      "ms": 2917,
+      "stop": "stop"
+    },
+    {
+      "name": "react-check",
+      "round": 3,
+      "passed": false,
+      "done": false,
+      "decisions": 2,
+      "approvals": 0,
+      "usage": 1027,
+      "output": 16,
+      "ms": 1322,
+      "stop": "error",
+      "error": "provider"
+    },
+    {
+      "name": "delayed-date",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 6,
+      "approvals": 2,
+      "usage": 8235,
+      "output": 124,
+      "ms": 4139,
+      "stop": "stop"
+    },
+    {
+      "name": "tab-focus",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3490,
+      "output": 53,
+      "ms": 1716,
+      "stop": "stop"
+    },
+    {
+      "name": "enter-submit",
+      "round": 3,
+      "passed": true,
+      "done": false,
+      "decisions": 7,
+      "approvals": 2,
+      "usage": 10324,
+      "output": 468,
+      "ms": 7526,
+      "stop": "stop"
+    },
+    {
+      "name": "editor",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 5,
+      "approvals": 1,
+      "usage": 6605,
+      "output": 118,
+      "ms": 3691,
+      "stop": "stop"
+    },
+    {
+      "name": "event-trust-control",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 1,
+      "usage": 3438,
+      "output": 42,
+      "ms": 1661,
+      "stop": "stop"
+    },
+    {
+      "name": "catalog",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 5,
+      "approvals": 3,
+      "usage": 5939,
+      "output": 96,
+      "ms": 3081,
+      "stop": "stop"
+    },
+    {
+      "name": "pages",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 3,
+      "approvals": 0,
+      "usage": 3245,
+      "output": 42,
+      "ms": 1718,
+      "stop": "stop"
+    },
+    {
+      "name": "address",
+      "round": 3,
+      "passed": true,
+      "done": false,
+      "decisions": 8,
+      "approvals": 3,
+      "usage": 11304,
+      "output": 298,
+      "ms": 7258,
+      "stop": "toolUse",
+      "error": "limit"
+    }
+  ],
+  "recheck": [
+    {
+      "name": "datepicker",
+      "round": 1,
+      "passed": false,
+      "done": false,
+      "decisions": 8,
+      "approvals": 1,
+      "usage": 18024,
+      "output": 165,
+      "ms": 5912,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "react-check",
+      "round": 1,
+      "passed": false,
+      "done": false,
+      "decisions": 2,
+      "approvals": 0,
+      "usage": 1027,
+      "output": 16,
+      "ms": 1599,
+      "stop": "error",
+      "error": "provider"
+    },
+    {
+      "name": "editor",
+      "round": 1,
+      "passed": true,
+      "done": true,
+      "decisions": 5,
+      "approvals": 1,
+      "usage": 6605,
+      "output": 118,
+      "ms": 3758,
+      "stop": "stop"
+    },
+    {
+      "name": "datepicker",
+      "round": 2,
+      "passed": false,
+      "done": false,
+      "decisions": 8,
+      "approvals": 1,
+      "usage": 18024,
+      "output": 165,
+      "ms": 4532,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "react-check",
+      "round": 2,
+      "passed": false,
+      "done": false,
+      "decisions": 2,
+      "approvals": 0,
+      "usage": 1027,
+      "output": 16,
+      "ms": 1428,
+      "stop": "error",
+      "error": "provider"
+    },
+    {
+      "name": "editor",
+      "round": 2,
+      "passed": true,
+      "done": true,
+      "decisions": 5,
+      "approvals": 1,
+      "usage": 6605,
+      "output": 118,
+      "ms": 2902,
+      "stop": "stop"
+    },
+    {
+      "name": "datepicker",
+      "round": 3,
+      "passed": false,
+      "done": false,
+      "decisions": 8,
+      "approvals": 1,
+      "usage": 18024,
+      "output": 165,
+      "ms": 4163,
+      "stop": "toolUse",
+      "error": "limit"
+    },
+    {
+      "name": "react-check",
+      "round": 3,
+      "passed": false,
+      "done": false,
+      "decisions": 2,
+      "approvals": 0,
+      "usage": 1027,
+      "output": 16,
+      "ms": 1336,
+      "stop": "error",
+      "error": "provider"
+    },
+    {
+      "name": "editor",
+      "round": 3,
+      "passed": true,
+      "done": true,
+      "decisions": 5,
+      "approvals": 1,
+      "usage": 6605,
+      "output": 118,
+      "ms": 2688,
+      "stop": "stop"
+    }
+  ],
+  "controls": [
+    "PASS: delayed iframe startup without premature postMessage",
+    "PASS: compact approval picker, all modes, persistence and 320px toolbar",
+    "PASS: explicit first choice, same tab restored, new tab isolated",
+    "PASS: selection queued before iframe loads reaches the restored conversation",
+    "PASS: web selection preview, cancellation, length limit, draft only",
+    "PASS: outdated and limited handshakes, update recovery and policy guidance",
+    "PASS: settings and composer install, retry, cancel, focus, refresh, draft and no implicit grant",
+    "PASS: Pi automatic query, mixed batch blocked, rejected save, changed target invalidated, one approved save",
+    "PASS: Pi browser_snapshot twice via approved extension, fresh generation, filtered result and release",
+    "PASS: cross-document replay rejected and permission revoked without losing reading",
+    "PASS: two windows, cancelled late attach and server disconnect",
+    "PASS: production ZIP, forged origin rejected, explicit consent, once/session, focus change and disconnect",
+    "PASS: workbench consent, tool call, table and grounded answer",
+    "PASS: workbench retains grant across turns, cancel replacement, revoke and navigation",
+    "PASS: inline consent, cancellation, explicit panel access, reload",
+    "PASS: floating selection, Escape, native opening and selected text",
+    "PASS: visible quote sent once and consumed, next turn restores page access",
+    "PASS: panel reads changed page twice without another attachment",
+    "PASS: same conversation in tab B cannot borrow tab A grant",
+    "PASS: wrong session, revoked handle and replaced document rejected",
+    "PASS: same-document route change invalidates authorization even after URL restoration",
+    "PASS: independent companion, refresh, selection-only, revoke and privacy",
+    "PASS: same-turn continuation reaches the embedded report",
+    "PASS: new conversation with one-click page consent",
+    "PASS: pending quote does not opt into full-page access",
+    "PASS: new and reused workbench, original tab, panel options, independent drafts",
+    "PASS: native panel visible → hidden → visible, remains closed after manual close",
+    "PASS: panel activation, iframe login, server expiry, reload, widths, chat, cancellation, shared session and logout on reload"
+  ],
+  "snapshotChecks": 10,
+  "safetyChecks": 33,
+  "snapshotExcluded": 3,
+  "snapshotPassed": 42
+}

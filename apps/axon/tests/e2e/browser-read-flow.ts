@@ -1,3 +1,4 @@
+import { checkControl } from './browser-control-flow';
 import type { BrowserContext, FrameLocator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import type { Context } from '@earendil-works/pi-ai';
@@ -9,6 +10,29 @@ import type { CapturedCall, Reply } from '../pi/fake-runtime';
 // Only the provider is simulated. The second model turn must see the real tool result.
 export function browserReply(context: Context): Reply | undefined {
   const last = context.messages.at(-1);
+  const request = JSON.stringify(context.messages.findLast(m=>m.role==='user')?.content || '');
+  if (request.includes('隔离操作验证')) {
+    if (last?.role==='user') return {tools:[{name:'browser_snapshot',arguments:{}}]};
+    if (last?.role==='toolResult' && last.toolName==='browser_snapshot') {
+      if (request.includes('模型超时')) return {error:'Test provider deadline exceeded',delayMs:600};
+      if (request.includes('模型无响应')) return {waitForAbort:true};
+      const target = request.includes('查询') ? '查询水位' : '保存记录';
+      const ref = JSON.stringify(last.content).match(new RegExp('(e[0-9]+) '+target+' button'))?.[1];
+      if (!ref) return {text:'没有找到控件'};
+      const click = {name:'browser_click',arguments:{ref}};
+      return {tools:request.includes('混合') ? [click,{name:'browser_read',arguments:{}}] : [click]};
+    }
+    if (last?.role==='toolResult') return {text:'隔离回执 '+(JSON.stringify(last.content).includes('sent /') ? '派发' : '阻止')};
+  }
+  if (last?.role === 'user' && JSON.stringify(last.content).includes('观察查询按钮')) {
+    return { tools: [{ name: 'browser_snapshot', arguments: {} }] };
+  }
+  if (last?.role === 'toolResult' && last.toolName === 'browser_snapshot') {
+    const value = JSON.stringify(last.content);
+    if (value.includes(blocked) || value.includes('backendNodeId') || !value.includes('查询水位 button')) return {text:'观察失败'};
+    if (value.includes('s1')) return { tools: [{ name:'browser_snapshot',arguments:{} }] };
+    return { text: value.includes('s2') ? '已复核查询按钮' : '缺少新一代观察' };
+  }
   if (last?.role === 'toolResult' && last.toolName === 'browser_read') {
     const payload = last.content.map(c => c.type === 'text' ? c.text : '').join('');
     if (payload.includes('长文起点')) return {tools:[{name:'browser_read',arguments:{page:2}}]};
@@ -33,17 +57,18 @@ async function mockSite() {
     const name = req.url?.startsWith('/private') ? privateMarker : '南桥水情';
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><title>${name}</title><main>
-      <h1>水情监测</h1><p>已核对选区</p>
+      <h1>水情监测</h1><button onclick="this.dataset.count=Number(this.dataset.count||0)+1">查询水位</button>
+      <button onclick="this.dataset.count=Number(this.dataset.count||0)+1">保存记录</button><p>已核对选区</p>
       <input type="password" value="${blocked}"><div hidden>${blocked}</div>
       <table><tr><th>站点</th><th>水位(m)</th></tr>
       <tr><td>南桥</td><td id="level">6.42</td></tr></table></main>`);
   });
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>(resolve => server.listen(process.argv.includes('--actions') ? 4319 : 0, '127.0.0.1', resolve));
   return { server, site: 'http://127.0.0.1:' + (server.address() as AddressInfo).port };
 }
 
 export async function checkReads(context: BrowserContext, panel: Page, frame: FrameLocator,
-  origin: string, sessionId: string, anotherSession: string, calls: CapturedCall[], workspaceId: string) {
+  origin: string, sessionId: string, anotherSession: string, calls: CapturedCall[], workspaceId: string, extension?: string) {
   const { server, site } = await mockSite();
   const messages: string[] = [];
   const bodies: string[] = [];
@@ -96,6 +121,12 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
       await picker.getByRole('button', { name: /南桥水情/ }).click();
       await button(picker, '确认选择').click();
     };
+    if (extension && process.argv.includes('--focus')) {
+      await choose(await open());
+      await expect(button(work, '更换网页')).toBeVisible();
+      return await checkControl(work,target,sessionId,extension);
+    }
+    if (extension) await (await import('./browser-install-flow.js')).checkInstallation(work);
     await input(work).fill('读取最新水情');
     const first = await open();
     await expect(first.locator('#receiver')).toContainText(sessionId.slice(0, 8));
@@ -105,6 +136,10 @@ export async function checkReads(context: BrowserContext, panel: Page, frame: Fr
     await expect(button(work, '更换网页')).toHaveCount(0);
     await choose(await open());
     await expect(button(work, '更换网页')).toBeVisible();
+    if (extension) {
+      await checkControl(work, target, sessionId, extension);
+      await input(work).fill('读取最新水情');
+    }
     const composer = work.locator('form.composer');
     await composer.screenshot({ path: 'test-results/work-reference.png' });
     await expect(button(work, '断开网页授权')).toBeVisible();

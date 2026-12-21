@@ -2,7 +2,7 @@ import { mcpArgumentsDigest } from './mcp-history.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { stateError } from '../resources/files.js';
-import { APPROVAL_MODE, COMMAND_POLICY as POLICY_ENTRY } from './interactions.js';
+import { browserAudit, APPROVAL_MODE, COMMAND_POLICY as POLICY_ENTRY } from './interactions.js';
 import type { ConfirmationInteraction, EffectiveApprovalMode, InteractionOrigin, NetworkTargetKind } from '../contracts/interactions.js';
 import type { GateCheckOutcome, GuardedCall, GuardedTool, PolicyMeta, SessionTrustSpec } from './guarded-tools.js';
 
@@ -170,7 +170,7 @@ export class ApprovalEngine {
       const policy:PolicyMeta = {decision:input.decision,ruleId:input.ruleId,reason:input.reason,version:input.version,...(input.sessionMatched ? {sessionMatched:true} : {})};
       invocation.record({
       schemaVersion:1, workspaceId:invocation.workspaceId,sessionId:invocation.sessionId,requestId:invocation.requestId,seatId:invocation.seatId,
-      toolCallId:call.toolCallId,toolName:tool.name,origin:invocation.origin,mode,subjectKind,parameters,...extras,policy,
+      toolCallId:call.toolCallId,toolName:tool.name,origin:invocation.origin,mode,subjectKind,parameters:subject==='browser'?browserAudit(parameters):parameters,...extras,policy,
     },policy);
     };
     check();
@@ -205,7 +205,7 @@ export class ApprovalEngine {
       const item: ConfirmationInteraction = {schemaVersion:1,interactionId:randomUUID(),workspaceId:invocation.workspaceId,sessionId:invocation.sessionId,requestId:invocation.requestId,
         toolCallId:call.toolCallId,toolName:tool.name,createdAt:new Date().toISOString(),kind:'confirmation',status:'pending',origin:invocation.origin,
         allowSessionApproval:outcome.allowSessionApproval && !!trust && !tool.traits.isDestructive(parameters) && tier !== 'R3_BUSINESS_COMMIT',
-        action:{title:outcome.title,description:outcome.description,parameters,payload:outcome.payload},
+        action:{title:outcome.title,description:outcome.description,parameters:subject==='browser'?browserAudit(parameters):parameters,payload:outcome.payload},
         rule:{ruleId:outcome.policy.ruleId,reason:outcome.policy.reason,version:outcome.policy.version}};
       const resolved = await this.options.reviewer.review(item,signal);
       check();

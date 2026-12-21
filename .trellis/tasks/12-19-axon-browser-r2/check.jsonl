@@ -1,0 +1,3 @@
+{"file": ".trellis/tasks/12-19-axon-browser-r2/research/selection.md", "reason": "核对选型依据与适用条件"}
+{"file": ".trellis/spec/backend/agent-scenario-validation.md", "reason": "复核前台审批与场景验证边界"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "核对侧栏和工作台交互约束"}

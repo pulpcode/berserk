@@ -10,7 +10,7 @@ window.entryConsent = (() => {
   const cancel = document.querySelector('#cancel-entry');
   const recipient = document.querySelector('#recipient');
   const note = document.querySelector('#scope-note');
-  let choice, page, pending;
+  let choice, page, pending, targetTab = tabId, revision = 0;
   async function selectionPending(tab) {
     return chrome.runtime.sendMessage({ type: 'axon-selection-pending', tabId: tab.id, windowId: tab.windowId });
   }
@@ -34,27 +34,45 @@ window.entryConsent = (() => {
     note.textContent = read ? '此对话可按需读取正文和表格，内容可能发送给模型并存入历史。可随时断开。'
       : '仅聊天。选中文字后，可通过右键菜单「询问 Axon」单独引用。';
   }
-  function invalidate() {
+  function invalidate(message = '当前页面不可用，可先进入对话', loading = false) {
     if (pending) pending.page = undefined;
     page = undefined;
-    check.checked = false;
-    document.querySelector('#web-title').textContent = '当前页面不可用，可先进入对话';
+    if (!loading) check.checked = false;
+    document.querySelector('#web-title').textContent = message;
     document.querySelector('#web-host').textContent = '';
     render();
   }
   chrome.tabs.onUpdated.addListener((id, change) => {
-    if (page?.tabId === id && (change.url || change.status === 'loading')) invalidate();
+    if (!choice || targetTab !== id) return;
+    if (change.url || change.status === 'loading') {
+      revision++;
+      if (change.url && change.url !== page?.url) check.checked = false;
+      invalidate('正在重新识别网页…', true);
+    }
+    if (!pending && (change.status === 'complete' || (change.url && !change.status))) {
+      void prepare(choice);
+    }
   });
   async function prepare(current) {
+    const attempt = ++revision;
     const tab = await (tabId ? chrome.tabs.get(tabId) :
       chrome.tabs.query({ active: true, currentWindow: true }).then(tabs => tabs[0])).catch(() => null);
-    if (choice !== current) return;
+    if (choice !== current || attempt !== revision) return;
+    if (tab) targetTab = tab.id;
     if (tab && await selectionPending(tab)) {
-      if (choice !== current) return;
+      if (choice !== current || attempt !== revision) return;
       check.checked = false;
     }
-    if (choice !== current) return;
+    if (choice !== current || attempt !== revision) return;
     current.loaded = true;
+    if (tab?.active && tab.status === 'loading') {
+      invalidate('正在重新识别网页…', true);
+      return;
+    }
+    if (tab?.active && !tab.incognito && !tab.url) {
+      invalidate('请在网页上点击工具栏的 Axon 图标重新打开侧栏');
+      return;
+    }
     if (!tab?.active || tab.incognito || tab.pendingUrl || !/^https?:/.test(tab.url || '') ||
         new URL(tab.url).origin === source || new URL(tab.url).hostname === 'chromewebstore.google.com') {
       invalidate();
@@ -67,7 +85,7 @@ window.entryConsent = (() => {
     render();
     if (!current.valid) return;
     const reply = await chrome.runtime.sendMessage({ ...current, type: 'bridge', action: 'preview' }).catch(() => null);
-    if (choice !== current) return;
+    if (choice !== current || attempt !== revision) return;
     current.label = reply?.label;
     current.existing = reply?.existing;
     render();
@@ -96,6 +114,10 @@ window.entryConsent = (() => {
       } catch {
         if (pending !== current) return;
         pending = undefined;
+        if (!current.page && choice) {
+          void prepare(choice);
+          return;
+        }
         check.checked = false;
         render();
         note.textContent = '未获得网页读取权限，可直接进入对话或重新勾选。';

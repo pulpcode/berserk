@@ -1,5 +1,6 @@
+import { BrowserInstall } from './BrowserInstall';
 import { useState } from 'react';
-import { ListChecks, LogOut, UserRound, SlidersHorizontal } from 'lucide-react';
+import { ListChecks, Puzzle, LogOut, UserRound, SlidersHorizontal } from 'lucide-react';
 import { isBusinessIdentity, type AccountIdentity } from '../contracts/access';
 import { productVersionLabel } from '../product-version';
 import { Panel } from './Resources';
@@ -52,16 +53,18 @@ export function SettingsPanel({ identity, logout, logoutError, close, suggestion
   identity?: AccountIdentity; logout?: () => void; logoutError?: string; close: () => void;
 }) {
   const administrator = identity?.role === 'administrator';
-  const [section, setSection] = useState<'account' | 'preferences' | 'background'>(identity ? 'account' : 'preferences');
+  const [section, setSection] = useState<'account' | 'preferences' | 'browser' | 'background'>(identity ? 'account' : 'preferences');
   const hasPreferences = Boolean(modelPreference || suggestions || workActivity || (identity?.canCollaborate !== false && identity));
   return <Panel title="设置" className="settings-panel" close={close}>
     <div className="settings-layout">
       <nav className="settings-nav" aria-label="设置分类">
         {identity && <button type="button" aria-current={section === 'account' ? 'page' : undefined} onClick={() => setSection('account')}><UserRound size={17} aria-hidden="true" />账户</button>}
         {hasPreferences && <button type="button" aria-current={section === 'preferences' ? 'page' : undefined} onClick={() => setSection('preferences')}><SlidersHorizontal size={17} aria-hidden="true" />个人偏好</button>}
+        {identity && location.protocol==='https:' && parent===window && <button type="button" aria-current={section==='browser'?'page':undefined} onClick={()=>setSection('browser')}><Puzzle size={17} aria-hidden="true"/>浏览器扩展</button>}
         {administrator && <button type="button" aria-current={section === 'background' ? 'page' : undefined} onClick={() => setSection('background')}><ListChecks size={17} aria-hidden="true" />后台作业</button>}
         <small className="settings-product-version">{productVersionLabel}</small>
       </nav>
+      {section==='browser' && <BrowserInstall/>}
       {administrator && section === 'background' && <BackgroundQueueSettings />}
       {section === 'preferences' && <section className="settings-content">
         {modelPreference && <ModelDefaultPreferences models={models} control={modelPreference} />}

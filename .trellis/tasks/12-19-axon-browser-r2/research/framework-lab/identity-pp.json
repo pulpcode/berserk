@@ -1,0 +1,34 @@
+[
+  {
+    "mode": "pp",
+    "variant": "normal",
+    "observed": "found in accessibility snapshot",
+    "state": "6.83"
+  },
+  {
+    "mode": "pp",
+    "variant": "pin",
+    "observed": "found in accessibility snapshot",
+    "error": "worker.evaluate: Error: Node is detached from document",
+    "state": "6.42"
+  },
+  {
+    "mode": "pp",
+    "variant": "lookup",
+    "observed": "found in accessibility snapshot",
+    "state": "clicked"
+  },
+  {
+    "mode": "pp",
+    "variant": "pin-late",
+    "observed": "found in accessibility snapshot",
+    "error": "worker.evaluate: Error: Node is detached from document",
+    "state": "6.42"
+  },
+  {
+    "mode": "pp",
+    "variant": "lookup-late",
+    "observed": "found in accessibility snapshot",
+    "state": "clicked"
+  }
+]

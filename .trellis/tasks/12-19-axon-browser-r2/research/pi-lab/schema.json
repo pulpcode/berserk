@@ -1,0 +1,53 @@
+[
+  {
+    "name": "browser_press",
+    "args": {
+      "key": "Enter"
+    },
+    "valid": false,
+    "accepted": false
+  },
+  {
+    "name": "browser_press",
+    "args": {
+      "ref": "e2",
+      "key": "Escape"
+    },
+    "valid": false,
+    "accepted": false
+  },
+  {
+    "name": "browser_click",
+    "args": {
+      "ref": "#test"
+    },
+    "valid": false,
+    "accepted": false
+  },
+  {
+    "name": "browser_fill",
+    "args": {
+      "ref": "e1",
+      "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "valid": false,
+    "accepted": false
+  },
+  {
+    "name": "browser_select",
+    "args": {
+      "ref": "e1"
+    },
+    "valid": false,
+    "accepted": false
+  },
+  {
+    "name": "browser_press",
+    "args": {
+      "ref": "e1",
+      "key": "Enter"
+    },
+    "valid": true,
+    "accepted": true
+  }
+]

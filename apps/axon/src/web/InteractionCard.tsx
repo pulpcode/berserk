@@ -139,6 +139,7 @@ function sessionApproveLabel(item: ConfirmationInteraction): string {
 
 function confirmationKindLabel(item: ConfirmationInteraction): string {
   switch (item.action.payload.type) {
+    case 'browser': return '网页操作';
     case 'handoff': return '工作交接';
     case 'bash': return '命令执行';
     case 'network': return '沙箱联网';

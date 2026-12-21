@@ -1,0 +1,2880 @@
+{
+  "ax": {
+    "ok": 65,
+    "attempts": 140,
+    "found": 130,
+    "refs": 130,
+    "bound": 130,
+    "done": 130,
+    "clipped": 0,
+    "all": {
+      "axMs": {
+        "n": 140,
+        "p50": 2.2,
+        "p95": 6.3,
+        "mean": 2.82,
+        "sum": 394.3
+      },
+      "snapshotMs": {
+        "n": 140,
+        "p50": 2.2,
+        "p95": 6.4,
+        "mean": 2.87,
+        "sum": 401.4
+      },
+      "total": {
+        "n": 140,
+        "p50": 15,
+        "p95": 39,
+        "mean": 23.11,
+        "sum": 3235
+      },
+      "tokens": {
+        "n": 140,
+        "p50": 43,
+        "p95": 128,
+        "mean": 59.54,
+        "sum": 8335
+      },
+      "resolveMs": {
+        "n": 130,
+        "p50": 1.2,
+        "p95": 3.3,
+        "mean": 1.9,
+        "sum": 247.1
+      },
+      "domMs": null
+    },
+    "taskTokens": {
+      "n": 75,
+      "p50": 86,
+      "p95": 384,
+      "mean": 111.13,
+      "sum": 8335
+    },
+    "perSuccess": 128.23,
+    "tasks": {
+      "react-query": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "button:Station",
+          "button:NX",
+          "button:Query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 1.1,
+          "mean": 0.96,
+          "sum": 4.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 1.1,
+          "mean": 1,
+          "sum": 5
+        },
+        "total": {
+          "n": 5,
+          "p50": 6,
+          "p95": 6,
+          "mean": 6,
+          "sum": 30
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 13,
+          "p95": 13,
+          "mean": 13,
+          "sum": 65
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 2,
+          "mean": 1.18,
+          "sum": 5.9
+        },
+        "domMs": null
+      },
+      "same-frame": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "button:go"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 3.1,
+          "mean": 1.74,
+          "sum": 8.7
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 3.1,
+          "mean": 1.76,
+          "sum": 8.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 1.5,
+          "mean": 1.16,
+          "sum": 5.8
+        },
+        "domMs": null
+      },
+      "water-level": {
+        "ok": 5,
+        "steps": [
+          "button:切换至下一时次"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 4.6,
+          "p95": 5.9,
+          "mean": 4.68,
+          "sum": 23.4
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 4.6,
+          "p95": 6,
+          "mean": 4.76,
+          "sum": 23.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 36,
+          "p95": 36,
+          "mean": 36,
+          "sum": 180
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 68,
+          "p95": 68,
+          "mean": 68,
+          "sum": 340
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 3.5,
+          "mean": 2.1,
+          "sum": 10.5
+        },
+        "domMs": null
+      },
+      "water-list": {
+        "ok": 5,
+        "steps": [
+          "button:设备巡检",
+          "button:加载下一批"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.2,
+          "p95": 2.2,
+          "mean": 2.14,
+          "sum": 10.7
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.2,
+          "p95": 2.3,
+          "mean": 2.16,
+          "sum": 10.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 23,
+          "p95": 23,
+          "mean": 23,
+          "sum": 115
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 65,
+          "p95": 65,
+          "mean": 65,
+          "sum": 325
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 1.1,
+          "mean": 0.98,
+          "sum": 4.9
+        },
+        "domMs": null
+      },
+      "selenium-form": {
+        "ok": 5,
+        "steps": [
+          "textbox::0",
+          "checkbox:Default checkbox",
+          "combobox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.9,
+          "p95": 3.3,
+          "mean": 3.02,
+          "sum": 15.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 3,
+          "p95": 3.5,
+          "mean": 3.1,
+          "sum": 15.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 39,
+          "p95": 39,
+          "mean": 39,
+          "sum": 195
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 1.3,
+          "mean": 1.06,
+          "sum": 5.3
+        },
+        "domMs": null
+      },
+      "datepicker": {
+        "ok": 0,
+        "steps": [
+          "textbox:Date picker",
+          "cell:16"
+        ],
+        "failures": [
+          "unresolved",
+          "unresolved",
+          "unresolved",
+          "unresolved",
+          "unresolved"
+        ],
+        "axMs": {
+          "n": 5,
+          "p50": 7.5,
+          "p95": 8.5,
+          "mean": 7.62,
+          "sum": 38.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 7.6,
+          "p95": 8.6,
+          "mean": 7.72,
+          "sum": 38.6
+        },
+        "total": {
+          "n": 5,
+          "p50": 91,
+          "p95": 91,
+          "mean": 91,
+          "sum": 455
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": null,
+        "domMs": null
+      },
+      "range-key": {
+        "ok": 5,
+        "steps": [
+          "slider"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 5.2,
+          "p95": 6.9,
+          "mean": 5.26,
+          "sum": 26.3
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 5.3,
+          "p95": 7,
+          "mean": 5.38,
+          "sum": 26.9
+        },
+        "total": {
+          "n": 5,
+          "p50": 39,
+          "p95": 39,
+          "mean": 39,
+          "sum": 195
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 2,
+          "mean": 1.44,
+          "sum": 7.2
+        },
+        "domMs": null
+      },
+      "css-hover": {
+        "ok": 5,
+        "steps": [
+          "image:User Avatar:0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 3.1,
+          "p95": 5.7,
+          "mean": 3.5,
+          "sum": 17.5
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 3.1,
+          "p95": 5.8,
+          "mean": 3.54,
+          "sum": 17.7
+        },
+        "total": {
+          "n": 5,
+          "p50": 21,
+          "p95": 21,
+          "mean": 21,
+          "sum": 105
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 2.6,
+          "mean": 1.58,
+          "sum": 7.9
+        },
+        "domMs": null
+      },
+      "react-add": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 2.9,
+          "mean": 1.86,
+          "sum": 9.3
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 2.9,
+          "mean": 1.9,
+          "sum": 9.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 14,
+          "p95": 14,
+          "mean": 14,
+          "sum": 70
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 32,
+          "p95": 32,
+          "mean": 32,
+          "sum": 160
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 3.2,
+          "mean": 1.68,
+          "sum": 8.4
+        },
+        "domMs": null
+      },
+      "react-check": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox",
+          "checkbox::1"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.8,
+          "p95": 3.5,
+          "mean": 2.86,
+          "sum": 14.3
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.9,
+          "p95": 3.6,
+          "mean": 2.96,
+          "sum": 14.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 29,
+          "p95": 29,
+          "mean": 29,
+          "sum": 145
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 1.5,
+          "mean": 1.22,
+          "sum": 6.1
+        },
+        "domMs": null
+      },
+      "delayed-date": {
+        "ok": 5,
+        "steps": [
+          "combobox",
+          "button:query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 3,
+          "mean": 1.62,
+          "sum": 8.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 3,
+          "mean": 1.62,
+          "sum": 8.1
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 1.5,
+          "mean": 1.04,
+          "sum": 5.2
+        },
+        "domMs": null
+      },
+      "tab-focus": {
+        "ok": 5,
+        "steps": [
+          "textbox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.2,
+          "p95": 4.6,
+          "mean": 2.92,
+          "sum": 14.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.2,
+          "p95": 4.6,
+          "mean": 2.94,
+          "sum": 14.7
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 2.2,
+          "p95": 3,
+          "mean": 2.08,
+          "sum": 10.4
+        },
+        "domMs": null
+      },
+      "enter-submit": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "formbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 3.4,
+          "mean": 1.78,
+          "sum": 8.9
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 3.4,
+          "mean": 1.86,
+          "sum": 9.3
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 44.6,
+          "mean": 9.76,
+          "sum": 48.8
+        },
+        "domMs": null
+      },
+      "editor": {
+        "ok": 0,
+        "steps": [
+          "editor"
+        ],
+        "failures": [
+          "unresolved",
+          "unresolved",
+          "unresolved",
+          "unresolved",
+          "unresolved"
+        ],
+        "axMs": {
+          "n": 5,
+          "p50": 1.9,
+          "p95": 3.7,
+          "mean": 2.1,
+          "sum": 10.5
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.9,
+          "p95": 3.7,
+          "mean": 2.16,
+          "sum": 10.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": null,
+        "domMs": null
+      },
+      "event-trust-control": {
+        "ok": 5,
+        "steps": [
+          "button:check"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.9,
+          "p95": 2.6,
+          "mean": 1.94,
+          "sum": 9.7
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.9,
+          "p95": 2.6,
+          "mean": 1.98,
+          "sum": 9.9
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 2.3,
+          "mean": 1.64,
+          "sum": 8.2
+        },
+        "domMs": null
+      }
+    }
+  },
+  "full": {
+    "ok": 70,
+    "attempts": 140,
+    "found": 135,
+    "refs": 135,
+    "bound": 135,
+    "done": 135,
+    "clipped": 5,
+    "all": {
+      "axMs": {
+        "n": 140,
+        "p50": 2.2,
+        "p95": 6.7,
+        "mean": 2.79,
+        "sum": 391.3
+      },
+      "snapshotMs": {
+        "n": 140,
+        "p50": 2.3,
+        "p95": 6.8,
+        "mean": 2.86,
+        "sum": 400.5
+      },
+      "total": {
+        "n": 140,
+        "p50": 34,
+        "p95": 107,
+        "mean": 61.82,
+        "sum": 8655
+      },
+      "tokens": {
+        "n": 140,
+        "p50": 43,
+        "p95": 153,
+        "mean": 71.61,
+        "sum": 10025
+      },
+      "resolveMs": {
+        "n": 135,
+        "p50": 1.3,
+        "p95": 4.5,
+        "mean": 3.57,
+        "sum": 481.7
+      },
+      "domMs": null
+    },
+    "taskTokens": {
+      "n": 75,
+      "p50": 86,
+      "p95": 388,
+      "mean": 133.67,
+      "sum": 10025
+    },
+    "perSuccess": 143.21,
+    "tasks": {
+      "react-query": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "button:Station",
+          "button:NX",
+          "button:Query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.1,
+          "mean": 1.02,
+          "sum": 5.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.2,
+          "mean": 1.06,
+          "sum": 5.3
+        },
+        "total": {
+          "n": 5,
+          "p50": 17,
+          "p95": 17,
+          "mean": 17,
+          "sum": 85
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 13,
+          "p95": 13,
+          "mean": 13,
+          "sum": 65
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 1.2,
+          "mean": 0.92,
+          "sum": 4.6
+        },
+        "domMs": null
+      },
+      "same-frame": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "button:go"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 1.6,
+          "mean": 1.52,
+          "sum": 7.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 1.7,
+          "mean": 1.56,
+          "sum": 7.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 30,
+          "p95": 30,
+          "mean": 30,
+          "sum": 150
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 4.5,
+          "mean": 1.8,
+          "sum": 9
+        },
+        "domMs": null
+      },
+      "water-level": {
+        "ok": 5,
+        "steps": [
+          "button:切换至下一时次"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 6.1,
+          "p95": 6.7,
+          "mean": 5.6,
+          "sum": 28
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 6.2,
+          "p95": 6.7,
+          "mean": 5.7,
+          "sum": 28.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 107,
+          "p95": 107,
+          "mean": 107,
+          "sum": 535
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 153,
+          "p95": 153,
+          "mean": 153,
+          "sum": 765
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 3.6,
+          "mean": 1.92,
+          "sum": 9.6
+        },
+        "domMs": null
+      },
+      "water-list": {
+        "ok": 5,
+        "steps": [
+          "button:设备巡检",
+          "button:加载下一批"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.2,
+          "p95": 2.7,
+          "mean": 2.28,
+          "sum": 11.4
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.3,
+          "p95": 2.8,
+          "mean": 2.4,
+          "sum": 12
+        },
+        "total": {
+          "n": 5,
+          "p50": 69,
+          "p95": 69,
+          "mean": 69,
+          "sum": 345
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 101,
+          "p95": 101,
+          "mean": 101,
+          "sum": 505
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.4,
+          "mean": 1.06,
+          "sum": 5.3
+        },
+        "domMs": null
+      },
+      "selenium-form": {
+        "ok": 5,
+        "steps": [
+          "textbox::0",
+          "checkbox:Default checkbox",
+          "combobox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 3.7,
+          "p95": 4.1,
+          "mean": 3.64,
+          "sum": 18.2
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 3.8,
+          "p95": 4.1,
+          "mean": 3.72,
+          "sum": 18.6
+        },
+        "total": {
+          "n": 5,
+          "p50": 107,
+          "p95": 107,
+          "mean": 107,
+          "sum": 535
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 1.5,
+          "mean": 1.2,
+          "sum": 6
+        },
+        "domMs": null
+      },
+      "datepicker": {
+        "ok": 5,
+        "steps": [
+          "textbox:Date picker",
+          "cell:16"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 7.3,
+          "p95": 7.6,
+          "mean": 7.16,
+          "sum": 35.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 7.4,
+          "p95": 7.7,
+          "mean": 7.32,
+          "sum": 36.6
+        },
+        "total": {
+          "n": 5,
+          "p50": 337,
+          "p95": 337,
+          "mean": 337,
+          "sum": 1685
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 260,
+          "p95": 260,
+          "mean": 260,
+          "sum": 1300
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 64.1,
+          "p95": 65.5,
+          "mean": 57.36,
+          "sum": 286.8
+        },
+        "domMs": null
+      },
+      "range-key": {
+        "ok": 5,
+        "steps": [
+          "slider"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 5.1,
+          "p95": 6.8,
+          "mean": 5.56,
+          "sum": 27.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 5.3,
+          "p95": 6.8,
+          "mean": 5.64,
+          "sum": 28.2
+        },
+        "total": {
+          "n": 5,
+          "p50": 105,
+          "p95": 105,
+          "mean": 105,
+          "sum": 525
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 2.8,
+          "mean": 2.02,
+          "sum": 10.1
+        },
+        "domMs": null
+      },
+      "css-hover": {
+        "ok": 5,
+        "steps": [
+          "image:User Avatar:0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.7,
+          "p95": 2.9,
+          "mean": 2.72,
+          "sum": 13.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.8,
+          "p95": 3,
+          "mean": 2.78,
+          "sum": 13.9
+        },
+        "total": {
+          "n": 5,
+          "p50": 41,
+          "p95": 41,
+          "mean": 41,
+          "sum": 205
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 2.1,
+          "p95": 3.6,
+          "mean": 2.34,
+          "sum": 11.7
+        },
+        "domMs": null
+      },
+      "react-add": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 1.8,
+          "mean": 1.5,
+          "sum": 7.5
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 1.9,
+          "mean": 1.56,
+          "sum": 7.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 36,
+          "p95": 36,
+          "mean": 36,
+          "sum": 180
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 32,
+          "p95": 32,
+          "mean": 32,
+          "sum": 160
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.4,
+          "mean": 1.08,
+          "sum": 5.4
+        },
+        "domMs": null
+      },
+      "react-check": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox",
+          "checkbox::1"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.5,
+          "p95": 2.8,
+          "mean": 2.52,
+          "sum": 12.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.6,
+          "p95": 2.8,
+          "mean": 2.58,
+          "sum": 12.9
+        },
+        "total": {
+          "n": 5,
+          "p50": 76,
+          "p95": 76,
+          "mean": 76,
+          "sum": 380
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 1.9,
+          "mean": 1.34,
+          "sum": 6.7
+        },
+        "domMs": null
+      },
+      "delayed-date": {
+        "ok": 5,
+        "steps": [
+          "combobox",
+          "button:query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 1.9,
+          "mean": 1.4,
+          "sum": 7
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 1.9,
+          "mean": 1.44,
+          "sum": 7.2
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 1.6,
+          "mean": 1.12,
+          "sum": 5.6
+        },
+        "domMs": null
+      },
+      "tab-focus": {
+        "ok": 5,
+        "steps": [
+          "textbox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 4.5,
+          "mean": 2.3,
+          "sum": 11.5
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 4.6,
+          "mean": 2.34,
+          "sum": 11.7
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 2.2,
+          "mean": 1.44,
+          "sum": 7.2
+        },
+        "domMs": null
+      },
+      "enter-submit": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "formbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 1.5,
+          "mean": 1.42,
+          "sum": 7.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 1.6,
+          "mean": 1.44,
+          "sum": 7.2
+        },
+        "total": {
+          "n": 5,
+          "p50": 30,
+          "p95": 30,
+          "mean": 30,
+          "sum": 150
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 1.3,
+          "mean": 1.16,
+          "sum": 5.8
+        },
+        "domMs": null
+      },
+      "editor": {
+        "ok": 0,
+        "steps": [
+          "editor"
+        ],
+        "failures": [
+          "unresolved",
+          "unresolved",
+          "unresolved",
+          "unresolved",
+          "unresolved"
+        ],
+        "axMs": {
+          "n": 5,
+          "p50": 2,
+          "p95": 2.6,
+          "mean": 2.02,
+          "sum": 10.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2,
+          "p95": 2.6,
+          "mean": 2.04,
+          "sum": 10.2
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": null,
+        "domMs": null
+      },
+      "event-trust-control": {
+        "ok": 5,
+        "steps": [
+          "button:check"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 2.6,
+          "mean": 1.96,
+          "sum": 9.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 2.7,
+          "mean": 2,
+          "sum": 10
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 2.3,
+          "mean": 1.42,
+          "sum": 7.1
+        },
+        "domMs": null
+      }
+    }
+  },
+  "raw": {
+    "ok": 75,
+    "attempts": 140,
+    "found": 140,
+    "refs": 140,
+    "bound": 140,
+    "done": 140,
+    "clipped": 5,
+    "all": {
+      "axMs": {
+        "n": 140,
+        "p50": 2,
+        "p95": 6.6,
+        "mean": 2.65,
+        "sum": 371.3
+      },
+      "snapshotMs": {
+        "n": 140,
+        "p50": 2,
+        "p95": 6.7,
+        "mean": 2.71,
+        "sum": 379.8
+      },
+      "total": {
+        "n": 140,
+        "p50": 34,
+        "p95": 107,
+        "mean": 61.82,
+        "sum": 8655
+      },
+      "tokens": {
+        "n": 140,
+        "p50": 47,
+        "p95": 153,
+        "mean": 72.89,
+        "sum": 10205
+      },
+      "resolveMs": {
+        "n": 140,
+        "p50": 0.8,
+        "p95": 3.2,
+        "mean": 2.31,
+        "sum": 323.8
+      },
+      "domMs": null
+    },
+    "taskTokens": {
+      "n": 75,
+      "p50": 94,
+      "p95": 388,
+      "mean": 136.07,
+      "sum": 10205
+    },
+    "perSuccess": 136.07,
+    "tasks": {
+      "react-query": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "button:Station",
+          "button:NX",
+          "button:Query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 1.1,
+          "mean": 0.96,
+          "sum": 4.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 1.1,
+          "mean": 0.98,
+          "sum": 4.9
+        },
+        "total": {
+          "n": 5,
+          "p50": 17,
+          "p95": 17,
+          "mean": 17,
+          "sum": 85
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 13,
+          "p95": 13,
+          "mean": 13,
+          "sum": 65
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.7,
+          "p95": 1.9,
+          "mean": 0.94,
+          "sum": 4.7
+        },
+        "domMs": null
+      },
+      "same-frame": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "button:go"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 2.7,
+          "mean": 1.68,
+          "sum": 8.4
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 2.8,
+          "mean": 1.76,
+          "sum": 8.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 30,
+          "p95": 30,
+          "mean": 30,
+          "sum": 150
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 47,
+          "p95": 47,
+          "mean": 47,
+          "sum": 235
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.6,
+          "p95": 139.4,
+          "mean": 28.96,
+          "sum": 144.8
+        },
+        "domMs": null
+      },
+      "water-level": {
+        "ok": 5,
+        "steps": [
+          "button:切换至下一时次"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 4.8,
+          "p95": 6.8,
+          "mean": 5.34,
+          "sum": 26.7
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 4.9,
+          "p95": 7,
+          "mean": 5.44,
+          "sum": 27.2
+        },
+        "total": {
+          "n": 5,
+          "p50": 107,
+          "p95": 107,
+          "mean": 107,
+          "sum": 535
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 153,
+          "p95": 153,
+          "mean": 153,
+          "sum": 765
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 3.2,
+          "mean": 1.76,
+          "sum": 8.8
+        },
+        "domMs": null
+      },
+      "water-list": {
+        "ok": 5,
+        "steps": [
+          "button:设备巡检",
+          "button:加载下一批"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 1.9,
+          "mean": 1.82,
+          "sum": 9.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.9,
+          "p95": 2,
+          "mean": 1.9,
+          "sum": 9.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 69,
+          "p95": 69,
+          "mean": 69,
+          "sum": 345
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 101,
+          "p95": 101,
+          "mean": 101,
+          "sum": 505
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.5,
+          "p95": 0.7,
+          "mean": 0.54,
+          "sum": 2.7
+        },
+        "domMs": null
+      },
+      "selenium-form": {
+        "ok": 5,
+        "steps": [
+          "textbox::0",
+          "checkbox:Default checkbox",
+          "combobox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 3,
+          "p95": 3.6,
+          "mean": 3.04,
+          "sum": 15.2
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 3.1,
+          "p95": 3.7,
+          "mean": 3.14,
+          "sum": 15.7
+        },
+        "total": {
+          "n": 5,
+          "p50": 107,
+          "p95": 107,
+          "mean": 107,
+          "sum": 535
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.7,
+          "p95": 1,
+          "mean": 0.76,
+          "sum": 3.8
+        },
+        "domMs": null
+      },
+      "datepicker": {
+        "ok": 5,
+        "steps": [
+          "textbox:Date picker",
+          "cell:16"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 7,
+          "p95": 7.5,
+          "mean": 7.08,
+          "sum": 35.4
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 7.1,
+          "p95": 7.7,
+          "mean": 7.26,
+          "sum": 36.3
+        },
+        "total": {
+          "n": 5,
+          "p50": 337,
+          "p95": 337,
+          "mean": 337,
+          "sum": 1685
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 260,
+          "p95": 260,
+          "mean": 260,
+          "sum": 1300
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.8,
+          "p95": 37.6,
+          "mean": 8.14,
+          "sum": 40.7
+        },
+        "domMs": null
+      },
+      "range-key": {
+        "ok": 5,
+        "steps": [
+          "slider"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 5,
+          "p95": 5.7,
+          "mean": 5.08,
+          "sum": 25.4
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 5,
+          "p95": 5.8,
+          "mean": 5.1,
+          "sum": 25.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 105,
+          "p95": 105,
+          "mean": 105,
+          "sum": 525
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 3.5,
+          "mean": 1.4,
+          "sum": 7
+        },
+        "domMs": null
+      },
+      "css-hover": {
+        "ok": 5,
+        "steps": [
+          "image:User Avatar:0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.8,
+          "p95": 3.4,
+          "mean": 2.84,
+          "sum": 14.2
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.9,
+          "p95": 3.4,
+          "mean": 2.88,
+          "sum": 14.4
+        },
+        "total": {
+          "n": 5,
+          "p50": 41,
+          "p95": 41,
+          "mean": 41,
+          "sum": 205
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 3,
+          "mean": 1.3,
+          "sum": 6.5
+        },
+        "domMs": null
+      },
+      "react-add": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 1.5,
+          "mean": 1.36,
+          "sum": 6.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 1.6,
+          "mean": 1.38,
+          "sum": 6.9
+        },
+        "total": {
+          "n": 5,
+          "p50": 36,
+          "p95": 36,
+          "mean": 36,
+          "sum": 180
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 32,
+          "p95": 32,
+          "mean": 32,
+          "sum": 160
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.8,
+          "p95": 1.3,
+          "mean": 0.82,
+          "sum": 4.1
+        },
+        "domMs": null
+      },
+      "react-check": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox",
+          "checkbox::1"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.6,
+          "p95": 2.9,
+          "mean": 2.62,
+          "sum": 13.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.8,
+          "p95": 2.9,
+          "mean": 2.7,
+          "sum": 13.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 76,
+          "p95": 76,
+          "mean": 76,
+          "sum": 380
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 2,
+          "mean": 1.26,
+          "sum": 6.3
+        },
+        "domMs": null
+      },
+      "delayed-date": {
+        "ok": 5,
+        "steps": [
+          "combobox",
+          "button:query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 1.4,
+          "mean": 1.22,
+          "sum": 6.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 1.5,
+          "mean": 1.28,
+          "sum": 6.4
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 47,
+          "p95": 47,
+          "mean": 47,
+          "sum": 235
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.6,
+          "p95": 0.7,
+          "mean": 0.56,
+          "sum": 2.8
+        },
+        "domMs": null
+      },
+      "tab-focus": {
+        "ok": 5,
+        "steps": [
+          "textbox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2,
+          "p95": 2.2,
+          "mean": 1.96,
+          "sum": 9.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.1,
+          "p95": 2.2,
+          "mean": 2.02,
+          "sum": 10.1
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 47,
+          "p95": 47,
+          "mean": 47,
+          "sum": 235
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.7,
+          "p95": 3.8,
+          "mean": 1.34,
+          "sum": 6.7
+        },
+        "domMs": null
+      },
+      "enter-submit": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "formbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 1.6,
+          "mean": 1.5,
+          "sum": 7.5
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 1.7,
+          "mean": 1.56,
+          "sum": 7.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 30,
+          "p95": 30,
+          "mean": 30,
+          "sum": 150
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 47,
+          "p95": 47,
+          "mean": 47,
+          "sum": 235
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.8,
+          "p95": 1.1,
+          "mean": 0.86,
+          "sum": 4.3
+        },
+        "domMs": null
+      },
+      "editor": {
+        "ok": 5,
+        "steps": [
+          "editor"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 3,
+          "mean": 1.96,
+          "sum": 9.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.7,
+          "p95": 3.1,
+          "mean": 2.02,
+          "sum": 10.1
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 47,
+          "p95": 47,
+          "mean": 47,
+          "sum": 235
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.8,
+          "p95": 1,
+          "mean": 0.8,
+          "sum": 4
+        },
+        "domMs": null
+      },
+      "event-trust-control": {
+        "ok": 5,
+        "steps": [
+          "button:check"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.7,
+          "p95": 1.9,
+          "mean": 1.68,
+          "sum": 8.4
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.7,
+          "p95": 1.9,
+          "mean": 1.7,
+          "sum": 8.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 28,
+          "p95": 28,
+          "mean": 28,
+          "sum": 140
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 47,
+          "p95": 47,
+          "mean": 47,
+          "sum": 235
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.7,
+          "p95": 0.8,
+          "mean": 0.7,
+          "sum": 3.5
+        },
+        "domMs": null
+      }
+    }
+  },
+  "local": {
+    "ok": 75,
+    "attempts": 140,
+    "found": 140,
+    "refs": 140,
+    "bound": 140,
+    "done": 140,
+    "clipped": 0,
+    "all": {
+      "axMs": {
+        "n": 140,
+        "p50": 2,
+        "p95": 6.4,
+        "mean": 2.77,
+        "sum": 387.4
+      },
+      "snapshotMs": {
+        "n": 140,
+        "p50": 2.1,
+        "p95": 6.4,
+        "mean": 4.81,
+        "sum": 673.9
+      },
+      "total": {
+        "n": 140,
+        "p50": 15,
+        "p95": 39,
+        "mean": 23.11,
+        "sum": 3235
+      },
+      "tokens": {
+        "n": 140,
+        "p50": 43,
+        "p95": 128,
+        "mean": 59.89,
+        "sum": 8385
+      },
+      "resolveMs": {
+        "n": 140,
+        "p50": 1.2,
+        "p95": 3.5,
+        "mean": 1.79,
+        "sum": 249.9
+      },
+      "domMs": {
+        "n": 10,
+        "p50": 4.1,
+        "p95": 62,
+        "mean": 27.87,
+        "sum": 278.7
+      }
+    },
+    "taskTokens": {
+      "n": 75,
+      "p50": 86,
+      "p95": 384,
+      "mean": 111.8,
+      "sum": 8385
+    },
+    "perSuccess": 111.8,
+    "tasks": {
+      "react-query": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "button:Station",
+          "button:NX",
+          "button:Query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 1,
+          "mean": 0.92,
+          "sum": 4.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 1.1,
+          "mean": 0.96,
+          "sum": 4.8
+        },
+        "total": {
+          "n": 5,
+          "p50": 6,
+          "p95": 6,
+          "mean": 6,
+          "sum": 30
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 13,
+          "p95": 13,
+          "mean": 13,
+          "sum": 65
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1,
+          "p95": 1.3,
+          "mean": 1.04,
+          "sum": 5.2
+        },
+        "domMs": null
+      },
+      "same-frame": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "button:go"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 1.7,
+          "mean": 1.4,
+          "sum": 7
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 1.8,
+          "mean": 1.48,
+          "sum": 7.4
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.3,
+          "mean": 1.1,
+          "sum": 5.5
+        },
+        "domMs": null
+      },
+      "water-level": {
+        "ok": 5,
+        "steps": [
+          "button:切换至下一时次"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 4.4,
+          "p95": 6.6,
+          "mean": 5.18,
+          "sum": 25.9
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 4.5,
+          "p95": 6.7,
+          "mean": 5.22,
+          "sum": 26.1
+        },
+        "total": {
+          "n": 5,
+          "p50": 36,
+          "p95": 36,
+          "mean": 36,
+          "sum": 180
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 68,
+          "p95": 68,
+          "mean": 68,
+          "sum": 340
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 3.1,
+          "mean": 1.68,
+          "sum": 8.4
+        },
+        "domMs": null
+      },
+      "water-list": {
+        "ok": 5,
+        "steps": [
+          "button:设备巡检",
+          "button:加载下一批"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2,
+          "p95": 2.2,
+          "mean": 2.04,
+          "sum": 10.2
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.1,
+          "p95": 2.2,
+          "mean": 2.08,
+          "sum": 10.4
+        },
+        "total": {
+          "n": 5,
+          "p50": 23,
+          "p95": 23,
+          "mean": 23,
+          "sum": 115
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 65,
+          "p95": 65,
+          "mean": 65,
+          "sum": 325
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 1.1,
+          "mean": 0.94,
+          "sum": 4.7
+        },
+        "domMs": null
+      },
+      "selenium-form": {
+        "ok": 5,
+        "steps": [
+          "textbox::0",
+          "checkbox:Default checkbox",
+          "combobox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 3.3,
+          "p95": 3.9,
+          "mean": 3.42,
+          "sum": 17.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 3.4,
+          "p95": 3.9,
+          "mean": 3.46,
+          "sum": 17.3
+        },
+        "total": {
+          "n": 5,
+          "p50": 39,
+          "p95": 39,
+          "mean": 39,
+          "sum": 195
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.4,
+          "mean": 1.12,
+          "sum": 5.6
+        },
+        "domMs": null
+      },
+      "datepicker": {
+        "ok": 5,
+        "steps": [
+          "textbox:Date picker",
+          "cell:16"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 7.9,
+          "p95": 8.3,
+          "mean": 7.92,
+          "sum": 39.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 68.8,
+          "p95": 70.5,
+          "mean": 61.3,
+          "sum": 306.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 91,
+          "p95": 91,
+          "mean": 91,
+          "sum": 455
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 134,
+          "p95": 134,
+          "mean": 134,
+          "sum": 670
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 2.9,
+          "mean": 1.6,
+          "sum": 8
+        },
+        "domMs": {
+          "n": 5,
+          "p50": 60.7,
+          "p95": 62,
+          "mean": 53.28,
+          "sum": 266.4
+        }
+      },
+      "range-key": {
+        "ok": 5,
+        "steps": [
+          "slider"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 4.9,
+          "p95": 5.8,
+          "mean": 5.04,
+          "sum": 25.2
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 5,
+          "p95": 5.8,
+          "mean": 5.14,
+          "sum": 25.7
+        },
+        "total": {
+          "n": 5,
+          "p50": 39,
+          "p95": 39,
+          "mean": 39,
+          "sum": 195
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 128,
+          "p95": 128,
+          "mean": 128,
+          "sum": 640
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.7,
+          "p95": 3.2,
+          "mean": 2.02,
+          "sum": 10.1
+        },
+        "domMs": null
+      },
+      "css-hover": {
+        "ok": 5,
+        "steps": [
+          "image:User Avatar:0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 3,
+          "p95": 6.4,
+          "mean": 3.64,
+          "sum": 18.2
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 3.1,
+          "p95": 6.6,
+          "mean": 3.72,
+          "sum": 18.6
+        },
+        "total": {
+          "n": 5,
+          "p50": 21,
+          "p95": 21,
+          "mean": 21,
+          "sum": 105
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 3.8,
+          "mean": 1.8,
+          "sum": 9
+        },
+        "domMs": null
+      },
+      "react-add": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 1.9,
+          "mean": 1.62,
+          "sum": 8.1
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.6,
+          "p95": 1.9,
+          "mean": 1.64,
+          "sum": 8.2
+        },
+        "total": {
+          "n": 5,
+          "p50": 14,
+          "p95": 14,
+          "mean": 14,
+          "sum": 70
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 32,
+          "p95": 32,
+          "mean": 32,
+          "sum": 160
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.2,
+          "mean": 1.02,
+          "sum": 5.1
+        },
+        "domMs": null
+      },
+      "react-check": {
+        "ok": 5,
+        "steps": [
+          "textbox",
+          "textbox",
+          "checkbox::1"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2.6,
+          "p95": 3.3,
+          "mean": 2.72,
+          "sum": 13.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 2.6,
+          "p95": 3.3,
+          "mean": 2.74,
+          "sum": 13.7
+        },
+        "total": {
+          "n": 5,
+          "p50": 29,
+          "p95": 29,
+          "mean": 29,
+          "sum": 145
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 63,
+          "p95": 63,
+          "mean": 63,
+          "sum": 315
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.1,
+          "p95": 1.4,
+          "mean": 1.18,
+          "sum": 5.9
+        },
+        "domMs": null
+      },
+      "delayed-date": {
+        "ok": 5,
+        "steps": [
+          "combobox",
+          "button:query"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 1.9,
+          "mean": 1.32,
+          "sum": 6.6
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 2.1,
+          "mean": 1.44,
+          "sum": 7.2
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 3.3,
+          "mean": 1.36,
+          "sum": 6.8
+        },
+        "domMs": null
+      },
+      "tab-focus": {
+        "ok": 5,
+        "steps": [
+          "textbox::0"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 2.1,
+          "mean": 1.8,
+          "sum": 9
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.8,
+          "p95": 2.1,
+          "mean": 1.82,
+          "sum": 9.1
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.3,
+          "p95": 2.7,
+          "mean": 1.58,
+          "sum": 7.9
+        },
+        "domMs": null
+      },
+      "enter-submit": {
+        "ok": 5,
+        "steps": [
+          "formbox",
+          "formbox"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 1.8,
+          "mean": 1.5,
+          "sum": 7.5
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.4,
+          "p95": 1.8,
+          "mean": 1.52,
+          "sum": 7.6
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.8,
+          "p95": 4.9,
+          "mean": 1.72,
+          "sum": 8.6
+        },
+        "domMs": null
+      },
+      "editor": {
+        "ok": 5,
+        "steps": [
+          "editor"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 2,
+          "p95": 2.7,
+          "mean": 2.16,
+          "sum": 10.8
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 4,
+          "p95": 6.4,
+          "mean": 4.7,
+          "sum": 23.5
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 47,
+          "p95": 47,
+          "mean": 47,
+          "sum": 235
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 0.9,
+          "p95": 1.5,
+          "mean": 1,
+          "sum": 5
+        },
+        "domMs": {
+          "n": 5,
+          "p50": 1.5,
+          "p95": 4.1,
+          "mean": 2.46,
+          "sum": 12.3
+        }
+      },
+      "event-trust-control": {
+        "ok": 5,
+        "steps": [
+          "button:check"
+        ],
+        "failures": [],
+        "axMs": {
+          "n": 5,
+          "p50": 1.7,
+          "p95": 2.9,
+          "mean": 2,
+          "sum": 10
+        },
+        "snapshotMs": {
+          "n": 5,
+          "p50": 1.7,
+          "p95": 2.9,
+          "mean": 2.02,
+          "sum": 10.1
+        },
+        "total": {
+          "n": 5,
+          "p50": 15,
+          "p95": 15,
+          "mean": 15,
+          "sum": 75
+        },
+        "tokens": {
+          "n": 5,
+          "p50": 43,
+          "p95": 43,
+          "mean": 43,
+          "sum": 215
+        },
+        "resolveMs": {
+          "n": 5,
+          "p50": 1.2,
+          "p95": 2.7,
+          "mean": 1.44,
+          "sum": 7.2
+        },
+        "domMs": null
+      }
+    }
+  }
+}

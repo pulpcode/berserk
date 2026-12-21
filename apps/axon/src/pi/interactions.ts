@@ -42,12 +42,16 @@ export const interactionResponseSchema = Type.Union([
 const base = { schemaVersion: Type.Literal(1), interactionId: uuid, workspaceId: uuid, sessionId: uuid, requestId: uuid,
   toolCallId: Type.String({ minLength: 1 }), toolName: id, createdAt: text, resolvedAt: Type.Optional(text), reason: Type.Optional(text) };
 const originSchema = Type.Object({kind: Type.Union([Type.Literal('main'), Type.Literal('subagent')]), subagentId: Type.Optional(text), roleName: Type.Optional(text), displayName: Type.Optional(text), taskSummary: Type.Optional(text)}, strict);
-const policySchema = Type.Object({ schemaVersion:Type.Literal(1), origin:originSchema, mode:Type.Union(['plan','auto','manual','non_interactive'].map(value => Type.Literal(value))), subjectKind:Type.Union(['bash','file','network','handoff','command','authoring','mcp','demo'].map(value => Type.Literal(value))), originalArgumentsDigest:Type.Optional(text), source:Type.Optional(Type.Unknown()), requestId: uuid, workspaceId: uuid, sessionId: uuid, seatId: Type.String({ pattern: '^[a-zA-Z0-9_-]{1,64}$' }),
+export function browserAudit(args:Record<string,unknown>) {
+  return typeof args.value === 'string' ? {...args,value:'[文本已隐藏]'} : args;
+}
+const policySchema = Type.Object({ schemaVersion:Type.Literal(1), origin:originSchema, mode:Type.Union(['plan','auto','manual','non_interactive'].map(value => Type.Literal(value))), subjectKind:Type.Union(['bash','file','network','handoff','command','authoring','mcp','demo','browser'].map(value => Type.Literal(value))), originalArgumentsDigest:Type.Optional(text), source:Type.Optional(Type.Unknown()), requestId: uuid, workspaceId: uuid, sessionId: uuid, seatId: Type.String({ pattern: '^[a-zA-Z0-9_-]{1,64}$' }),
   toolCallId: text, toolName: text, parameters: Type.Record(Type.String(), Type.Unknown()),
   policy: Type.Object({ decision: Type.Union([Type.Literal('allow'), Type.Literal('ask'), Type.Literal('deny')]), ruleId: text, reason: text, version: text, sessionMatched:Type.Optional(Type.Boolean()) }, strict),
 }, strict);
 
 const payloadSchema = Type.Union([
+ Type.Object({type:Type.Literal('browser')},strict),
  Type.Object({type:Type.Literal('bash'), command:Type.String({minLength:1}), cwd:text, destructive:Type.Boolean(), writeTargets:Type.Optional(Type.Array(text)), sessionKey:Type.Optional(text)},strict),
  Type.Object({type:Type.Literal('file'), operation:Type.Union(['write','edit','annotation'].map(value => Type.Literal(value))), path:Type.Optional(text), sensitiveReason:Type.Optional(text)},strict),
  Type.Object({type:Type.Literal('network'), host:text, port:Type.Integer({minimum:1,maximum:65535}), protocol:Type.Union([Type.Literal('http'),Type.Literal('https')]),
@@ -138,6 +142,7 @@ function decodeInteraction(value: unknown): Interaction {
     if (item.toolName === 'ask_user') throw stateError();
     const payload = item.action.payload;
     if ((payload.type === 'bash' || payload.type === 'network') && item.toolName !== 'bash' || payload.type === 'demo' && item.toolName !== 'confirmation_demo' || payload.type === 'mcp' && !item.toolName.startsWith('mcp_')) throw stateError();
+    if (payload.type === 'browser' && !/^browser_(click|press|set|hover|scroll|upload|download)$/.test(item.toolName)) throw stateError();
     if (item.allowSessionApproval && !(payload.type === 'network' || payload.type === 'bash' && !payload.destructive)) throw stateError();
     if (item.approvedScope !== undefined && (item.status !== 'approved' || item.approvedScope === 'session' && !item.allowSessionApproval) || item.feedback !== undefined && item.status !== 'rejected') throw stateError();
     if (item.action.payload.type === 'mcp' && !isMcpConfirmation(item.action.payload.mcp)) throw stateError();
@@ -229,6 +234,11 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
           if (item.status !== 'approved' && (!result.isError || details?.executionStarted === true)) throw stateError();
           if (item.status === 'approved') {
             item.execution = details?.executionStarted === true ? (result.isError ? 'failed' : 'succeeded') : 'not_started';
+            if (item.action.payload.type === 'browser') {
+              const receipt = result.details as {dispatch?:string;postcondition?:string} | undefined;
+              item.execution = receipt?.dispatch === 'not_sent' ? 'not_started' :
+                receipt?.postcondition === 'met' ? 'succeeded' : receipt?.postcondition === 'unmet' ? 'failed' : 'unknown';
+            }
             const mcp = (result.details as {mcp?:unknown} | undefined)?.mcp;
             if (payloadField(item, 'mcp') && isMcpCallEvidence(mcp)) item.execution = mcp.status === 'unknown' ? 'unknown' : mcp.status === 'success' ? 'succeeded' : mcp.status === 'not_sent' ? 'not_started' : 'failed';
             if (!result.isError && item.toolName === 'simulation_command_send') {
@@ -263,7 +273,7 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
       if (!Check(policySchema, entry.data)) throw stateError();
       const data = entry.data as import('typebox').Static<typeof policySchema>; const key = `${requestId}:${data.toolCallId}`; const call = calls.get(key);
       if (!sessionId || data.sessionId !== sessionId || data.workspaceId !== workspaceId || data.requestId !== requestId || (seatId && data.seatId !== seatId)
-        || returned.has(key) || !call || call.name !== data.toolName || (data.subjectKind==='mcp' && data.originalArgumentsDigest !== undefined ? mcpArgumentsDigest(call.arguments)!==data.originalArgumentsDigest : !isDeepStrictEqual(call.arguments,data.parameters)) || (data.subjectKind !== 'network' && policies.has(key))) throw stateError();
+        || returned.has(key) || !call || call.name !== data.toolName || (data.subjectKind==='mcp' && data.originalArgumentsDigest !== undefined ? mcpArgumentsDigest(call.arguments)!==data.originalArgumentsDigest : !isDeepStrictEqual(data.subjectKind==='browser' ? browserAudit(call.arguments) : call.arguments,data.parameters)) || (data.subjectKind !== 'network' && policies.has(key))) throw stateError();
       if (data.subjectKind === 'mcp' && data.policy.decision === 'ask') {
         const {schemaVersion: _v, origin: _o, mode: _m, subjectKind: _s, ...rawMcp} = data; void _v; void _o; void _m; void _s;
         const mcp = decodeMcpPolicy(rawMcp);
@@ -308,7 +318,7 @@ export function interactionEvidence(entries: SessionEntry[], workspaceId: string
     if (entry.customType === INTERACTION_REQUESTED) {
       // An unresolved interaction from an earlier request is expired, not a live wait.
       if (previous || item.status !== 'pending' || [...items.values()].some(old => old.requestId === requestId && (old.status === 'pending' || old.toolCallId === item.toolCallId && !(item.kind === 'confirmation' && item.action.payload.type === 'network') && !(old.kind === 'confirmation' && old.action.payload.type === 'network')))) throw stateError();
-      if (item.kind === 'question' ? !isDeepStrictEqual(call.arguments, { questions: item.questions }) : !isDeepStrictEqual(payloadField(item, 'mcp') ? mcpParameters.get(callKey) : call.arguments, item.action.parameters)) throw stateError();
+      if (item.kind === 'question' ? !isDeepStrictEqual(call.arguments, { questions: item.questions }) : !isDeepStrictEqual(payloadField(item, 'mcp') ? mcpParameters.get(callKey) : item.action.payload.type==='browser' ? browserAudit(call.arguments) : call.arguments, item.action.parameters)) throw stateError();
       if (item.kind === 'confirmation') {
         const policy = item.action.payload.type === 'network' ? networkAskPolicies.get(callKey)?.shift()?.policy : policies.get(callKey);
         if (!policy || policy.decision !== 'ask' || !isDeepStrictEqual(item.rule, { ruleId: policy.ruleId, reason: policy.reason, version: policy.version })) throw stateError();

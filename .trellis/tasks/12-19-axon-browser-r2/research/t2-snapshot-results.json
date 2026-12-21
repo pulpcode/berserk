@@ -1,0 +1,749 @@
+{
+  "browser": "153.0.8010.12",
+  "viewport": [
+    1200,
+    850
+  ],
+  "checks": [
+    "grouped names",
+    "ambiguous and disabled controls",
+    "sensitive data",
+    "overlay",
+    "row reuse",
+    "old generation",
+    "replacement",
+    "scope expansion and expiry",
+    "modal priority"
+  ],
+  "results": [
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 0,
+      "ms": 17.2,
+      "bytes": 97,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 1,
+      "ms": 3,
+      "bytes": 110,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 2,
+      "ms": 3.2,
+      "bytes": 132,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-query",
+      "index": 3,
+      "ms": 2.7,
+      "bytes": 100,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "same-frame",
+      "index": 0,
+      "ms": 7.2,
+      "bytes": 57,
+      "count": 0,
+      "status": "excluded"
+    },
+    {
+      "round": 1,
+      "name": "water-level",
+      "index": 0,
+      "ms": 9.9,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "water-list",
+      "index": 0,
+      "ms": 10,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "water-list",
+      "index": 1,
+      "ms": 3.9,
+      "bytes": 397,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "selenium-form",
+      "index": 0,
+      "ms": 14.5,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "selenium-form",
+      "index": 1,
+      "ms": 6,
+      "bytes": 702,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "selenium-form",
+      "index": 2,
+      "ms": 6.7,
+      "bytes": 701,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "datepicker",
+      "index": 0,
+      "ms": 13,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "datepicker",
+      "index": 1,
+      "ms": 33.2,
+      "bytes": 894,
+      "count": 40,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "range-key",
+      "index": 0,
+      "ms": 11.8,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "css-hover",
+      "index": 0,
+      "ms": 7.1,
+      "bytes": 373,
+      "count": 9,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-add",
+      "index": 0,
+      "ms": 6.8,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-add",
+      "index": 1,
+      "ms": 2.7,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-check",
+      "index": 0,
+      "ms": 9.4,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-check",
+      "index": 1,
+      "ms": 2.5,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "react-check",
+      "index": 2,
+      "ms": 4,
+      "bytes": 402,
+      "count": 9,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "delayed-date",
+      "index": 0,
+      "ms": 11.5,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "delayed-date",
+      "index": 1,
+      "ms": 5.5,
+      "bytes": 281,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "tab-focus",
+      "index": 0,
+      "ms": 6.8,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "enter-submit",
+      "index": 0,
+      "ms": 10.6,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "enter-submit",
+      "index": 1,
+      "ms": 5.3,
+      "bytes": 299,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "editor",
+      "index": 0,
+      "ms": 7.5,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 1,
+      "name": "event-trust-control",
+      "index": 0,
+      "ms": 7.8,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 0,
+      "ms": 4.7,
+      "bytes": 97,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 1,
+      "ms": 1.9,
+      "bytes": 110,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 2,
+      "ms": 2.8,
+      "bytes": 132,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-query",
+      "index": 3,
+      "ms": 2.4,
+      "bytes": 100,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "same-frame",
+      "index": 0,
+      "ms": 5.5,
+      "bytes": 57,
+      "count": 0,
+      "status": "excluded"
+    },
+    {
+      "round": 2,
+      "name": "water-level",
+      "index": 0,
+      "ms": 12.2,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "water-list",
+      "index": 0,
+      "ms": 8.3,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "water-list",
+      "index": 1,
+      "ms": 3.9,
+      "bytes": 397,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "selenium-form",
+      "index": 0,
+      "ms": 13.9,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "selenium-form",
+      "index": 1,
+      "ms": 5.7,
+      "bytes": 702,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "selenium-form",
+      "index": 2,
+      "ms": 6.2,
+      "bytes": 701,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "datepicker",
+      "index": 0,
+      "ms": 15.1,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "datepicker",
+      "index": 1,
+      "ms": 34.4,
+      "bytes": 894,
+      "count": 40,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "range-key",
+      "index": 0,
+      "ms": 15.1,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "css-hover",
+      "index": 0,
+      "ms": 7.2,
+      "bytes": 373,
+      "count": 9,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-add",
+      "index": 0,
+      "ms": 8.2,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-add",
+      "index": 1,
+      "ms": 3,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-check",
+      "index": 0,
+      "ms": 8.9,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-check",
+      "index": 1,
+      "ms": 5.4,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "react-check",
+      "index": 2,
+      "ms": 5.2,
+      "bytes": 402,
+      "count": 9,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "delayed-date",
+      "index": 0,
+      "ms": 11.2,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "delayed-date",
+      "index": 1,
+      "ms": 5.1,
+      "bytes": 281,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "tab-focus",
+      "index": 0,
+      "ms": 10.9,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "enter-submit",
+      "index": 0,
+      "ms": 7.9,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "enter-submit",
+      "index": 1,
+      "ms": 3.8,
+      "bytes": 299,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "editor",
+      "index": 0,
+      "ms": 7.9,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 2,
+      "name": "event-trust-control",
+      "index": 0,
+      "ms": 11.4,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 0,
+      "ms": 5.2,
+      "bytes": 97,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 1,
+      "ms": 2.1,
+      "bytes": 110,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 2,
+      "ms": 3,
+      "bytes": 132,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-query",
+      "index": 3,
+      "ms": 2.4,
+      "bytes": 100,
+      "count": 3,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "same-frame",
+      "index": 0,
+      "ms": 9,
+      "bytes": 57,
+      "count": 0,
+      "status": "excluded"
+    },
+    {
+      "round": 3,
+      "name": "water-level",
+      "index": 0,
+      "ms": 9.9,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "water-list",
+      "index": 0,
+      "ms": 9.4,
+      "bytes": 383,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "water-list",
+      "index": 1,
+      "ms": 4.1,
+      "bytes": 397,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "selenium-form",
+      "index": 0,
+      "ms": 11.4,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "selenium-form",
+      "index": 1,
+      "ms": 6,
+      "bytes": 702,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "selenium-form",
+      "index": 2,
+      "ms": 6.6,
+      "bytes": 701,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "datepicker",
+      "index": 0,
+      "ms": 11.8,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "datepicker",
+      "index": 1,
+      "ms": 28.5,
+      "bytes": 894,
+      "count": 40,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "range-key",
+      "index": 0,
+      "ms": 14.4,
+      "bytes": 680,
+      "count": 13,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "css-hover",
+      "index": 0,
+      "ms": 7.4,
+      "bytes": 373,
+      "count": 9,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-add",
+      "index": 0,
+      "ms": 6.4,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-add",
+      "index": 1,
+      "ms": 2.2,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-check",
+      "index": 0,
+      "ms": 7.1,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-check",
+      "index": 1,
+      "ms": 2.9,
+      "bytes": 172,
+      "count": 4,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "react-check",
+      "index": 2,
+      "ms": 4.1,
+      "bytes": 402,
+      "count": 9,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "delayed-date",
+      "index": 0,
+      "ms": 8.9,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "delayed-date",
+      "index": 1,
+      "ms": 3.6,
+      "bytes": 281,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "tab-focus",
+      "index": 0,
+      "ms": 10,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "enter-submit",
+      "index": 0,
+      "ms": 7.5,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "enter-submit",
+      "index": 1,
+      "ms": 3.7,
+      "bytes": 299,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "editor",
+      "index": 0,
+      "ms": 6.7,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    },
+    {
+      "round": 3,
+      "name": "event-trust-control",
+      "index": 0,
+      "ms": 9.2,
+      "bytes": 274,
+      "count": 8,
+      "status": "ok"
+    }
+  ]
+}

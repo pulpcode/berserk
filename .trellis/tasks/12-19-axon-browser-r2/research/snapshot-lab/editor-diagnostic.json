@@ -1,0 +1,178 @@
+{
+  "props": [
+    {
+      "role": "textbox",
+      "backendNodeId": 4,
+      "loaderId": "",
+      "name": "",
+      "multiline": false,
+      "readonly": false,
+      "required": false
+    },
+    {
+      "role": "textbox",
+      "backendNodeId": 5,
+      "loaderId": "",
+      "name": "",
+      "multiline": false,
+      "readonly": false,
+      "required": false
+    },
+    {
+      "role": "generic",
+      "backendNodeId": 17,
+      "loaderId": "",
+      "name": ""
+    },
+    {
+      "role": "textbox",
+      "backendNodeId": 3,
+      "loaderId": "",
+      "name": "",
+      "multiline": false,
+      "readonly": false,
+      "required": false
+    }
+  ],
+  "raw": [
+    [
+      "textbox",
+      [
+        [
+          "invalid",
+          "false"
+        ],
+        [
+          "focusable",
+          true
+        ],
+        [
+          "editable",
+          "plaintext"
+        ],
+        [
+          "settable",
+          true
+        ],
+        [
+          "multiline",
+          false
+        ],
+        [
+          "readonly",
+          false
+        ],
+        [
+          "required",
+          false
+        ]
+      ]
+    ],
+    [
+      "textbox",
+      [
+        [
+          "invalid",
+          "false"
+        ],
+        [
+          "focusable",
+          true
+        ],
+        [
+          "editable",
+          "plaintext"
+        ],
+        [
+          "settable",
+          true
+        ],
+        [
+          "multiline",
+          false
+        ],
+        [
+          "readonly",
+          false
+        ],
+        [
+          "required",
+          false
+        ]
+      ]
+    ],
+    [
+      "generic",
+      [
+        [
+          "focusable",
+          true
+        ],
+        [
+          "editable",
+          "richtext"
+        ]
+      ]
+    ],
+    [
+      "generic",
+      [
+        [
+          "editable",
+          "plaintext"
+        ]
+      ]
+    ],
+    [
+      "generic",
+      [
+        [
+          "editable",
+          "plaintext"
+        ]
+      ]
+    ],
+    [
+      "textbox",
+      [
+        [
+          "invalid",
+          "false"
+        ],
+        [
+          "focusable",
+          true
+        ],
+        [
+          "editable",
+          "plaintext"
+        ],
+        [
+          "settable",
+          true
+        ],
+        [
+          "multiline",
+          false
+        ],
+        [
+          "readonly",
+          false
+        ],
+        [
+          "required",
+          false
+        ]
+      ]
+    ],
+    [
+      "generic",
+      [
+        [
+          "editable",
+          "plaintext"
+        ]
+      ]
+    ]
+  ]
+}

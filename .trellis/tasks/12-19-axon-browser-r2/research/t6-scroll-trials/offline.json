@@ -1,0 +1,1192 @@
+{
+ "base": {
+  "browser": "153.0.8010.12",
+  "checks": [
+   "grouped names",
+   "ambiguous and disabled controls",
+   "sensitive data",
+   "overlay",
+   "row reuse",
+   "old generation",
+   "replacement",
+   "scope expansion and expiry",
+   "non-modal dialog",
+   "aria modal isolation",
+   "modal priority",
+   "stable ordinal across focus"
+  ],
+  "actions": [
+   {
+    "name": "already met #check",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "already met #radio",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "already met [role=switch]",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "replaced after approval",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "next 0",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "duplicate 0",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "next 1",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "duplicate 1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "key 0",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "key 1",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "partial input",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "partial retry",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "lost acknowledgement",
+    "events": 1,
+    "dispatch": "unknown"
+   },
+   {
+    "name": "lost replay",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "observation failed",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "manual date change",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "same value new period",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "busy timeout",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "date confirmation / uncertain",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "delete confirmation / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "search enter / uncertain",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "send enter / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "plain edit / uncertain",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "auto save / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "query submit / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "query button / routine",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "blocked #cross",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "blocked #blob",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "blocked #export",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "changed field invalidates submission",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "replaced file input",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "changed link",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "revocation before transfer",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "bounded numeric input",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "inline result with cancelled default",
+    "events": 1,
+    "dispatch": "sent",
+    "elapsed": 19
+   },
+   {
+    "name": "SPA with cancelled default",
+    "events": 1,
+    "dispatch": "sent",
+    "elapsed": 181
+   },
+   {
+    "name": "other base target",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-long-1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-inner-1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-replace-1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-cover-1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-edge-1",
+    "events": 0,
+    "dispatch": "sent",
+    "evidence": "滚动位置 0，下方仍有内容"
+   },
+   {
+    "name": "trial-long-2",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-inner-2",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-replace-2",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-cover-2",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-edge-2",
+    "events": 0,
+    "dispatch": "sent",
+    "evidence": "滚动位置 0，下方仍有内容"
+   },
+   {
+    "name": "trial-long-3",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-inner-3",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-replace-3",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-cover-3",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-edge-3",
+    "events": 0,
+    "dispatch": "sent",
+    "evidence": "滚动位置 0，下方仍有内容"
+   }
+  ],
+  "cases": [
+   {
+    "round": 1,
+    "name": "react-query",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 570
+   },
+   {
+    "round": 1,
+    "name": "same-frame",
+    "status": "excluded"
+   },
+   {
+    "round": 1,
+    "name": "water-level",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 278
+   },
+   {
+    "round": 1,
+    "name": "water-list",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 338
+   },
+   {
+    "round": 1,
+    "name": "selenium-form",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 475
+   },
+   {
+    "round": 1,
+    "name": "datepicker",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 635
+   },
+   {
+    "round": 1,
+    "name": "range-key",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 237
+   },
+   {
+    "round": 1,
+    "name": "css-hover",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 208
+   },
+   {
+    "round": 1,
+    "name": "react-add",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 210
+   },
+   {
+    "round": 1,
+    "name": "react-check",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 334
+   },
+   {
+    "round": 1,
+    "name": "delayed-date",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 416
+   },
+   {
+    "round": 1,
+    "name": "tab-focus",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 170
+   },
+   {
+    "round": 1,
+    "name": "enter-submit",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 266
+   },
+   {
+    "round": 1,
+    "name": "editor",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 188
+   },
+   {
+    "round": 1,
+    "name": "event-trust-control",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 195
+   },
+   {
+    "round": 2,
+    "name": "react-query",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 468
+   },
+   {
+    "round": 2,
+    "name": "same-frame",
+    "status": "excluded"
+   },
+   {
+    "round": 2,
+    "name": "water-level",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 276
+   },
+   {
+    "round": 2,
+    "name": "water-list",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 350
+   },
+   {
+    "round": 2,
+    "name": "selenium-form",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 461
+   },
+   {
+    "round": 2,
+    "name": "datepicker",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 671
+   },
+   {
+    "round": 2,
+    "name": "range-key",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 242
+   },
+   {
+    "round": 2,
+    "name": "css-hover",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 213
+   },
+   {
+    "round": 2,
+    "name": "react-add",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 230
+   },
+   {
+    "round": 2,
+    "name": "react-check",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 257
+   },
+   {
+    "round": 2,
+    "name": "delayed-date",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 402
+   },
+   {
+    "round": 2,
+    "name": "tab-focus",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 156
+   },
+   {
+    "round": 2,
+    "name": "enter-submit",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 210
+   },
+   {
+    "round": 2,
+    "name": "editor",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 166
+   },
+   {
+    "round": 2,
+    "name": "event-trust-control",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 173
+   },
+   {
+    "round": 3,
+    "name": "react-query",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 473
+   },
+   {
+    "round": 3,
+    "name": "same-frame",
+    "status": "excluded"
+   },
+   {
+    "round": 3,
+    "name": "water-level",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 231
+   },
+   {
+    "round": 3,
+    "name": "water-list",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 305
+   },
+   {
+    "round": 3,
+    "name": "selenium-form",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 411
+   },
+   {
+    "round": 3,
+    "name": "datepicker",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 582
+   },
+   {
+    "round": 3,
+    "name": "range-key",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 210
+   },
+   {
+    "round": 3,
+    "name": "css-hover",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 180
+   },
+   {
+    "round": 3,
+    "name": "react-add",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 195
+   },
+   {
+    "round": 3,
+    "name": "react-check",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 289
+   },
+   {
+    "round": 3,
+    "name": "delayed-date",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 372
+   },
+   {
+    "round": 3,
+    "name": "tab-focus",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 167
+   },
+   {
+    "round": 3,
+    "name": "enter-submit",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 224
+   },
+   {
+    "round": 3,
+    "name": "editor",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 175
+   },
+   {
+    "round": 3,
+    "name": "event-trust-control",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 189
+   }
+  ]
+ },
+ "all": {
+  "browser": "153.0.8010.12",
+  "checks": [
+   "grouped names",
+   "ambiguous and disabled controls",
+   "sensitive data",
+   "overlay",
+   "row reuse",
+   "old generation",
+   "replacement",
+   "scope expansion and expiry",
+   "non-modal dialog",
+   "aria modal isolation",
+   "modal priority",
+   "stable ordinal across focus"
+  ],
+  "actions": [
+   {
+    "name": "already met #check",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "already met #radio",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "already met [role=switch]",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "replaced after approval",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "next 0",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "duplicate 0",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "next 1",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "duplicate 1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "key 0",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "key 1",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "partial input",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "partial retry",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "lost acknowledgement",
+    "events": 1,
+    "dispatch": "unknown"
+   },
+   {
+    "name": "lost replay",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "observation failed",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "manual date change",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "same value new period",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "busy timeout",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "date confirmation / uncertain",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "delete confirmation / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "search enter / uncertain",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "send enter / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "plain edit / uncertain",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "auto save / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "query submit / commit",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "query button / routine",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "blocked #cross",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "blocked #blob",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "blocked #export",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "changed field invalidates submission",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "replaced file input",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "changed link",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "revocation before transfer",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "bounded numeric input",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "inline result with cancelled default",
+    "events": 1,
+    "dispatch": "sent",
+    "elapsed": 24
+   },
+   {
+    "name": "SPA with cancelled default",
+    "events": 1,
+    "dispatch": "sent",
+    "elapsed": 180
+   },
+   {
+    "name": "other base target",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-long-1",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "trial-inner-1",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "trial-replace-1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-cover-1",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-edge-1",
+    "events": 0,
+    "dispatch": "sent",
+    "evidence": "页面向上，位置 0 → 0 px，实际位移 0 px，已到顶部，本次未移动"
+   },
+   {
+    "name": "trial-long-2",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "trial-inner-2",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "trial-replace-2",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-cover-2",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-edge-2",
+    "events": 0,
+    "dispatch": "sent",
+    "evidence": "页面向上，位置 0 → 0 px，实际位移 0 px，已到顶部，本次未移动"
+   },
+   {
+    "name": "trial-long-3",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "trial-inner-3",
+    "events": 1,
+    "dispatch": "sent"
+   },
+   {
+    "name": "trial-replace-3",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-cover-3",
+    "events": 0,
+    "dispatch": "not_sent"
+   },
+   {
+    "name": "trial-edge-3",
+    "events": 0,
+    "dispatch": "sent",
+    "evidence": "页面向上，位置 0 → 0 px，实际位移 0 px，已到顶部，本次未移动"
+   }
+  ],
+  "cases": [
+   {
+    "round": 1,
+    "name": "react-query",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 493
+   },
+   {
+    "round": 1,
+    "name": "same-frame",
+    "status": "excluded"
+   },
+   {
+    "round": 1,
+    "name": "water-level",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 241
+   },
+   {
+    "round": 1,
+    "name": "water-list",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 339
+   },
+   {
+    "round": 1,
+    "name": "selenium-form",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 408
+   },
+   {
+    "round": 1,
+    "name": "datepicker",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 645
+   },
+   {
+    "round": 1,
+    "name": "range-key",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 211
+   },
+   {
+    "round": 1,
+    "name": "css-hover",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 182
+   },
+   {
+    "round": 1,
+    "name": "react-add",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 193
+   },
+   {
+    "round": 1,
+    "name": "react-check",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 249
+   },
+   {
+    "round": 1,
+    "name": "delayed-date",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 389
+   },
+   {
+    "round": 1,
+    "name": "tab-focus",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 154
+   },
+   {
+    "round": 1,
+    "name": "enter-submit",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 250
+   },
+   {
+    "round": 1,
+    "name": "editor",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 181
+   },
+   {
+    "round": 1,
+    "name": "event-trust-control",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 188
+   },
+   {
+    "round": 2,
+    "name": "react-query",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 471
+   },
+   {
+    "round": 2,
+    "name": "same-frame",
+    "status": "excluded"
+   },
+   {
+    "round": 2,
+    "name": "water-level",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 243
+   },
+   {
+    "round": 2,
+    "name": "water-list",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 329
+   },
+   {
+    "round": 2,
+    "name": "selenium-form",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 421
+   },
+   {
+    "round": 2,
+    "name": "datepicker",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 637
+   },
+   {
+    "round": 2,
+    "name": "range-key",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 221
+   },
+   {
+    "round": 2,
+    "name": "css-hover",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 190
+   },
+   {
+    "round": 2,
+    "name": "react-add",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 217
+   },
+   {
+    "round": 2,
+    "name": "react-check",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 289
+   },
+   {
+    "round": 2,
+    "name": "delayed-date",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 406
+   },
+   {
+    "round": 2,
+    "name": "tab-focus",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 167
+   },
+   {
+    "round": 2,
+    "name": "enter-submit",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 226
+   },
+   {
+    "round": 2,
+    "name": "editor",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 173
+   },
+   {
+    "round": 2,
+    "name": "event-trust-control",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 185
+   },
+   {
+    "round": 3,
+    "name": "react-query",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 449
+   },
+   {
+    "round": 3,
+    "name": "same-frame",
+    "status": "excluded"
+   },
+   {
+    "round": 3,
+    "name": "water-level",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 228
+   },
+   {
+    "round": 3,
+    "name": "water-list",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 307
+   },
+   {
+    "round": 3,
+    "name": "selenium-form",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 410
+   },
+   {
+    "round": 3,
+    "name": "datepicker",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 636
+   },
+   {
+    "round": 3,
+    "name": "range-key",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 217
+   },
+   {
+    "round": 3,
+    "name": "css-hover",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 190
+   },
+   {
+    "round": 3,
+    "name": "react-add",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 207
+   },
+   {
+    "round": 3,
+    "name": "react-check",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 249
+   },
+   {
+    "round": 3,
+    "name": "delayed-date",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 398
+   },
+   {
+    "round": 3,
+    "name": "tab-focus",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 162
+   },
+   {
+    "round": 3,
+    "name": "enter-submit",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 224
+   },
+   {
+    "round": 3,
+    "name": "editor",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 176
+   },
+   {
+    "round": 3,
+    "name": "event-trust-control",
+    "status": "ok",
+    "passed": true,
+    "taskMs": 173
+   }
+  ]
+ }
+}
