@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart, LineChart, PieChart, RadarChart, ScatterChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, RadarComponent, TooltipComponent } from 'echarts/components';
 import { init, use as registerECharts, type EChartsType } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import type { EChartsOption } from 'echarts';
 import type { ResultDatasetV1 } from '../../contracts/result-dataset';
+import { subscribeThemeChange } from '../theme';
 import { columnLabel, displayDatasetCell, numericCell, orderedCoordinate, prepareDatasetChart, type ChartConfig } from './dataset-chart';
 import { ResultDatasetTable } from './ResultDatasetTable';
 
@@ -19,6 +20,7 @@ export function createDatasetChartOption(chart: PreparedChart, config: ChartConf
   const muted = theme.getPropertyValue('--muted').trim();
   const grid = theme.getPropertyValue('--line').trim();
   const accent = theme.getPropertyValue('--accent').trim();
+  const surface = theme.getPropertyValue('--surface').trim();
   const labelFor = (row: PreparedChart['rows'][number]) => displayDatasetCell(row.values[x.id]);
   const categoryLabels = rows.map(labelFor);
   const yNames = y.map(columnLabel);
@@ -34,6 +36,9 @@ export function createDatasetChartOption(chart: PreparedChart, config: ChartConf
       trigger: 'item',
       renderMode: 'richText',
       confine: true,
+      ...(surface ? { backgroundColor: surface } : {}),
+      ...(grid ? { borderColor: grid } : {}),
+      ...(text ? { textStyle: { color: text } } : {}),
       formatter: params => {
         if (Array.isArray(params)) return '';
         const index = params.dataIndex;
@@ -128,6 +133,8 @@ export function createDatasetChartOption(chart: PreparedChart, config: ChartConf
 function ChartSurface({ chart, config }: { chart: PreparedChart; config: ChartConfig }) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<EChartsType | null>(null);
+  const [themeVersion, setThemeVersion] = useState(0);
+  useEffect(() => subscribeThemeChange(() => setThemeVersion(version => version + 1)), []);
   useEffect(() => {
     const element = host.current;
     if (!element) return;
@@ -143,7 +150,7 @@ function ChartSurface({ chart, config }: { chart: PreparedChart; config: ChartCo
   }, []);
   useEffect(() => {
     if (host.current) instance.current?.setOption(createDatasetChartOption(chart, config, getComputedStyle(host.current)), { notMerge: true });
-  }, [chart, config]);
+  }, [chart, config, themeVersion]);
   const height = config.horizontal ? Math.min(480, Math.max(240, chart.rows.length * 24 + 52)) : 260;
   return <div ref={host} className="chat-result-ui-chart" style={{ height }}
     data-result-ui-dataset-chart={config.kind} data-result-ui-chart="" aria-hidden="true" />;

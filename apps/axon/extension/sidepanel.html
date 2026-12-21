@@ -4,22 +4,24 @@
     <meta charset="utf-8">
     <title>Axon</title>
     <meta name="referrer" content="no-referrer">
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="entry.css">
     <style>
       html, body, iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0; }
       body:has(#operation) { display:flex; flex-direction:column; overflow:hidden; }
       body:has(#operation) > iframe:first-of-type { flex:1; min-height:0; }
       #operation { flex:none; height:56px; max-height:80vh; }
-      dialog { width: min(360px, calc(100% - 60px)); border: 1px solid #e5e9ef; padding: 18px; border-radius: 16px; color: #111827; font: 14px/1.6 system-ui, -apple-system, 'PingFang SC', sans-serif; overflow-wrap: anywhere; box-shadow: 0 20px 48px rgb(16 24 40 / .18); }
-      dialog::backdrop { background: rgb(15 23 42 / .36); }
+      dialog { width: min(360px, calc(100% - 60px)); border: 1px solid var(--ex-line); padding: 18px; border-radius: 16px; background: var(--ex-surface); color: var(--ex-text); font: 14px/1.6 system-ui, -apple-system, 'PingFang SC', sans-serif; overflow-wrap: anywhere; box-shadow: var(--ex-shadow); }
+      dialog::backdrop { background: var(--ex-backdrop); }
       h2 { margin: 0 0 12px; font-size: 17px; }
-      p { color: #5f6b7a; margin: 8px 0; }
-      #target { background: #e6f4f7; color: #0b5f75; border-radius: 8px; padding: 8px 10px; }
-      [role=status] { color: #b42318; }
+      p { color: var(--ex-muted); margin: 8px 0; }
+      label input { accent-color: var(--ex-accent-fill); }
+      #target { background: var(--ex-accent-soft); color: var(--ex-accent-text); border-radius: 8px; padding: 8px 10px; }
+      [role=status] { color: var(--ex-danger); }
       footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
-      button { font: inherit; border: 0; border-radius: 8px; padding: 6px 14px; background: #eef1f5; color: #111827; cursor: pointer; }
-      #confirm { background: #0e7490; color: white; }
-      #confirm:hover:enabled { background: #0c6580; }
+      button { font: inherit; border: 0; border-radius: 8px; padding: 6px 14px; background: var(--ex-faint); color: var(--ex-text); cursor: pointer; }
+      #confirm { background: var(--ex-accent-fill); color: white; }
+      #confirm:hover:enabled { background: var(--ex-accent-fill-hover); }
       button:disabled { opacity: .5; }
     </style>
   </head>

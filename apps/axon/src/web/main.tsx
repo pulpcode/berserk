@@ -75,6 +75,7 @@ import './styles.css';
 import './login.css';
 import './work-activity.css';
 import './browser-companion.css';
+import { initThemeSync } from './theme';
 
 function informationTaskFromLocation() {
   const match = /^\/tasks\/([^/]+)\/information$/.exec(location.pathname);
@@ -1012,4 +1013,5 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
     readOnly={!canCollaborate} annotations={canCollaborate&&annotationTaskId?{taskId:annotationTaskId,taskTitle:annotationTask?.title,openTask:()=>showTaskInformation(annotationTaskId),sessionId:view==='chat'?chat.selected || undefined:undefined,taskContext:annotationTask?.context,archived:Boolean(annotationTask?.readOnly||annotationTask?.state==='archived'),refreshKey:snapshot?.updatedAt,reference:referenceAnnotation,derive:deriveAnnotations,openSession:selectSession}:undefined} navigationKey={`${seatActive}:${view}:${chat.selected}:${informationTaskId}:${routeRevision}`} reference={referenceMapObject}>{content}</SituationProvider>;
 }
 
+initThemeSync();
 createRoot(document.getElementById('root')!).render(<Seats>{view => <App {...view} />}</Seats>);

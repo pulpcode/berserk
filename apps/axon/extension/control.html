@@ -1,23 +1,27 @@
 <!doctype html>
 <html lang="zh-CN" translate="no"><meta charset="utf-8"><meta name="google" content="notranslate">
 <title>Axon · 网页操作</title>
+<script src="theme.js"></script>
 <style>
+:root{color-scheme:light;--ex-surface:#ffffff;--ex-faint:#ecefe9;--ex-line:#e2e6df;--ex-text:#161b18;--ex-text-2:#3d4741;--ex-muted:#57635c;--ex-accent-fill:#155e54;--ex-accent-fill-hover:#104d45;--ex-accent-text:#0f4941;--ex-focus:#0f4941}
+:root[data-theme="dark"]{color-scheme:dark;--ex-surface:#1b211e;--ex-faint:#262f2b;--ex-line:#2c3631;--ex-text:#edf2ef;--ex-text-2:#c2cec7;--ex-muted:#93a399;--ex-accent-fill:#197366;--ex-accent-fill-hover:#1e8274;--ex-accent-text:#52c4b0;--ex-focus:#52c4b0}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ex-surface:#1b211e;--ex-faint:#262f2b;--ex-line:#2c3631;--ex-text:#edf2ef;--ex-text-2:#c2cec7;--ex-muted:#93a399;--ex-accent-fill:#197366;--ex-accent-fill-hover:#1e8274;--ex-accent-text:#52c4b0;--ex-focus:#52c4b0}}
 *{box-sizing:border-box}
-body{font:14px/1.5 system-ui,-apple-system,'PingFang SC',sans-serif;color:#111827;margin:0;overflow-wrap:anywhere}
+body{font:14px/1.5 system-ui,-apple-system,'PingFang SC',sans-serif;background:var(--ex-surface);color:var(--ex-text);margin:0;overflow-wrap:anywhere}
 main{max-width:440px;margin:auto;padding:18px}
-.inline main{padding:12px 16px;border-top:1px solid #e5e9ef}
+.inline main{padding:12px 16px;border-top:1px solid var(--ex-line)}
 h1{font-size:17px;margin:0 0 6px}
-strong{display:block;color:#0b5f75;unicode-bidi:isolate}
-#page,#receiver{font-size:12px;color:#5f6b7a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-p{margin:10px 0;font-size:13px;color:#374151}
-button{font:inherit;font-weight:550;color:inherit;border:0;border-radius:8px;background:#eef1f5;padding:7px 12px;cursor:pointer}
+strong{display:block;color:var(--ex-accent-text);unicode-bidi:isolate}
+#page,#receiver{font-size:12px;color:var(--ex-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+p{margin:10px 0;font-size:13px;color:var(--ex-text-2)}
+button{font:inherit;font-weight:550;color:var(--ex-text);border:0;border-radius:8px;background:var(--ex-faint);padding:7px 12px;cursor:pointer}
 button:hover{filter:brightness(.96)}
-:focus-visible{outline:2px solid #0b5f75;outline-offset:2px}
+:focus-visible{outline:2px solid var(--ex-focus);outline-offset:2px}
 label{display:inline-flex;align-items:center;gap:5px;min-height:32px;margin-right:10px;cursor:pointer}
-input{margin:0;accent-color:#0e7490}
+input{margin:0;accent-color:var(--ex-accent-fill)}
 footer:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end}
-#allow,#take{background:#0e7490;color:white}
-#allow:hover,#take:hover{background:#0c6580;filter:none}
+#allow,#take{background:var(--ex-accent-fill);color:white}
+#allow:hover,#take:hover{background:var(--ex-accent-fill-hover);filter:none}
 #downloads{display:block;margin-top:6px}
 [hidden]{display:none!important}
 .running main{padding:12px 16px}

@@ -244,10 +244,10 @@
   line-height: 1.4;
   border-radius: 9px;
   border-color: var(--map-surface-border);
-  background-color: rgb(15 23 42 / .035);
+  background-color: var(--surface-subtle);
 }
 .annotation-workspace .annotation-sidebar .annotation-tree-filter input[type="search"]:focus {
-  background-color: #fff;
+  background-color: var(--surface);
 }
 .annotation-tree-filter > .icon-button {
   position: absolute;

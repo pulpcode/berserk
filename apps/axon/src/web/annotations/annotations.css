@@ -10,8 +10,8 @@
   container: annotation-workspace / inline-size;
 }
 .annotation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
-.annotation-workspace button.primary-action { color: #fff; background: var(--accent); border-color: var(--accent); }
-.annotation-workspace button.primary-action:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.annotation-workspace button.primary-action { color: #fff; background: var(--accent-fill); border-color: var(--accent-fill); }
+.annotation-workspace button.primary-action:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 .annotation-workspace button.danger-action { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
 .annotation-workspace button.danger-action:hover:not(:disabled) { background: var(--tone-danger-bg); border-color: var(--danger); }
 
@@ -61,7 +61,7 @@
   padding: 0 10px !important;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--accent-soft) 92%, #fff);
+  background: color-mix(in srgb, var(--accent-soft) 92%, var(--surface));
   -webkit-backdrop-filter: var(--map-glass-blur);
   backdrop-filter: var(--map-glass-blur);
   box-shadow: var(--map-shadow-sm);
@@ -768,7 +768,7 @@
 .annotation-tools-more > div > button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-text); }
 .annotation-toolbar-create { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .annotation-toolbar-create label input { flex: 1; min-width: 110px; max-width: 156px; height: 32px; }
-.annotation-toolbar-create button[type=submit] { color: #fff; background: var(--accent); border-color: var(--accent); }
+.annotation-toolbar-create button[type=submit] { color: #fff; background: var(--accent-fill); border-color: var(--accent-fill); }
 .annotation-toolbar-create button[type=submit]:hover:not(:disabled) { background: var(--accent-hover); }
 .annotation-draw-hint,
 .annotation-readonly-hint { margin: 0; color: var(--ink); font-size: 12px; line-height: 1.4; }
@@ -869,7 +869,7 @@
 .annotation-feature-fields { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 4px 8px; }
 .annotation-feature-footer { flex: none; border-top: 1px solid var(--map-surface-divider) !important; padding: 8px 4px 0 !important; background: transparent; }
 .annotation-feature-footer .annotation-actions { margin: 4px 0; }
-.annotation-feature-footer .annotation-actions button:first-child { color: #fff; background: var(--accent); border-color: var(--accent); }
+.annotation-feature-footer .annotation-actions button:first-child { color: #fff; background: var(--accent-fill); border-color: var(--accent-fill); }
 .annotation-feature-footer [role=alert] { margin: 4px 0; max-height: 60px; overflow: auto; font-size: 12px; color: var(--danger); }
 .annotation-current-symbol { display: flex; align-items: center; gap: 10px; padding: 4px 0 8px; font-size: 13px; }
 .annotation-current-symbol > div { flex: 1; min-width: 0; }
@@ -901,8 +901,8 @@
 .annotation-rotation { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
 .annotation-rotation[hidden] { display: none; }
 .annotation-rotation-line { position: absolute; bottom: 0; left: -1px; width: 2px; background: var(--accent); box-shadow: 0 0 0 1px white; transform-origin: bottom center; }
-.annotation-rotation .annotation-rotation-handle { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--accent); color: white; box-shadow: 0 1px 6px rgb(16 24 40 / .40); transform: translate(-50%, -50%); pointer-events: auto; cursor: grab; touch-action: none; }
-.annotation-rotation .annotation-rotation-handle:is(:hover, :focus-visible, :active) { background: var(--accent-hover); outline: 2px solid white; }
+.annotation-rotation .annotation-rotation-handle { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--accent-fill); color: white; box-shadow: 0 1px 6px rgb(16 24 40 / .40); transform: translate(-50%, -50%); pointer-events: auto; cursor: grab; touch-action: none; }
+.annotation-rotation .annotation-rotation-handle:is(:hover, :focus-visible, :active) { background: var(--accent-fill-hover); outline: 2px solid white; }
 .annotation-rotation.is-rotating .annotation-rotation-handle { cursor: grabbing; }
 .annotation-rotation-angle { position: absolute; transform: translate(-50%, calc(-100% - 19px)); white-space: nowrap; padding: 3px 6px; border: 1px solid var(--map-surface-border); border-radius: 6px; background: var(--map-surface-strong); color: var(--ink); font-size: 11px; line-height: 1.4; box-shadow: var(--map-shadow-sm); }
 

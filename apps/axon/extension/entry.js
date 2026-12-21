@@ -129,6 +129,10 @@ window.entryConsent = (() => {
   window.addEventListener('message', event => {
     const data = event.data;
     if (event.origin !== source || event.source !== frame.contentWindow) return;
+    if (data?.type === 'axon-theme') {
+      window.axonApplyTheme?.(data.preference);
+      return;
+    }
     if (data?.type === 'axon-entry-hide') {
       choice = page = pending = undefined;
       root.hidden = true;

@@ -96,7 +96,7 @@ button.map-layers-trigger:hover:not(:disabled) {
   color: var(--text);
 }
 button.map-layers-trigger[aria-expanded=true] {
-  background: color-mix(in srgb, var(--accent-soft) 88%, #fff);
+  background: color-mix(in srgb, var(--accent-soft) 88%, var(--surface));
   border-color: color-mix(in srgb, var(--accent) 42%, transparent);
   color: var(--accent-text);
   font-weight: 600;
@@ -157,7 +157,7 @@ button.map-layers-trigger[aria-expanded=true] .map-layers-chevron {
 }
 .map-toast.is-error {
   border-color: var(--danger-border);
-  background: color-mix(in srgb, var(--danger-soft) 92%, #fff);
+  background: color-mix(in srgb, var(--danger-soft) 92%, var(--surface));
   color: var(--tone-danger-text);
 }
 .map-toast.is-error .map-toast-icon {
@@ -165,7 +165,7 @@ button.map-layers-trigger[aria-expanded=true] .map-layers-chevron {
 }
 .map-toast.is-warning {
   border-color: var(--tone-action-border);
-  background: color-mix(in srgb, var(--warning-soft) 94%, #fff);
+  background: color-mix(in srgb, var(--warning-soft) 94%, var(--surface));
   color: var(--tone-action-text);
 }
 .map-toast.is-warning .map-toast-icon {
@@ -173,7 +173,7 @@ button.map-layers-trigger[aria-expanded=true] .map-layers-chevron {
 }
 .map-toast.is-info {
   border-color: color-mix(in srgb, var(--accent) 24%, var(--map-surface-border));
-  background: color-mix(in srgb, var(--accent-soft) 72%, #fff);
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--surface));
   color: var(--text);
 }
 .map-toast.is-info .map-toast-icon {
@@ -198,7 +198,7 @@ button.map-layers-trigger[aria-expanded=true] .map-layers-chevron {
   border-radius: 6px;
 }
 .map-toast .icon-button:hover:not(:disabled) {
-  background: rgb(15 23 42 / .07);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -235,7 +235,7 @@ button.map-layers-trigger[aria-expanded=true] .map-layers-chevron {
   display: inline-grid;
   place-items: center;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--accent-soft) 75%, #fff);
+  background: color-mix(in srgb, var(--accent-soft) 75%, var(--surface));
   color: var(--accent-text);
   border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
 }
@@ -304,12 +304,12 @@ button.map-layers-trigger[aria-expanded=true] .map-layers-chevron {
   padding: 0 !important;
   border-radius: 999px !important;
   border-color: transparent !important;
-  background: rgb(15 23 42 / .05) !important;
+  background: var(--seg-track) !important;
   color: var(--muted) !important;
   flex: none;
 }
 .map-detail-close:hover:not(:disabled) {
-  background: rgb(15 23 42 / .10) !important;
+  background: var(--surface-hover) !important;
   color: var(--text) !important;
 }
 
@@ -389,13 +389,13 @@ button.map-layers-trigger[aria-expanded=true] .map-layers-chevron {
   gap: 5px;
 }
 .map-detail-card .map-detail-actions button.primary-action {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: #fff;
 }
 .map-detail-card .map-detail-actions button.primary-action:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--accent-fill-hover);
+  border-color: var(--accent-fill-hover);
 }
 .map-detail-card .map-detail-actions button.text-action {
   border-color: transparent;

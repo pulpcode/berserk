@@ -3,21 +3,62 @@
 <head>
   <meta charset="utf-8">
   <title>选择网页 · Axon</title>
+  <script src="theme.js"></script>
   <style>
-    body { margin: 0; padding: 22px; font: 14px/1.55 system-ui, -apple-system, 'PingFang SC', sans-serif; color: #111827; }
+    :root {
+      color-scheme: light;
+      --ex-surface: #ffffff;
+      --ex-line-strong: #cdd4c9;
+      --ex-text: #161b18;
+      --ex-muted: #57635c;
+      --ex-accent-fill: #155e54;
+      --ex-accent-fill-hover: #104d45;
+      --ex-accent-soft: #e6f2ef;
+      --ex-accent-text: #0f4941;
+      --ex-focus: #0f4941;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --ex-surface: #1b211e;
+      --ex-line-strong: #3b4842;
+      --ex-text: #edf2ef;
+      --ex-muted: #93a399;
+      --ex-accent-fill: #197366;
+      --ex-accent-fill-hover: #1e8274;
+      --ex-accent-soft: #142d28;
+      --ex-accent-text: #52c4b0;
+      --ex-focus: #52c4b0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --ex-surface: #1b211e;
+        --ex-line-strong: #3b4842;
+        --ex-text: #edf2ef;
+        --ex-muted: #93a399;
+        --ex-accent-fill: #197366;
+        --ex-accent-fill-hover: #1e8274;
+        --ex-accent-soft: #142d28;
+        --ex-accent-text: #52c4b0;
+        --ex-focus: #52c4b0;
+      }
+    }
+    body { margin: 0; padding: 22px; font: 14px/1.55 system-ui, -apple-system, 'PingFang SC', sans-serif; background: var(--ex-surface); color: var(--ex-text); }
     h1 { font-size: 20px; margin: 0; }
-    p, small { color: #5f6b7a; }
-    button, input { font: inherit; border: 1px solid #d5dbe3; border-radius: 9px; padding: 8px 12px; background: white; color: #111827; }
+    p, small { color: var(--ex-muted); }
+    button, input { font: inherit; border: 1px solid var(--ex-line-strong); border-radius: 9px; padding: 8px 12px; background: var(--ex-surface); color: var(--ex-text); }
     button { cursor: pointer; }
     input { width: 100%; box-sizing: border-box; }
+    input[type="checkbox"] { accent-color: var(--ex-accent-fill); }
     #options { margin-top: 12px; }
     #options button { display: block; width: 100%; text-align: left; margin: 5px 0; border-color: transparent; overflow-wrap: anywhere; }
-    #options button:hover { background: #e6f4f7; color: #0b5f75; }
+    #options button:hover { background: var(--ex-accent-soft); color: var(--ex-accent-text); }
     small { display: block; }
-    footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0; background: white; }
-    #confirm, #allow { background: #0e7490; border-color: #0e7490; color: white; }
-    #confirm:hover, #allow:hover { background: #0c6580; border-color: #0c6580; }
+    footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 0; background: var(--ex-surface); }
+    #confirm, #allow { background: var(--ex-accent-fill); border-color: var(--ex-accent-fill); color: white; }
+    #confirm:hover, #allow:hover { background: var(--ex-accent-fill-hover); border-color: var(--ex-accent-fill-hover); }
     #summary, #receiver { overflow-wrap: anywhere; }
+    :focus-visible { outline: 2px solid var(--ex-focus); outline-offset: 2px; }
   </style>
 </head>
 <body>
