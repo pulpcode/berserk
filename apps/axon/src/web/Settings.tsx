@@ -1,6 +1,7 @@
 import { BrowserInstall } from './BrowserInstall';
 import { useId, useState } from 'react';
-import { ListChecks, Puzzle, LogOut, UserRound, SlidersHorizontal } from 'lucide-react';
+import { ListChecks, Monitor, Moon, Puzzle, LogOut, Sun, UserRound, SlidersHorizontal } from 'lucide-react';
+import { useThemePreference, type ThemePreference } from './theme';
 import { isBusinessIdentity, type AccountIdentity } from '../contracts/access';
 import { productVersionLabel } from '../product-version';
 import { Panel } from './Resources';
@@ -58,7 +59,13 @@ export function SettingsPanel({ identity, logout, logoutError, close, suggestion
   const [section, setSection] = useState<'account' | 'preferences' | 'browser' | 'background'>(identity ? 'account' : 'preferences');
   const suggestionToggleId = useId();
   const workActivityToggleId = useId();
-  const hasPreferences = Boolean(modelPreference || suggestions || workActivity || (identity?.canCollaborate !== false && identity));
+  const theme = useThemePreference();
+  const themeOptions: { value: ThemePreference; label: string; icon: typeof Monitor }[] = [
+    { value: 'system', label: '跟随系统', icon: Monitor },
+    { value: 'light', label: '浅色', icon: Sun },
+    { value: 'dark', label: '深色', icon: Moon },
+  ];
+  const hasPreferences = true;
   const hasAssistToggles = Boolean(suggestions || workActivity);
   return <Panel title="设置" className="settings-panel" close={close}>
     <div className="settings-layout">
@@ -72,6 +79,26 @@ export function SettingsPanel({ identity, logout, logoutError, close, suggestion
       {section==='browser' && <BrowserInstall/>}
       {administrator && section === 'background' && <BackgroundQueueSettings />}
       {section === 'preferences' && <section className="settings-content settings-preferences-content">
+        <div className="settings-group">
+          <div className="settings-group-label">外观</div>
+          <div className="settings-card settings-toggle-group">
+            <div className="settings-toggle-row settings-theme-row">
+              <div className="settings-toggle-copy">
+                <label id="theme-preference-label">界面外观</label>
+                <p>默认跟随系统自动切换浅色或深色，也可手动固定当前浏览器的显示外观。</p>
+              </div>
+              <div className="theme-segmented" role="radiogroup" aria-labelledby="theme-preference-label">
+                {themeOptions.map(option => {
+                  const Icon = option.icon;
+                  const checked = theme.preference === option.value;
+                  return <button key={option.value} type="button" role="radio" aria-checked={checked} onClick={() => theme.setPreference(option.value)}>
+                    <Icon size={14} aria-hidden="true" /><span>{option.label}</span>
+                  </button>;
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
         {modelPreference && <div className="settings-group">
           <div className="settings-group-label">模型与默认配置</div>
           <ModelDefaultPreferences models={models} control={modelPreference} />

@@ -7,7 +7,7 @@
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 6px 24px #152c241f, 0 1px 4px #152c2410;
+  box-shadow: var(--shadow-md);
   color: var(--text);
   background: var(--surface);
   font-size: 13px;
@@ -89,7 +89,7 @@
   font-family: inherit;
   font-size: 11px;
   font-weight: 400;
-  color: #e6efe9;
+  color: rgb(255 255 255 / 0.85);
 }
 .quote-editor textarea {
   display: block;
@@ -114,7 +114,7 @@
   gap: 8px;
   padding: 7px 8px 7px 14px;
   border-radius: 23px;
-  box-shadow: 0 4px 16px #152c2418, 0 1px 3px #152c240d;
+  box-shadow: var(--shadow-md);
 }
 .quote-quick textarea {
   flex: 1;
@@ -140,15 +140,15 @@
   border-radius: 50%;
   padding: 0;
   border: 0;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
 }
-.quote-quick .quote-confirm:hover:not(:disabled) { background: var(--accent-hover); }
-.quote-quick .quote-confirm:active:not(:disabled) { background: var(--accent-pressed); }
+.quote-quick .quote-confirm:hover:not(:disabled) { background: var(--accent-fill-hover); }
+.quote-quick .quote-confirm:active:not(:disabled) { background: var(--accent-fill-pressed); }
 .quote-quick .quote-confirm:disabled {
   opacity: 1;
-  background: #e4eae7;
-  color: var(--text-secondary);
+  background: var(--faint);
+  color: var(--muted);
 }
 .quote-excerpt {
   margin: 7px 0 12px;
@@ -355,10 +355,10 @@
 }
 .quote-list .quote-item button.quote-remove:active:not(:disabled) {
   color: var(--danger);
-  background: #fceae5;
+  background: var(--danger-soft-strong);
   border-color: transparent;
 }
-.quote-review { position: absolute; bottom: calc(100% + 9px); left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 6px 28px #152c2424; overflow: hidden; }
+.quote-review { position: absolute; bottom: calc(100% + 9px); left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-md); overflow: hidden; }
 .quote-review > :is(header,footer) { display: flex; flex: none; align-items: center; gap: 6px; padding: 7px 10px; color: var(--text-secondary); font-size: 13px; }
 .quote-review header { justify-content: space-between; border-bottom: 1px solid var(--line); }
 .quote-review footer { justify-content: flex-end; border-top: 1px solid var(--line); }
@@ -366,7 +366,7 @@
 .quote-review :is(header,footer) button:hover:not(:disabled) { background: var(--faint); }
 .quote-review footer button.quote-clear:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
 .quote-review footer button.danger-action { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-border); }
-.quote-review footer button.danger-action:hover:not(:disabled) { background: #fceae5; border-color: var(--danger); }
+.quote-review footer button.danger-action:hover:not(:disabled) { background: var(--danger-soft-strong); border-color: var(--danger); }
 .quote-details { display: block; overflow: auto; overscroll-behavior: contain; max-height: 40vh; padding: 6px; }
 .quote-details .quote-item {
   border: 0;
@@ -513,10 +513,10 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 19px;
-  box-shadow: 0 1px 4px #152c2426;
+  box-shadow: var(--shadow-xs);
 }
-.quote-marker:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--surface); }
-.quote-marker:active:not(:disabled) { background: var(--accent-pressed); border-color: var(--surface); }
+.quote-marker:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--surface); }
+.quote-marker:active:not(:disabled) { background: var(--accent-fill-pressed); border-color: var(--surface); }
 .quote-marker:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 2px; }
 .quote-marker-group { border-radius: 11px; padding: 0 7px; letter-spacing: 0.2px; }
 .quote-marker-picker {
@@ -565,7 +565,7 @@
 .quote-editor:is(.quote-inline, .quote-quick) textarea:focus-visible { outline: none; box-shadow: none; }
 .quote-editor:is(.quote-inline, .quote-quick):has(textarea:focus-visible) {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--control-focus) 38%, transparent), 0 6px 24px #152c241f;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--control-focus) 38%, transparent), var(--shadow-md);
 }
 
 .quote-editor.quote-return {

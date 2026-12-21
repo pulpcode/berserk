@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, CircleAlert, Ellipsis, LoaderCircle, MessageSquare, SquarePen } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Ellipsis, LoaderCircle, MessageSquare, Monitor, Moon, SquarePen, Sun } from 'lucide-react';
+import { useThemePreference, type ThemePreference } from './theme';
 import { randomUUID } from './random-uuid';
 import type { SessionActivity, Workspace } from '../contracts/index';
 import { companionSession } from './BrowserReference';
@@ -202,6 +203,12 @@ export function CompanionHeader({ panel, chat, seat, logout }: {
   const [more, setMore] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const snapshot = chat.snapshots[chat.selected];
+  const theme = useThemePreference();
+  const themeOptions: { value: ThemePreference; label: string; icon: typeof Monitor }[] = [
+    { value: 'system', label: '自动', icon: Monitor },
+    { value: 'light', label: '浅色', icon: Sun },
+    { value: 'dark', label: '深色', icon: Moon },
+  ];
   useEffect(() => {
     if (!more) return;
     function outside(event: PointerEvent) {
@@ -233,6 +240,18 @@ export function CompanionHeader({ panel, chat, seat, logout }: {
       {more && <div className="companion-menu" role="menu">
         <small>{seat}</small>
         {panel.visible && snapshot?.expert && <SessionExpertIdentity expert={snapshot.expert} source={snapshot.expertDefaultSource} />}
+        <div className="companion-theme-section">
+          <span id="companion-theme-label" className="companion-theme-label">外观</span>
+          <div className="theme-segmented companion-theme-segmented" role="radiogroup" aria-labelledby="companion-theme-label">
+            {themeOptions.map(option => {
+              const Icon = option.icon;
+              const checked = theme.preference === option.value;
+              return <button key={option.value} type="button" role="radio" aria-checked={checked} onClick={() => theme.setPreference(option.value)}>
+                <Icon size={13} aria-hidden="true" /><span>{option.label}</span>
+              </button>;
+            })}
+          </div>
+        </div>
         {logout && <button type="button" role="menuitem" onClick={() => { setMore(false); logout(); }}>退出登录</button>}
       </div>}
     </div>

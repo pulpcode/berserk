@@ -110,4 +110,4 @@
   padding: 0 7px;
   border-left: 1px solid var(--accent-soft-strong);
 }
-.composer .browser-reference button:hover:not(:disabled) { background: rgb(14 116 144 / .1); }
+.composer .browser-reference button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }

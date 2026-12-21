@@ -14,9 +14,9 @@ function AxonThinkingMark() {
       <defs>
         <clipPath id={clipId}><path d={AXON_GLYPH_PATH} clipRule="evenodd" /></clipPath>
         <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#38d9f5" stopOpacity="1" />
-          <stop offset="52%" stopColor="#0e7490" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#0e7490" stopOpacity="0" />
+          <stop offset="0%" stopColor="var(--accent-pulse, #34d3b8)" stopOpacity="1" />
+          <stop offset="52%" stopColor="var(--accent, #155e54)" stopOpacity="0.95" />
+          <stop offset="100%" stopColor="var(--accent, #155e54)" stopOpacity="0" />
         </radialGradient>
       </defs>
       <path className="axon-thinking-base" d={AXON_GLYPH_PATH} fillRule="evenodd" />
