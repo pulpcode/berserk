@@ -57,6 +57,8 @@ import { Seats, type SeatView } from './Seats';
 import { ApplicationSidebar, BrandMark } from './ApplicationSidebar';
 import { useDelegatableAgents } from './useDelegatableAgents';
 import { ComposerReferences, type ComposerReferenceHandle } from './ComposerReferences';
+import { useVoiceInput } from './useVoiceInput';
+import { VoiceMicButton, VoiceNoticeBanner, VoiceToolbar, type VoiceAutoSendMode } from './VoiceInputControl';
 import type { ProcessChoices } from './ChatPresentation';
 import { LiveMessageList } from './LiveMessageList';
 import { ComposerInteractionCard, currentInteraction } from './InteractionCard';
@@ -324,9 +326,9 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   const backgroundJob = selectedActivity?.backgroundJob || snapshot?.backgroundJob;
   const [backgroundStopping, setBackgroundStopping] = useState(false);
   const busy = Boolean(active || backgroundJob || chat.pending || chat.creating);
+  const browserLabel = [identity?.seatName, chat.workspace?.name, snapshot?.title].filter(Boolean).join(' / ');
   const loadingSession = Boolean(chat.selected && !snapshot);
   const waiting = active?.phase === 'waiting_answer' || active?.phase === 'waiting_confirmation';
-  const browserLabel = [identity?.seatName, chat.workspace?.name, snapshot?.title].filter(Boolean).join(' / ');
   const messages = snapshot?.messages || [];
   const lastMessage = messages.at(-1);
   const error = chat.error || (snapshot?.lastResult?.status === 'failed' ? snapshot.lastResult.message || '本次回复未完成，请调整后重试。' : '');
@@ -354,12 +356,15 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   const queue = snapshot?.inputQueue;
   const intakeWorking = chat.inputQueue.working[chat.selected];
   const intakeUncertain = chat.inputQueue.operations[chat.selected];
-  const canQueue = Boolean(composerReady && snapshot?.expert?.availability.available !== false && active && !backgroundJob && active.status !== 'stopping' && snapshot?.active?.requestId === active.requestId && queue?.requestId === active.requestId && queue.available && !richDraft && !intakeWorking && !intakeUncertain && chat.draft.trim());
+  const canQueueBase = Boolean(composerReady && snapshot?.expert?.availability.available !== false && active && !backgroundJob && active.status !== 'stopping' && snapshot?.active?.requestId === active.requestId && queue?.requestId === active.requestId && queue.available && !richDraft && !intakeWorking && !intakeUncertain);
+  const canQueue = canQueueBase && Boolean(chat.draft.trim());
   const pendingInputs = (queue?.items || []).filter(item => item.status === 'pending');
   const legacyAuthoringPending = Boolean(picks?.authoring && picks.skill?.id !== (picks.authoring.kind === 'expert' ? 'expert-manager' : 'skill-creator'));
   const modelReady = Boolean(chat.selected || chat.modelPreference.preference || chat.defaultModelResolution?.source === 'draft');
   const methodSelectionConflict = isManagementSkill(picks?.skill?.id) && Boolean(picks?.agents?.length || picks?.contextRefs?.length || picks?.annotationRefs?.length);
-  const canSend = !selectionError && !chat.browser.picking && !methodSelectionConflict && (!authoringDraft || canSelectManagement) && !legacyAuthoringPending && composerReady && snapshot?.expert?.availability.available !== false && !busy && !intakeWorking && !intakeUncertain && !loadingSession && !chat.loading && Boolean(chat.info) && modelReady && isUsableModel(chat.selectedModel) && !chat.modelSaving && !chat.modelsError && !chat.modelError && !snapshot?.recoveryWarning && hasIntent(chat.draft, picks) && !blockedAttachments;
+  const canSendBase = !selectionError && !chat.browser.picking && !methodSelectionConflict && (!authoringDraft || canSelectManagement) && !legacyAuthoringPending && composerReady && snapshot?.expert?.availability.available !== false && !busy && !intakeWorking && !intakeUncertain && !loadingSession && !chat.loading && Boolean(chat.info) && modelReady && isUsableModel(chat.selectedModel) && !chat.modelSaving && !chat.modelsError && !chat.modelError && !snapshot?.recoveryWarning && !blockedAttachments;
+  const canSend = canSendBase && hasIntent(chat.draft, picks);
+  const voiceSendMode: VoiceAutoSendMode = canQueueBase ? 'queue' : canSendBase ? 'send' : 'disabled';
   let modelUnavailableNotice = '';
   if (!chat.loading && !loadingSession && chat.models && !chat.modelsError && !isUsableModel(chat.selectedModel)) {
     const model = chat.selectedModel;
@@ -388,6 +393,66 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   });
   const workActivity = useWorkActivity({ sessionId: chat.selected, modelId: chat.selectedModelId, activities: chat.activities,
     identityActive: seatActive && canCollaborate, visible: seatActive && view === 'chat' && workPanelVisible, enabled: workActivityPreference.enabled });
+  const voice = useVoiceInput({
+    enabled: !companion && Boolean(chat.info?.speech?.enabled),
+    maxDurationSec: chat.info?.speech?.maxDurationSec,
+    scope: `${chat.draftKey}:${view}:${seatActive}:${Boolean(currentCard)}`,
+    composerReady,
+    textarea,
+    draft: chat.draft,
+    setDraft: chat.setDraft,
+    onEdit: prediction.edit,
+    onAutoSend: () => {
+      if (canQueueBase) void chat.inputQueue.submit(chat.selected, 'followUp');
+      else if (canSendBase && (chat.selected || guardMapNavigation())) void chat.send();
+    },
+    onDisabled: () => { void chat.refreshInfo().catch(() => {}); },
+  });
+  const voiceShortcutsRef = useRef({
+    status: voice.status,
+    sendMode: voiceSendMode,
+    finish: voice.finish,
+    finishAndSend: voice.finishAndSend,
+    cancel: voice.cancel,
+  });
+  useEffect(() => {
+    voiceShortcutsRef.current = {
+      status: voice.status,
+      sendMode: voiceSendMode,
+      finish: voice.finish,
+      finishAndSend: voice.finishAndSend,
+      cancel: voice.cancel,
+    };
+  });
+  useEffect(() => {
+    if (!seatActive || view !== 'chat' || voice.status === 'idle') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || composing.current || event.keyCode === 229) return;
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (document.querySelector('dialog[open]')) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target !== textarea.current && target.matches('input, select, textarea, [contenteditable=""], [contenteditable="true"]')) return;
+      const current = voiceShortcutsRef.current;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (current.status === 'recording') current.finish();
+        else current.cancel();
+        return;
+      }
+      if (event.key === 'Enter') {
+        if (target instanceof HTMLElement && target.closest('button')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (current.status === 'recording') {
+          if (current.sendMode !== 'disabled') current.finishAndSend();
+          else current.finish();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [seatActive, view, voice.status]);
   const approvalPicker = <ApprovalModePicker compact={companion} key={`mode:${chat.draftKey}:${seatActive}:${view}`} value={chat.selectedApprovalMode} disabled={!composerReady || busy || loadingSession || chat.approvalModeSaving} saving={chat.approvalModeSaving} choose={mode => { void chat.chooseApprovalMode(mode); }} />;
   const composerControl = backgroundJob ? <button type="button" className="stop-button" disabled={backgroundStopping} onClick={() => void stopBackground()}><Square size={13} aria-hidden="true" />{backgroundStopping ? '正在停止' : backgroundJob.status === 'queued' ? '取消排队' : '停止后台分析'}</button>
     : busy ? <button type="button" className="stop-button composer-stop" aria-label={active?.status === 'stopping' ? '正在停止' : '停止回复'} title={active?.status === 'stopping' ? '正在停止' : '停止回复'} disabled={!active || snapshot?.active?.requestId !== active.requestId || active.status === 'stopping'} onClick={() => void chat.cancel()}><Square size={13} fill="currentColor" aria-hidden="true" /></button>
@@ -927,7 +992,7 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
           {!chat.selected && <NewSession workspaces={navigationWorkspaces.filter(w => authoringDraft ? ownsPrivateSpace(taskFor(w.id)) : taskMeta?.[w.id]?.state !== 'archived')} taskMeta={taskMeta} workspaceId={chat.workspaceId} choosing={choosingNewSpace || chat.creating} choose={id => void chooseDraftSpace(id)} createPersonal={() => { if (identity) setTaskPanel({visibility:'private',startConversation:true}); else { setWorkspaceForm(true); setWorkspaceError(''); } }} createTask={!authoringDraft && !personalOnly && identity?.createPublicTask ? () => setTaskPanel({visibility:'public',startConversation:true}) : undefined} />}
           {currentCard ? <>
             <ComposerInteractionCard key={currentCard.interactionId} interaction={currentCard} submission={chat.interactionSubmissions[currentCard.interactionId]} respond={chat.respondInteraction} query={chat.queryInteraction} composerInput={textarea} dockFocus={dockFocus} focusScope={interactionFocusScope} />
-          </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); submitComposer(); }}>
+          </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}${voice.status === 'recording' ? ' is-voice-recording' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); if (voice.status !== 'idle') return; submitComposer(); }}>
             {blockedAttachments && <Attachments items={attachmentItems.filter(item => item.status !== 'ready')}
               remove={item => { if (!choosingNewSpace) void chat.attachments.remove(chat.draftKey, item); }}
               retry={item => { if (!choosingNewSpace) void chat.attachments.retry(item); }} />}
@@ -960,6 +1025,7 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
             <ComposerReferences openBrowser={chat.browser.openBrowser && (() => chat.browser.openBrowser?.(browserLabel))} key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} allowManagement={canSelectManagement} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
             {chat.attachments.notice[chat.draftKey] && <p className="attachment-notice" role="status">{chat.attachments.notice[chat.draftKey]}</p>}
             {draggingFiles && <p className="attachment-notice">松开文件，上传到当前项目</p>}
+            <VoiceNoticeBanner voice={voice} />
             <textarea id={domId('message-input')} aria-label="发送消息" ref={textarea} disabled={!composerReady} rows={1} value={chat.draft} placeholder={prediction.text || "描述你的问题，或继续补充想法…"} title={prediction.text} className={prediction.text ? "has-prompt-suggestion" : undefined} onChange={event => { prediction.edit(); chat.setDraft(event.target.value); const input = event.nativeEvent as InputEvent; if (composing.current || input.isComposing) return; referenceControl.current?.input(event.target.value, event.target.selectionStart, !composing.current && !input.isComposing && input.inputType !== 'insertFromPaste'); }} onPaste={() => referenceControl.current?.close()} onCompositionStart={() => { composing.current = true; prediction.startComposition(); }} onCompositionEnd={event => { composing.current = false; prediction.endComposition(); referenceControl.current?.input(event.currentTarget.value, event.currentTarget.selectionStart, true); }} onClick={event => referenceControl.current?.caret(event.currentTarget.selectionStart, event.currentTarget.selectionEnd)} onKeyDown={event => {
               if (!composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && referenceControl.current?.keyDown(event)) return;
               if (!composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -969,10 +1035,11 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
               if (event.key === 'Enter' && !event.shiftKey && !composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
                 event.preventDefault();
                 if (event.ctrlKey || event.metaKey) return;
+                if (voice.status !== 'idle') return;
                 submitComposer();
               }
             }} />
-            <div className="composer-toolbar"><PromptSuggestion announcement={prediction.announcement} />{fileLimits?.enabled && <><input ref={attachmentInput} className="visually-hidden" tabIndex={-1} type="file" multiple aria-label="选择附件" disabled={!composerReady} onChange={event => { uploadFiles(Array.from(event.target.files || [])); event.target.value = ''; }} /></> }<button type="button" className="icon-button attach-button" aria-label="添加文件或能力" title="添加文件或能力" disabled={!canCollaborate || choosingNewSpace || chat.loading || busy} onClick={() => referenceControl.current?.open()}><Plus size={19} /></button>{!companion && snapshot?.expert && <SessionExpertIdentity expert={snapshot.expert} source={snapshot.expertDefaultSource} />}{picks?.authoring?.targetId && <span className="selection-chip authoring-target" title={picks.authoring.targetId}><span>修改{picks.authoring.kind === 'expert' ? '专家' : '技能'}：{picks.authoring.targetName || picks.authoring.targetId}</span><button type="button" disabled={busy || choosingNewSpace} aria-label="移除修改目标" onClick={() => chat.composerSelections.setAuthoring(chat.resolveDraftOwner())}>×</button></span>}{!companion && approvalPicker}<ModelPicker key={`${chat.draftKey}:${seatActive}:${view}`} models={chat.models} preference={chat.modelPreference} value={chat.selectedModelId} disabled={!composerReady || busy || loadingSession || chat.modelSaving} saving={chat.modelSaving} choose={id => { void chat.chooseModel(id); }} />{companion && approvalPicker}{composerControl}</div>
+            <div className={`composer-toolbar${voice.visible && voice.status !== 'idle' ? ' is-voice-active' : ''}`}><PromptSuggestion announcement={prediction.announcement} />{fileLimits?.enabled && <input ref={attachmentInput} className="visually-hidden" tabIndex={-1} type="file" multiple aria-label="选择附件" disabled={!composerReady} onChange={event => { uploadFiles(Array.from(event.target.files || [])); event.target.value = ''; }} />}{voice.visible && voice.status !== 'idle' ? <VoiceToolbar voice={voice} sendMode={voiceSendMode} /> : <><button type="button" className="icon-button attach-button" aria-label="添加文件或能力" title="添加文件或能力" disabled={!canCollaborate || choosingNewSpace || chat.loading || busy} onClick={() => referenceControl.current?.open()}><Plus size={19} /></button>{!companion && snapshot?.expert && <SessionExpertIdentity expert={snapshot.expert} source={snapshot.expertDefaultSource} />}{picks?.authoring?.targetId && <span className="selection-chip authoring-target" title={picks.authoring.targetId}><span>修改{picks.authoring.kind === 'expert' ? '专家' : '技能'}：{picks.authoring.targetName || picks.authoring.targetId}</span><button type="button" disabled={busy || choosingNewSpace} aria-label="移除修改目标" onClick={() => chat.composerSelections.setAuthoring(chat.resolveDraftOwner())}>×</button></span>}{!companion && approvalPicker}<ModelPicker key={`${chat.draftKey}:${seatActive}:${view}`} models={chat.models} preference={chat.modelPreference} value={chat.selectedModelId} disabled={!composerReady || busy || loadingSession || chat.modelSaving} saving={chat.modelSaving} choose={id => { void chat.chooseModel(id); }} />{companion && approvalPicker}<VoiceMicButton voice={voice} disabled={!composerReady} />{composerControl}</>}</div>
           </form>}
           {!currentCard && methodSelectionConflict && <p className="attachment-notice" role="alert">管理 Skill 与指定子专家、态势资料或标注需要分轮发送。请先移除其中一项。</p>}
           {!currentCard && legacyAuthoringPending && <p className="attachment-notice" role="status">这份草稿使用旧创作方式，请重新选择本条消息的 Skill。<button type="button" onClick={() => referenceControl.current?.open('skills')}>选择 Skill</button></p>}

@@ -153,12 +153,14 @@ export interface SessionSnapshot extends SessionSummary {
   lastResult: RequestResult | null;
   recoveryWarning?: string;
 }
+export * from './speech.js';
 export interface AppInfo {
   intelOnly?: boolean;
   chatStreamReconnect?: boolean;
   testSeats?: Array<{ id: string; name: string }>;
   defaultSeatId?: string;
   files?: { enabled: boolean; maxFileBytes: number; maxAttachments: number; executionAvailable: boolean };
+  speech?: import('./speech.js').SpeechCapability;
   model: string;
   configured: boolean;
   contextReady: boolean;
