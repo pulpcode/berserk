@@ -1,3 +1,4 @@
+import { dockerClientEnv, logDockerFailure } from './docker-client.js';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -27,8 +28,7 @@ export const runDocker: DockerRunner = (args, options = {}) => new Promise((reso
   if (options.signal?.aborted) { reject(new DockerCallInterrupted('本次执行已取消。')); return; }
   const child = spawn('docker', args, {
     stdio: ['pipe', 'pipe', 'pipe'],
-    env: Object.fromEntries(['PATH', 'HOME', 'DOCKER_CONFIG', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH', 'DOCKER_API_VERSION']
-      .flatMap(key => process.env[key] === undefined ? [] : [[key, process.env[key]!]])),
+    env: dockerClientEnv(),
   });
   // Docker transport errors and user programs can return identical exit codes.
   const cleanExit = options.completionMarker ? Buffer.from(options.completionMarker) : undefined;
@@ -165,19 +165,40 @@ export class DockerExecutionService {
     if (this.sandboxes.size) throw new Error('不能在活动请求期间重新初始化执行环境。');
     if (!this.options.enabled) return this.state = { available: false, reason: '文件执行尚未启用。' };
     try {
-      const info = await this.runner(['info', '--format', '{{.OSType}}'], { timeoutMs: 15_000 });
-      if (info.code || info.stdout.toString().trim() !== 'linux') throw new Error(unavailable);
-      const old = await this.runner(['ps', '-aq', '--filter', `label=${label}=${this.owner}`], { timeoutMs: 15_000 });
-      if (old.code) throw new Error(unavailable);
-      for (const id of old.stdout.toString().trim().split(/\s+/).filter(Boolean)) {
-        if (!/^[a-f0-9]{12,64}$/.test(id)) throw new Error(unavailable);
-        await this.remove(id);
+      const info = await this.startupCommand('info', ['info', '--format', '{{.OSType}}']);
+      if (info.stdout.toString().trim() !== 'linux') {
+        logDockerFailure('info');
+        throw new Error(unavailable);
       }
-      const image = await this.runner(['image', 'inspect', this.options.image, '--format', '{{.Id}}'], { timeoutMs: 15_000 });
-      if (image.code) throw new Error(unavailable);
+      const old = await this.startupCommand('list', ['ps', '-aq', '--filter', `label=${label}=${this.owner}`]);
+      for (const id of old.stdout.toString().trim().split(/\s+/).filter(Boolean)) {
+        if (!/^[a-f0-9]{12,64}$/.test(id)) {
+          logDockerFailure('list');
+          throw new Error(unavailable);
+        }
+        await this.remove(id).catch(error => {
+          logDockerFailure('cleanup');
+          throw error;
+        });
+      }
+      await this.startupCommand('image', ['image', 'inspect', this.options.image, '--format', '{{.Id}}']);
       this.state = { available: true };
     } catch { this.state = { available: false, reason: unavailable }; }
     return this.status();
+  }
+  async startupCommand(stage: 'info' | 'list' | 'image' | 'run', args: string[]) {
+    let result: DockerCommandResult;
+    try {
+      result = await this.runner(args, { timeoutMs: stage === 'run' ? 30_000 : 15_000 });
+    } catch (error) {
+      logDockerFailure(stage);
+      throw error;
+    }
+    if (result.code) {
+      logDockerFailure(stage, result.code, result.stderr.toString());
+      throw new Error(unavailable);
+    }
+    return result;
   }
   create(scope: SandboxScope): RequestSandbox {
     if (!validId.test(scope.requestId)) throw new Error('请求标识无效。');
@@ -244,7 +265,7 @@ export class RequestSandbox {
     } else await this.starting;
     this.assertActive();
   }
-  private async start() {
+  private async prepareMounts() {
     const roots = await Promise.all([this.scope.workspaceDir, this.scope.logsDir].map(async path => {
       if (!isAbsolute(path) || path.includes(',') || /[\r\n\0]/.test(path)) throw new Error('执行目录配置无效。');
       const stat = await lstat(path);
@@ -259,11 +280,19 @@ export class RequestSandbox {
       if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('技能资源必须是受控目录。');
       skillRoot = await realpath(path);
     }
-    this.assertActive();
-    const { image, cpus, memoryMiB, pidsLimit, uid, gid, hostMountMapping } = this.service.options;
+    const { hostMountMapping } = this.service.options;
     const hostWorkspace = resolveHostMountSource(roots[0], hostMountMapping);
     const hostLogs = resolveHostMountSource(roots[1], hostMountMapping);
     const hostSkills = skillRoot ? resolveHostMountSource(skillRoot, hostMountMapping) : undefined;
+    return { hostWorkspace, hostLogs, hostSkills };
+  }
+  private async start() {
+    const { hostWorkspace, hostLogs, hostSkills } = await this.prepareMounts().catch(error => {
+      logDockerFailure('mount');
+      throw error;
+    });
+    this.assertActive();
+    const { image, cpus, memoryMiB, pidsLimit, uid, gid } = this.service.options;
     const args = ['run', '--detach', '--pull=never', '--name', this.name, '--label', `${label}=${this.service.owner}`,
       '--label', `${requestLabel}=${this.scope.requestId}`, '--network=none', '--read-only', '--init',
       '--cap-drop=ALL', '--security-opt=no-new-privileges:true', '--user', `${uid}:${gid}`,
@@ -274,8 +303,7 @@ export class RequestSandbox {
       '--env', 'HOME=/tmp', '--env', 'LANG=C.UTF-8', '--env', 'PYTHONDONTWRITEBYTECODE=1', '--env', 'MPLCONFIGDIR=/tmp/matplotlib',
       image, 'sleep', 'infinity'];
     try {
-      const result = await this.service.runner(args, { timeoutMs: 30_000 });
-      if (result.code) throw new Error(unavailable);
+      await this.service.startupCommand('run', args);
       if (this.scope.networkProxy && this.service.runner === runDocker) {
         this.proxyTunnel = await openContainerProxyTunnel(this.name, this.scope.networkProxy.socketPath);
       }

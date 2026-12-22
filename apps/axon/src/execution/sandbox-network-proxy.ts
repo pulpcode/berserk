@@ -1,3 +1,4 @@
+import { dockerClientEnv, logDockerFailure } from './docker-client.js';
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -456,8 +457,7 @@ export async function openContainerProxyTunnel(
   spawnProcess = (args: string[]): ChildProcessByStdio<Writable, Readable, Readable> =>
     spawn('docker', args, {
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: Object.fromEntries(['PATH', 'HOME', 'DOCKER_CONFIG', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']
-        .flatMap(key => process.env[key] === undefined ? [] : [[key, process.env[key]!]])),
+      env: dockerClientEnv(),
     }),
 ): Promise<ContainerProxyTunnel> {
   const child = spawnProcess(['exec', '-i', containerName, 'python', '-I', '-u', '-c', bridgeScript]);
@@ -532,6 +532,10 @@ export async function openContainerProxyTunnel(
   });
 
   child.stdin.on('error', () => {});
+  let stderr = '';
+  child.stderr.on('data', (chunk: Buffer) => {
+    if (!ready && stderr.length < 4096) stderr += chunk.subarray(0, 4096 - stderr.length).toString();
+  });
   child.once('error', error => { if (!ready) onFail(error); });
   child.once('close', () => {
     closed = true;
@@ -540,8 +544,10 @@ export async function openContainerProxyTunnel(
     if (!ready) onFail(new Error('无法启动容器网络代理桥接进程。'));
   });
 
+  let timedOut = false;
   const timer = setTimeout(() => {
     if (!ready) {
+      timedOut = true;
       child.kill('SIGKILL');
       onFail(new Error('容器网络代理桥接启动超时。'));
     }
@@ -549,6 +555,10 @@ export async function openContainerProxyTunnel(
 
   try {
     await readyPromise;
+    stderr = '';
+  } catch (error) {
+    logDockerFailure('bridge', child.exitCode, stderr, timedOut ? 'timeout' : child.pid ? 'failed' : 'spawn');
+    throw error;
   } finally {
     clearTimeout(timer);
   }
