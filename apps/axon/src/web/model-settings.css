@@ -140,15 +140,43 @@
   background: var(--surface);
   padding: 12px;
   min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.model-rail-group {
+  display: grid;
+  gap: 6px;
+}
+.model-rail-group + .model-rail-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .model-rail-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 4px 10px 6px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 8px;
+  padding: 0 2px 2px 6px;
+}
+.model-rail-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.model-rail-empty {
+  margin: 0;
+  padding: 8px 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.model-rail-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .model-rail-header-title {
   display: flex;
@@ -933,7 +961,8 @@
 }
 @container model-card (max-width: 620px) {
   .model-facts-inline,
-  .model-facts-inline.has-models-path { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .model-facts-inline.has-models-path,
+  .model-facts-inline.speech-facts-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .model-item-row { flex-direction: column; align-items: stretch; gap: 10px; }
   .model-item-actions { justify-content: flex-end; padding-top: 8px; border-top: 1px dashed var(--line); }
 }
@@ -948,4 +977,40 @@
 }
 @media (max-width: 767px) {
   .model-subpage-card .settings-field-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+/* Visual separator between routine and destructive inline actions */
+.model-action-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/* Speech recognition (ASR) detail pane inside unified split view */
+.speech-empty-pane {
+  padding: 40px 24px;
+}
+.speech-empty-pane .primary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.speech-empty-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--faint);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.model-facts-inline.speech-facts-grid {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) auto;
+}
+.model-facts-inline.speech-facts-optional {
+  margin-top: 12px;
+  padding-top: 12px;
 }

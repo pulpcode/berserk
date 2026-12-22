@@ -41,6 +41,7 @@ import { RequestError } from '../contracts/errors.js';
 import { chatHeartbeatMs, chatSseWriteLimit, registerTurnRoutes } from './turn-routes.js';
 import { blockDeltaStream, modelProfileIdPattern, type ComposerSelection, type ModelSettingsUpdate, type ModelPlatformUpdate, type PlatformModelImport, type UserModelPreferenceUpdate } from '../contracts/index.js';
 import { fileRoutes } from './file-routes.js';
+import { speechRoutes } from './speech-routes.js';
 import { apiScope } from './seat-scope.js';
 import { collaborationRoutes } from './collaboration-routes.js';
 import { workActivityRoutes } from './work-activity-routes.js';
@@ -317,6 +318,7 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
       },
     },
   }}}, async request => lab.importPlatformModels(request.params.id,request.body,() => authorizeModelSettings(request)));
+  await speechRoutes(app, lab, scope, authorizeModelSettings);
   const uuid = { type: 'string', format: 'uuid' };
   const workspaceBody = { type: 'object', properties: { workspaceId: uuid }, additionalProperties: false };
   app.get(`${scope.base}/workspaces`, async request => lab.workspaces.list(scope.seat(request)));

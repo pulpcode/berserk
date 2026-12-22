@@ -94,3 +94,5 @@ The goal is to help AI assistants and new team members understand how YOUR proje
 **Language**: All documentation should be written in **English**.
 
 Read [Director Unification](./director-unification.md) for the sole `/director` page, mutually exclusive free-debug runs, source consolidation and historical policy permissions.
+
+Read [Desktop Voice Input (ASR)](./voice-input.md) for independent `speech-settings.json` administration, scoped `audio/wav` transcription proxying, silent-WAV probes, zero-disk-write audio handling and browser secure-context visibility rules.

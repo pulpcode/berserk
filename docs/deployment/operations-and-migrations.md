@@ -11,6 +11,7 @@
 ```text
 ./data/
 ├── model-settings.json                # 管理员在网页保存的模型平台与密钥（权限 0600，schema 9）
+├── speech-settings.json               # 可选：管理员在网页保存的语音识别（ASR）配置与密钥（权限 0600，schema 1）
 ├── workspace-index.json               # 工作区与会话归属索引
 ├── .workspace-initialized             # 初始化标记
 ├── tmp/                               # 技能静态扫描与挂载预检的受控临时目录（与宿主机共享映射）
@@ -148,6 +149,11 @@ LAB_TRUST_PROXY=true
 ```
 
 反代转发时请保留客户端 `Host`、`X-Forwarded-For`、`X-Forwarded-Proto` 请求头，并对 `/api/` 流式对话（SSE）关闭代理缓冲（如 Nginx 设置 `proxy_buffering off;` 与充足的 `proxy_read_timeout`）。
+
+**启用对话语音输入（ASR）的前置要求**：
+- 现代桌面浏览器将麦克风采集 API（`navigator.mediaDevices.getUserMedia`）硬性限制在安全上下文（`https://`、`http://localhost` 或 `http://127.0.0.1`）内。若内网正式实例需要启用语音输入，**必须按本节前置 HTTPS 反向代理**（可使用内部 CA 签发证书并导入席位机信任列表）；若仅在受控内网固定席位电脑临时走 HTTP 演练，需在客户端 Chrome/Edge 的 `chrome://flags/#unsafely-treat-insecure-origin-as-secure`（或企业组策略 `OverrideSecurityRestrictionsOnInsecureOrigin`）中将该内网地址加入白名单。
+- 浏览器会将单次录音（上限 120 秒）封装为 16kHz 单声道 WAV（≤ 6 MiB）上传至 `/api/speech/transcribe`，请在反向代理中确保允许足够请求体大小（例如 Nginx 设置 `client_max_body_size 10m;`），且音频仅在 Axon 后端内存中代理转写、不落盘到 `./data/`。
+- 未配置或停用语音识别服务时，主对话输入框自动隐藏麦克风按钮；独立管理员可在「模型管理」页面左栏「辅助能力 › 语音识别」随时配置、测试连接与热启停。
 
 ### 5.2 沙盒挂载与跨平台自动适配机制
 

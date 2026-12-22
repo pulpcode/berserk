@@ -93,6 +93,9 @@ export { providerError } from '../pi/controlled-stream.js';
 import { RequestError } from '../contracts/errors.js';
 import { getSubagentLimits, modelAuthReady, type LabConfig } from '../server/config.js';
 import { ModelSettingsStore } from '../server/model-settings.js';
+import { SpeechSettingsStore } from '../server/speech-settings.js';
+import { testSpeechConnection, transcribeAudio } from '../server/speech-client.js';
+import type { SpeechConnectionTestResult, SpeechSettingsUpdate, SpeechSettingsView, SpeechTranscriptionResult } from '../contracts/speech.js';
 import { UUID, WorkspaceStore } from '../workspaces/store.js';
 import { ModelPermits } from '../background/model-permits.js';
 import { ResourceService, resourceInfo, resolveSnapshotSkill, loadControlledSkills, controlledSkillIds, type ResourceSnapshot } from '../resources/service.js';
@@ -332,7 +335,7 @@ export class SessionService {
   private executionMode?: 'trial';
   private extraTrialTools: ToolDefinition[] = [];
   private execution?: DockerExecutionService;
-  private constructor(private currentConfig: LabConfig, runtime: ModelRuntime, readonly workspaces: WorkspaceStore, readonly resources: ResourceService, private readonly settings: ModelSettingsStore) {
+  private constructor(private currentConfig: LabConfig, runtime: ModelRuntime, readonly workspaces: WorkspaceStore, readonly resources: ResourceService, private readonly settings: ModelSettingsStore, private readonly speech: SpeechSettingsStore) {
     const config = currentConfig;
     this.runtimes.set(settings.defaultModelId(), runtime);
     this.sessionDir = join(config.dataDir, 'sessions');
@@ -352,6 +355,7 @@ export class SessionService {
     if(config.auth && config.testSeats)throw new Error('正式登录不能同时启用测试席位。');
     await assertDataMode(config.dataDir,!!config.auth);
     const settings = await ModelSettingsStore.open(config);
+    const speech = await SpeechSettingsStore.open(config.dataDir);
     await assertCapabilityMigrationReady(config.dataDir);
     const defaultModelId = settings.defaultModelId();
     config = { ...config, ...settings.config(defaultModelId) };
@@ -369,7 +373,7 @@ export class SessionService {
       workspaces.access = access;
     }
     for (const seat of config.testSeats ?? []) if (!workspaces.list(seat.id).workspaces.length) await workspaces.create('默认工作区', undefined, seat.id);
-    const lab = new SessionService(config, runtime, workspaces, new ResourceService(workspaces, {}, config.intelOnly ? ['synthesis', 'review'] : controlledSkillIds), settings);
+    const lab = new SessionService(config, runtime, workspaces, new ResourceService(workspaces, {}, config.intelOnly ? ['synthesis', 'review'] : controlledSkillIds), settings, speech);
     for (const profile of settings.catalog().models) if (profile.id !== defaultModelId) {
       lab.runtimes.set(profile.id, await configuredRuntime({ ...config, ...settings.config(profile.id) }));
     }
@@ -504,8 +508,23 @@ export class SessionService {
   info(): AppInfo {
     return { ...(this.config.intelOnly ? {intelOnly: true} : {}), ...(this.config.testSeats ? { testSeats: this.config.testSeats.map(seat => ({ ...seat })), defaultSeatId: this.config.seatId ?? 'test-seat' } : {}), model: this.config.model, configured: modelAuthReady(this.config), contextReady: this.config.contextReady,
       files: { enabled: true, maxFileBytes: this.config.fileLimits?.maxFileBytes ?? 100 * 1024 * 1024, maxAttachments: this.config.fileLimits?.maxAttachments ?? 20, executionAvailable: Boolean(this.execution?.status().available) },
+      speech: this.speech.capability(),
       limits: { agentRunTimeoutMs: this.config.agentRunTimeoutMs || null, httpIdleTimeoutMs: this.config.httpIdleTimeoutMs,
         llmRequestTimeoutMs: this.config.llmRequestTimeoutMs ?? null, maxOutputTokens: this.config.maxOutputTokens } };
+  }
+
+  speechSettings(): SpeechSettingsView { return this.speech.view(); }
+  updateSpeechSettings(input: SpeechSettingsUpdate, authorize?: () => void): Promise<SpeechSettingsView> {
+    return this.speech.save(input, authorize);
+  }
+  clearSpeechSettings(expectedVersion: string, authorize?: () => void): Promise<SpeechSettingsView> {
+    return this.speech.clear(expectedVersion, authorize);
+  }
+  testSpeechSettings(): Promise<SpeechConnectionTestResult> {
+    return testSpeechConnection(this.speech.testConfig());
+  }
+  transcribeSpeech(wavBuffer: Buffer, signal?: AbortSignal): Promise<SpeechTranscriptionResult> {
+    return transcribeAudio(this.speech.activeConfig(), wavBuffer, { signal });
   }
 
   modelSettings(): ModelSettings { return this.settings.info(); }
