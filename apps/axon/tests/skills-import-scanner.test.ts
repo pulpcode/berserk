@@ -1,7 +1,7 @@
 import { crc32 } from 'node:zlib';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { delimiter, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
 import { previewSkillImport } from '../src/skills/import.js';
@@ -9,7 +9,7 @@ import { CapabilityService } from '../src/capabilities/service.js';
 import { initializeR2Schema } from '../src/capabilities/management.js';
 import { SkillService } from '../src/skills/service.js';
 import { semgrepScanner } from '../src/skills/scanner.js';
-import { packageContent } from '../src/skills/package.js';
+import { fileHash, packageContent } from '../src/skills/package.js';
 import type { SkillScanReport } from '../src/contracts/skills.js';
 const method=Buffer.from('---\nname: demo\ndescription: test fixture\n---\n');
 function zip(entries:Array<{name:string;data:Buffer;mode?:number;badCrc?:boolean}>):Buffer {
@@ -29,8 +29,43 @@ test('automatic scans use a fixed content snapshot, failures do not become passi
   const actor={userId:'admin',assertAdministrator:()=>{}};
   try{const created=await service.create(actor,{clientActionId:randomUUID()});const id=created.skill.skillId;const draft=await service.saveDraft(actor,id,{expectedDraftRevision:1,files:[{path:'SKILL.md',contentBase64:method.toString('base64')},{path:'script.py',contentBase64:Buffer.from('print(1)').toString('base64')}]});expect(calls).toBe(1);const queued=service.scans(actor,id)[0];const again=await service.rescan(actor,id,{expectedDraftRevision:draft.draftRevision,clientActionId:randomUUID()});expect(again.scanId).toBe(queued.scanId);finish(queued);await vi.waitFor(()=>expect(service.scans(actor,id)[0].state).toBe('failed'));await service.saveDraft(actor,id,{expectedDraftRevision:draft.draftRevision,files:[{path:'SKILL.md',contentBase64:method.toString('base64')}]});expect(service.scans(actor,id).find(r=>r.scanId===queued.scanId)?.packageDigest).toBe(draft.packageDigest);}finally{service.close();await rm(dir,{recursive:true,force:true});}
 });
-test('actual missing scanner executable returns explicit failure without claiming coverage',async()=>{
+async function scanFixture(command: string) {
   const parsed=packageContent([{path:'SKILL.md',contentBase64:method.toString('base64')},{path:'x.py',contentBase64:Buffer.from('print(1)').toString('base64')}]);
   const report:SkillScanReport={scanId:randomUUID(),skillId:'test',packageDigest:parsed.packageDigest,scanner:'Semgrep CE',scannerVersion:'1.182.0',rulesDigest:'unused',state:'pending',findings:[],targets:['x.py'],scanned:[],skipped:[],errors:[],createdAt:new Date().toISOString()};
-  const { readFile }=await import('node:fs/promises');const { fileHash }=await import('../src/skills/package.js');const rules=join(process.cwd(),'fixtures/skill-scanning/rules.yaml');const result=await semgrepScanner({command:'/nonexistent/semgrep',rulesPath:rules,rulesDigest:fileHash(await readFile(rules)),version:'1.182.0'})(parsed.content,report);expect(result.state).toBe('failed');expect(result.scanned).toEqual([]);expect(result.errors.join('')).toContain('不可用');
+  const rulesPath = join(process.cwd(), 'fixtures/skill-scanning/rules.yaml');
+  return semgrepScanner({ command, rulesPath, rulesDigest: fileHash(await readFile(rulesPath)), version: '1.182.0' })(parsed.content, report);
+}
+
+test('actual missing scanner executable returns explicit failure without claiming coverage', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const result = await scanFixture('/nonexistent/semgrep');
+    expect(result.state).toBe('failed');
+    expect(result.scanned).toEqual([]);
+    expect(result.errors.join('')).toContain('不可用');
+    expect(warn.mock.calls).toEqual([['[docker]', { stage: 'scanner', reason: 'spawn', code: null }]]);
+  } finally { warn.mockRestore(); }
+});
+
+test('scanner launcher preserves API version and isolated HOME, redacting Docker stderr', async () => {
+  const bin = await mkdtemp(join(tmpdir(), 'scanner-cli-'));
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    await writeFile(join(bin, 'docker'), `#!/bin/sh
+[ "$1" = run ] || exit 0
+[ "$DOCKER_API_VERSION" = 1.41 ] && [ "$HOME" -ef "$PWD/.scanner-home" ] || exit 42
+echo "permission denied: /secret/host/path" >&2
+exit 125
+`, { mode: 0o755 });
+    vi.stubEnv('PATH', bin + delimiter + process.env.PATH);
+    vi.stubEnv('DOCKER_API_VERSION', '1.41');
+    const result = await scanFixture(join(process.cwd(), 'scripts/skills-scanner/semgrep-sandbox.py'));
+    expect(result.state).toBe('failed');
+    expect(result.errors).toEqual(['扫描器未返回可解析报告。']);
+    expect(warn.mock.calls).toEqual([['[docker]', { stage: 'scanner', reason: 'permission', code: 125 }]]);
+  } finally {
+    vi.unstubAllEnvs();
+    warn.mockRestore();
+    await rm(bin, { recursive: true, force: true });
+  }
 });

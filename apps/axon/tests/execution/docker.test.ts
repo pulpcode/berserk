@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DockerExecutionService, runDocker, type DockerCommandOptions, type DockerCommandResult, type DockerRunner } from '../../src/execution/docker.js';
 
 const ok = (text = ''): DockerCommandResult => ({ code: 0, stdout: Buffer.from(text), stderr: Buffer.alloc(0) });
@@ -33,6 +33,63 @@ function fakeDocker(exec?: DockerRunner) {
 }
 
 describe('request Docker execution', () => {
+  it('reports preflight failures without including image names or daemon output', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const service = new DockerExecutionService({ instanceId: 'test' }, async args =>
+        args[0] === 'image' ? { ...ok(), code: 1, stderr: Buffer.from('No such image: private/image') }
+          : ok(args[0] === 'info' ? 'linux' : ''));
+      const status = await service.initialize();
+      expect(status.available).toBe(false);
+      expect(status.reason).not.toContain('private');
+      expect(warn.mock.calls).toEqual([['[docker]', { stage: 'image', reason: 'image-missing', code: 1 }]]);
+    } finally { warn.mockRestore(); }
+  });
+
+  it('passes only CLI settings through sandbox startup and cleans up a failed bridge', async () => {
+    const dirs = await scope(randomUUID());
+    const bin = dirs.workspaceDir;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await writeFile(join(bin, 'docker'), `#!/bin/sh
+echo "$1:$DOCKER_API_VERSION:$PRIVATE_TEST_KEY" >> "$0.calls"
+case "$1" in
+  info) echo linux ;;
+  exec) echo "client version 1.52 is too new. secret /private/path" >&2; exit 1 ;;
+esac
+`, { mode: 0o755 });
+      vi.stubEnv('PATH', bin + delimiter + process.env.PATH);
+      vi.stubEnv('DOCKER_API_VERSION', '1.41');
+      vi.stubEnv('PRIVATE_TEST_KEY', 'secret');
+      const service = new DockerExecutionService({ instanceId: 'test' });
+      expect((await service.initialize()).available).toBe(true);
+      const sandbox = service.create({ ...dirs, networkProxy: {
+        socketPath: 'unused', beginExecution: () => 'unused', endExecution() {},
+      } });
+      await expect(sandbox.readFile('/workspace/input')).rejects.toThrow('执行环境不可用');
+      await sandbox.close();
+      const calls = (await readFile(join(bin, 'docker.calls'), 'utf8')).trim().split('\n');
+      expect(calls).toEqual(expect.arrayContaining(['run:1.41:', 'exec:1.41:', 'rm:1.41:']));
+      expect(warn.mock.calls).toEqual([['[docker]', { stage: 'bridge', reason: 'api-version', code: 1 }]]);
+    } finally {
+      vi.unstubAllEnvs();
+      warn.mockRestore();
+    }
+  });
+
+  it('distinguishes mount errors from bridge failures without exposing host paths', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const service = new DockerExecutionService({ instanceId: 'test' }, async args =>
+        args[0] === 'run' ? { ...ok(), code: 125, stderr: Buffer.from('invalid mount config: /secret') } : ok(args[0] === 'info' ? 'linux' : ''));
+      await service.initialize();
+      const sandbox = service.create(await scope(randomUUID()));
+      await expect(sandbox.readFile('/workspace/input')).rejects.toThrow('执行环境不可用');
+      await sandbox.close();
+      expect(warn.mock.calls).toEqual([['[docker]', { stage: 'run', reason: 'mount', code: 125 }]]);
+    } finally { warn.mockRestore(); }
+  });
+
   it('settles a real control-client process after stream overflow or output receiver failure', async () => {
     const bin = await mkdtemp(join(tmpdir(), 'execution-client-')); roots.push(bin);
     await writeFile(join(bin, 'docker'), '#!/usr/bin/env node\nprocess.stdout.write(Buffer.alloc(8192)); setInterval(() => {}, 1000);\n', { mode: 0o755 });
