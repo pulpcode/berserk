@@ -1,8 +1,9 @@
 import { quoteSource, QuoteHistory, QuoteMessageButton } from './QuoteReferences';
+import { copyTextToClipboard } from './clipboard';
 import { messageAuthoringReceipt } from './authoring-receipt';
 import type { AuthoringReceipt } from '../contracts/authoring';
-import { createContext, memo, useContext, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, CircleAlert, Terminal, PencilLine, Wrench } from 'lucide-react';
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, CircleAlert, Copy, Terminal, PencilLine, Wrench } from 'lucide-react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { DelegatableAgent, PublicMessage } from '../contracts/index';
@@ -35,6 +36,61 @@ const FinalMapLinks = memo(function FinalMapLinks({ evidence, message }: { evide
   const messages = useMemo(() => requestMapEvidence(message, evidenceMessages(evidence)), [evidence, message]);
   return messages.length > 0 ? <EvidenceMapLinks messages={messages} /> : null;
 });
+
+/** Extract raw Markdown text for an assistant reply, excluding thinking blocks. */
+export function assistantReplyMarkdown(message: PublicMessage, fallbackText = message.text): string {
+  if (message.content?.length) {
+    const blocks = message.content
+      .filter(block => block.type === 'text' && block.text.trim())
+      .map(block => block.text);
+    if (blocks.length) return blocks.join('\n');
+  }
+  return fallbackText;
+}
+
+function CopyMessageButton({ text }: { text: string }) {
+  const [feedback, setFeedback] = useState<{ status: 'copied' | 'failed'; text: string } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const requestId = useRef(0);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  const status = feedback?.text === text ? feedback.status : 'idle';
+  const label = status === 'copied' ? '已复制回复' : status === 'failed' ? '复制失败，请手动复制' : '复制回复';
+  const title = status === 'copied' ? '已复制' : status === 'failed' ? '复制失败，请手动复制' : '复制';
+
+  const handleCopy = async () => {
+    const token = ++requestId.current;
+    window.clearTimeout(timer.current);
+    const ok = await copyTextToClipboard(text);
+    if (!mounted.current || requestId.current !== token) return;
+    setFeedback({ status: ok ? 'copied' : 'failed', text });
+    timer.current = window.setTimeout(() => {
+      if (mounted.current && requestId.current === token) setFeedback(null);
+    }, ok ? 1800 : 2500);
+  };
+
+  return (
+    <button
+      type="button"
+      className={`copy-message-button${status === 'copied' ? ' is-copied' : status === 'failed' ? ' is-failed' : ''}`}
+      data-copy-state={status}
+      aria-label={label}
+      title={title}
+      onClick={() => void handleCopy()}
+    >
+      {status === 'copied' ? <Check size={14} aria-hidden="true" /> : status === 'failed' ? <CircleAlert size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {status === 'failed' && <span>复制失败</span>}
+    </button>
+  );
+}
 
 /** Count only unified-patch hunks; +++ inside a hunk can be real added content. */
 export function patchLineCounts(patch?: string): { added: number; removed: number } | undefined {
@@ -82,6 +138,7 @@ export const Message = memo(function Message({ quoteBlock, message, text = messa
     </div>
   </details>;
   const source = { type: 'message', role: message.role, messageId: message.id } as const;
+  const copyText = message.role === 'assistant' ? assistantReplyMarkdown(message, text) : '';
   const resourceCount = (message.selections?.context?.refs.length ?? 0)
     + (message.selections?.annotationRefs?.length ?? 0) + (message.attachments?.length ?? 0);
   return <article data-work-message-id={message.id} ref={focusRef} className={`message ${message.role}`} aria-label={message.role === 'user' ? '你的消息' : 'Axon 的回复'}>
@@ -101,6 +158,9 @@ export const Message = memo(function Message({ quoteBlock, message, text = messa
       <div {...quoteSource(source)} data-presentation-id={message.presentationId} data-quote-block={quoteBlock}><ReplyMarkdown text={text} /></div>
       {finalAnswer && evidence && message.requestId && <FinalMapLinks evidence={evidence} message={message} />}
     </MarkdownContext.Provider>}</div>
-    {lastTextBlock && text.trim() && (message.role === 'user' || !active) && <div className="message-actions"><QuoteMessageButton source={source} /></div>}
+    {lastTextBlock && text.trim() && (message.role === 'user' || !active) && <div className="message-actions">
+      {message.role === 'assistant' && copyText.trim() && <CopyMessageButton text={copyText} />}
+      <QuoteMessageButton source={source} />
+    </div>}
   </article>;
 });

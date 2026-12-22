@@ -162,9 +162,9 @@
   line-height: 1.6;
 }
 .message .message-content { position: relative; }
-.message-actions { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.message-actions { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .message-actions:empty { display: none; }
-.message.assistant > .message-actions { margin-left: calc(var(--reply-inset, 0px) - 8px); }
+.message.assistant > .message-actions { margin-left: calc(var(--reply-inset, 0px) - 7px); }
 .message.user > .message-actions { margin-right: -8px; }
 .quote-message-button {
   min-height: 28px;

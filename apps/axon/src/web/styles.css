@@ -295,6 +295,39 @@ h1 { font-size: clamp(25px, 2.6vw, 34px); letter-spacing: -1.1px; font-weight: 6
 .message-list { --reply-inset: 0px; max-width: 760px; margin: 0 auto; padding: 32px 0; }
 .message { font-size: 14px; line-height: 1.8; margin-bottom: 24px; overflow-wrap: anywhere; }
 .message:has(> .message-actions:not(:empty)) { margin-bottom: 10px; }
+.copy-message-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.78;
+  transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+.message:hover > .message-actions .copy-message-button,
+.message:focus-within > .message-actions .copy-message-button,
+.copy-message-button:hover:not(:disabled),
+.copy-message-button:focus-visible,
+.copy-message-button.is-copied,
+.copy-message-button.is-failed { opacity: 1; }
+.copy-message-button:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.copy-message-button:active:not(:disabled) { background: var(--control-pressed); color: var(--text); }
+.copy-message-button:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 1px; }
+.copy-message-button.is-copied,
+.copy-message-button.is-copied:hover:not(:disabled) { color: var(--accent-text); }
+.copy-message-button.is-failed,
+.copy-message-button.is-failed:hover:not(:disabled) { color: var(--danger); }
+@media (prefers-contrast: more) {
+  .copy-message-button { opacity: 1; color: var(--text-secondary); }
+}
 .message.user { display: flex; flex-direction: column; align-items: flex-end; }
 .message.assistant { display: flex; flex-direction: column; align-items: stretch; }
 .message.user .message-content { max-width: 87%; border-radius: 14px 14px 4px 14px; padding: 12px 18px; background: var(--faint); }
