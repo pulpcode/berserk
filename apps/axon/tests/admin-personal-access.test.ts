@@ -156,3 +156,90 @@ test('administrator can query and download the browser extension package when pu
   expect((await app.inject({url:'/api/extensions/chrome/version',headers})).statusCode).toBe(401);
   expect((await app.inject({url:archivePath,headers:{cookie:headers.cookie}})).statusCode).toBe(401);
 },30000);
+
+test('administrator can confirm HTTP trust for an enabled personal-space MCP connector',async()=>{
+  const e=await setup();
+  const foreignBusiness=e.access.identityForSeat('business')!;
+  const foreignTask=e.access.create(foreignBusiness,input('业务私有空间'));
+  e.close();
+  const origin='http://localhost:4310';
+  const config=testConfig(e.dataDir,{auth:{secret:'test-only-signing-key-at-least-32-characters',sessionMs:28800000}});
+  const fake=await fakeRuntime(config,()=>({text:'无需调用模型'}));
+  const lab=await SessionService.create(config,fake.runtime);
+  const foreignWorkspace=await lab.workspaces.ensureWorkspace(foreignTask.id,foreignBusiness.seatId,foreignTask.title);
+  const app=await createApp(lab);
+  cleanups.push(()=>app.close());
+
+  const bootstrap=await app.inject('/api/auth/session'),anonymous=bootstrap.json<AuthSession>();
+  const login=await app.inject({
+    url:'/api/auth/login',
+    method:'POST',
+    headers:{cookie:bootstrap.cookies.map(c=>`${c.name}=${c.value}`).join('; '),origin,'x-csrf-token':anonymous.csrf!},
+    payload:{accountId:e.first,password},
+  });
+  expect(login.statusCode,login.body).toBe(200);
+  const auth=login.json<AuthSession>();
+  const headers={cookie:login.cookies.map(c=>`${c.name}=${c.value}`).join('; '),origin,'x-csrf-token':auth.csrf!,'x-axon-view':auth.viewId!};
+  const post=(url:string,payload:object)=>app.inject({url,method:'POST',headers,payload});
+
+  const baseConnector={
+    name:'模拟资料库',
+    description:'测试 HTTP 连接器',
+    endpoint:'http://127.0.0.1:4401/mcp',
+    auth:{mode:'none',credentialSource:'organization'},
+    approvedTargets:[],
+    policy:{mode:'none',seatIds:[],personal:false},
+    exposedTools:[],
+    toolPolicy:'auto',
+    disabledToolNames:[],
+  };
+  const createdConn=await post('/api/admin/connections',{...baseConnector,clientActionId:randomUUID()});
+  expect(createdConn.statusCode,createdConn.body).toBe(200);
+  const createdDetail=createdConn.json<{connection:{connectorId:string};revision:{revisionId:string}}>();
+  const connectorId=createdDetail.connection.connectorId;
+
+  const updatedConn=await app.inject({
+    url:`/api/admin/connections/${connectorId}`,
+    method:'PUT',
+    headers,
+    payload:{...baseConnector,policy:{mode:'all',seatIds:[],personal:true},expectedRevisionId:createdDetail.revision.revisionId,clientActionId:randomUUID()},
+  });
+  expect(updatedConn.statusCode,updatedConn.body).toBe(200);
+  const revisionId=updatedConn.json<{revision:{revisionId:string}}>().revision.revisionId;
+
+  const restored=await post(`/api/admin/connections/${connectorId}/lifecycle`,{
+    action:'restore',
+    expectedStateRevision:0,
+    clientActionId:randomUUID(),
+  });
+  expect(restored.statusCode,restored.body).toBe(200);
+
+  const taskRes=await post('/api/tasks',input('管理员测试空间'));
+  expect(taskRes.statusCode,taskRes.body).toBe(200);
+  const task=taskRes.json<TaskSpace>();
+  const wsRes=await post(`/api/tasks/${task.id}/workspace`,{});
+  expect(wsRes.statusCode,wsRes.body).toBe(200);
+  const workspace=wsRes.json<{id:string}>();
+  const sessionRes=await post('/api/sessions',{workspaceId:workspace.id});
+  expect(sessionRes.statusCode,sessionRes.body).toBe(200);
+  const session=sessionRes.json<{id:string}>();
+
+  const beforeTrust=await post(`/api/sessions/${session.id}/mcp-trust`,{});
+  expect(beforeTrust.statusCode,beforeTrust.body).toBe(200);
+  expect(beforeTrust.json()).toEqual([{connectorId,revisionId,name:'模拟资料库',credentialSource:'none'}]);
+
+  const foreignTrust=await post('/api/connectors/trust-http',{workspaceId:foreignWorkspace.id,connections:[{connectorId,revisionId}]});
+  expect(foreignTrust.statusCode).toBe(404);
+
+  const trusted=await post('/api/connectors/trust-http',{workspaceId:workspace.id,connections:[{connectorId,revisionId}]});
+  expect(trusted.statusCode,trusted.body).toBe(200);
+  expect(trusted.json()).toEqual({ok:true});
+
+  const afterTrust=await post(`/api/sessions/${session.id}/mcp-trust`,{});
+  expect(afterTrust.statusCode,afterTrust.body).toBe(200);
+  expect(afterTrust.json()).toEqual([]);
+
+  new SystemRoles(lab.access!.db).revoke('admin-a');
+  const revokedTrust=await post('/api/connectors/trust-http',{workspaceId:workspace.id,connections:[{connectorId,revisionId}]});
+  expect(revokedTrust.statusCode).toBe(401);
+},30000);

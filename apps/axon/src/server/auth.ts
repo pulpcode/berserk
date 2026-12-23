@@ -66,7 +66,7 @@ export async function registerAuth(app: FastifyInstance, access: AccessStore, co
       || path === '/api/settings/speech' || path === '/api/settings/speech/test'
       || /^\/api\/settings\/(?:model|models|platforms)(?:\/[^/]+)?$/.test(path)
       || /^\/api\/settings\/platforms\/[^/]+\/(?:models|test|model-spec)$/.test(path);
-    const personalPath = /^\/api\/connectors\/[^/]+\/credential$/.test(path) || path === '/api/info' || path === '/api/models' || path === '/api/activity'
+    const personalPath = /^\/api\/connectors\/[^/]+\/credential$/.test(path) || path === '/api/connectors/trust-http' || path === '/api/info' || path === '/api/models' || path === '/api/activity'
       || path === '/api/me/preferences/model' || path === '/api/speech/transcribe'
       || /^\/api\/(?:workspaces|tasks|sessions)(?:\/|$)/.test(path)
       || /^\/api\/capabilities\/(?:access|library|experts|skills|connectors)(?:\/|$)/.test(path);
