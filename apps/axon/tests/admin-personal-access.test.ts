@@ -3,11 +3,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { unzipSync } from 'fflate';
 import { openDatabase } from '../src/access/database.js';
 import { AccessStore } from '../src/access/store.js';
 import { migrateAdministratorAccounts } from '../src/access/administrator-schema.js';
 import { SystemRoles } from '../src/access/system-roles.js';
 import { createApp } from '../src/server/app.js';
+import { archivePath, version as extensionVersion } from '../src/server/browser-channel.js';
 import { SessionService } from '../src/session/session-service.js';
 import type { AuthSession, TaskInput, TaskSpace } from '../src/contracts/access.js';
 import { fakeRuntime, testConfig } from './pi/fake-runtime.js';
@@ -105,7 +107,52 @@ test('HTTP task metadata uses the current account owner and keeps business endpo
   expect((await call('/api/tasks',{...input(),visibility:'public',goal:'公共任务'})).statusCode).toBe(403);
   expect((await call('/api/tasks',{...input(),ownerUserId:e.second})).statusCode).toBe(400);
   for(const path of ['/api/context/catalog','/api/information/access','/api/workbench/items'])expect((await call(path)).statusCode,path).toBe(403);
+  expect((await call('/api/extensions/chrome/version')).statusCode).toBe(404);
   expect((await call('/api/settings/models')).statusCode).toBe(200);
   new SystemRoles(lab.access!.db).revoke('admin-a');expect((await call('/api/tasks')).statusCode).toBe(401);
   expect(fake.calls).toHaveLength(0);expect(lab.access!.allSeatIds()).toEqual(['business']);
+},30000);
+
+test('administrator can query and download the browser extension package when publicOrigin is configured',async()=>{
+  const e=await setup();
+  e.close();
+  const origin='http://127.0.0.1:4310';
+  const config=testConfig(e.dataDir,{publicOrigin:origin,auth:{secret:'test-only-signing-key-at-least-32-characters',sessionMs:28800000}});
+  const fake=await fakeRuntime(config,()=>({text:'无需调用模型'}));
+  const lab=await SessionService.create(config,fake.runtime);
+  const app=await createApp(lab,true);
+  cleanups.push(()=>app.close());
+
+  expect((await app.inject('/api/extensions/chrome/version')).statusCode).toBe(401);
+  expect((await app.inject(archivePath)).statusCode).toBe(401);
+
+  const bootstrap=await app.inject('/api/auth/session'),anonymous=bootstrap.json<AuthSession>();
+  const login=await app.inject({
+    url:'/api/auth/login',
+    method:'POST',
+    headers:{cookie:bootstrap.cookies.map(c=>`${c.name}=${c.value}`).join('; '),origin,'x-csrf-token':anonymous.csrf!},
+    payload:{accountId:e.first,password},
+  });
+  expect(login.statusCode,login.body).toBe(200);
+  const auth=login.json<AuthSession>();
+  const headers={cookie:login.cookies.map(c=>`${c.name}=${c.value}`).join('; '),origin,'x-csrf-token':auth.csrf!,'x-axon-view':auth.viewId!};
+
+  const versionResponse=await app.inject({url:'/api/extensions/chrome/version',headers});
+  expect(versionResponse.statusCode,versionResponse.body).toBe(200);
+  expect(versionResponse.json()).toEqual({version:extensionVersion,path:archivePath});
+
+  const download=await app.inject({url:archivePath,headers:{cookie:headers.cookie}});
+  expect(download.statusCode).toBe(200);
+  expect(String(download.headers['content-type'])).toContain('application/zip');
+  const archive=unzipSync(download.rawPayload);
+  const manifest=JSON.parse(new TextDecoder().decode(archive['manifest.json']));
+  expect(manifest.version).toBe(extensionVersion);
+  expect(manifest.homepage_url).toBe(`${origin}/`);
+
+  expect((await app.inject({url:'/api/extensions/chrome/other.zip',headers})).statusCode).toBe(403);
+  expect((await app.inject({url:'/api/extensions/chrome/version',method:'POST',headers})).statusCode).toBe(403);
+
+  new SystemRoles(lab.access!.db).revoke('admin-a');
+  expect((await app.inject({url:'/api/extensions/chrome/version',headers})).statusCode).toBe(401);
+  expect((await app.inject({url:archivePath,headers:{cookie:headers.cookie}})).statusCode).toBe(401);
 },30000);

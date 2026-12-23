@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyRequest, Session } from 'fastify';
 import { isBusinessIdentity, type AccountIdentity, type Identity, type AuthSession } from '../contracts/access.js';
 import type { AccessStore } from '../access/store.js';
 import { RequestError } from '../contracts/errors.js';
+import { archivePath } from './browser-channel.js';
 
 declare module 'fastify' {
   interface Session { userId?: string; csrf?: string; viewId?: string; expiresAt?: number }
@@ -70,8 +71,10 @@ export async function registerAuth(app: FastifyInstance, access: AccessStore, co
       || /^\/api\/(?:workspaces|tasks|sessions)(?:\/|$)/.test(path)
       || /^\/api\/capabilities\/(?:access|library|experts|skills|connectors)(?:\/|$)/.test(path);
     const queueControlPath = path === '/api/information/queue';
+    const extensionPath = ['GET', 'HEAD'].includes(request.method)
+      && (path === '/api/extensions/chrome/version' || path === archivePath);
     if(request.accountIdentity && !request.identity && !authRoute && path!=='/api/health'
-      && !path.startsWith('/api/admin/') && !personalPath && !modelSettingsPath && !queueControlPath) {
+      && !path.startsWith('/api/admin/') && !personalPath && !modelSettingsPath && !queueControlPath && !extensionPath) {
       throw new RequestError('FORBIDDEN','管理员账号不能访问业务工作台。',403);
     }
     if(!['GET','HEAD','OPTIONS'].includes(request.method)) {
