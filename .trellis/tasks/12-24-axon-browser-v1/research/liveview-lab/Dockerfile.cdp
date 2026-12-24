@@ -1,0 +1,9 @@
+# 方案 A 镜像：CDP Screencast + WebSocket（零 X11 / VNC 额外依赖）
+FROM axon-v1-base:latest
+
+COPY --chown=1000:1000 cdp ./cdp
+
+USER 1000:1000
+WORKDIR /app
+EXPOSE 8080
+CMD ["node", "cdp/server.mjs"]

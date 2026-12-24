@@ -1,0 +1,16 @@
+# 方案 B2 补充对照镜像：TigerVNC (Xtigervnc) + noVNC (Node RFB WS Bridge)
+FROM axon-v1-base:latest
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       tigervnc-standalone-server tigervnc-tools openbox x11-xserver-utils autocutsel \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --chown=1000:1000 vnc ./vnc
+
+ENV VNC_BACKEND=tigervnc \
+    HOME=/home/node
+USER 1000:1000
+WORKDIR /app
+EXPOSE 8080
+CMD ["node", "vnc/server.mjs"]

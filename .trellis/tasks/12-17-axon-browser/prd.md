@@ -58,6 +58,7 @@ R1 是首个完整可用版本。V1 随托管浏览器准备开展，不阻塞 R
 - 仅面向桌面浏览器。优先复用 Pi 工具、现有会话、工作区和审批。按轮次验证差异后再抽取公共接口。
 - 网页内容按外部资料对待，不能改变用户授权。扩展本机访问和服务端网络出口分别约束。区分终止当前执行、撤回后续读取权限和处理已有记录。
 - 暂不规划账号密码托管、跨用户复用浏览器配置、预热浏览器池或独立 Agent 框架。
-- R1、R2、R2.5 已完成本地工程收尾，见[联合回归与试点边界](../archive/2026-12/12-21-axon-browser-r25/closeout.md)。R3 尚未启动。
+- R1、R2、R2.5 已完成本地工程收尾，见[联合回归与试点边界](../archive/2026-12/12-21-axon-browser-r25/closeout.md)。
+- 2026-12-24 · V1 Live View 线上实测已完成，推荐 R3 采用「CDP Screencast + WebSocket（配动态降质/节流）」，见[V1 选型建议](../12-24-axon-browser-v1/research/v1-selection.md)与[实测数据](../12-24-axon-browser-v1/research/v1-results.md)。R3 详细设计待启动。
 
 [HTTP 与 HTTPS 部署兼容方案](http-https.md)

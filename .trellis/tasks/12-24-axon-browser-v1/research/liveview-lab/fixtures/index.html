@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Axon V1 Live View 基准测试台</title>
+  <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #f4f6f5;
+      color: #162925;
+      font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    /* 100x20 high-contrast 8-bit visual beacon for G2G latency measurement */
+    #v1-beacon {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100px;
+      height: 20px;
+      display: flex;
+      z-index: 999999;
+      pointer-events: none;
+      background: #000;
+    }
+    #v1-beacon .bit {
+      width: 10px;
+      height: 20px;
+      flex: 0 0 10px;
+    }
+    header {
+      background: #133830;
+      color: #f3f7f5;
+      padding: 12px 20px 12px 116px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header .title { font-weight: 600; font-size: 15px; }
+    header .meta { font-size: 12px; opacity: 0.88; font-variant-numeric: tabular-nums; }
+    nav.tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+      background: #e9efec;
+      border-bottom: 1px solid #d2ddd8;
+    }
+    nav.tabs button {
+      border: 1px solid #bfd0c9;
+      background: #fff;
+      color: #1e3b34;
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    nav.tabs button.active {
+      background: #155c4e;
+      color: #fff;
+      border-color: #155c4e;
+    }
+    main {
+      padding: 16px 20px 32px;
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: #fff;
+      border: 1px solid #d5dfdb;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2eae6;
+    }
+    th { background: #f2f6f4; font-weight: 600; font-size: 12px; }
+    .dense-text { font-size: 12px; color: #2b443e; }
+    .action-btn {
+      background: #155c4e;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .action-btn.alt { background: #36597a; }
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e6f0ed;
+      color: #12483d;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    #ime-input, #ime-textarea, #ime-editable, #login-user, #login-pass {
+      width: 100%;
+      border: 1px solid #a9beb6;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: #162925;
+    }
+    #ime-editable { min-height: 70px; }
+    #scroll-box {
+      height: 520px;
+      overflow-y: auto;
+      border: 1px solid #cddad5;
+      border-radius: 8px;
+      background: #fff;
+    }
+    #map-stage {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      border: 1px solid #c5d4ce;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #dfece8;
+    }
+    #map-gl { width: 100%; height: 100%; }
+    #map-labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .qr-grid {
+      display: grid;
+      grid-template-columns: 260px minmax(260px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    #qr-canvas {
+      display: block;
+      width: 220px;
+      height: 220px;
+      border: 1px solid #d5dfdb;
+      background: #fff;
+      image-rendering: pixelated;
+    }
+    #resize-arena {
+      position: relative;
+      width: 100%;
+      height: 280px;
+      border: 1px solid #bdd0c9;
+      border-radius: 8px;
+      background:
+        linear-gradient(to right, rgba(21,92,78,0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+        linear-gradient(to bottom, rgba(21,92,78,0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+        #fff;
+    }
+    .hit-target {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      background: #155c4e;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      border: 2px solid #0d3b32;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .hit-target.hit { background: #c4511a; border-color: #7c2d09; }
+    .font-samples p { margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <div id="v1-beacon" aria-hidden="true"></div>
+
+  <header>
+    <div class="title">南桥流域综合值班台 · V1 Live View 基准页</div>
+    <div class="meta">
+      视口 <span id="vp-size">-</span> · Seq <span id="seq-readout">0</span> · Agent步数 <span id="agent-steps">0</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button data-tab="water" class="active">1. 水情与标靶</button>
+    <button data-tab="ime">2. 中文输入</button>
+    <button data-tab="scroll">3. 长报滚动</button>
+    <button data-tab="map">4. 离线地图</button>
+    <button data-tab="qr">5. 扫码登录</button>
+    <button data-tab="resize">6. 三栏缩放校验</button>
+  </nav>
+
+  <main>
+    <!-- Tab 1: Water table + click target + simulated agent counter -->
+    <section id="panel-water" class="panel active">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div>
+            <strong>实时水情监测明细（12px/14px 中文表格清晰度参照）</strong>
+            <div class="dense-text">监测时次：<time id="water-time">2026-12-24 09:00</time> · 含精细数字、单位、中文注释与警戒标识</div>
+          </div>
+          <div class="row">
+            <button id="ping-target" class="action-btn">延迟标靶点击 (<span id="ping-count">0</span>)</button>
+            <button id="agent-btn" class="action-btn alt">模拟Agent刷新 (<span id="agent-count">0</span>)</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>测站编码</th>
+              <th>测站名称</th>
+              <th>实时水位 (m)</th>
+              <th>警戒水位 (m)</th>
+              <th>入库流量 (m³/s)</th>
+              <th>趋势</th>
+              <th>值班复核备注</th>
+            </tr>
+          </thead>
+          <tbody id="water-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 2: Chinese IME & clipboard -->
+    <section id="panel-ime" class="panel">
+      <div class="card">
+        <strong>中文输入法（IME 合成）与剪贴板粘贴验证</strong>
+        <p class="dense-text">验证拼音合成上屏、连续汉字、标点符号、退格编辑及 Ctrl/Cmd+V 粘贴的完整性。</p>
+        <div style="display:grid; gap:12px; margin-top:12px;">
+          <label>
+            <div class="dense-text">单行输入框（#ime-input）</div>
+            <input id="ime-input" type="text" placeholder="在此测试中文输入或粘贴..." autocomplete="off" />
+          </label>
+          <label>
+            <div class="dense-text">多行文本域（#ime-textarea）</div>
+            <textarea id="ime-textarea" rows="3" placeholder="多行中文备注测试..."></textarea>
+          </label>
+          <div>
+            <div class="dense-text">富文本区域（#ime-editable）</div>
+            <div id="ime-editable" contenteditable="true"></div>
+          </div>
+          <div class="row">
+            <span class="pill">Input长度: <span id="ime-input-len">0</span></span>
+            <span class="pill">Composition次: <span id="ime-comp-count">0</span></span>
+            <span class="pill">最后内容: <span id="ime-last-val">(空)</span></span>
+            <button id="ime-clear" class="action-btn alt">清空输入</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Long scrollable report -->
+    <section id="panel-scroll" class="panel">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <strong>200 行巡查长报表（滚轮连续滚动与带宽测试）</strong>
+          <div class="row">
+            <span class="pill">scrollTop: <span id="scroll-top-val">0</span> px</span>
+            <span class="pill">首可见行: <span id="scroll-row-val">1</span> / 200</span>
+            <button id="scroll-reset" class="action-btn alt">回顶部</button>
+          </div>
+        </div>
+        <div id="scroll-box" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th>序号</th>
+                <th>巡检编号</th>
+                <th>堤段名称</th>
+                <th>观测值</th>
+                <th>渗压状态</th>
+                <th>详细说明</th>
+              </tr>
+            </thead>
+            <tbody id="scroll-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Offline MapLibre GL map -->
+    <section id="panel-map" class="panel">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <strong>离线 MapLibre GL 矢量地图（连续拖拽平移与缩放测试）</strong>
+          <div class="row">
+            <span class="pill">引擎: <span id="map-engine">initializing</span></span>
+            <span class="pill">中心: <span id="map-center">-</span></span>
+            <span class="pill">Zoom: <span id="map-zoom">-</span></span>
+            <span class="pill">Move次: <span id="map-moves">0</span></span>
+            <button id="map-reset" class="action-btn alt">复位视角</button>
+          </div>
+        </div>
+        <div id="map-stage">
+          <div id="map-gl"></div>
+          <canvas id="map-labels"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 5: QR scan login + privacy gate -->
+    <section id="panel-qr" class="panel">
+      <div class="card">
+        <strong>业务系统扫码登录与敏感登录页模拟</strong>
+        <p class="dense-text">使用标准 Version 5 / EC-M 高密度 QR 码；用于测试压缩后二维码解码率与人工接管隐私保护。</p>
+        <div class="qr-grid" style="margin-top: 14px;">
+          <div>
+            <canvas id="qr-canvas" width="220" height="220"></canvas>
+            <div class="row" style="margin-top: 8px;">
+              <span class="pill">倒计时: <span id="qr-ttl">30</span>s</span>
+              <button id="qr-refresh" class="action-btn alt">刷新二维码</button>
+            </div>
+            <div class="dense-text" style="margin-top:6px; word-break:break-all;">Token: <code id="qr-token-text"></code></div>
+          </div>
+          <div style="display:grid; gap:10px;">
+            <label>
+              <div class="dense-text">业务系统账号</div>
+              <input id="login-user" type="text" placeholder="seat_operator_01" autocomplete="off" />
+            </label>
+            <label>
+              <div class="dense-text">动态口令 / 密码</div>
+              <input id="login-pass" type="password" placeholder="敏感输入示例" autocomplete="off" />
+            </label>
+            <div class="row">
+              <button id="login-submit" class="action-btn">确认登录</button>
+              <span class="pill" id="login-status">未登录</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 6: Three-column resize & hit-accuracy verification -->
+    <section id="panel-resize" class="panel">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+          <strong>三栏桌面缩放清晰度与坐标命中精度检验</strong>
+          <div class="row">
+            <span class="pill">当前视口: <span id="resize-vp">-</span></span>
+            <span class="pill">最后命中: <span id="resize-last-hit">无</span></span>
+          </div>
+        </div>
+        <div class="font-samples" style="margin-bottom: 12px;">
+          <p style="font-size:11px;">11px 极小中文与数字：南桥水文站 6.42m / 警戒 6.50m / 编号 WX-20261224-017 / 状态正常</p>
+          <p style="font-size:12px;">12px 表格标准小字：东港闸门开度 35.5%，流量 128.4 m³/s，建议 15:00 前人工复核</p>
+          <p style="font-size:14px;">14px 正文字号：北湾流域监测数据连续稳定，细线条边框与抗锯齿清晰度对照行</p>
+          <p style="font-size:16px;">16px 标题字号：三栏窄屏 / 中屏 / 宽屏动态缩放可读性基准测试</p>
+        </div>
+        <div id="resize-arena">
+          <button class="hit-target" data-id="TL" style="left:16px; top:16px;">TL</button>
+          <button class="hit-target" data-id="TR" style="right:16px; top:16px;">TR</button>
+          <button class="hit-target" data-id="C" style="left:calc(50% - 18px); top:calc(50% - 18px);">C</button>
+          <button class="hit-target" data-id="BL" style="left:16px; bottom:16px;">BL</button>
+          <button class="hit-target" data-id="BR" style="right:16px; bottom:16px;">BR</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./dist/app.bundle.js"></script>
+</body>
+</html>

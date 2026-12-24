@@ -1,0 +1,86 @@
+{
+  "startedAt": "2026-12-24T01:58:34.815Z",
+  "cdpHeadlessShell": {
+    "closedResources": {
+      "cpuAvgPct": 0.04,
+      "cpuPeakPct": 0.12,
+      "memAvgMiB": 197.4,
+      "memPeakMiB": 197.4
+    },
+    "mapEngine": "maplibre-webgl",
+    "mapResources": {
+      "cpuAvgPct": 2.55,
+      "cpuPeakPct": 10.09,
+      "memAvgMiB": 224.5,
+      "memPeakMiB": 224.5
+    },
+    "procByComm": {
+      "MainThread": 126.76,
+      "chrome-headless": 446.02,
+      "ps": 4.02
+    }
+  },
+  "cdpLoopbackNoWanCap": {
+    "scrollFrameLatencyMs": {
+      "count": 15,
+      "min": 36,
+      "p50": 42.4,
+      "p95": 112.6,
+      "max": 112.6
+    },
+    "scrollAvgFrameKB": 144.4,
+    "mapFrameLatencyMs": {
+      "count": 15,
+      "min": 3.5,
+      "p50": 12.9,
+      "p95": 200.6,
+      "max": 200.6
+    },
+    "mapAvgFrameKB": 111
+  },
+  "vncAsciiKeyG2G": {
+    "vnc-x11vnc": {
+      "asciiTyped": "",
+      "asciiG2GMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      },
+      "afterPlaywrightInsertChinese": ""
+    },
+    "vnc-tigervnc": {
+      "asciiTyped": "",
+      "asciiG2GMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null
+      },
+      "afterPlaywrightInsertChinese": ""
+    }
+  },
+  "finishedAt": "2026-12-24T02:00:38.752Z",
+  "tigervncRfbDirectKeyCheck": {
+    "rfbSendKeyAsciiSamplesMs": [
+      72.7,
+      62.9,
+      65.3,
+      65.8,
+      96.1,
+      98.8,
+      62.1,
+      63.4,
+      97.2,
+      68.2
+    ],
+    "p50Ms": 67,
+    "p95Ms": 98.8,
+    "afterRfbSendKey": "aaaaaaaaaa",
+    "unicodeKeysymChineseCodepoint": "0x01005357 (南)",
+    "afterUnicodeKeysym": "aaaaaaaaaa",
+    "unicodeKeysymSupported": false
+  }
+}

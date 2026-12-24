@@ -1,0 +1,397 @@
+{
+  "label": "vnc-x11vnc",
+  "route": "vnc",
+  "startedAt": "2026-12-24T01:40:34.354Z",
+  "config": {
+    "localPort": 18802,
+    "container": "v1-single-vnc-x11vnc",
+    "cdpFormat": "default",
+    "cdpQuality": "default"
+  },
+  "tests": {
+    "closedState": {
+      "wsConnected": false,
+      "bandwidth": {
+        "elapsedSec": 11.81,
+        "bytesIn": 0,
+        "bytesOut": 0,
+        "framesOut": 0,
+        "droppedFrames": 0,
+        "avgOutKBps": 0,
+        "avgInKBps": 0,
+        "peakOutKBps": 0,
+        "peakInKBps": 0,
+        "avgFps": 0,
+        "activeSeconds": 0
+      },
+      "resources": {
+        "sampleCount": 6,
+        "cpuAvgPct": 2.19,
+        "cpuPeakPct": 10.68,
+        "memAvgMiB": 399.13,
+        "memPeakMiB": 401.2,
+        "hostMemAvailMinMiB": 1089.4
+      },
+      "procByComm": {
+        "MainThread": 116.85,
+        "Xvfb": 75.53,
+        "x11vnc": 14.38,
+        "openbox": 18.38,
+        "autocutsel": 7.36,
+        "chrome": 1199.17,
+        "chrome_crashpad": 4.73,
+        "ps": 4.19
+      },
+      "totalRssMiB": 1440.59
+    },
+    "ttff": {
+      "samples": [
+        938.9,
+        875.2,
+        914.1,
+        871.4,
+        863.6,
+        863.3,
+        879.6,
+        880.4,
+        864,
+        964.5
+      ],
+      "summary": {
+        "count": 10,
+        "min": 863.3,
+        "p50": 875.2,
+        "p95": 964.5,
+        "max": 964.5,
+        "avg": 891.5
+      }
+    },
+    "watchingState": {
+      "staticBandwidth": {
+        "elapsedSec": 11.89,
+        "bytesIn": 50,
+        "bytesOut": 842,
+        "framesOut": 5,
+        "droppedFrames": 0,
+        "avgOutKBps": 0.07,
+        "avgInKBps": 0,
+        "peakOutKBps": 0.69,
+        "peakInKBps": 0.04,
+        "avgFps": 0.42,
+        "activeSeconds": 2
+      },
+      "staticResources": {
+        "sampleCount": 6,
+        "cpuAvgPct": 3.58,
+        "cpuPeakPct": 13.11,
+        "memAvgMiB": 381.78,
+        "memPeakMiB": 383.5,
+        "hostMemAvailMinMiB": 1117
+      },
+      "watchInputBlocked": true,
+      "pingBefore": 0,
+      "pingAfter": 0
+    },
+    "takeoverAndClickG2G": {
+      "agentTicksBeforeTakeover": 4,
+      "agentTicksAtTakeover": 4,
+      "agentTicksAfter1200ms": 4,
+      "agentAbortedCleanly": true,
+      "clickG2GMs": {
+        "count": 30,
+        "min": 62.2,
+        "p50": 99.2,
+        "p95": 167,
+        "max": 178.6,
+        "avg": 105.5
+      },
+      "rawClickG2G": [
+        161.3,
+        178.6,
+        167,
+        81.6,
+        99.4,
+        116.6,
+        92.8,
+        104.4,
+        94,
+        99.2,
+        81.9,
+        115.9,
+        99.8,
+        150.7,
+        99.4,
+        62.2,
+        115.9,
+        98.6,
+        101.4,
+        111.7,
+        81.7,
+        65.4,
+        148.4,
+        99.2,
+        81.5,
+        113.8,
+        64.4,
+        98,
+        81.8,
+        98.6
+      ]
+    },
+    "clarityAndQr": {
+      "waterTable": {
+        "psnr": 39.31,
+        "ssim": 0.9929,
+        "refSize": "1280x800",
+        "clientCanvasSize": "1280x800"
+      },
+      "qrRegion": {
+        "psnr": 36.74,
+        "ssim": 0.9885,
+        "refSize": "1280x800",
+        "clientCanvasSize": "1280x800"
+      },
+      "qrExpectedToken": "AXON-V1-LOGIN:session=liveview-20261224&nonce=0001",
+      "qrDecodeResult": {
+        "ok": true,
+        "data": "AXON-V1-LOGIN:session=liveview-20261224&nonce=0001",
+        "width": 1280,
+        "height": 800
+      },
+      "qrTokenExactMatch": true,
+      "privacyGate": {
+        "normalAllowed": true,
+        "pausedBlocked": true,
+        "resumedAllowed": true
+      }
+    },
+    "chineseInput": {
+      "expectedIme": "南桥站昨日水位复核6.42米",
+      "actualImeInput": "",
+      "dispatchPath": "novnc-native-composition",
+      "nativeImeExact": false,
+      "asciiAfter10Keys": "",
+      "keyG2GMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "min": null,
+        "max": null,
+        "avg": null
+      },
+      "expectedPaste": "东港闸超警0.15米需加密观测",
+      "actualPasteTextarea": "?????0.15??????",
+      "pasteExact": false
+    },
+    "scrollAndMap": {
+      "scroll": {
+        "bandwidth": {
+          "elapsedSec": 12.51,
+          "bytesIn": 720,
+          "bytesOut": 4562301,
+          "framesOut": 891,
+          "droppedFrames": 0,
+          "avgOutKBps": 356.03,
+          "avgInKBps": 0.06,
+          "peakOutKBps": 490.66,
+          "peakInKBps": 0.06,
+          "avgFps": 71.2,
+          "activeSeconds": 13
+        },
+        "resources": {
+          "sampleCount": 6,
+          "cpuAvgPct": 131.71,
+          "cpuPeakPct": 151.44,
+          "memAvgMiB": 419.42,
+          "memPeakMiB": 430,
+          "hostMemAvailMinMiB": 1063.3
+        },
+        "g2gMs": {
+          "count": 30,
+          "min": 27.9,
+          "p50": 158.2,
+          "p95": 480,
+          "max": 513.8,
+          "avg": 185.3
+        },
+        "finalScrollTop": 0
+      },
+      "map": {
+        "engine": "maplibre-webgl",
+        "movesBefore": 0,
+        "movesAfter": 30,
+        "centerBefore": [
+          120.155,
+          30.274
+        ],
+        "centerAfter": [
+          120.155,
+          30.274
+        ],
+        "clarityStatic": {
+          "psnr": 37.82,
+          "ssim": 0.9898,
+          "refSize": "1280x800",
+          "clientCanvasSize": "1280x800"
+        },
+        "bandwidth": {
+          "elapsedSec": 18.18,
+          "bytesIn": 968,
+          "bytesOut": 3576275,
+          "framesOut": 255,
+          "droppedFrames": 0,
+          "avgOutKBps": 192.06,
+          "avgInKBps": 0.05,
+          "peakOutKBps": 331.25,
+          "peakInKBps": 0.08,
+          "avgFps": 14.02,
+          "activeSeconds": 19
+        },
+        "resources": {
+          "sampleCount": 7,
+          "cpuAvgPct": 148.1,
+          "cpuPeakPct": 154.82,
+          "memAvgMiB": 489.36,
+          "memPeakMiB": 501,
+          "hostMemAvailMinMiB": 996.3
+        },
+        "g2gMs": {
+          "count": 30,
+          "min": 203.6,
+          "p50": 443.8,
+          "p95": 626,
+          "max": 728.4,
+          "avg": 435.6
+        },
+        "procByComm": {
+          "MainThread": 119.06,
+          "Xvfb": 75.64,
+          "x11vnc": 20.84,
+          "openbox": 16.11,
+          "autocutsel": 6.58,
+          "chrome": 1249.73,
+          "chrome_crashpad": 3.9,
+          "ps": 4.11
+        }
+      }
+    },
+    "resizeAndReconnect": {
+      "threeColumnResize": [
+        {
+          "tier": "narrow",
+          "requested": "480x680",
+          "remoteResizeSupported": true,
+          "remoteResizeDetail": "xrandr --newmode screen v1_480x680",
+          "actualRemoteViewport": "500x680",
+          "resizeElapsedMs": 236,
+          "totalSwitchMs": 1606,
+          "clarity": {
+            "psnr": 14.55,
+            "ssim": 0.7077,
+            "refSize": "500x680",
+            "clientCanvasSize": "480x680"
+          },
+          "hitsRecorded": [
+            {
+              "id": "TL",
+              "dx": -3,
+              "dy": 0,
+              "vp": "500x680"
+            },
+            {
+              "id": "C",
+              "dx": -10.5,
+              "dy": 0,
+              "vp": "500x680"
+            }
+          ],
+          "hitSuccessRate": "2/3"
+        },
+        {
+          "tier": "medium",
+          "requested": "760x780",
+          "remoteResizeSupported": true,
+          "remoteResizeDetail": "xrandr --newmode screen v1_760x780",
+          "actualRemoteViewport": "760x780",
+          "resizeElapsedMs": 232,
+          "totalSwitchMs": 1608,
+          "clarity": {
+            "psnr": 36.24,
+            "ssim": 0.9893,
+            "refSize": "760x780",
+            "clientCanvasSize": "760x780"
+          },
+          "hitsRecorded": [
+            {
+              "id": "TL",
+              "dx": 0,
+              "dy": 0,
+              "vp": "760x780"
+            },
+            {
+              "id": "C",
+              "dx": 0,
+              "dy": 0,
+              "vp": "760x780"
+            },
+            {
+              "id": "BR",
+              "dx": 0,
+              "dy": 0,
+              "vp": "760x780"
+            }
+          ],
+          "hitSuccessRate": "3/3"
+        },
+        {
+          "tier": "wide",
+          "requested": "1120x860",
+          "remoteResizeSupported": false,
+          "remoteResizeDetail": "xrandr: cannot find mode v1_1120x860\n",
+          "actualRemoteViewport": "760x780",
+          "resizeElapsedMs": 20,
+          "totalSwitchMs": 1452,
+          "clarity": {
+            "psnr": 36.25,
+            "ssim": 0.9893,
+            "refSize": "760x780",
+            "clientCanvasSize": "760x780"
+          },
+          "hitsRecorded": [
+            {
+              "id": "TL",
+              "dx": -1,
+              "dy": -1,
+              "vp": "760x780"
+            },
+            {
+              "id": "C",
+              "dx": -1,
+              "dy": -1,
+              "vp": "760x780"
+            },
+            {
+              "id": "BR",
+              "dx": -1,
+              "dy": -1,
+              "vp": "760x780"
+            }
+          ],
+          "hitSuccessRate": "3/3"
+        }
+      ],
+      "abruptDropReconnectMs": {
+        "count": 3,
+        "min": 830.6,
+        "p50": 848.9,
+        "p95": 895.7,
+        "max": 895.7,
+        "avg": 858.4
+      },
+      "closed5sBytesOut": 0,
+      "reopenAfter5sMs": 847.4,
+      "pageStatePreserved": true
+    }
+  },
+  "finishedAt": "2026-12-24T01:42:50.057Z"
+}

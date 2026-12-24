@@ -1,0 +1,225 @@
+{
+  "label": "vnc-x11vnc",
+  "route": "vnc",
+  "image": "axon-v1-vnc-x11vnc:latest",
+  "maxRequested": 4,
+  "startedAt": "2026-12-24T01:51:27.184Z",
+  "steps": [
+    {
+      "count": 1,
+      "allClosed": {
+        "instanceCount": 1,
+        "totalCpuAvgPct": 1.58,
+        "totalCpuPeakPct": 5.49,
+        "totalMemAvgMiB": 510.16,
+        "totalMemPeakMiB": 527.3,
+        "perInstanceMemAvgMiB": 510.16,
+        "hostMemAvailMinMiB": 1104.2
+      },
+      "oneActiveRestClosed": {
+        "instanceCount": 1,
+        "totalCpuAvgPct": 16.18,
+        "totalCpuPeakPct": 19.31,
+        "totalMemAvgMiB": 504.86,
+        "totalMemPeakMiB": 506,
+        "perInstanceMemAvgMiB": 504.86,
+        "hostMemAvailMinMiB": 1112.7,
+        "ttffMs": 1021.6
+      },
+      "allActive": {
+        "instanceCount": 1,
+        "totalCpuAvgPct": 14.67,
+        "totalCpuPeakPct": 16.43,
+        "totalMemAvgMiB": 493.65,
+        "totalMemPeakMiB": 507.3,
+        "perInstanceMemAvgMiB": 493.65,
+        "hostMemAvailMinMiB": 1112.2,
+        "ttffPerInstanceMs": [
+          1021.6
+        ],
+        "totalOutKBps": 6.33,
+        "loadedClickG2G": {
+          "count": 10,
+          "p50": 126.8,
+          "p95": 226.8,
+          "raw": [
+            142.3,
+            226.8,
+            75.7,
+            160.3,
+            91.3,
+            160.9,
+            126.8,
+            95.5,
+            78.8,
+            111.1
+          ]
+        }
+      }
+    },
+    {
+      "count": 2,
+      "allClosed": {
+        "instanceCount": 2,
+        "totalCpuAvgPct": 2.14,
+        "totalCpuPeakPct": 7.02,
+        "totalMemAvgMiB": 931.32,
+        "totalMemPeakMiB": 948.7,
+        "perInstanceMemAvgMiB": 465.66,
+        "hostMemAvailMinMiB": 742.7
+      },
+      "oneActiveRestClosed": {
+        "instanceCount": 2,
+        "totalCpuAvgPct": 17.93,
+        "totalCpuPeakPct": 20.84,
+        "totalMemAvgMiB": 915.9,
+        "totalMemPeakMiB": 917.4,
+        "perInstanceMemAvgMiB": 457.95,
+        "hostMemAvailMinMiB": 757.3,
+        "ttffMs": 955.5
+      },
+      "allActive": {
+        "instanceCount": 2,
+        "totalCpuAvgPct": 30.12,
+        "totalCpuPeakPct": 33.11,
+        "totalMemAvgMiB": 910.22,
+        "totalMemPeakMiB": 918.3,
+        "perInstanceMemAvgMiB": 455.11,
+        "hostMemAvailMinMiB": 757.3,
+        "ttffPerInstanceMs": [
+          955.5,
+          1024.6
+        ],
+        "totalOutKBps": 7.61,
+        "loadedClickG2G": {
+          "count": 10,
+          "p50": 112.4,
+          "p95": 161.1,
+          "raw": [
+            121.2,
+            93,
+            112.4,
+            93.9,
+            144.9,
+            143.9,
+            161.1,
+            96.9,
+            107.5,
+            96.4
+          ]
+        }
+      }
+    },
+    {
+      "count": 3,
+      "allClosed": {
+        "instanceCount": 3,
+        "totalCpuAvgPct": 2.58,
+        "totalCpuPeakPct": 6.99,
+        "totalMemAvgMiB": 1221.84,
+        "totalMemPeakMiB": 1240.2,
+        "perInstanceMemAvgMiB": 407.28,
+        "hostMemAvailMinMiB": 399.4
+      },
+      "oneActiveRestClosed": {
+        "instanceCount": 3,
+        "totalCpuAvgPct": 18.84,
+        "totalCpuPeakPct": 21.34,
+        "totalMemAvgMiB": 1205.97,
+        "totalMemPeakMiB": 1210.1,
+        "perInstanceMemAvgMiB": 401.99,
+        "hostMemAvailMinMiB": 403.8,
+        "ttffMs": 906.8
+      },
+      "allActive": {
+        "instanceCount": 3,
+        "totalCpuAvgPct": 44.36,
+        "totalCpuPeakPct": 47.23,
+        "totalMemAvgMiB": 1191.06,
+        "totalMemPeakMiB": 1192,
+        "perInstanceMemAvgMiB": 397.02,
+        "hostMemAvailMinMiB": 401.5,
+        "ttffPerInstanceMs": [
+          906.8,
+          964.5,
+          1051.9
+        ],
+        "totalOutKBps": 9.1,
+        "loadedClickG2G": {
+          "count": 10,
+          "p50": 128.6,
+          "p95": 161.6,
+          "raw": [
+            146.8,
+            79.8,
+            128.6,
+            80.2,
+            161.6,
+            94.7,
+            78.6,
+            130.8,
+            77.3,
+            146.2
+          ]
+        }
+      }
+    },
+    {
+      "count": 4,
+      "allClosed": {
+        "instanceCount": 4,
+        "totalCpuAvgPct": 5.63,
+        "totalCpuPeakPct": 17.26,
+        "totalMemAvgMiB": 1517.84,
+        "totalMemPeakMiB": 1526.8,
+        "perInstanceMemAvgMiB": 379.46,
+        "hostMemAvailMinMiB": 116.6
+      },
+      "oneActiveRestClosed": {
+        "instanceCount": 4,
+        "totalCpuAvgPct": 20.42,
+        "totalCpuPeakPct": 24.85,
+        "totalMemAvgMiB": 1523.7,
+        "totalMemPeakMiB": 1527.9,
+        "perInstanceMemAvgMiB": 380.93,
+        "hostMemAvailMinMiB": 105,
+        "ttffMs": 1047
+      },
+      "allActive": {
+        "instanceCount": 4,
+        "totalCpuAvgPct": 62.92,
+        "totalCpuPeakPct": 66.5,
+        "totalMemAvgMiB": 1521.06,
+        "totalMemPeakMiB": 1521.5,
+        "perInstanceMemAvgMiB": 380.26,
+        "hostMemAvailMinMiB": 109,
+        "ttffPerInstanceMs": [
+          1047,
+          924.7,
+          1019.2,
+          1042
+        ],
+        "totalOutKBps": 10.83,
+        "loadedClickG2G": {
+          "count": 10,
+          "p50": 112.1,
+          "p95": 224,
+          "raw": [
+            224,
+            93.1,
+            112.1,
+            159.8,
+            108.7,
+            161.4,
+            81.2,
+            105.6,
+            77.6,
+            128
+          ]
+        }
+      }
+    }
+  ],
+  "guardTrippedAt": null,
+  "finishedAt": "2026-12-24T01:54:44.133Z"
+}
