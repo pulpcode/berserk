@@ -1,0 +1,1482 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="light" data-cta="terracotta" data-typo="serif">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Axon · Claude DESIGN.md 风格实景预览</title>
+  <style>
+    /* ========================================================================
+       Axon × Claude DESIGN.md (getdesign.md/claude/design-md)
+       Warm Parchment Paper · Oat Surfaces · Whisper Borders · Terracotta Accent
+       ======================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      --font-serif: Georgia, 'Iowan Old Style', 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+      --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Invariant Map Business Colors (business-colors.ts — never themed) */
+      --biz-road-open: #376e5d;
+      --biz-road-restricted: #a26913;
+      --biz-road-closed: #b34d48;
+      --biz-neutral: #687582;
+      --biz-area: #62877a;
+      --biz-point-typed: #53687a;
+      --biz-point-default: #416858;
+      --biz-unconfirmed: #a26913;
+
+      --bar-h: 44px;
+    }
+
+    /* Typography mode: Claude editorial serif headings vs pure Chinese sans */
+    :root[data-typo="serif"] { --font-display: var(--font-serif); }
+    :root[data-typo="sans"] { --font-display: var(--font-sans); }
+
+    /* ---------------- LIGHT THEME (Exact Claude DESIGN.md Tokens) ---------------- */
+    :root[data-mode="light"] {
+      color-scheme: light;
+      /* Signature Warm Paper & Oat Surface Ladder */
+      --bg-paper: #faf9f5;       /* Ivory Parchment — primary reading canvas */
+      --bg-oat: #f5f4ed;         /* Oat Surface — sidebar, recessed panels, agent trace */
+      --bg-sand: #f0eee6;        /* Warm Sand — user bubble, hover, active chips */
+      --bg-oat-strong: #e8e6dc;  /* Oat Strong — borders, strong chips, secondary hover */
+      --bg-elevated: #ffffff;    /* Pure White — ONLY composer, modals, floating cards */
+
+      /* Whisper Warm Hairline Borders (no harsh shadows) */
+      --border: #e8e6dc;
+      --border-strong: #d1cfc5;
+      --divider: #ebe9df;
+
+      /* Warm Ink Hierarchy (Anthropic Near Black -> Stone Gray) */
+      --ink: #141413;
+      --ink-2: #3d3d3a;
+      --ink-muted: #5e5d59;
+      --ink-subtle: #87867f;
+
+      /* Brand: Terracotta & Coral */
+      --brand: #c96442;
+      --brand-hover: #b55434;
+      --brand-coral: #d97757;
+      --brand-soft: rgb(201 100 66 / 0.10);
+      --brand-soft-strong: rgb(201 100 66 / 0.16);
+      --brand-ink: #a84d2f;
+      --focus-ring: rgb(201 100 66 / 0.24);
+
+      /* Primary CTA (Switchable: Terracotta vs Near Black) */
+      --cta-bg: #c96442;
+      --cta-hover: #b55434;
+      --cta-ink: #faf9f5;
+
+      /* Gentle Warm Elevation */
+      --shadow-composer: 0 2px 12px rgb(20 20 19 / 0.05), 0 0 0 1px #e2dfd5;
+      --shadow-card: 0 1px 2px rgb(20 20 19 / 0.03), 0 0 0 1px #e8e6dc;
+      --shadow-float: 0 10px 30px -8px rgb(20 20 19 / 0.11), 0 0 0 1px #e2dfd5;
+
+      /* Warm Harmonized Multi-Seat Semantic Tones */
+      --tone-action-bg: #f8ecd5; --tone-action-ink: #8a4b08; --tone-action-dot: #c97a16;
+      --tone-wait-bg: #e7eef6; --tone-wait-ink: #26517d; --tone-wait-dot: #3871ab;
+      --tone-review-bg: #eee8f5; --tone-review-ink: #5a3c82; --tone-review-dot: #7c56b0;
+      --tone-done-bg: #eeece3; --tone-done-ink: #5e5d59; --tone-done-dot: #87867f;
+      --tone-danger-bg: #fae6e4; --tone-danger-ink: #a62c24; --tone-danger-dot: #c93b32;
+      --tone-success-bg: #e4f0e7; --tone-success-ink: #23633c; --tone-success-dot: #328554;
+
+      /* Harmonized Warm Editorial Chart Palette */
+      --chart-1: #c96442;
+      --chart-2: #3d3d3a;
+      --chart-3: #3b6f9c;
+      --chart-4: #4d7c5f;
+      --chart-5: #b88228;
+      --chart-6: #7c5c94;
+
+      /* Warm Muted Cartographic Basemap */
+      --map-bg: #eeece4;
+      --map-water: #dde6ea;
+      --map-park: #e3e9df;
+      --map-road: #faf9f5;
+      --map-road-minor: #f4f2eb;
+      --map-grid: rgb(20 20 19 / 0.038);
+      --map-chrome: rgb(250 249 245 / 0.92);
+      --map-chrome-shadow: 0 6px 20px -4px rgb(20 20 19 / 0.10), 0 0 0 1px #e2dfd5;
+    }
+
+    /* ---------------- DARK THEME (Exact Claude Dark Charcoal #262624 / #141413) ---------------- */
+    :root[data-mode="dark"] {
+      color-scheme: dark;
+      --bg-paper: #262624;       /* Claude iconic warm charcoal main canvas */
+      --bg-oat: #1f1e1c;         /* Recessed warm obsidian sidebar */
+      --bg-sand: #30302e;        /* User bubble, active pill, secondary surface */
+      --bg-oat-strong: #3b3a37;  /* Strong neutral pill / hover */
+      --bg-elevated: #30302e;    /* Elevated composer / modal card */
+
+      --border: #3a3935;
+      --border-strong: #4d4c47;
+      --divider: #33322f;
+
+      --ink: #faf9f5;
+      --ink-2: #d4d2c9;
+      --ink-muted: #9e9c93;
+      --ink-subtle: #74736c;
+
+      --brand: #d97757;
+      --brand-hover: #e3896b;
+      --brand-coral: #e58e71;
+      --brand-soft: rgb(217 119 87 / 0.16);
+      --brand-soft-strong: rgb(217 119 87 / 0.25);
+      --brand-ink: #f0a489;
+      --focus-ring: rgb(217 119 87 / 0.32);
+
+      --cta-bg: #c96442;
+      --cta-hover: #d97757;
+      --cta-ink: #faf9f5;
+
+      --shadow-composer: 0 4px 18px rgb(0 0 0 / 0.26), 0 0 0 1px #42413d;
+      --shadow-card: 0 1px 3px rgb(0 0 0 / 0.18), 0 0 0 1px #3a3935;
+      --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.52), 0 0 0 1px #45443f;
+
+      --tone-action-bg: rgb(228 164 68 / 0.16); --tone-action-ink: #f0c070; --tone-action-dot: #e4a444;
+      --tone-wait-bg: rgb(108 166 224 / 0.16); --tone-wait-ink: #9cc7f2; --tone-wait-dot: #6ca6e0;
+      --tone-review-bg: rgb(172 142 224 / 0.16); --tone-review-ink: #cbb4f2; --tone-review-dot: #ac8ee0;
+      --tone-done-bg: rgb(250 249 245 / 0.08); --tone-done-ink: #b0aea5; --tone-done-dot: #7c7b73;
+      --tone-danger-bg: rgb(235 112 104 / 0.16); --tone-danger-ink: #f5a09a; --tone-danger-dot: #eb7068;
+      --tone-success-bg: rgb(104 196 142 / 0.15); --tone-success-ink: #92dbb0; --tone-success-dot: #68c48e;
+
+      --chart-1: #d97757;
+      --chart-2: #d4d2c9;
+      --chart-3: #76b0e0;
+      --chart-4: #7ec29b;
+      --chart-5: #e6b562;
+      --chart-6: #b89bd6;
+
+      --map-bg: #1d1c1a;
+      --map-water: #1c2429;
+      --map-park: #1e251e;
+      --map-road: #33322e;
+      --map-road-minor: #272623;
+      --map-grid: rgb(250 249 245 / 0.04);
+      --map-chrome: rgb(38 38 36 / 0.90);
+      --map-chrome-shadow: 0 8px 26px -4px rgb(0 0 0 / 0.45), 0 0 0 1px #42413d;
+    }
+
+    /* Optional CTA style: Near-Black Ink (like Anthropic dark buttons) */
+    :root[data-cta="ink"][data-mode="light"] {
+      --cta-bg: #141413;
+      --cta-hover: #2c2c29;
+      --cta-ink: #faf9f5;
+    }
+    :root[data-cta="ink"][data-mode="dark"] {
+      --cta-bg: #faf9f5;
+      --cta-hover: #e8e6dc;
+      --cta-ink: #141413;
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--bg-paper);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+
+    /* ---------------- CALM WARM REVIEW BAR (Matches Claude aesthetic!) ---------------- */
+    .review-bar {
+      height: var(--bar-h);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 14px;
+      background: var(--bg-oat);
+      border-bottom: 1px solid var(--border);
+      user-select: none;
+      position: relative;
+      z-index: 60;
+    }
+    .review-left, .review-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .review-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 500; color: var(--ink); white-space: nowrap;
+    }
+    .review-badge i {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--brand); display: inline-block;
+    }
+    .review-sub { font-size: 11px; color: var(--ink-muted); font-family: var(--font-mono); }
+
+    .seg {
+      display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+      border-radius: 8px; background: var(--bg-sand); border: 1px solid var(--border);
+    }
+    .seg button {
+      height: 24px; padding: 0 10px; border: 0; border-radius: 6px;
+      background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 500;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+      white-space: nowrap;
+    }
+    .seg button:hover { color: var(--ink); }
+    .seg button[aria-pressed="true"] {
+      background: var(--bg-elevated); color: var(--ink);
+      box-shadow: 0 1px 2px rgb(20 20 19 / 0.06);
+    }
+
+    .bar-btn {
+      height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg-paper); color: var(--ink-2); font-size: 11.5px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      text-decoration: none;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .bar-btn:hover { background: var(--bg-sand); border-color: var(--border-strong); color: var(--ink); }
+
+    /* ---------------- STAGE & SHARED CONTROLS ---------------- */
+    .stage { height: calc(100vh - var(--bar-h)); width: 100%; overflow: hidden; background: var(--bg-paper); }
+    .view { height: 100%; width: 100%; display: none; }
+    .view.is-active { display: flex; }
+
+    .btn {
+      height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-elevated); color: var(--ink); font-size: 12.5px; font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-sand); border-color: var(--border-strong); }
+    .btn-sm { height: 26px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+    .btn-primary {
+      background: var(--cta-bg); border-color: transparent; color: var(--cta-ink);
+    }
+    .btn-primary:hover { background: var(--cta-hover); border-color: transparent; color: var(--cta-ink); }
+    .btn-oat { background: var(--bg-sand); border-color: transparent; color: var(--ink-2); }
+    .btn-oat:hover { background: var(--bg-oat-strong); color: var(--ink); }
+
+    .icon-btn {
+      width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px;
+      background: transparent; color: var(--ink-muted);
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+    }
+    .icon-btn:hover { background: var(--bg-sand); color: var(--ink); }
+    .icon-btn.is-active { background: var(--brand-soft); color: var(--brand-ink); }
+    .icon-btn svg { width: 15px; height: 15px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; height: 21px; padding: 0 8px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 500; white-space: nowrap;
+    }
+    .pill .dot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
+    .pill-action { background: var(--tone-action-bg); color: var(--tone-action-ink); }
+    .pill-action .dot { background: var(--tone-action-dot); }
+    .pill-wait { background: var(--tone-wait-bg); color: var(--tone-wait-ink); }
+    .pill-wait .dot { background: var(--tone-wait-dot); }
+    .pill-review { background: var(--tone-review-bg); color: var(--tone-review-ink); }
+    .pill-review .dot { background: var(--tone-review-dot); }
+    .pill-done { background: var(--tone-done-bg); color: var(--tone-done-ink); }
+    .pill-done .dot { background: var(--tone-done-dot); }
+    .pill-danger { background: var(--tone-danger-bg); color: var(--tone-danger-ink); }
+    .pill-danger .dot { background: var(--tone-danger-dot); }
+    .pill-success { background: var(--tone-success-bg); color: var(--tone-success-ink); }
+    .pill-success .dot { background: var(--tone-success-dot); }
+
+    /* ========================================================================
+       SHARED CLAUDE SIDEBAR (#f5f4ed light / #1f1e1c dark, flat whisper border)
+       ======================================================================== */
+    .app-shell { display: flex; width: 100%; height: 100%; background: var(--bg-paper); }
+
+    .sidebar {
+      width: 248px; flex-shrink: 0; display: flex; flex-direction: column;
+      background: var(--bg-oat); border-right: 1px solid var(--border);
+      padding: 12px 10px 10px; min-height: 0;
+    }
+
+    .brand-row { display: flex; align-items: center; gap: 8px; padding: 2px 6px 12px; }
+    .brand-wordmark {
+      font-family: var(--font-display); font-size: 17px; font-weight: 600;
+      letter-spacing: -0.02em; color: var(--ink);
+    }
+    .brand-row .icon-btn { margin-left: auto; }
+
+    .new-chat-btn {
+      width: 100%; height: 32px; padding: 0 10px; margin-bottom: 12px;
+      border: 0; border-radius: 8px; background: transparent; color: var(--brand-ink);
+      font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px;
+      transition: background 140ms var(--ease);
+    }
+    .new-chat-btn:hover { background: var(--brand-soft); }
+    .new-chat-plus {
+      width: 20px; height: 20px; border-radius: 50%; background: var(--brand); color: #faf9f5;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+
+    .nav-list { display: flex; flex-direction: column; gap: 1px; margin-bottom: 14px; }
+    .nav-item {
+      width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 8px;
+      background: transparent; color: var(--ink-2); font-size: 12.5px;
+      display: flex; align-items: center; gap: 8px; text-align: left;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+    }
+    .nav-item:hover { background: var(--bg-sand); color: var(--ink); }
+    .nav-item.is-active { background: var(--bg-sand); color: var(--ink); font-weight: 500; }
+    .nav-item svg { width: 14px; height: 14px; color: var(--ink-muted); flex-shrink: 0; }
+    .nav-count {
+      margin-left: auto; font-size: 11px; font-weight: 500; padding: 1px 6px;
+      border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink);
+    }
+
+    .sidebar-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+    .sec-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 8px 4px; font-size: 11px; font-weight: 500; color: var(--ink-subtle);
+    }
+    .space-label {
+      display: flex; align-items: center; gap: 6px; padding: 5px 8px 3px;
+      font-size: 12px; font-weight: 500; color: var(--ink-2);
+    }
+    .space-label svg { width: 13px; height: 13px; color: var(--ink-subtle); }
+
+    .sess-row {
+      width: 100%; min-height: 29px; padding: 5px 8px 5px 18px; border: 0; border-radius: 7px;
+      background: transparent; color: var(--ink-muted); font-size: 12.5px;
+      display: flex; align-items: center; gap: 7px; text-align: left;
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+    }
+    .sess-row:hover { background: var(--bg-sand); color: var(--ink); }
+    .sess-row.is-selected { background: var(--bg-oat-strong); color: var(--ink); font-weight: 500; }
+    .sess-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sess-time { font-size: 11px; color: var(--ink-subtle); flex-shrink: 0; }
+    .sdot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
+    .sdot.wait { background: var(--tone-action-dot); }
+    .sdot.run { background: var(--brand); }
+    .sdot.idle { background: var(--ink-subtle); opacity: 0.4; }
+
+    .sidebar-foot {
+      margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--divider);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .seat-box { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+    .seat-av {
+      width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--bg-paper);
+      display: grid; place-items: center; font-size: 11.5px; font-weight: 600; flex-shrink: 0;
+    }
+    .seat-box strong { display: block; font-size: 12px; font-weight: 500; line-height: 1.25; }
+    .seat-box span { display: block; font-size: 11px; color: var(--ink-muted); line-height: 1.25; }
+
+    /* ========================================================================
+       VIEW 1: THREE-PANE WORKSPACE (Warm Parchment Canvas + Floating White Composer)
+       ======================================================================== */
+    .main-split { flex: 1; min-width: 0; min-height: 0; display: flex; background: var(--bg-paper); }
+
+    .chat-pane {
+      flex: 1 1 57%; min-width: 400px; min-height: 0;
+      display: flex; flex-direction: column; background: var(--bg-paper);
+    }
+
+    .pane-hd {
+      height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--divider);
+    }
+    .pane-hd-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .pane-hd-title {
+      font-size: 13.5px; font-weight: 500; color: var(--ink);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .pane-crumb {
+      font-size: 11.5px; color: var(--ink-muted); padding: 2px 8px;
+      border-radius: 999px; background: var(--bg-oat); border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .pane-tools { display: flex; align-items: center; gap: 2px; }
+
+    .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 28px 14px; }
+    .chat-col { max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+
+    /* Claude Signature User Turn: Warm Sand (#f0eee6) Soft Bubble, No Harsh Border */
+    .user-turn { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .ref-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .ref-chip {
+      display: inline-flex; align-items: center; gap: 5px; height: 23px; padding: 0 9px;
+      border-radius: 7px; background: var(--bg-oat); border: 1px solid var(--border);
+      font-size: 11.5px; color: var(--ink-muted);
+    }
+    .ref-chip svg { width: 12px; height: 12px; }
+    .user-bubble {
+      max-width: 84%; padding: 10px 15px; border-radius: 16px;
+      background: var(--bg-sand); color: var(--ink);
+      font-size: 13.5px; line-height: 1.62;
+    }
+
+    /* Claude Signature Thinking / Tool Disclosure (#f5f4ed Oat Surface) */
+    .claude-trace {
+      border-radius: 12px; background: var(--bg-oat); border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .trace-hd {
+      display: flex; align-items: center; gap: 9px; padding: 8px 13px;
+      border-bottom: 1px solid var(--divider); font-size: 12px;
+    }
+    .claude-spark {
+      width: 15px; height: 15px; color: var(--brand); flex-shrink: 0;
+      animation: gentle-breathe 2.4s ease-in-out infinite;
+    }
+    @keyframes gentle-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+    .trace-hd strong { font-weight: 500; color: var(--ink); }
+    .trace-hd span.meta { color: var(--ink-muted); font-size: 11.5px; }
+    .trace-hd .pill { margin-left: auto; }
+
+    .trace-item { border-bottom: 1px solid var(--divider); }
+    .trace-item:last-child { border-bottom: 0; }
+    .trace-btn {
+      width: 100%; border: 0; background: transparent; padding: 8px 13px;
+      display: flex; align-items: center; gap: 8px; text-align: left; font-size: 12px;
+      transition: background 140ms var(--ease);
+    }
+    .trace-btn:hover { background: var(--bg-sand); }
+    .trace-tool {
+      font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted);
+      padding: 1px 6px; border-radius: 5px; background: var(--bg-sand);
+    }
+    .trace-right {
+      margin-left: auto; display: flex; align-items: center; gap: 7px;
+      font-size: 11.5px; color: var(--ink-subtle);
+    }
+    .trace-chev { width: 13px; height: 13px; transition: transform 160ms var(--ease); }
+    .trace-item.is-open .trace-chev { transform: rotate(180deg); }
+    .trace-body {
+      display: none; padding: 0 13px 10px 29px; font-size: 12px; color: var(--ink-muted); line-height: 1.6;
+    }
+    .trace-item.is-open .trace-body { display: block; }
+    .trace-code {
+      margin-top: 6px; padding: 7px 10px; border-radius: 7px; background: var(--bg-paper);
+      border: 1px solid var(--border); font-family: var(--font-mono); font-size: 11px; color: var(--ink-2);
+    }
+
+    /* Editorial Assistant Brief (Direct on #faf9f5 Parchment!) */
+    .assistant-turn { display: flex; flex-direction: column; gap: 13px; }
+    .editorial-h {
+      margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 500;
+      letter-spacing: -0.015em; color: var(--ink); line-height: 1.4;
+    }
+    .prose { font-size: 14px; line-height: 1.75; color: var(--ink-2); }
+    .prose p { margin: 0; }
+    .prose strong { color: var(--ink); font-weight: 600; }
+    .cite {
+      display: inline-flex; align-items: center; height: 18px; padding: 0 6px; margin: 0 2px;
+      border-radius: 5px; background: var(--brand-soft); color: var(--brand-ink);
+      font-size: 11px; font-weight: 500; vertical-align: 1px;
+    }
+
+    /* Artifact-style Structured Data Card */
+    .artifact-card {
+      border-radius: 12px; background: var(--bg-elevated); box-shadow: var(--shadow-card);
+      padding: 13px 15px; display: flex; flex-direction: column; gap: 11px;
+    }
+    .artifact-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .artifact-hd strong { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+    .artifact-hd small { font-size: 11px; color: var(--ink-subtle); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .kpi {
+      padding: 8px 10px; border-radius: 8px; background: var(--bg-oat); border: 1px solid var(--divider);
+    }
+    .kpi label { display: block; font-size: 11px; color: var(--ink-muted); margin-bottom: 2px; }
+    .kpi strong { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--ink); }
+    .kpi em { font-style: normal; font-family: var(--font-sans); font-size: 11px; color: var(--ink-muted); margin-left: 2px; }
+
+    .bars { display: flex; flex-direction: column; gap: 6px; }
+    .bar-row { display: grid; grid-template-columns: 88px 1fr 48px; align-items: center; gap: 10px; font-size: 11.5px; }
+    .bar-row span:first-child { color: var(--ink-2); }
+    .bar-track { height: 6px; border-radius: 999px; background: var(--bg-sand); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .bar-val { text-align: right; color: var(--ink-muted); }
+
+    /* HITL Approval Card (Claude Warm Editorial Card with Soft Terracotta Accent) */
+    .hitl-card {
+      border-radius: 12px; background: var(--bg-oat); border: 1px solid var(--border);
+      padding: 12px 15px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .hitl-card.is-approved { border-color: var(--tone-success-dot); }
+    .hitl-card.is-rejected { border-color: var(--tone-danger-dot); }
+    .hitl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hitl-top strong { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+    .hitl-kv {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+      padding: 8px 10px; border-radius: 8px; background: var(--bg-paper); border: 1px solid var(--divider);
+      font-size: 11.5px;
+    }
+    .hitl-kv span { display: block; color: var(--ink-subtle); margin-bottom: 1px; }
+    .hitl-kv b { font-weight: 500; color: var(--ink); }
+    .hitl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hitl-hint { font-size: 11.5px; color: var(--ink-muted); }
+    .hitl-btns { display: flex; gap: 6px; }
+
+    /* Iconic Claude Floating White Composer on Parchment Canvas */
+    .composer-dock { padding: 8px 24px 16px; flex-shrink: 0; background: var(--bg-paper); }
+    .composer {
+      max-width: 700px; margin: 0 auto; border-radius: 16px;
+      background: var(--bg-elevated); box-shadow: var(--shadow-composer);
+      padding: 11px 13px 9px;
+      transition: box-shadow 160ms var(--ease);
+    }
+    .composer:focus-within {
+      box-shadow: 0 3px 16px rgb(20 20 19 / 0.07), 0 0 0 1px var(--brand), 0 0 0 3.5px var(--focus-ring);
+    }
+    .composer textarea {
+      width: 100%; border: 0; background: transparent; resize: none; outline: none;
+      font-size: 13.5px; line-height: 1.55; color: var(--ink); min-height: 30px;
+    }
+    .composer textarea::placeholder { color: var(--ink-subtle); }
+    .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .composer-grp { display: flex; align-items: center; gap: 5px; }
+    .model-pill {
+      height: 26px; padding: 0 9px; border: 0; border-radius: 7px;
+      background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .model-pill:hover { background: var(--bg-sand); color: var(--ink); }
+    .send-circle {
+      width: 30px; height: 30px; border: 0; border-radius: 9px;
+      background: var(--cta-bg); color: var(--cta-ink);
+      display: grid; place-items: center;
+      transition: background 140ms var(--ease), transform 80ms var(--ease);
+    }
+    .send-circle:hover { background: var(--cta-hover); }
+    .send-circle:active { transform: scale(0.95); }
+
+    /* Right Situation Map (Warm Framed Split) */
+    .map-wrap {
+      flex: 0 0 42%; min-width: 310px; min-height: 0;
+      padding: 10px 10px 10px 0; background: var(--bg-paper);
+      display: flex; transition: flex-basis 220ms var(--ease);
+    }
+    .map-wrap.is-narrow { flex-basis: 31%; }
+    .map-frame {
+      flex: 1; border-radius: 14px; border: 1px solid var(--border);
+      background: var(--map-bg); position: relative; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .map-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .map-top {
+      position: relative; z-index: 2; padding: 10px; display: flex;
+      align-items: center; justify-content: space-between; pointer-events: none;
+    }
+    .map-bar {
+      pointer-events: auto; display: inline-flex; gap: 3px; padding: 3px;
+      border-radius: 10px; background: var(--map-chrome);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--map-chrome-shadow);
+    }
+    .map-tab {
+      height: 24px; padding: 0 8px; border: 0; border-radius: 7px;
+      background: transparent; color: var(--ink-muted); font-size: 11.5px; font-weight: 500;
+    }
+    .map-tab:hover { color: var(--ink); background: var(--bg-sand); }
+    .map-tab[aria-pressed="true"] { background: var(--bg-elevated); color: var(--ink); box-shadow: 0 1px 2px rgb(20 20 19 / 0.08); }
+
+    .map-bottom {
+      position: relative; z-index: 2; margin-top: auto; padding: 10px;
+      display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none;
+    }
+    .map-legend {
+      pointer-events: auto; padding: 9px 11px; border-radius: 10px;
+      background: var(--map-chrome); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--map-chrome-shadow); font-size: 11px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .map-legend-hd { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-subtle); font-size: 10.5px; font-weight: 500; }
+    .legend-grid { display: grid; grid-template-columns: repeat(2, auto); gap: 4px 12px; color: var(--ink-2); }
+    .legend-grid span { display: flex; align-items: center; gap: 6px; }
+    .lg-line { width: 12px; height: 3px; border-radius: 2px; }
+    .lg-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .map-zoom {
+      pointer-events: auto; display: flex; flex-direction: column; gap: 2px; padding: 3px;
+      border-radius: 10px; background: var(--map-chrome); box-shadow: var(--map-chrome-shadow);
+    }
+
+    /* ========================================================================
+       VIEW 2: CLAUDE-STYLE WELCOME / EMPTY HOME
+       ======================================================================== */
+    .welcome-pane {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 32px 24px 72px; background: var(--bg-paper);
+    }
+    .welcome-inner { width: min(680px, 100%); display: flex; flex-direction: column; align-items: center; gap: 22px; }
+    .welcome-greet {
+      display: flex; align-items: center; gap: 13px;
+    }
+    .welcome-greet h1 {
+      margin: 0; font-family: var(--font-display); font-size: 32px; font-weight: 400;
+      letter-spacing: -0.02em; color: var(--ink); line-height: 1.25;
+    }
+    .welcome-composer { width: 100%; }
+    .welcome-composer .composer { max-width: none; padding: 14px 16px 11px; border-radius: 18px; }
+    .welcome-composer textarea { min-height: 54px; font-size: 14.5px; }
+    .welcome-chips {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    }
+    .quick-pill {
+      height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--bg-oat); color: var(--ink-2); font-size: 12.5px; font-weight: 450;
+      display: inline-flex; align-items: center; gap: 7px;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .quick-pill:hover { background: var(--bg-sand); border-color: var(--border-strong); color: var(--ink); }
+    .quick-pill svg { width: 14px; height: 14px; color: var(--brand); }
+
+    /* ========================================================================
+       VIEW 3: WORKBENCH & INBOX
+       ======================================================================== */
+    .wb-shell { flex: 1; display: flex; height: 100%; background: var(--bg-paper); }
+    .wb-list {
+      flex: 0 0 43%; min-width: 360px; display: flex; flex-direction: column;
+      background: var(--bg-oat); border-right: 1px solid var(--border);
+    }
+    .wb-detail { flex: 1; display: flex; flex-direction: column; background: var(--bg-paper); }
+    .wb-filters { display: flex; gap: 4px; padding: 10px 16px; border-bottom: 1px solid var(--divider); flex-wrap: wrap; }
+    .wb-tab {
+      height: 25px; padding: 0 9px; border-radius: 999px; border: 1px solid transparent;
+      background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 500;
+    }
+    .wb-tab:hover { background: var(--bg-sand); color: var(--ink); }
+    .wb-tab[aria-pressed="true"] { background: var(--bg-elevated); border-color: var(--border); color: var(--ink); }
+    .wb-scroll { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .wb-row {
+      width: 100%; border: 1px solid transparent; border-radius: 10px; background: transparent;
+      padding: 11px 13px; text-align: left; display: flex; flex-direction: column; gap: 6px;
+      transition: background 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .wb-row:hover { background: var(--bg-sand); }
+    .wb-row.is-selected { background: var(--bg-elevated); border-color: var(--border); }
+    .wb-row-top { display: flex; align-items: center; justify-content: space-between; }
+    .wb-row-title { font-size: 13px; font-weight: 500; color: var(--ink); }
+    .wb-row-meta { font-size: 11.5px; color: var(--ink-muted); display: flex; gap: 8px; }
+
+    .wb-body { flex: 1; overflow-y: auto; padding: 24px 30px; display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
+    .wb-h { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 500; color: var(--ink); line-height: 1.35; }
+    .wb-meta-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+      padding: 13px 15px; border-radius: 10px; background: var(--bg-oat); border: 1px solid var(--border);
+    }
+    .wb-meta-grid label { display: block; font-size: 11px; color: var(--ink-subtle); margin-bottom: 2px; }
+    .wb-meta-grid strong { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+    .file-item {
+      display: flex; align-items: center; justify-content: space-between; padding: 10px 13px;
+      border-radius: 10px; background: var(--bg-elevated); border: 1px solid var(--border);
+    }
+
+    /* ========================================================================
+       VIEW 4: LOGIN PAGE (Pure Warm Parchment Editorial Sign-In)
+       ======================================================================== */
+    .login-stage {
+      width: 100%; height: 100%; display: grid; place-items: center;
+      background: var(--bg-paper); padding: 24px;
+    }
+    .login-card {
+      width: min(392px, 100%); padding: 34px 30px 28px; border-radius: 18px;
+      background: var(--bg-elevated); box-shadow: var(--shadow-float);
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .login-hd { display: flex; flex-direction: column; gap: 10px; }
+    .login-hd h1 {
+      margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 500;
+      letter-spacing: -0.02em; color: var(--ink); line-height: 1.25;
+    }
+    .login-hd p { margin: -4px 0 0; font-size: 13px; color: var(--ink-muted); }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+    .field input, .field select {
+      height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong);
+      background: var(--bg-paper); color: var(--ink); font-size: 13.5px; outline: none;
+      transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+    }
+    .field select {
+      appearance: none; padding-right: 32px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2387867f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 11px center;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--brand); box-shadow: 0 0 0 3px var(--focus-ring); background: var(--bg-elevated);
+    }
+    .login-foot {
+      display: flex; justify-content: space-between; padding-top: 12px;
+      border-top: 1px solid var(--divider); font-size: 11.5px; color: var(--ink-subtle);
+    }
+
+    /* ========================================================================
+       VIEW 5: CLAUDE DESIGN.MD TOKEN AUDIT
+       ======================================================================== */
+    .spec-scroll { width: 100%; height: 100%; overflow-y: auto; padding: 28px 34px 56px; background: var(--bg-paper); }
+    .spec-inner { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 26px; }
+    .spec-hero { padding-bottom: 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+    .spec-hero h2 { margin: 0 0 6px; font-family: var(--font-display); font-size: 28px; font-weight: 500; color: var(--ink); }
+    .spec-hero p { margin: 0; font-size: 13.5px; color: var(--ink-muted); max-width: 650px; }
+    .spec-sec { display: flex; flex-direction: column; gap: 11px; }
+    .spec-sec-hd { display: flex; justify-content: space-between; align-items: baseline; }
+    .spec-sec-hd h3 { margin: 0; font-size: 14px; font-weight: 500; color: var(--ink); }
+    .spec-sec-hd span { font-size: 12px; color: var(--ink-subtle); }
+
+    .token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 9px; }
+    .tok-card {
+      border: 1px solid var(--border); border-radius: 10px; padding: 7px;
+      background: var(--bg-elevated); text-align: left; display: flex; flex-direction: column; gap: 7px;
+      transition: transform 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .tok-card:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+    .tok-chip { height: 46px; border-radius: 6px; border: 1px solid rgb(128 128 120 / 0.22); }
+    .tok-card strong { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink); }
+    .tok-card code { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted); }
+
+    .logo-pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .logo-card {
+      border-radius: 12px; padding: 18px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .logo-card.l-paper { background: #faf9f5; color: #141413; }
+    .logo-card.l-dark { background: #262624; color: #faf9f5; border-color: #3a3935; }
+    .logo-card.l-oat { background: #f5f4ed; color: #141413; }
+    .logo-lock { display: flex; align-items: center; gap: 11px; }
+    .logo-lock span { font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+
+    .rules-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .rule-box {
+      padding: 15px 17px; border-radius: 12px; background: var(--bg-oat); border: 1px solid var(--border);
+    }
+    .rule-box h4 { margin: 0 0 8px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+    .rule-box ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--ink-2); line-height: 1.7; }
+
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(14px); opacity: 0;
+      pointer-events: none; padding: 7px 14px; border-radius: 999px; background: #141413; color: #faf9f5;
+      font-size: 12px; font-weight: 500; box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
+      transition: opacity 160ms var(--ease), transform 160ms var(--ease); z-index: 200;
+    }
+    .toast.is-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <!-- Warm Minimal Review Bar -->
+  <header class="review-bar" role="banner" aria-label="Claude 风格审核控制栏">
+    <div class="review-left">
+      <span class="review-badge"><i></i>Axon × Claude 复刻版</span>
+      <span class="review-sub">getdesign.md/claude/design-md</span>
+    </div>
+
+    <div class="seg" role="group" aria-label="切换预览画面">
+      <button type="button" data-view-pick="workspace" aria-pressed="true">三栏对话与地图</button>
+      <button type="button" data-view-pick="welcome" aria-pressed="false">Claude 式欢迎页</button>
+      <button type="button" data-view-pick="workbench" aria-pressed="false">工作台与待办</button>
+      <button type="button" data-view-pick="login" aria-pressed="false">登录页</button>
+      <button type="button" data-view-pick="spec" aria-pressed="false">DESIGN.md 令牌表</button>
+    </div>
+
+    <div class="review-right">
+      <button type="button" class="bar-btn" id="toggle-cta" title="切换主按钮颜色">主按钮：陶土红</button>
+      <button type="button" class="bar-btn" id="toggle-typo" title="切换标题字体">标题：衬线原味</button>
+      <button type="button" class="bar-btn" id="toggle-mode" title="切换浅色/深色（快捷键 D）">☀ 浅色纸面</button>
+      <a class="bar-btn" href="./index.html">← 9套方案墙</a>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- ==================== VIEW 1: 三栏对话与地图 ==================== -->
+    <section class="view is-active" data-view="workspace">
+      <div class="app-shell">
+        <aside class="sidebar" aria-label="工作区与会话导航">
+          <div class="brand-row">
+            <span class="js-logo" data-size="25"></span>
+            <span class="brand-wordmark">Axon</span>
+            <button type="button" class="icon-btn" title="折叠侧栏" aria-label="折叠侧栏">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+            </button>
+          </div>
+
+          <button type="button" class="new-chat-btn" data-jump="welcome">
+            <span class="new-chat-plus">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+            <span>新建对话</span>
+          </button>
+
+          <nav class="nav-list">
+            <button type="button" class="nav-item" data-jump="workbench">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+              <span>工作待办与总览</span>
+              <span class="nav-count tabular">3</span>
+            </button>
+            <button type="button" class="nav-item is-active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/><path d="M9 4v13M15 7v13"/></svg>
+              <span>态势地图</span>
+            </button>
+            <button type="button" class="nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+              <span>能力中心</span>
+            </button>
+          </nav>
+
+          <div class="sidebar-scroll">
+            <div class="sec-hd"><span>公共任务空间</span><span class="tabular">2</span></div>
+            <div class="space-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+              <span>金海石化储罐区泄漏处置</span>
+            </div>
+            <button type="button" class="sess-row is-selected" data-sess="下风向疏散范围与堵漏调度">
+              <span class="sdot wait"></span><span class="sess-title">下风向疏散范围与堵漏调度</span><span class="sess-time tabular">刚刚</span>
+            </button>
+            <button type="button" class="sess-row" data-sess="周边特勤站泡沫液补给核查">
+              <span class="sdot run"></span><span class="sess-title">周边特勤站泡沫液补给核查</span><span class="sess-time tabular">6分钟</span>
+            </button>
+            <button type="button" class="sess-row" data-sess="初报态势摘要与警情核对">
+              <span class="sdot idle"></span><span class="sess-title">初报态势摘要与警情核对</span><span class="sess-time tabular">32分钟</span>
+            </button>
+
+            <div class="space-label" style="margin-top:8px">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+              <span>滨海隧道多车追尾救援</span>
+            </div>
+            <button type="button" class="sess-row" data-sess="排烟通道评估与医疗联动">
+              <span class="sdot idle"></span><span class="sess-title">排烟通道评估与医疗联动</span><span class="sess-time tabular">2小时</span>
+            </button>
+
+            <div class="sec-hd" style="margin-top:8px"><span>个人工作区</span><span class="tabular">1</span></div>
+            <button type="button" class="sess-row" data-sess="危化品专家提示词修订草稿">
+              <span class="sdot idle"></span><span class="sess-title">危化品专家提示词修订草稿</span><span class="sess-time tabular">昨天</span>
+            </button>
+          </div>
+
+          <div class="sidebar-foot">
+            <div class="seat-box">
+              <span class="seat-av">张</span>
+              <div><strong>综合研判席</strong><span>张林 · 在岗</span></div>
+            </div>
+            <button type="button" class="icon-btn" title="查看设计令牌" data-jump="spec">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            </button>
+          </div>
+        </aside>
+
+        <div class="main-split">
+          <div class="chat-pane">
+            <div class="pane-hd">
+              <div class="pane-hd-left">
+                <span class="pane-hd-title" id="chat-title">下风向疏散范围与堵漏调度</span>
+                <span class="pane-crumb">金海石化储罐区</span>
+              </div>
+              <div class="pane-tools">
+                <button type="button" class="icon-btn" title="工作面板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M12 7h8M12 17h8"/></svg></button>
+                <button type="button" class="icon-btn is-active" id="toggle-map-icon" title="切换地图宽/窄分屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/><path d="M9 4v13M15 7v13"/></svg></button>
+                <button type="button" class="icon-btn" title="分派工作"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a2 2 0 0 1 2 2V14"/></svg></button>
+                <button type="button" class="icon-btn" title="项目文件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></button>
+                <button type="button" class="icon-btn" title="项目资料"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></button>
+              </div>
+            </div>
+
+            <div class="chat-scroll">
+              <div class="chat-col">
+                <div class="user-turn">
+                  <div class="ref-row">
+                    <span class="ref-chip">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+                      危化品储罐处置预案_v3.pdf
+                    </span>
+                    <span class="ref-chip">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>
+                      标注图层 · 3号储罐下风向
+                    </span>
+                  </div>
+                  <div class="user-bubble">
+                    结合东南风 4 级实测气象，研判 3 号液化烃储罐泄漏后下风向核心警戒范围、需优先疏散的敏感点位，并给出首批增援泡沫力量调度方案；确认后直接起草向通信保障席的封控分派单。
+                  </div>
+                </div>
+
+                <!-- Claude-style Oat Thinking & Subagent Disclosure -->
+                <div class="claude-trace">
+                  <div class="trace-hd">
+                    <svg class="claude-spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5 13.7 9.4 20.5 7.2 15.1 12 20.5 16.8 13.7 14.6 12 21.5 10.3 14.6 3.5 16.8 8.9 12 3.5 7.2 10.3 9.4Z"/></svg>
+                    <strong>专家协同研判</strong>
+                    <span class="meta tabular">已完成 2/3 · 用时 4.2s</span>
+                    <span class="pill pill-wait"><span class="dot"></span>交通核验中</span>
+                  </div>
+                  <div class="trace-item">
+                    <button type="button" class="trace-btn" aria-expanded="false">
+                      <span class="sdot" style="background:var(--chart-1)"></span>
+                      <span style="font-weight:500">气象扩散专家</span>
+                      <span class="trace-tool">spatial.plume_buffer</span>
+                      <span class="trace-right tabular">已完成 · 1.8s <svg class="trace-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></span>
+                    </button>
+                    <div class="trace-body">
+                      按东南风 6.8 m/s、大气稳定度 D 级估算，重气羽流在 15 分钟内覆盖西北方向 1.2 km 扇区，与港务公寓、东区配电所产生交集。
+                      <div class="trace-code">buffer(origin="TANK-03", bearing=315°, radius_m=1200) → 3 targets, area=1.84 km²</div>
+                    </div>
+                  </div>
+                  <div class="trace-item">
+                    <button type="button" class="trace-btn" aria-expanded="false">
+                      <span class="sdot" style="background:var(--chart-3)"></span>
+                      <span style="font-weight:500">力量调度专家</span>
+                      <span class="trace-tool">source.read</span>
+                      <span class="trace-right tabular">已完成 · 2.4s <svg class="trace-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></span>
+                    </button>
+                    <div class="trace-body">
+                      已核查半径 15 km 内 4 个特勤站泡沫液战备储备，建议从化工特勤一站、临港二站优先调派 6 台大流量泡沫车及 2 套远程供水模块。
+                    </div>
+                  </div>
+                  <div class="trace-item">
+                    <button type="button" class="trace-btn" aria-expanded="false">
+                      <span class="sdot" style="background:var(--chart-5)"></span>
+                      <span style="font-weight:500">交通管制专家</span>
+                      <span class="trace-tool">situation.roads</span>
+                      <span class="trace-right">校验封控点… <svg class="trace-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></span>
+                    </button>
+                    <div class="trace-body">
+                      正在核对石化北门与港城大道立交封闭状态，确保增援车队从上风向滨海东门快速进场。
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Assistant Editorial Response Directly on Warm Parchment -->
+                <div class="assistant-turn">
+                  <h2 class="editorial-h">下风向警戒与首批增援研判结论</h2>
+                  <div class="prose">
+                    <p>
+                      综合实时气象与空间叠置分析，建议以 3 号储罐为圆心划定 <strong>500 m 核心重危区</strong>与西北下风向 <strong>1.2 km 疏散警戒扇区</strong><span class="cite">1 气象站 09:15</span><span class="cite">2 储罐档案</span>。
+                      需立即组织 <strong>港务公寓（约 420 人）</strong> 与 <strong>化工园区物流驿站</strong> 沿东北方向撤离，首批增援泡沫力量统一由上风向「滨海东门」集结。
+                    </p>
+                  </div>
+
+                  <div class="artifact-card">
+                    <div class="artifact-hd">
+                      <strong>首批增援力量与关键指标</strong>
+                      <small class="tabular">快照 09:18 · 已同步态势地图</small>
+                    </div>
+                    <div class="kpi-grid">
+                      <div class="kpi"><label>下风向警戒半径</label><strong class="tabular">1.2<em>km</em></strong></div>
+                      <div class="kpi"><label>优先疏散点位</label><strong class="tabular">3<em>处</em></strong></div>
+                      <div class="kpi"><label>首批泡沫车</label><strong class="tabular">6<em>台</em></strong></div>
+                      <div class="kpi"><label>最快到场</label><strong class="tabular">9<em>min</em></strong></div>
+                    </div>
+                    <div class="bars">
+                      <div class="bar-row"><span>化工特勤一站</span><div class="bar-track"><div class="bar-fill" style="width:88%;background:var(--chart-1)"></div></div><span class="bar-val tabular">26.4 t</span></div>
+                      <div class="bar-row"><span>临港特勤二站</span><div class="bar-track"><div class="bar-fill" style="width:68%;background:var(--chart-2)"></div></div><span class="bar-val tabular">20.5 t</span></div>
+                      <div class="bar-row"><span>开发区消防站</span><div class="bar-track"><div class="bar-fill" style="width:46%;background:var(--chart-3)"></div></div><span class="bar-val tabular">13.8 t</span></div>
+                    </div>
+                  </div>
+
+                  <div class="hitl-card" id="hitl-card">
+                    <div class="hitl-top">
+                      <strong>待确认 · 向「通信保障席」分派封控与疏散播报任务</strong>
+                      <span class="pill pill-action" id="hitl-pill"><span class="dot"></span>待人工确认</span>
+                    </div>
+                    <div class="hitl-kv">
+                      <div><span>接收席位</span><b>通信保障席（李明）</b></div>
+                      <div><span>固定交付副本</span><b>下风向疏散清单_v2.xlsx</b></div>
+                      <div><span>关联地图图层</span><b>警戒扇区 · 版本 #4</b></div>
+                    </div>
+                    <div class="hitl-foot">
+                      <span class="hitl-hint" id="hitl-hint">确认后将创建跨席位工作项并推送至对方待办</span>
+                      <div class="hitl-btns">
+                        <button type="button" class="btn btn-sm" id="hitl-reject">退回修改</button>
+                        <button type="button" class="btn btn-sm btn-primary" id="hitl-approve">批准并分派</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Floating Crisp White Composer over Warm Parchment -->
+            <div class="composer-dock">
+              <div class="composer">
+                <textarea rows="1" placeholder="输入补充指令，@ 引用文件或专家，/ 调用组织技能…"></textarea>
+                <div class="composer-foot">
+                  <div class="composer-grp">
+                    <button type="button" class="icon-btn" title="添加附件或网页引用"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+                    <button type="button" class="model-pill">Axon-Pro · 深度研判</button>
+                  </div>
+                  <div class="composer-grp">
+                    <button type="button" class="icon-btn" title="桌面语音输入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+                    <button type="button" class="send-circle" id="send-btn" title="发送" aria-label="发送">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Situation Map Split Pane -->
+          <div class="map-wrap" id="map-wrap">
+            <div class="map-frame">
+              <svg class="map-svg" viewBox="0 0 640 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="640" height="820" fill="var(--map-bg)"/>
+                <g stroke="var(--map-grid)" stroke-width="1">
+                  <path d="M0 120H640M0 240H640M0 360H640M0 480H640M0 600H640M0 720H640"/>
+                  <path d="M120 0V820M240 0V820M360 0V820M480 0V820M600 0V820"/>
+                </g>
+                <path d="M480 0 L640 0 L640 310 C570 280 545 210 510 150 C485 105 495 48 480 0 Z" fill="var(--map-water)"/>
+                <path d="M0 590 C90 570 155 615 215 695 L235 820 L0 820 Z" fill="var(--map-park)"/>
+                <g fill="none" stroke="var(--map-road-minor)" stroke-width="5" stroke-linecap="round">
+                  <path d="M30 160 L450 220"/><path d="M150 40 L210 780"/><path d="M60 540 L590 480"/>
+                </g>
+                <g fill="none" stroke="var(--map-road)" stroke-width="9" stroke-linecap="round">
+                  <path d="M0 340 L640 385"/><path d="M355 0 L310 820"/><path d="M90 820 L495 190"/>
+                </g>
+                <g id="ml-zone">
+                  <path d="M362 430 L118 210 A295 295 0 0 1 285 112 Z" fill="var(--biz-area)" fill-opacity="0.21" stroke="var(--biz-area)" stroke-width="1.5" stroke-dasharray="5 4"/>
+                  <circle cx="362" cy="430" r="68" fill="var(--biz-road-closed)" fill-opacity="0.14" stroke="var(--biz-road-closed)" stroke-width="1.5"/>
+                </g>
+                <g id="ml-roads" fill="none" stroke-width="4.5" stroke-linecap="round">
+                  <path d="M340 430 L570 390" stroke="var(--biz-road-open)"/>
+                  <path d="M342 355 L318 655" stroke="var(--biz-road-restricted)"/>
+                  <path d="M150 352 L342 365" stroke="var(--biz-road-closed)"/>
+                </g>
+                <g id="ml-units">
+                  <circle cx="362" cy="430" r="14" fill="var(--biz-road-closed)" fill-opacity="0.22"/>
+                  <circle cx="362" cy="430" r="6.5" fill="var(--biz-road-closed)" stroke="#faf9f5" stroke-width="2"/>
+                  <circle cx="448" cy="396" r="6" fill="var(--biz-point-default)" stroke="#faf9f5" stroke-width="2"/>
+                  <circle cx="412" cy="548" r="6" fill="var(--biz-point-default)" stroke="#faf9f5" stroke-width="2"/>
+                  <circle cx="215" cy="242" r="5.5" fill="var(--biz-unconfirmed)" stroke="#faf9f5" stroke-width="2"/>
+                  <circle cx="272" cy="186" r="5.5" fill="var(--biz-point-typed)" stroke="#faf9f5" stroke-width="2"/>
+                </g>
+                <g font-family="var(--font-sans)" font-size="11" font-weight="500">
+                  <g transform="translate(376 420)"><rect x="0" y="-12" width="96" height="22" rx="6" fill="var(--map-chrome)"/><text x="8" y="3" fill="var(--ink)">3号储罐泄漏点</text></g>
+                  <g transform="translate(132 232)"><rect x="0" y="-12" width="76" height="22" rx="6" fill="var(--map-chrome)"/><text x="8" y="3" fill="var(--ink-2)">港务公寓</text></g>
+                  <g transform="translate(396 364)"><rect x="0" y="-12" width="92" height="22" rx="6" fill="var(--map-chrome)"/><text x="8" y="3" fill="var(--ink-2)">化工特勤一站</text></g>
+                </g>
+              </svg>
+
+              <div class="map-top">
+                <div class="map-bar">
+                  <button type="button" class="map-tab" data-ml="ml-zone" aria-pressed="true">警戒区</button>
+                  <button type="button" class="map-tab" data-ml="ml-roads" aria-pressed="true">路况</button>
+                  <button type="button" class="map-tab" data-ml="ml-units" aria-pressed="true">力量点位</button>
+                </div>
+                <div class="map-bar">
+                  <button type="button" class="map-tab" id="map-narrow-btn" aria-pressed="false">窄分屏</button>
+                </div>
+              </div>
+
+              <div class="map-bottom">
+                <div class="map-legend">
+                  <div class="map-legend-hd"><span>业务态势图例</span><span>固定语义色</span></div>
+                  <div class="legend-grid">
+                    <span><i class="lg-line" style="background:var(--biz-road-open)"></i>道路畅通</span>
+                    <span><i class="lg-line" style="background:var(--biz-road-restricted)"></i>限行管控</span>
+                    <span><i class="lg-line" style="background:var(--biz-road-closed)"></i>封闭阻断</span>
+                    <span><i class="lg-dot" style="background:var(--biz-point-default)"></i>消防力量</span>
+                  </div>
+                </div>
+                <div class="map-zoom">
+                  <button type="button" class="icon-btn" title="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 6v12M6 12h12"/></svg></button>
+                  <button type="button" class="icon-btn" title="缩小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 12h12"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: CLAUDE 式欢迎空状态 ==================== -->
+    <section class="view" data-view="welcome">
+      <div class="app-shell">
+        <aside class="sidebar">
+          <div class="brand-row">
+            <span class="js-logo" data-size="25"></span>
+            <span class="brand-wordmark">Axon</span>
+          </div>
+          <button type="button" class="new-chat-btn" data-jump="workspace">
+            <span class="new-chat-plus"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+            <span>新建对话</span>
+          </button>
+          <div class="sidebar-scroll">
+            <div class="sec-hd"><span>最近会话</span></div>
+            <button type="button" class="sess-row" data-jump="workspace"><span class="sdot wait"></span><span class="sess-title">下风向疏散范围与堵漏调度</span></button>
+            <button type="button" class="sess-row" data-jump="workspace"><span class="sdot run"></span><span class="sess-title">周边特勤站泡沫液补给核查</span></button>
+            <button type="button" class="sess-row" data-jump="workspace"><span class="sdot idle"></span><span class="sess-title">排烟通道评估与医疗联动</span></button>
+          </div>
+          <div class="sidebar-foot">
+            <div class="seat-box"><span class="seat-av">张</span><div><strong>综合研判席</strong><span>张林 · 在岗</span></div></div>
+          </div>
+        </aside>
+
+        <div class="welcome-pane">
+          <div class="welcome-inner">
+            <div class="welcome-greet">
+              <span class="js-logo" data-size="36"></span>
+              <h1>上午好，张林</h1>
+            </div>
+            <div class="welcome-composer">
+              <div class="composer">
+                <textarea rows="2" placeholder="说出当前的处置目标或待研判警情，支持 @ 引用资料、/ 调用专业技能…"></textarea>
+                <div class="composer-foot">
+                  <div class="composer-grp">
+                    <button type="button" class="icon-btn" title="添加附件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+                    <button type="button" class="model-pill">金海石化储罐区泄漏处置 ▾</button>
+                  </div>
+                  <div class="composer-grp">
+                    <button type="button" class="model-pill">Axon-Pro · 思考</button>
+                    <button type="button" class="send-circle" data-jump="workspace" title="开始研判">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="welcome-chips">
+              <button type="button" class="quick-pill" data-jump="workspace">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/></svg>
+                研判下风向警戒范围
+              </button>
+              <button type="button" class="quick-pill" data-jump="workspace">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+                从预案资料提炼处置要点
+              </button>
+              <button type="button" class="quick-pill" data-jump="workbench">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+                查看 3 项待办分派
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: 工作台与待办 ==================== -->
+    <section class="view" data-view="workbench">
+      <div class="wb-shell">
+        <div class="wb-list">
+          <div class="pane-hd">
+            <div class="pane-hd-left"><span class="pane-hd-title">工作待办</span><span class="pane-crumb tabular">5 项</span></div>
+            <button type="button" class="btn btn-sm btn-primary">+ 分派工作</button>
+          </div>
+          <div class="wb-filters">
+            <button type="button" class="wb-tab" data-wbf="all" aria-pressed="true">全部 5</button>
+            <button type="button" class="wb-tab" data-wbf="action" aria-pressed="false">待我处理 2</button>
+            <button type="button" class="wb-tab" data-wbf="wait" aria-pressed="false">等待对方 1</button>
+            <button type="button" class="wb-tab" data-wbf="review" aria-pressed="false">已提交审核 1</button>
+          </div>
+          <div class="wb-scroll" id="wb-list"></div>
+        </div>
+        <div class="wb-detail">
+          <div class="pane-hd">
+            <div class="pane-hd-left"><span id="wbd-pill"></span><span class="pane-crumb" id="wbd-space"></span></div>
+            <div class="pane-tools" style="gap:6px">
+              <button type="button" class="btn btn-sm">退回补充</button>
+              <button type="button" class="btn btn-sm btn-primary">验收并归档</button>
+            </div>
+          </div>
+          <div class="wb-body" id="wb-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: 登录页 ==================== -->
+    <section class="view" data-view="login">
+      <div class="login-stage">
+        <div class="login-card">
+          <div class="login-hd">
+            <span class="js-logo" data-size="38"></span>
+            <h1>登录 Axon 工作台</h1>
+            <p>选择所属席位或管理员账号以进入协同环境</p>
+          </div>
+          <form style="display:flex;flex-direction:column;gap:14px" onsubmit="event.preventDefault()">
+            <div class="field">
+              <label for="c-seat">席位 / 账号</label>
+              <select id="c-seat">
+                <option>综合研判席 · 张林</option>
+                <option>总控指挥席 · 王强</option>
+                <option>通信保障席 · 李明</option>
+                <option>系统管理员 · admin</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="c-pwd">访问口令</label>
+              <input id="c-pwd" type="password" value="••••••••••••" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="height:38px;margin-top:2px" data-jump="workspace">进入工作台</button>
+          </form>
+          <div class="login-foot"><span>Axon · 桌面协同端</span><span>暖纸面设计语言预览</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: DESIGN.MD 令牌表 ==================== -->
+    <section class="view" data-view="spec">
+      <div class="spec-scroll">
+        <div class="spec-inner">
+          <div class="spec-hero">
+            <div>
+              <h2>Axon × Claude DESIGN.md 规范映射</h2>
+              <p>完整复刻 getdesign.md/claude/design-md 的核心设计语言：用 <strong>#faf9f5 暖象牙纸面</strong>做主画布、<strong>#f5f4ed 燕麦色</strong>做侧栏与次级容器、<strong>#e8e6dc 低语暖边线</strong>取代厚重阴影，仅将纯白留给悬浮输入框与焦点卡片，并用 <strong>#c96442 / #d97757 陶土红</strong>克制点睛。</p>
+            </div>
+            <button type="button" class="btn btn-primary" data-jump="workspace">回到工作台实景</button>
+          </div>
+
+          <div class="spec-sec">
+            <div class="spec-sec-hd">
+              <h3>品牌标识对比（保留 Axon 神经 A，切换至 Claude 陶土红 / 炭黑）</h3>
+              <span>支持浅纸面 / 燕麦侧栏 / 深炭黑画布</span>
+            </div>
+            <div class="logo-pair" id="logo-pair"></div>
+          </div>
+
+          <div class="spec-sec">
+            <div class="spec-sec-hd">
+              <h3>核心设计令牌（点击任意色卡复制色值）</h3>
+              <span>严格对照浅色纸面与深色炭灰（#262624 / #1f1e1c）双模</span>
+            </div>
+            <div class="token-grid" id="token-grid"></div>
+          </div>
+
+          <div class="spec-sec">
+            <div class="spec-sec-hd">
+              <h3>与 Axon 现有深松青方案的关键差异（为什么这套不发闷、去 AI 感）</h3>
+            </div>
+            <div class="rules-grid">
+              <div class="rule-box">
+                <h4>为什么看起来高级、不发闷</h4>
+                <ul>
+                  <li>主阅读画布采用 <strong>#faf9f5 暖米纸面</strong>而非偏绿冷灰，与 <strong>#141413 暖墨黑</strong>文字形成书页级舒适对比。</li>
+                  <li>侧栏（#f5f4ed）与正文（#faf9f5）仅差一个柔和明度阶梯，用 <strong>#e8e6dc</strong> 极细暖线安静过渡，不割裂。</li>
+                  <li>纯白 <strong>#ffffff</strong> 被刻意保留给底部输入框和结构化卡片，自然形成视觉焦点而无需花哨阴影。</li>
+                </ul>
+              </div>
+              <div class="rule-box">
+                <h4>落到 Axon 业务时的适配边界</h4>
+                <ul>
+                  <li>保留 <code>business-colors.ts</code> 地图固定业务色，底图同步降噪至暖灰纸感（<code>#eeece4</code> / <code>#1d1c1a</code>），业务路线更突出。</li>
+                  <li>多席位状态色全部降低刺眼饱和度、贴合暖纸调性，并保持「圆点 + 文案」双通道无障碍辨识。</li>
+                  <li>标题字体可在顶部一键对比「衬线编辑风」与「纯无衬线中文工具风」，由你决定中文排版取向。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const AXON_PATH =
+        'M 186 20 C 164 20 153 42 144 68 C 131 107 122 131 100 148 C 84 160 67 165 52 171 C 32 179 20 195 20 216 C 20 243 38 261 64 261 C 88 261 106 243 112 212 C 115 194 119 176 126 162 C 160 159 206 167 233 182 C 247 190 252 201 268 201 C 286 201 299 188 299 170 C 299 155 291 147 276 141 C 251 131 240 109 231 82 C 220 50 217 20 186 20 Z M 129 154 C 141 132 164 104 188 104 C 205 102 220 112 230 130 C 236 140 238 150 230 156 C 218 167 175 152 129 154 Z';
+
+      const WB = [
+        { id: 'w1', status: 'action', st: '待我处理', cls: 'pill-action', title: '核定 3 号储罐下风向 1.2 km 疏散点位与接驳路线', space: '金海石化储罐区泄漏处置', from: '总控指挥席 · 王强', to: '综合研判席 · 张林', time: '4 分钟前', due: '今日 09:45', desc: '结合东南风 4 级实测气象与港务公寓在寓人数，复核优先疏散清单并准备向通信保障席下发。', files: [{ n: '下风向疏散点位清单_v2.xlsx', m: '固定交付副本 · 128 KB' }, { n: '警戒扇区标注快照_v4.geojson', m: '地图图层 · 42 KB' }] },
+        { id: 'w2', status: 'action', st: '待我处理', cls: 'pill-action', title: '复核周边 4 个特勤站泡沫液补给调度顺序', space: '金海石化储罐区泄漏处置', from: '后勤保障席 · 陈越', to: '综合研判席 · 张林', time: '16 分钟前', due: '今日 10:00', desc: '海湾二路东段施工限行，请确认增援车队统一切换至上风向滨海东门通道。', files: [{ n: '特勤站战备泡沫储备台账.csv', m: '参考资料 · 64 KB' }] },
+        { id: 'w3', status: 'wait', st: '等待对方', cls: 'pill-wait', title: '石化北门及港城大道立交道路封控回执', space: '金海石化储罐区泄漏处置', from: '综合研判席 · 张林', to: '通信保障席 · 李明', time: '22 分钟前', due: '今日 09:50', desc: '已附封控点坐标与语音播报提纲，等待交警协同回执后在态势地图同步封闭路段状态。', files: [{ n: '封控点坐标与播报口径.md', m: '固定交付副本 · 18 KB' }] },
+        { id: 'w4', status: 'review', st: '已提交审核', cls: 'pill-review', title: '滨海隧道追尾救援排烟方案与医疗通道评估', space: '滨海隧道多车追尾救援', from: '综合研判席 · 张林', to: '总控指挥席 · 王强', time: '1 小时前', due: '今日 10:30', desc: '已完成射流风机联动策略与救护车应急通道测算，提交总控席最终验收。', files: [{ n: '隧道排烟与医疗联动方案.pdf', m: '交付成果 · 842 KB' }] },
+        { id: 'w5', status: 'done', st: '已完成', cls: 'pill-done', title: '初报警情多源信息清洗与储罐基础档案核验', space: '金海石化储罐区泄漏处置', from: '信息初析席 · 周宁', to: '综合研判席 · 张林', time: '2 小时前', due: '已完成', desc: '已确认 3 号储罐介质为液化石油气（容积 2000 m³，液位 62%），档案已入库。', files: [{ n: '3号储罐基础档案摘录.pdf', m: '已归档 · 310 KB' }] },
+      ];
+
+      const TOKENS = [
+        { name: '主画布 · Ivory Paper', v: '--bg-paper' },
+        { name: '侧栏容器 · Oat Surface', v: '--bg-oat' },
+        { name: '气泡/浅底 · Warm Sand', v: '--bg-sand' },
+        { name: '边框/强浅底 · Oat Strong', v: '--bg-oat-strong' },
+        { name: '悬浮卡片 · Elevated', v: '--bg-elevated' },
+        { name: '主文字 · Near Black', v: '--ink' },
+        { name: '次文字 · Muted Ink', v: '--ink-muted' },
+        { name: '弱文字 · Stone Gray', v: '--ink-subtle' },
+        { name: '品牌主色 · Terracotta', v: '--brand' },
+        { name: '交互点缀 · Coral', v: '--brand-coral' },
+        { name: '品牌浅底 · Soft', v: '--brand-soft' },
+        { name: '待我处理 · Action', v: '--tone-action-dot' },
+        { name: '等待对方 · Wait', v: '--tone-wait-dot' },
+        { name: '待验收 · Review', v: '--tone-review-dot' },
+        { name: '异常 · Danger', v: '--tone-danger-dot' },
+        { name: '成功 · Success', v: '--tone-success-dot' },
+        { name: '地图固定 · 畅通', v: '--biz-road-open' },
+        { name: '地图固定 · 封闭', v: '--biz-road-closed' },
+      ];
+
+      const root = document.documentElement;
+      let mode = 'light';
+      let cta = 'terracotta';
+      let typo = 'serif';
+      let view = 'workspace';
+      let wbf = 'all';
+      let wbId = 'w1';
+      let toastTimer = null;
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-visible'), 1700);
+      }
+
+      function logoSvg(size, variant = 'terracotta') {
+        const bg = variant === 'ink' ? '#141413' : '#c96442';
+        const fg = '#faf9f5';
+        const r = Math.round(size * 0.24);
+        return `<svg style="width:${size}px;height:${size}px;border-radius:${r}px;display:block;flex-shrink:0" viewBox="0 0 512 512" aria-hidden="true">
+          <rect width="512" height="512" rx="112" fill="${bg}"/>
+          <g transform="translate(60.8 85.2) scale(1.22)"><path d="${AXON_PATH}" fill="${fg}" fill-rule="evenodd"/></g>
+        </svg>`;
+      }
+
+      function renderLogos() {
+        const v = cta === 'ink' ? 'ink' : 'terracotta';
+        document.querySelectorAll('.js-logo').forEach((el) => {
+          el.innerHTML = logoSvg(Number(el.dataset.size || 24), v);
+        });
+        const lp = document.getElementById('logo-pair');
+        if (lp) {
+          lp.innerHTML = `
+            <div class="logo-card l-paper">
+              <div class="logo-lock">${logoSvg(40, 'terracotta')}<span>Axon</span></div>
+              <small style="opacity:.65">陶土红标识 · #faf9f5 暖纸面</small>
+            </div>
+            <div class="logo-card l-oat">
+              <div class="logo-lock">${logoSvg(40, 'ink')}<span>Axon</span></div>
+              <small style="opacity:.65">暖墨黑标识 · #f5f4ed 燕麦侧栏</small>
+            </div>
+            <div class="logo-card l-dark">
+              <div class="logo-lock">${logoSvg(40, 'terracotta')}<span>Axon</span></div>
+              <small style="opacity:.65">陶土红标识 · #262624 Claude 深炭画布</small>
+            </div>`;
+        }
+      }
+
+      function renderTokens() {
+        const g = document.getElementById('token-grid');
+        if (!g) return;
+        const cs = getComputedStyle(root);
+        g.innerHTML = TOKENS.map((t) => {
+          const val = cs.getPropertyValue(t.v).trim();
+          return `<button type="button" class="tok-card" data-cp="${val}">
+            <div class="tok-chip" style="background:${val}"></div>
+            <strong>${t.name}</strong><code>${val}</code>
+          </button>`;
+        }).join('');
+        g.querySelectorAll('[data-cp]').forEach((b) => {
+          b.addEventListener('click', () => {
+            navigator.clipboard?.writeText(b.dataset.cp).catch(() => {});
+            toast(`已复制：${b.dataset.cp}`);
+          });
+        });
+      }
+
+      function renderWb() {
+        const list = document.getElementById('wb-list');
+        const body = document.getElementById('wb-body');
+        const filtered = wbf === 'all' ? WB : WB.filter((x) => x.status === wbf);
+        if (!filtered.some((x) => x.id === wbId) && filtered.length) wbId = filtered[0].id;
+        list.innerHTML = filtered.map((x) => `
+          <button type="button" class="wb-row${x.id === wbId ? ' is-selected' : ''}" data-wbi="${x.id}">
+            <div class="wb-row-top"><span class="pill ${x.cls}"><span class="dot"></span>${x.st}</span><span class="tabular" style="font-size:11px;color:var(--ink-subtle)">${x.time}</span></div>
+            <div class="wb-row-title">${x.title}</div>
+            <div class="wb-row-meta"><span>${x.space}</span><span>·</span><span>${x.from}</span></div>
+          </button>`).join('');
+        list.querySelectorAll('[data-wbi]').forEach((r) => r.addEventListener('click', () => { wbId = r.dataset.wbi; renderWb(); }));
+        const cur = WB.find((x) => x.id === wbId) || WB[0];
+        document.getElementById('wbd-pill').innerHTML = `<span class="pill ${cur.cls}"><span class="dot"></span>${cur.st}</span>`;
+        document.getElementById('wbd-space').textContent = cur.space;
+        body.innerHTML = `
+          <h2 class="wb-h">${cur.title}</h2>
+          <div class="wb-meta-grid">
+            <div><label>发起席位</label><strong>${cur.from}</strong></div>
+            <div><label>办理席位</label><strong>${cur.to}</strong></div>
+            <div><label>最近更新</label><strong class="tabular">${cur.time}</strong></div>
+            <div><label>期望时限</label><strong class="tabular">${cur.due}</strong></div>
+          </div>
+          <div class="prose"><p>${cur.desc}</p></div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <span style="font-size:12px;color:var(--ink-muted)">关联交付副本与图层</span>
+            ${cur.files.map((f) => `<div class="file-item"><div><strong style="display:block;font-size:12.5px;font-weight:500">${f.n}</strong><span style="font-size:11.5px;color:var(--ink-muted)">${f.m}</span></div><button type="button" class="btn btn-sm">预览</button></div>`).join('')}
+          </div>`;
+      }
+
+      function sync() {
+        root.dataset.mode = mode;
+        root.dataset.cta = cta;
+        root.dataset.typo = typo;
+        document.querySelectorAll('[data-view-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewPick === view)));
+        document.querySelectorAll('.view').forEach((v) => v.classList.toggle('is-active', v.dataset.view === view));
+        document.getElementById('toggle-mode').textContent = mode === 'dark' ? '☾ 深色炭灰' : '☀ 浅色纸面';
+        document.getElementById('toggle-cta').textContent = cta === 'ink' ? '主按钮：暖炭黑' : '主按钮：陶土红';
+        document.getElementById('toggle-typo').textContent = typo === 'serif' ? '标题：衬线原味' : '标题：全无衬线';
+        renderLogos();
+        requestAnimationFrame(renderTokens);
+      }
+
+      document.querySelectorAll('[data-view-pick]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.viewPick; sync(); }));
+      document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.jump; sync(); }));
+      document.getElementById('toggle-mode').addEventListener('click', () => { mode = mode === 'light' ? 'dark' : 'light'; sync(); });
+      document.getElementById('toggle-cta').addEventListener('click', () => { cta = cta === 'terracotta' ? 'ink' : 'terracotta'; sync(); });
+      document.getElementById('toggle-typo').addEventListener('click', () => { typo = typo === 'serif' ? 'sans' : 'serif'; sync(); });
+
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+        if (e.key === 'd' || e.key === 'D') { mode = mode === 'light' ? 'dark' : 'light'; sync(); }
+      });
+
+      document.querySelectorAll('.trace-btn').forEach((b) => b.addEventListener('click', () => {
+        const it = b.closest('.trace-item');
+        b.setAttribute('aria-expanded', String(it.classList.toggle('is-open')));
+      }));
+
+      document.querySelectorAll('.sess-row[data-sess]').forEach((r) => r.addEventListener('click', () => {
+        document.querySelectorAll('.sess-row').forEach((x) => x.classList.remove('is-selected'));
+        r.classList.add('is-selected');
+        document.getElementById('chat-title').textContent = r.dataset.sess;
+      }));
+
+      const hc = document.getElementById('hitl-card');
+      const hp = document.getElementById('hitl-pill');
+      const hh = document.getElementById('hitl-hint');
+      document.getElementById('hitl-approve').addEventListener('click', () => {
+        hc.classList.remove('is-rejected'); hc.classList.add('is-approved');
+        hp.className = 'pill pill-success'; hp.innerHTML = '<span class="dot"></span>已批准并分派';
+        hh.textContent = '已投递至「通信保障席」待办';
+        toast('已模拟批准分派');
+      });
+      document.getElementById('hitl-reject').addEventListener('click', () => {
+        hc.classList.remove('is-approved'); hc.classList.add('is-rejected');
+        hp.className = 'pill pill-danger'; hp.innerHTML = '<span class="dot"></span>已退回修改';
+        hh.textContent = '已退回智能体修订方案';
+        toast('已模拟退回修改');
+      });
+
+      document.querySelectorAll('[data-ml]').forEach((b) => b.addEventListener('click', () => {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on));
+        const g = document.getElementById(b.dataset.ml);
+        if (g) g.style.display = on ? '' : 'none';
+      }));
+
+      const mw = document.getElementById('map-wrap');
+      const mnb = document.getElementById('map-narrow-btn');
+      function flipMap() {
+        const n = mw.classList.toggle('is-narrow');
+        mnb.setAttribute('aria-pressed', String(n));
+        toast(n ? '已切换窄地图分屏' : '已恢复标准地图分屏');
+      }
+      mnb.addEventListener('click', flipMap);
+      document.getElementById('toggle-map-icon').addEventListener('click', flipMap);
+
+      document.querySelectorAll('[data-wbf]').forEach((b) => b.addEventListener('click', () => {
+        wbf = b.dataset.wbf;
+        document.querySelectorAll('[data-wbf]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        renderWb();
+      }));
+
+      document.getElementById('send-btn').addEventListener('click', () => toast('预览演示：Claude 暖纸面输入交互'));
+
+      renderWb();
+      sync();
+    })();
+  </script>
+</body>
+</html>

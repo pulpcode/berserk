@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="d" data-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Axon UI 改版审核样板 · 9 套配色交互对比</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Two-Tier Reviewer Studio Chrome -->
+  <header class="studio-chrome" role="banner" aria-label="视觉改版审核控制栏">
+    <div class="studio-row-top">
+      <div class="studio-left">
+        <div class="studio-title">
+          <span>Axon 配色审核</span>
+          <span class="studio-badge" id="scheme-summary">方案 D · 陶土暖砂 × 深炭黑</span>
+        </div>
+      </div>
+
+      <div class="studio-seg" role="group" aria-label="切换业务界面">
+        <button type="button" data-pick-view="workspace" aria-pressed="true">三栏主工作台</button>
+        <button type="button" data-pick-view="workbench" aria-pressed="false">工作台与待办</button>
+        <button type="button" data-pick-view="login" aria-pressed="false">登录页</button>
+        <button type="button" data-pick-view="tokens" aria-pressed="false">全套配色墙 & 令牌</button>
+      </div>
+
+      <div class="studio-right">
+        <button type="button" class="studio-action-btn" id="tuner-toggle" aria-expanded="false" aria-controls="tuner-popover">
+          <span>混搭微调</span>
+        </button>
+        <button type="button" class="studio-action-btn" id="mode-toggle" aria-label="切换浅色与深色模式">
+          <span id="mode-icon" aria-hidden="true">☀</span>
+          <span id="mode-label">浅色</span>
+          <span class="kbd-mini">D</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="studio-row-palettes" role="group" aria-label="切换配色方案">
+      <span class="palette-group-label">本轮新增 6 套</span>
+      <button type="button" class="pal-pill" data-pick-scheme="d" aria-pressed="true">
+        <span class="swatch-dot dot-d"></span>D · 陶土暖炭 <span class="kbd-mini">1</span>
+      </button>
+      <button type="button" class="pal-pill" data-pick-scheme="e" aria-pressed="false">
+        <span class="swatch-dot dot-e"></span>E · 钛灰琥珀金 <span class="kbd-mini">2</span>
+      </button>
+      <button type="button" class="pal-pill" data-pick-scheme="f" aria-pressed="false">
+        <span class="swatch-dot dot-f"></span>F · 墨黑雾紫 <span class="kbd-mini">3</span>
+      </button>
+      <button type="button" class="pal-pill" data-pick-scheme="g" aria-pressed="false">
+        <span class="swatch-dot dot-g"></span>G · 普鲁士深海蓝 <span class="kbd-mini">4</span>
+      </button>
+      <button type="button" class="pal-pill" data-pick-scheme="h" aria-pressed="false">
+        <span class="swatch-dot dot-h"></span>H · 极粹黑白 <span class="kbd-mini">5</span>
+      </button>
+      <button type="button" class="pal-pill" data-pick-scheme="i" aria-pressed="false">
+        <span class="swatch-dot dot-i"></span>I · 钢灰冰川青 <span class="kbd-mini">6</span>
+      </button>
+
+      <span class="palette-sep" aria-hidden="true"></span>
+      <span class="palette-group-label">首轮 & 现状</span>
+      <button type="button" class="pal-pill" data-pick-scheme="a" aria-pressed="false">
+        <span class="swatch-dot dot-a"></span>A · 墨黑蓝
+      </button>
+      <button type="button" class="pal-pill" data-pick-scheme="b" aria-pressed="false">
+        <span class="swatch-dot dot-b"></span>B · 橙红
+      </button>
+      <button type="button" class="pal-pill" data-pick-scheme="c" aria-pressed="false">
+        <span class="swatch-dot dot-c"></span>C · 钴靛
+      </button>
+      <button type="button" class="pal-pill is-legacy" data-pick-scheme="legacy" aria-pressed="false">
+        <span class="swatch-dot dot-legacy"></span>现状 <span class="kbd-mini">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live Mix-and-Match Popover -->
+  <aside class="tuner-popover" id="tuner-popover" aria-label="底色与品牌色混搭微调">
+    <div class="tuner-hd">
+      <span>自由混搭实验</span>
+      <button type="button" class="tuner-reset" id="tuner-reset">恢复默认</button>
+    </div>
+
+    <div class="tuner-group">
+      <label>表面底色温度（可跨方案混搭）</label>
+      <div class="tuner-pills">
+        <button type="button" data-surface-pick="default" aria-pressed="true">随方案</button>
+        <button type="button" data-surface-pick="pure" aria-pressed="false">极净无彩</button>
+        <button type="button" data-surface-pick="warm" aria-pressed="false">暖砂纸</button>
+        <button type="button" data-surface-pick="cool" aria-pressed="false">光学冷灰</button>
+      </div>
+    </div>
+
+    <div class="tuner-group">
+      <label>主按钮填充风格</label>
+      <div class="tuner-pills">
+        <button type="button" data-cta-pick="default" aria-pressed="true">随方案</button>
+        <button type="button" data-cta-pick="ink" aria-pressed="false">深墨黑/白反色</button>
+        <button type="button" data-cta-pick="brand" aria-pressed="false">品牌主色实心</button>
+      </div>
+    </div>
+
+    <div class="tuner-group">
+      <label>自定义品牌色试色（实时联动 Logo 与焦点）</label>
+      <div class="tuner-color-row">
+        <input type="color" id="custom-brand-color" value="#c25934" aria-label="选择自定义品牌色" />
+        <div class="tuner-color-presets" id="custom-presets">
+          <button type="button" data-preset-hex="#c25934" style="background:#c25934" title="陶土橘 #c25934"></button>
+          <button type="button" data-preset-hex="#b97000" style="background:#b97000" title="仪器琥珀 #b97000"></button>
+          <button type="button" data-preset-hex="#5753d6" style="background:#5753d6" title="雾紫 #5753d6"></button>
+          <button type="button" data-preset-hex="#1a4d82" style="background:#1a4d82" title="普鲁士蓝 #1a4d82"></button>
+          <button type="button" data-preset-hex="#0284c7" style="background:#0284c7" title="冰川青 #0284c7"></button>
+          <button type="button" data-preset-hex="#9f1239" style="background:#9f1239" title="勃艮第酒红 #9f1239"></button>
+          <button type="button" data-preset-hex="#0f766e" style="background:#0f766e" title="现代松石 #0f766e"></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="studio-stage">
+    <!-- ====================================================================
+         VIEW 1: 三栏主工作台
+         ==================================================================== -->
+    <section class="view-panel is-active" data-view="workspace" aria-label="三栏主工作台预览">
+      <div class="axon-shell">
+        <aside class="axon-sidebar" aria-label="工作区与会话导航">
+          <div class="brand-row">
+            <span class="js-brand-mark" data-size="24"></span>
+            <span class="brand-name">Axon</span>
+            <span class="brand-tag">桌面端</span>
+            <button type="button" class="icon-btn" title="折叠侧栏" aria-label="折叠侧栏">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+            </button>
+          </div>
+
+          <button type="button" class="btn sidebar-new-btn" id="demo-new-chat">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>新建对话</span>
+            <span class="shortcut">⌘K</span>
+          </button>
+
+          <nav class="nav-primary" aria-label="全局入口">
+            <button type="button" class="nav-item" data-jump-view="workbench">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+              <span>工作待办与总览</span>
+              <span class="nav-count">3</span>
+            </button>
+            <button type="button" class="nav-item is-active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/><path d="M9 4v13M15 7v13"/></svg>
+              <span>态势地图</span>
+            </button>
+            <button type="button" class="nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+              <span>能力中心</span>
+            </button>
+          </nav>
+
+          <div class="sidebar-scroll">
+            <div class="nav-section-hd"><span>公共任务空间</span><span class="tabular">2</span></div>
+            <div class="space-group">
+              <div class="space-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                <span>金海石化储罐区泄漏处置</span>
+              </div>
+              <div class="session-list">
+                <button type="button" class="session-row is-selected" data-session="s1">
+                  <span class="state-dot is-wait" title="待确认"></span>
+                  <span class="session-row-title">下风向疏散范围与堵漏调度</span>
+                  <span class="session-row-time">刚刚</span>
+                </button>
+                <button type="button" class="session-row" data-session="s2">
+                  <span class="state-dot is-run" title="子任务运行中"></span>
+                  <span class="session-row-title">周边特勤站泡沫液补给核查</span>
+                  <span class="session-row-time">6分钟</span>
+                </button>
+                <button type="button" class="session-row" data-session="s3">
+                  <span class="state-dot is-idle"></span>
+                  <span class="session-row-title">初报态势摘要与警情核对</span>
+                  <span class="session-row-time">32分钟</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="space-group">
+              <div class="space-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                <span>滨海隧道多车追尾救援</span>
+              </div>
+              <div class="session-list">
+                <button type="button" class="session-row" data-session="s4">
+                  <span class="state-dot is-idle"></span>
+                  <span class="session-row-title">排烟通道评估与医疗联动</span>
+                  <span class="session-row-time">2小时</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="nav-section-hd"><span>个人工作区</span><span class="tabular">1</span></div>
+            <div class="session-list">
+              <button type="button" class="session-row" data-session="s5">
+                <span class="state-dot is-idle"></span>
+                <span class="session-row-title">危化品专家提示词修订草稿</span>
+                <span class="session-row-time">昨天</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="sidebar-foot">
+            <div class="seat-chip">
+              <span class="seat-avatar">研</span>
+              <div class="seat-meta"><strong>综合研判席</strong><span>张林 · 在岗</span></div>
+            </div>
+            <button type="button" class="icon-btn" title="查看全套配色墙" aria-label="查看全套配色墙" data-jump-view="tokens">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            </button>
+          </div>
+        </aside>
+
+        <div class="axon-main-frame">
+          <div class="chat-pane">
+            <div class="pane-header">
+              <div class="pane-title-wrap">
+                <span class="pane-title" id="active-session-title">下风向疏散范围与堵漏调度</span>
+                <span class="pane-crumb">金海石化储罐区</span>
+              </div>
+              <div class="pane-tools">
+                <button type="button" class="icon-btn" title="工作面板" aria-label="工作面板">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M12 7h8M12 17h8"/></svg>
+                </button>
+                <button type="button" class="icon-btn is-active" id="toggle-map-width" title="切换地图宽/窄分屏" aria-label="切换地图宽/窄分屏">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/><path d="M9 4v13M15 7v13"/></svg>
+                </button>
+                <button type="button" class="icon-btn" title="分派工作" aria-label="分派工作">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a2 2 0 0 1 2 2V14"/></svg>
+                </button>
+                <button type="button" class="icon-btn" title="项目文件" aria-label="项目文件">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                </button>
+                <button type="button" class="icon-btn" title="项目资料" aria-label="项目资料">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="chat-scroll">
+              <div class="chat-column">
+                <div class="msg-user">
+                  <div class="msg-refs">
+                    <span class="ref-chip">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+                      危化品储罐处置预案_v3.pdf
+                    </span>
+                    <span class="ref-chip">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>
+                      标注图层 · 3号储罐下风向
+                    </span>
+                  </div>
+                  <div class="msg-user-bubble">
+                    结合东南风 4 级实测气象，研判 3 号液化烃储罐泄漏后下风向核心警戒范围、需优先疏散的敏感点位，并给出首批增援泡沫力量调度方案；确认后直接起草向通信保障席的封控分派单。
+                  </div>
+                </div>
+
+                <div class="agent-run-card" aria-label="专家协同执行过程">
+                  <div class="agent-run-hd">
+                    <span class="matrix-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                    <span class="agent-run-title">专家协同</span>
+                    <span class="agent-run-meta">已完成 2/3 · 累计 4.2s</span>
+                    <span class="pill pill-wait"><span class="dot"></span>交通核验中</span>
+                  </div>
+                  <div class="trace-list">
+                    <div class="trace-item">
+                      <button type="button" class="trace-trigger" aria-expanded="false">
+                        <span class="trace-agent-dot" style="background: var(--chart-1)"></span>
+                        <span class="trace-name">气象扩散专家</span>
+                        <span class="trace-tool">spatial.plume_buffer</span>
+                        <span class="trace-right">
+                          <span>已完成 · 1.8s</span>
+                          <svg class="trace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                        </span>
+                      </button>
+                      <div class="trace-detail">
+                        按东南风 6.8 m/s、稳定度 D 级估算，重气羽流在 15 分钟内覆盖西北方向 1.2 km 扇区，与港务公寓、东区配电所产生交集。
+                        <div class="trace-code">buffer(origin="TANK-03", bearing=315°, radius_m=1200) → 3 sensitive_targets, area=1.84 km²</div>
+                      </div>
+                    </div>
+                    <div class="trace-item">
+                      <button type="button" class="trace-trigger" aria-expanded="false">
+                        <span class="trace-agent-dot" style="background: var(--chart-3)"></span>
+                        <span class="trace-name">力量调度专家</span>
+                        <span class="trace-tool">source.read</span>
+                        <span class="trace-right">
+                          <span>已完成 · 2.4s</span>
+                          <svg class="trace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                        </span>
+                      </button>
+                      <div class="trace-detail">
+                        已核查半径 15 km 内 4 个特勤站战备台账，建议从化工特勤一站、临港二站就近调集 6 台大流量泡沫车及 2 台远程供水模块。
+                      </div>
+                    </div>
+                    <div class="trace-item">
+                      <button type="button" class="trace-trigger" aria-expanded="false">
+                        <span class="trace-agent-dot" style="background: var(--chart-4)"></span>
+                        <span class="trace-name">交通管制专家</span>
+                        <span class="trace-tool">situation.roads</span>
+                        <span class="trace-right">
+                          <span>校验封控点…</span>
+                          <svg class="trace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                        </span>
+                      </button>
+                      <div class="trace-detail">
+                        正在交叉核对石化北门与港城大道立交的实时封闭路况，确保增援车队从上风向东门快速进入。
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="msg-assistant">
+                  <div class="msg-prose">
+                    <p>
+                      综合实时气象与空间叠置分析，建议以 3 号储罐为圆心划定 <strong>500 m 核心重危区</strong>与西北下风向 <strong>1.2 km 疏散警戒扇区</strong><span class="cite-pill">1 气象站 09:15</span><span class="cite-pill">2 储罐档案</span>。
+                      需立即组织 <strong>港务公寓（约 420 人）</strong> 与 <strong>化工园区物流驿站</strong> 沿东北方向撤离，增援力量统一由上风向「滨海东门」集结。
+                    </p>
+                  </div>
+
+                  <div class="result-card">
+                    <div class="result-card-hd">
+                      <span>首批增援力量与关键研判指标</span>
+                      <small class="tabular">数据快照 09:18 · 已同步态势地图</small>
+                    </div>
+                    <div class="kpi-grid">
+                      <div class="kpi-box"><label>下风向警戒半径</label><strong>1.2<em>km</em></strong></div>
+                      <div class="kpi-box"><label>优先疏散点位</label><strong>3<em>处</em></strong></div>
+                      <div class="kpi-box"><label>首批泡沫车</label><strong>6<em>台</em></strong></div>
+                      <div class="kpi-box"><label>最快预计到场</label><strong>9<em>min</em></strong></div>
+                    </div>
+                    <div class="mini-chart" aria-label="周边特勤站泡沫液可用储备">
+                      <div class="bar-row">
+                        <span class="bar-label">化工特勤一站</span>
+                        <div class="bar-track"><div class="bar-fill" style="width: 88%; background: var(--chart-1)"></div></div>
+                        <span class="bar-val">26.4 t</span>
+                      </div>
+                      <div class="bar-row">
+                        <span class="bar-label">临港特勤二站</span>
+                        <div class="bar-track"><div class="bar-fill" style="width: 68%; background: var(--chart-2)"></div></div>
+                        <span class="bar-val">20.5 t</span>
+                      </div>
+                      <div class="bar-row">
+                        <span class="bar-label">开发区消防站</span>
+                        <div class="bar-track"><div class="bar-fill" style="width: 46%; background: var(--chart-3)"></div></div>
+                        <span class="bar-val">13.8 t</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="hitl-card" id="hitl-card">
+                    <div class="hitl-body">
+                      <div class="hitl-top">
+                        <strong>待确认 · 向「通信保障席」分派封控与疏散播报任务</strong>
+                        <span class="pill pill-action" id="hitl-status-pill"><span class="dot"></span>待人工确认</span>
+                      </div>
+                      <div class="hitl-kv">
+                        <div><span>接收席位</span><b>通信保障席（李明）</b></div>
+                        <div><span>固定交付副本</span><b>下风向疏散清单_v2.xlsx</b></div>
+                        <div><span>关联地图图层</span><b>警戒扇区 · 版本 #4</b></div>
+                      </div>
+                      <div class="hitl-actions">
+                        <span class="hitl-hint" id="hitl-hint">确认后将创建跨席位工作项并推送至对方待办</span>
+                        <div class="hitl-btns">
+                          <button type="button" class="btn btn-xs" id="hitl-reject">退回修改</button>
+                          <button type="button" class="btn btn-xs btn-primary" id="hitl-approve">批准并分派</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-wrap">
+              <div class="composer-box">
+                <textarea class="composer-input" rows="1" placeholder="输入补充指令，输入 @ 引用文件/专家，输入 / 调用技能…"></textarea>
+                <div class="composer-foot">
+                  <div class="composer-left">
+                    <button type="button" class="icon-btn" title="添加附件或引用网页" aria-label="添加附件或引用网页">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                    </button>
+                    <button type="button" class="model-chip">
+                      <span>Axon-Pro</span><span style="opacity:.45">·</span><span>深度研判</span>
+                    </button>
+                  </div>
+                  <div class="composer-left">
+                    <button type="button" class="icon-btn" title="桌面语音输入" aria-label="桌面语音输入">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                    </button>
+                    <button type="button" class="btn btn-xs btn-primary" id="demo-send-btn">发送</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Situation Map -->
+          <div class="map-pane" id="map-pane" aria-label="态势地图面板">
+            <svg class="map-svg" viewBox="0 0 640 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <rect width="640" height="820" fill="var(--map-bg)"/>
+              <g stroke="var(--map-grid)" stroke-width="1">
+                <path d="M0 120H640M0 240H640M0 360H640M0 480H640M0 600H640M0 720H640"/>
+                <path d="M120 0V820M240 0V820M360 0V820M480 0V820M600 0V820"/>
+              </g>
+              <path d="M480 0 L640 0 L640 310 C570 280 545 210 510 150 C485 105 495 48 480 0 Z" fill="var(--map-water)"/>
+              <path d="M0 590 C90 570 155 615 215 695 L235 820 L0 820 Z" fill="var(--map-park)"/>
+              <g fill="none" stroke="var(--map-road-minor)" stroke-width="5" stroke-linecap="round">
+                <path d="M30 160 L450 220"/><path d="M150 40 L210 780"/><path d="M60 540 L590 480"/>
+              </g>
+              <g fill="none" stroke="var(--map-road)" stroke-width="9" stroke-linecap="round">
+                <path d="M0 340 L640 385"/><path d="M355 0 L310 820"/><path d="M90 820 L495 190"/>
+              </g>
+              <g id="layer-zone">
+                <path d="M362 430 L118 210 A295 295 0 0 1 285 112 Z" fill="var(--biz-area)" fill-opacity="0.20" stroke="var(--biz-area)" stroke-width="1.5" stroke-dasharray="5 4"/>
+                <circle cx="362" cy="430" r="68" fill="var(--biz-road-closed)" fill-opacity="0.14" stroke="var(--biz-road-closed)" stroke-width="1.5"/>
+              </g>
+              <g id="layer-roads" fill="none" stroke-width="4.5" stroke-linecap="round">
+                <path d="M340 430 L570 390" stroke="var(--biz-road-open)"/>
+                <path d="M342 355 L318 655" stroke="var(--biz-road-restricted)"/>
+                <path d="M150 352 L342 365" stroke="var(--biz-road-closed)"/>
+              </g>
+              <g id="layer-units">
+                <circle cx="362" cy="430" r="14" fill="var(--biz-road-closed)" fill-opacity="0.22"/>
+                <circle cx="362" cy="430" r="6.5" fill="var(--biz-road-closed)" stroke="#ffffff" stroke-width="2"/>
+                <circle cx="448" cy="396" r="6" fill="var(--biz-point-default)" stroke="#ffffff" stroke-width="2"/>
+                <circle cx="412" cy="548" r="6" fill="var(--biz-point-default)" stroke="#ffffff" stroke-width="2"/>
+                <circle cx="215" cy="242" r="5.5" fill="var(--biz-unconfirmed)" stroke="#ffffff" stroke-width="2"/>
+                <circle cx="272" cy="186" r="5.5" fill="var(--biz-point-typed)" stroke="#ffffff" stroke-width="2"/>
+              </g>
+              <g font-family="var(--font-sans)" font-size="11" font-weight="500">
+                <g transform="translate(376 420)"><rect x="0" y="-12" width="96" height="22" rx="6" fill="var(--map-chrome)"/><text x="8" y="3" fill="var(--ink-strong)">3号储罐泄漏点</text></g>
+                <g transform="translate(132 232)"><rect x="0" y="-12" width="76" height="22" rx="6" fill="var(--map-chrome)"/><text x="8" y="3" fill="var(--ink)">港务公寓</text></g>
+                <g transform="translate(396 364)"><rect x="0" y="-12" width="92" height="22" rx="6" fill="var(--map-chrome)"/><text x="8" y="3" fill="var(--ink)">化工特勤一站</text></g>
+              </g>
+            </svg>
+
+            <div class="map-top-bar">
+              <div class="map-pill-bar" role="group" aria-label="地图业务图层开关">
+                <button type="button" class="map-toggle-btn" data-map-layer="layer-zone" aria-pressed="true">警戒区</button>
+                <button type="button" class="map-toggle-btn" data-map-layer="layer-roads" aria-pressed="true">路况</button>
+                <button type="button" class="map-toggle-btn" data-map-layer="layer-units" aria-pressed="true">力量点位</button>
+              </div>
+              <div class="map-pill-bar">
+                <button type="button" class="map-toggle-btn" id="map-width-btn" aria-pressed="false">窄分屏</button>
+              </div>
+            </div>
+
+            <div class="map-bottom-bar">
+              <div class="map-legend">
+                <div class="map-legend-hd"><span>业务态势图例</span><span>固定语义色</span></div>
+                <div class="map-legend-items">
+                  <span class="legend-item"><i class="legend-line" style="background:var(--biz-road-open)"></i>道路畅通</span>
+                  <span class="legend-item"><i class="legend-line" style="background:var(--biz-road-restricted)"></i>限行管控</span>
+                  <span class="legend-item"><i class="legend-line" style="background:var(--biz-road-closed)"></i>封闭阻断</span>
+                  <span class="legend-item"><i class="legend-dot" style="background:var(--biz-point-default)"></i>消防力量</span>
+                </div>
+              </div>
+              <div class="map-zoom-stack" aria-label="缩放控制">
+                <button type="button" class="icon-btn" title="放大" aria-label="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 6v12M6 12h12"/></svg></button>
+                <button type="button" class="icon-btn" title="缩小" aria-label="缩小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 12h12"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 2: 工作台与待办
+         ==================================================================== -->
+    <section class="view-panel" data-view="workbench" aria-label="工作台与待办预览">
+      <div class="wb-shell">
+        <div class="wb-list-pane">
+          <div class="pane-header">
+            <div class="pane-title-wrap"><span class="pane-title">工作待办</span><span class="pane-crumb tabular">共 5 项</span></div>
+            <button type="button" class="btn btn-xs btn-primary">+ 分派工作</button>
+          </div>
+          <div class="wb-filter-bar" role="group" aria-label="状态筛选">
+            <button type="button" class="filter-tab" data-wb-filter="all" aria-pressed="true">全部 <span class="tabular">5</span></button>
+            <button type="button" class="filter-tab" data-wb-filter="action" aria-pressed="false">待我处理 <span class="tabular">2</span></button>
+            <button type="button" class="filter-tab" data-wb-filter="wait" aria-pressed="false">等待对方 <span class="tabular">1</span></button>
+            <button type="button" class="filter-tab" data-wb-filter="review" aria-pressed="false">待验收 <span class="tabular">1</span></button>
+            <button type="button" class="filter-tab" data-wb-filter="done" aria-pressed="false">已完成 <span class="tabular">1</span></button>
+          </div>
+          <div class="wb-items" id="wb-items"></div>
+        </div>
+
+        <div class="wb-detail-pane">
+          <div class="pane-header">
+            <div class="pane-title-wrap"><span id="wb-detail-pill"></span><span class="pane-crumb" id="wb-detail-space"></span></div>
+            <div class="pane-tools" style="gap:6px">
+              <button type="button" class="btn btn-xs">退回补充</button>
+              <button type="button" class="btn btn-xs btn-primary">验收并归档</button>
+            </div>
+          </div>
+          <div class="wb-detail-body" id="wb-detail-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 3: 登录页
+         ==================================================================== -->
+    <section class="view-panel" data-view="login" aria-label="登录页预览">
+      <div class="login-stage">
+        <div class="legacy-login-bg" aria-hidden="true">
+          <div class="legacy-dot-grid"></div>
+          <svg style="position:absolute;inset:0;width:100%;height:100%;color:var(--brand)" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+            <g fill="none" stroke="currentColor" stroke-width="1">
+              <circle cx="720" cy="450" r="290" opacity="0.08"/>
+              <circle cx="720" cy="450" r="430" opacity="0.06" stroke-dasharray="4 8"/>
+              <circle cx="720" cy="450" r="590" opacity="0.045"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="login-card">
+          <div class="login-hd">
+            <span class="js-brand-mark" data-size="40"></span>
+            <h1>登录 Axon 工作台</h1>
+            <p>选择所属席位或管理员账号以进入协同环境</p>
+          </div>
+          <form class="login-form" onsubmit="event.preventDefault()">
+            <div class="field">
+              <label for="demo-seat">席位 / 账号</label>
+              <select id="demo-seat">
+                <option>综合研判席 · 张林</option>
+                <option>总控指挥席 · 王强</option>
+                <option>通信保障席 · 李明</option>
+                <option>系统管理员 · admin</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="demo-pwd">访问口令</label>
+              <input id="demo-pwd" type="password" value="••••••••••••" />
+            </div>
+            <button type="submit" class="btn btn-primary login-submit" data-jump-view="workspace">进入工作台</button>
+          </form>
+          <div class="login-foot"><span>Axon v0.4 · 桌面协同端</span><span>局域网安全连接</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VIEW 4: 全套配色墙 & 令牌
+         ==================================================================== -->
+    <section class="view-panel" data-view="tokens" aria-label="全套配色墙与设计令牌">
+      <div class="tokens-scroll">
+        <div class="tokens-container">
+          <div class="audit-hero">
+            <div>
+              <h2 id="audit-title">方案 D · 陶土暖砂 × 深炭黑</h2>
+              <p id="audit-desc"></p>
+            </div>
+            <button type="button" class="btn btn-md btn-primary" data-jump-view="workspace">进入工作台实景预览</button>
+          </div>
+
+          <div class="audit-section">
+            <div class="audit-section-title">
+              <h3>本轮新增 · 6 套差异化高阶配色墙（含微缩实景）</h3>
+              <span>点击任意卡片立即切换全站预览，右上角「混搭微调」还可自由组合底色/主按钮/品牌色</span>
+            </div>
+            <div class="compare-grid" id="compare-grid-new"></div>
+          </div>
+
+          <div class="audit-section">
+            <div class="audit-section-title">
+              <h3>首轮方案（A / B / C）留档对照</h3>
+              <span>可随时切回横向对比</span>
+            </div>
+            <div class="compare-grid" id="compare-grid-prev"></div>
+          </div>
+
+          <div class="audit-section">
+            <div class="audit-section-title">
+              <h3>品牌标识多场景预览（当前选中方案）</h3>
+              <span>复用现有 Axon 神经 A 字形，对比浅底 / 深底 / 画布底表现</span>
+            </div>
+            <div class="logo-grid" id="logo-grid"></div>
+          </div>
+
+          <div class="audit-section">
+            <div class="audit-section-title">
+              <h3>核心色彩令牌（点击任意色卡复制色值）</h3>
+              <span>严格区分 UI 壳层、席位流转语义、图表 8 色与地图固定业务色</span>
+            </div>
+            <div class="swatch-grid" id="swatch-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
