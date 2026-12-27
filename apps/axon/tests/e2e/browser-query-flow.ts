@@ -67,17 +67,6 @@ export async function checkQueries(context:BrowserContext,panel:Page,frame:Frame
       if(!tab) return false;
       try {await chrome.debugger.sendCommand({tabId:tab.id},'Page.getFrameTree');return false;} catch {return true;}
     })()`);
-    context.on('page', popup=>{
-      void popup.waitForURL('**/control.html*',{timeout:8000}).then(async()=>{
-        const allow=button(popup,'允许操作');
-        await allow.waitFor({timeout:8000});
-        expect(await pageEvents()).toEqual([]);
-        await expect(popup.locator('[value=session]')).toBeChecked();
-        if(once) await popup.locator('[value=once]').check();
-        console.log('consent',++permits);
-        await allow.click();
-      }).catch(()=>{});
-    });
     for(const entry of ['panel','work']){
       const initial=permits;
 
@@ -117,8 +106,8 @@ export async function checkQueries(context:BrowserContext,panel:Page,frame:Frame
         await (entry==='work'?work:panel).bringToFront();
         await host.getByRole('textbox',{name:'发送消息'}).fill(prompt);
         await button(host,'发送消息').click({timeout:6000});
-        if (entry === 'panel' && round === 0) {
-          const card = panel.frameLocator('#operation');
+        if (round === 0) {
+          const card = (entry === 'panel' ? panel : work).frameLocator('#operation');
           await expect(card.locator('[value=session]')).toBeChecked({timeout:45000});
           expect(context.pages().some(page => page.url().includes('/control.html'))).toBe(false);
           expect(await pageEvents()).toEqual([]);

@@ -1,4 +1,5 @@
 /* global chrome */
+import { targetControls } from './target-controls.js';
 import { navigation } from './navigation.js';
 import { browserActions } from './actions.js';
 import { snapshots } from './snapshot.js';
@@ -29,31 +30,37 @@ export function forget(handle) {
   return chrome.storage.session.remove(permissionKey(handle));
 }
 
-function consent(run, details, reuse, panelPort, bounds) {
+// The page only hosts the frame. Decisions go directly from the extension
+// document to this one-use port, never through the page's message bridge.
+function consent(run, details, reuse, owner, webTabId) {
   return new Promise((resolve, reject) => {
     const url = chrome.runtime.getURL('control.html#' + crypto.randomUUID());
     const listen = port => {
-      if (port.name !== 'control-prompt' || port.sender?.url !== url || run.signal.aborted) return;
+      const sender = port.sender;
+      if (port.name !== 'control-prompt' || sender?.id !== chrome.runtime.id || sender.url !== url ||
+          (webTabId != null && (sender.tab?.id !== webTabId || !sender.frameId)) || run.signal.aborted) return;
       chrome.runtime.onConnect.removeListener(listen);
       port.onDisconnect.addListener(run.stop);
+      run.signal.addEventListener('abort', () => port.disconnect(), {once:true});
       run.show = (state, page = details.page) => {
-        if (!run.signal.aborted || state === 'stopped') port.postMessage({ ...details, page, state });
+        if (!run.signal.aborted) port.postMessage({ ...details, page, state });
       };
-      if (panelPort) run.signal.addEventListener('abort', () => port.disconnect(), {once:true});
       let pending = !reuse;
       port.onMessage.addListener(value => {
-        if (run.signal.aborted && !run.focusedPrompt) return;
-        if (pending && !run.signal.aborted && ['once', 'session'].includes(value)) {
+        if (run.signal.aborted) return;
+        if (Number.isInteger(value?.height)) {
+          owner.postMessage({status:'height', height:value.height});
+        } else if (pending && ['once', 'session'].includes(value)) {
           pending = false;
           run.show('connecting');
           resolve(value);
-        } else {
-          if (pending && value === 'deny' && !run.signal.aborted) run.end = 'deny';
-          if (value === 'revoke' || value === 'take') run.revoke();
-          if (value === 'take') void chrome.tabs.update(details.tabId,{active:true}).catch(()=>{});
+        } else if (pending && value === 'deny') {
+          run.end = 'deny';
           run.stop();
-          port.disconnect();
-        }
+        } else if (!pending && (value === 'take' || value === 'revoke')) {
+          run.revoke();
+          if (value === 'take') void chrome.tabs.update(details.tabId,{active:true}).catch(()=>{});
+        } else if (value === 'stop') run.stop();
       });
       run.show(reuse ? 'connecting' : 'ask');
       if (reuse) resolve('session');
@@ -63,26 +70,7 @@ function consent(run, details, reuse, panelPort, bounds) {
       chrome.runtime.onConnect.removeListener(listen);
       reject(run.signal.reason);
     }, { once: true });
-    if (panelPort) {
-      // Only the authenticated extension document gets this one-use prompt URL.
-      panelPort.postMessage({status:'prompt', url});
-      return;
-    }
-    const width = Math.min(420, bounds.width);
-    const height = Math.min(reuse ? 186 : 420, bounds.height);
-    const left = bounds.left + Math.round((bounds.width - width) / 2);
-    const top = bounds.top + Math.round((bounds.height - height) / 3);
-    chrome.windows.create({ url, type: 'popup', width, height, left, top }).then(win => {
-
-      run.promptId = win.id;
-      const close = () => {
-        // Stop the driver immediately, but leave the focused prompt available for revocation.
-        if (run.focusedPrompt) run.show('stopped');
-        else void chrome.windows.remove(win.id).catch(() => {});
-      };
-      if (run.signal.aborted) close();
-      else run.signal.addEventListener('abort', close, {once:true});
-    }, reject);
+    owner.postMessage({status:'prompt', url});
   });
 }
 
@@ -117,17 +105,17 @@ export async function connect(request, sender, grant, validate, digest, verify, 
   let invalidation;
   const discard = () => invalidation ??= invalidate();
   run.revoke = () => {
-    // Update the originating panel even if the permission outlived this turn.
-    if (panel) {
-      try { port.postMessage({status:'revoked'}); } catch { /* Panel closed. */ }
-    }
+    try { port.postMessage({status:'revoked'}); } catch { /* Owner closed. */ }
     void forget(handle);
     if (grant.renewed) void discard();
   };
   let once = false;
   port.onDisconnect.addListener(stop);
-  let release, post, timer, watching = false;
-  const deadline = setTimeout(() => { run.end = 'timeout'; stop(); }, 120000);
+  let release, post, timer;
+  const deadline = setTimeout(() => {
+    if (!run.claimed) run.end = 'timeout';
+    stop();
+  }, 120000);
   const listen = (event, callback) => {
     event.addListener(callback);
     signal.addEventListener('abort', () => event.removeListener(callback), { once:true });
@@ -205,7 +193,10 @@ export async function connect(request, sender, grant, validate, digest, verify, 
           }
           await foreground();
           await confirm('check',{observationId:job.id,text});
-          if (reviewToken && workTab && !signal.aborted) await chrome.tabs.update(workTab,{active:true});
+          if (reviewToken && workTab && !signal.aborted) {
+            run.show('review',grant.title);
+            await chrome.tabs.update(workTab,{active:true});
+          }
         }
         if (!signal.aborted) timer = setTimeout(heartbeat, 800);
       } catch { stop(); }
@@ -214,18 +205,17 @@ export async function connect(request, sender, grant, validate, digest, verify, 
     const reuse = await permitted(handle, key);
     signal.throwIfAborted();
     const localDownload = info.localDownload === true && !await chrome.permissions.contains({permissions:['downloads']});
-    const bounds = panel ? undefined : await chrome.windows.get(tab.windowId);
     signal.throwIfAborted();
     const duration = await consent(run, {
       site, tabId, page: grant.title, receiver: receiver.replace(/ \/ [0-9a-f]{8}$/, ''), localDownload,
-    }, reuse && !localDownload, panel ? port : undefined, bounds);
+    }, reuse && !localDownload, port, panel ? undefined : sender.tab.id);
     signal.throwIfAborted();
     await validate();
     signal.throwIfAborted();
     once = duration === 'once';
     if (once && reuse) {
       await chrome.storage.session.remove(permissionKey(handle));
-      if (panel) port.postMessage({status:'revoked'});
+      port.postMessage({status:'revoked'});
     }
     signal.throwIfAborted();
     await chrome.tabs.update(tabId, { active: true });
@@ -234,19 +224,17 @@ export async function connect(request, sender, grant, validate, digest, verify, 
       if (event.windowId === tab.windowId && event.tabId !== tabId && !(reviewToken && event.tabId===workTab)) stop();
     });
     listen(chrome.windows.onFocusChanged, id => {
-      if (!watching || id === tab.windowId) return;
-      run.focusedPrompt = id === run.promptId;
-      stop();
+      if (id !== tab.windowId) stop();
     });
     async function foreground() {
+      signal.throwIfAborted();
       await validate();
       const active = await chrome.tabs.get(tabId);
       if (!active.active || active.windowId !== tab.windowId ||
           !(await chrome.windows.get(tab.windowId)).focused) throw Error();
       signal.throwIfAborted();
-    };
+    }
     await foreground();
-    watching = true;
     await confirm('claim');
     run.claimed = true;
     await foreground();
@@ -254,6 +242,11 @@ export async function connect(request, sender, grant, validate, digest, verify, 
       await chrome.storage.session.set({ [permissionKey(handle)]: key });
       if (signal.aborted) forget(handle);
       signal.throwIfAborted();
+    }
+    const mountControls = !panel && targetControls(run, grant, listen);
+    if (mountControls) {
+      await mountControls();
+      await foreground();
     }
     const driver = await attach(tabId, signal);
     release = driver.release;
@@ -267,6 +260,7 @@ export async function connect(request, sender, grant, validate, digest, verify, 
       await confirm('check');
       signal.throwIfAborted();
       await renew(url,signal);
+      if (mountControls) await mountControls();
       await foreground();
     });
     await foreground();

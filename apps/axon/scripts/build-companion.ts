@@ -26,8 +26,9 @@ export async function buildCompanion(raw: string, output: string) {
   manifest.homepage_url = url.origin + '/';
   manifest.host_permissions = [match];
   for (const entry of manifest.content_scripts ?? []) entry.matches = [match];
+  manifest.web_accessible_resources = [{ resources: ['control.html'], matches: [match] }];
   manifest.content_security_policy = {
-    extension_pages: "script-src 'self'; object-src 'none'; frame-src " + url.origin,
+    extension_pages: "script-src 'self'; object-src 'none'; frame-src " + url.origin + " 'self'; frame-ancestors 'self' " + url.origin,
   };
 
   const files = (await readdir(source, { withFileTypes: true })).filter(entry =>

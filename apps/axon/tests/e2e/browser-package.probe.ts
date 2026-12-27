@@ -19,7 +19,9 @@ async function checkPackage(protocol: string) {
     expect(manifest.homepage_url).toBe(origin + '/');
     expect(manifest.host_permissions).toEqual([protocol + '//axon.test/*']);
     for (const script of manifest.content_scripts) expect(script.matches).toEqual(manifest.host_permissions);
+    expect(manifest.web_accessible_resources).toEqual([{resources:['control.html'], matches:manifest.host_permissions}]);
     expect(manifest.content_security_policy.extension_pages).toContain('frame-src ' + origin);
+    expect(manifest.content_security_policy.extension_pages).toContain("frame-ancestors 'self' " + origin);
     expect(new TextDecoder().decode(archive['sidepanel.html'])).toContain('src="' + origin + '/browser-companion"');
     for (const [name, file] of Object.entries(archive)) {
       expect(name).toMatch(/^[a-z0-9.-]+$/i);

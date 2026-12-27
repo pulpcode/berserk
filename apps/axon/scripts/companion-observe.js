@@ -8,6 +8,10 @@ export function observationDriver(page, signal) {
 
   async function capture() {
     signal.throwIfAborted();
+    // Exclude the extension's stop/takeover group from model references.
+    const controlsHost = await frame.$('html > [data-axon-run]');
+    const controlsKey = await controlsHost?.backendNodeId();
+    await controlsHost?.dispose();
     const root = await frame.accessibility.snapshot({ interestingOnly: false, includeIframes: false });
     if (!root) throw Error('observation_failed');
     const items = [], gaps = new Set();
@@ -50,6 +54,7 @@ export function observationDriver(page, signal) {
     function visit(node, group, modal, disabled, depth) {
       if (depth > 96 || ++visited > 50000 || items.length >= 4096) { gaps.add('结构过大'); return; }
       const key = node.backendNodeId;
+      if (controlsKey && key === controlsKey) return;
       let role = node.role.toLowerCase();
       if (/iframe|webarea/.test(role) && depth) { gaps.add('子框架未采集'); return; }
       if (role === 'canvas') gaps.add('画布未采集');

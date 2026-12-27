@@ -30,56 +30,67 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
   })()`);
   const input = work.getByRole('textbox',{name:'发送消息'});
   const stop = work.getByRole('button',{name:'停止回复',exact:true});
+  const operation = work.locator('[data-axon-control] > #operation');
+  const card = operation.contentFrame();
+  async function targetControl(mode: 'stop'|'take') {
+    const bar = target.locator('[data-axon-run]');
+    await expect(bar).toBeVisible();
+    expect(await bar.evaluate(node => node.shadowRoot)).toBeNull();
+    const bounds = (await bar.boundingBox())!;
+    // Trusted pointer clicks into the closed extension shadow root.
+    await target.mouse.click(bounds.x + bounds.width - (mode === 'stop' ? 102 : 40), bounds.y + bounds.height / 2);
+    await expect(bar).toHaveCount(0);
+  }
   const begin = async () => {
     await work.bringToFront();
     await input.fill('通道验证 ' + crypto.randomUUID());
     await work.getByRole('button',{name:'发送消息',exact:true}).click({timeout:6000});
     await expect(stop).toBeVisible();
-    const popup = context.waitForEvent('page',{timeout:8000});
     await work.getByRole('button',{name:'测试操作连接'}).click({timeout:5000});
-    return await popup;
+    await expect(operation).toBeVisible();
+    expect(context.pages().some(p => p.url().includes('/control.html'))).toBe(false);
+    return card;
   };
   const end = async () => {
     await work.bringToFront();
     await stop.click({timeout:5000});
     await expect(stop).toHaveCount(0);
+    await expect(operation).toHaveCount(0);
+    await expect(target.locator('[data-axon-run]')).toHaveCount(0);
     await expect.poll(attached).toBe(false);
   };
   if (process.argv.includes('--focus')) {
     const granted = () => worker.evaluate<boolean>("chrome.storage.session.get(null).then(s=>Object.keys(s).some(k=>k.startsWith('control:')))");
-    for (const mode of ['other','reuse','direct','focus','close','reuse','focus','focus']) {
-      const popup = await begin();
-      if(mode!=='reuse') await popup.getByText('允许操作').click({timeout:5000});
-      await expect(popup.locator('h1')).toContainText('已连接');
+    for (const mode of ['window','stop','take','dismiss','tab']) {
+      await begin();
+      if (mode === 'window' || mode === 'dismiss') await card.getByText('允许操作').click({timeout:5000});
+      await expect(card.locator('h1')).toHaveText('已连接');
       expect(await granted()).toBe(true);
       expect(await attached()).toBe(true);
       let other;
-      if (mode==='focus' || mode==='close') {
-        const id=await popup.evaluate<number>('chrome.windows.getCurrent().then(w=>w.id)');
-        await worker.evaluate('chrome.windows.update('+id+',{focused:true})');
-        await work.waitForTimeout(600);
-        await expect(popup.locator('h1')).toHaveText('网页操作已停止');
-        expect(await attached()).toBe(false);
-        expect(await granted()).toBe(true);
-      } else if (mode==='other') {
-        other=await worker.evaluate<number>("chrome.windows.create({focused:true}).then(w=>w.id)");
-        await expect.poll(attached).toBe(false);
-      }
-      const closed=popup.isClosed();
-      const clicked=mode!=='other' && mode!=='close';
-      if(clicked) await popup.getByRole('button',{name:'我来操作',exact:true}).click({timeout:2000});
-      if(mode==='close') await popup.getByRole('button',{name:'关闭',exact:true}).click();
-      await expect.poll(()=>popup.isClosed()).toBe(true);
+      if (mode === 'window') other = await worker.evaluate<number>("chrome.windows.create({focused:true}).then(w=>w.id)");
+      if (mode === 'tab') await work.bringToFront();
+      if (mode === 'dismiss') await operation.evaluate(el => el.remove());
+      if (mode === 'take' || mode === 'stop') await targetControl(mode);
       await expect.poll(attached).toBe(false);
-      if(other) await worker.evaluate('chrome.windows.remove('+other+')');
+      if (other) await worker.evaluate('chrome.windows.remove('+other+')');
       await end();
-      const retained=await granted();
-      console.log(JSON.stringify({mode,closed,clicked,retained,detached:!await attached()}));
-      expect(retained).toBe(mode==='other' || mode==='close');
+      expect(await granted()).toBe(mode !== 'take');
+      console.log('PASS: detached on', mode);
     }
     return;
   }
   expect(await attached()).toBe(false);
+  // A tab loaded with an old workbench must fail promptly with no fallback popup.
+  await work.bringToFront();
+  await work.locator('[data-axon-control]').evaluate(el => el.removeAttribute('data-axon-control'));
+  await input.fill('通道验证 旧工作台');
+  await work.getByRole('button',{name:'发送消息',exact:true}).click();
+  await work.getByRole('button',{name:'测试操作连接'}).click({timeout:5000});
+  await expect(work.getByText('未建立操作连接，仍可读取网页。')).toBeVisible({timeout:5000});
+  await end();
+  await work.reload();
+  await expect(work.locator('[data-axon-control]')).toHaveCount(1);
   // Replay the initiating document's full notification in a second Axon tab.
   const second = await context.newPage();
   await second.goto(work.url());
@@ -99,18 +110,22 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
   await expect(denied.getByLabel('当前会话')).toBeChecked();
   await expect(denied.locator('#downloads')).toBeHidden();
   await expect(denied.locator('main')).not.toContainText(sessionId.slice(0,8));
-  await denied.screenshot({path:'test-results/work-permission.png'});
-  await denied.setViewportSize({width:1360,height:800});
-  expect((await denied.locator('main').boundingBox())!.width).toBeLessThanOrEqual(440);
-  expect((await denied.locator('#allow').boundingBox())!.y).toBeLessThan(400);
+  await expect(denied.locator('#allow')).toBeInViewport();
+  await expect.poll(async () => (await operation.boundingBox())?.height).toBeGreaterThan(100);
+  await work.screenshot({path:'test-results/work-permission.png'});
+  expect(await operation.evaluate(el => (el as HTMLIFrameElement).contentDocument)).toBeNull();
+  await denied.locator('#allow').evaluate(el => (el as HTMLButtonElement).click());
+  await expect(denied.locator('#allow')).toBeVisible();
+  expect(await attached()).toBe(false);
   await denied.getByText('拒绝').click();
-  await expect.poll(() => denied.isClosed()).toBe(true);
+  await expect(operation).toHaveCount(0);
   await end();
   const prompt = await begin();
   await prompt.getByLabel('仅本次').check();
   await prompt.getByText('允许操作').click();
   await expect(prompt.locator('h1')).toContainText('已连接');
   expect(await attached()).toBe(true);
+  await expect(work.locator('.page-chip')).toBeHidden();
   expect(await target.locator('#level').textContent()).toBe('6.42');
   // A different browser window must interrupt the attachment without a UI stop.
   const other = await worker.evaluate<number>("chrome.windows.create({focused:true}).then(win => win.id)");
@@ -151,7 +166,7 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
   await end();
   const reused = await begin();
   await expect(reused.locator('h1')).toContainText('已连接');
-  await reused.close();
+  await operation.evaluate(el => el.remove());
   await expect.poll(attached).toBe(false);
   await end();
   // Delay only the browser's attach response in this disposable test profile.
@@ -160,9 +175,10 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
       await globalThis.originalAttach(...args);
       await new Promise(resolve => { globalThis.resumeAttach = resolve; });
     };`);
-  const late = await begin();
+  await begin();
   await expect.poll(() => worker.evaluate('typeof globalThis.resumeAttach')).toBe('function');
-  await late.close();
+  await operation.evaluate(el => el.remove());
+  await expect(target.locator('[data-axon-run]')).toHaveCount(0);
   await worker.evaluate('chrome.debugger.attach = globalThis.originalAttach; globalThis.resumeAttach()');
   await expect.poll(attached).toBe(false);
   await end();
@@ -179,10 +195,9 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
   await expect(revoked.getByText('允许操作')).toBeVisible();
   await revoked.getByText('拒绝').click();
   await end();
-  const next = context.waitForEvent('page',{timeout:12000});
   await input.fill('观察查询按钮');
   await work.getByRole('button',{name:'发送消息',exact:true}).click({timeout:6000});
-  const consent = await next;
+  const consent = card;
   await consent.getByLabel('仅本次').check({timeout:5000});
   await consent.getByText('允许操作').click();
   await expect(work.getByText('已复核查询按钮',{exact:true})).toBeVisible({timeout:12000});
@@ -192,11 +207,11 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
     const query = target.getByText('查询水位',{exact:true});
     const save = target.getByText('保存记录',{exact:true});
     for (const step of ['查询','混合查询','拒绝保存','干预保存','接管保存','撤权保存','同意保存','模型超时','模型无响应']) {
-      const dialog = ['查询','撤权保存','同意保存'].includes(step) ? context.waitForEvent('page',{timeout:12000}) : undefined;
+      const dialog = ['查询','撤权保存','同意保存'].includes(step);
       await work.bringToFront();
       await input.fill('隔离操作验证 '+step);
       await work.getByRole('button',{name:'发送消息',exact:true}).click({timeout:6000});
-      if (dialog) await (await dialog).getByText('允许操作').click({timeout:8000});
+      if (dialog) await card.getByText('允许操作').click({timeout:8000});
       await expect(stop).toBeVisible({timeout:5000});
       if (step==='模型超时' || step==='模型无响应') {
         await expect.poll(attached,{timeout:8000}).toBe(true);
@@ -217,10 +232,10 @@ export async function checkControl(work: Page, target: Page, sessionId: string, 
         }
         const interrupt = step==='接管保存' || step==='撤权保存';
         if (interrupt) {
-          const prompt = context.pages().find(p=>p.url().startsWith(new URL('control.html',worker.url()).href));
-          expect(prompt).toBeTruthy();
+          await expect(operation).toBeVisible();
+          await expect(card.locator('h1')).toHaveText('等待确认');
           expect(await attached()).toBe(true);
-          await prompt!.getByRole('button',{name:step==='接管保存'?'我来操作':'撤销许可',exact:true}).click({timeout:3000});
+          await card.getByRole('button',{name:step==='接管保存'?'我来操作':'撤销许可',exact:true}).click({timeout:3000});
           await expect.poll(attached).toBe(false);
           await expect.poll(()=>worker.evaluate("chrome.storage.session.get(null).then(s=>Object.keys(s).filter(k=>k.startsWith('control:')).length)")).toBe(0);
           // A late approval must never reach the business page after takeover.

@@ -77,12 +77,11 @@ export async function checkTransfers(context:BrowserContext,origin:string,id:str
     for(const [turn,q] of questions.entries()){
       const start=Date.now();
       await work.bringToFront();
-      const website=turn===0?context.waitForEvent('page',{timeout:90000}):undefined;
       await work.getByRole('textbox',{name:'发送消息'}).fill(q);
       await button('发送消息').click({timeout:6000});
-      if(website) {
-        const consent=await website;
-        await expect(consent.locator('strong')).toHaveText('http://127.0.0.1:4319');
+      if(turn===0) {
+        const consent=work.frameLocator('#operation');
+        await expect(consent.locator('strong')).toHaveText('http://127.0.0.1:4319',{timeout:90000});
         await expect(consent.getByLabel('当前会话')).toBeChecked();
         expect(events).toEqual([]);
         await consent.getByText('允许操作').click();

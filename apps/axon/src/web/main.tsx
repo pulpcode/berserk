@@ -466,8 +466,10 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   const selectedId = chat.selected;
   const loading = chat.loading;
   useHandoffTarget({
-    enabled: !companion && seatActive && view === 'chat' && !loading && !loadingSession && !settingsOpen && (!selectedId || !!snapshot),
+    enabled: !companion && seatActive && view === 'chat' && !loading && !loadingSession && !settingsOpen
+      && !chat.browser.reading && !chat.browser.picking && (!selectedId || !!snapshot),
     sessionId: selectedId, workspaceId: chat.workspaceId, draft: chat.draft, setDraft: chat.setDraft,
+    refreshBrowser: chat.browser.refresh,
   });
   const result = snapshot?.lastResult;
   const readableResultId = !snapshot?.active && !selectedActivity?.active && !backgroundJob && result?.status === 'succeeded'
@@ -990,6 +992,8 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
           {(intakeUncertain || chat.inputQueue.errors[chat.selected]) && <div className="queue-notice" role="status"><span>{chat.inputQueue.errors[chat.selected] || (intakeWorking ? '正在提交…' : '上次操作结果需核对，草稿已保留。')}</span>{intakeUncertain && !intakeWorking && <><button type="button" onClick={() => void chat.inputQueue.query(chat.selected)}>查询状态</button><button type="button" onClick={() => chat.inputQueue.dismiss(chat.selected)}>已核对，关闭提示</button></>}</div>}
           {!chat.selected && authoringDraft && !chat.workspaceId && <p role="status">请选择或新建本人私密空间以继续创作。</p>}
           {!chat.selected && <NewSession workspaces={navigationWorkspaces.filter(w => authoringDraft ? ownsPrivateSpace(taskFor(w.id)) : taskMeta?.[w.id]?.state !== 'archived')} taskMeta={taskMeta} workspaceId={chat.workspaceId} choosing={choosingNewSpace || chat.creating} choose={id => void chooseDraftSpace(id)} createPersonal={() => { if (identity) setTaskPanel({visibility:'private',startConversation:true}); else { setWorkspaceForm(true); setWorkspaceError(''); } }} createTask={!authoringDraft && !personalOnly && identity?.createPublicTask ? () => setTaskPanel({visibility:'public',startConversation:true}) : undefined} />}
+          {/* Keep the extension frame mounted when a review replaces the composer. */}
+          {!companion && chat.browser.grant && <div key={chat.browser.grant.handle} data-axon-control={chat.browser.grant.handle} />}
           {currentCard ? <>
             <ComposerInteractionCard key={currentCard.interactionId} interaction={currentCard} submission={chat.interactionSubmissions[currentCard.interactionId]} respond={chat.respondInteraction} query={chat.queryInteraction} composerInput={textarea} dockFocus={dockFocus} focusScope={interactionFocusScope} />
           </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}${voice.status === 'recording' ? ' is-voice-recording' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); if (voice.status !== 'idle') return; submitComposer(); }}>

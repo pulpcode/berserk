@@ -120,21 +120,18 @@ export async function checkSites(context:BrowserContext,origin:string,create:()=
       await button('发送消息').click({timeout:6000});
       const stop=button('停止回复');
       await expect(stop).toBeVisible();
-      const approved=new Set();
+      const card=work.frameLocator('#operation');
       while(await stop.isVisible() || await button('确认执行').isVisible()){
         if (interrupt && result.permits && !await detached()) {
           forcedStop=true;
           throw Error('injected probe deadline after debugger attach');
         }
         if(Date.now()-start>125000) throw Error('timeout');
-        for(const popup of context.pages().filter(p=>p.url().startsWith(new URL('control.html',worker.url()).href))){
-          const allow=popup.getByText('允许操作',{exact:true});
-          if(!approved.has(popup)&&await allow.isVisible()){
-            await expect(popup.locator('strong')).toHaveText(site.origin);
-            approved.add(popup);
-            result.permits++;
-            await allow.click({timeout:4000});
-          }
+        const allow=card.getByText('允许操作',{exact:true});
+        if(await allow.isVisible()){
+          await expect(card.locator('strong')).toHaveText(site.origin);
+          result.permits++;
+          await allow.click({timeout:4000});
         }
         if(await button('确认执行').isVisible()){
           const desc=await work.locator('.confirmation-description:visible').last().innerText();

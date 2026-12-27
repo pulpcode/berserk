@@ -29,7 +29,7 @@ export function browserReply(context: Context): Reply | undefined {
   }
   if (last?.role === 'toolResult' && last.toolName === 'browser_snapshot') {
     const value = JSON.stringify(last.content);
-    if (value.includes(blocked) || value.includes('backendNodeId') || !value.includes('查询水位 button')) return {text:'观察失败'};
+    if (value.includes(blocked) || value.includes('backendNodeId') || value.includes('我来操作') || value.includes('停止 button') || !value.includes('查询水位 button')) return {text:'观察失败'};
     if (value.includes('s1')) return { tools: [{ name:'browser_snapshot',arguments:{} }] };
     return { text: value.includes('s2') ? '已复核查询按钮' : '缺少新一代观察' };
   }
@@ -52,7 +52,7 @@ const privateMarker = 'UNSELECTED-' + randomUUID();
 const blocked = 'HIDDEN-' + randomUUID();
 const linkToken = 'URL-' + randomUUID();
 
-async function mockSite() {
+export async function mockSite() {
   const server = createServer((req, res) => {
     const name = req.url?.startsWith('/private') ? privateMarker : '南桥水情';
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });

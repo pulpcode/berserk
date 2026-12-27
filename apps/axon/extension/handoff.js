@@ -27,7 +27,8 @@
     chrome.runtime.onMessage.addListener((message, sender, respond) => {
       if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('background.js') || message.type !== 'axon-handoff') return;
       const { id } = message;
-      const timeout = setTimeout(() => finish(null), 700);
+      // Delivery waits for the workbench's browser ping (up to 5s).
+      const timeout = setTimeout(() => finish(null), typeof message.draft === 'string' ? 6000 : 700);
       function finish(status) {
         clearTimeout(timeout);
         window.removeEventListener('message', receive);

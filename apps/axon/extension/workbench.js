@@ -20,7 +20,7 @@ if (panel || location.origin === origin) window.addEventListener('message', asyn
         if (!prompt) return;
         prompt.remove();
         prompt = undefined;
-        client.postMessage({type:'axon-control-visible', handle, visible:false}, origin);
+        if (panel) client.postMessage({type:'axon-control-visible', handle, visible:false}, origin);
       }
       function close() {
         clearPrompt();
@@ -36,17 +36,23 @@ if (panel || location.origin === origin) window.addEventListener('message', asyn
       });
       port.onMessage.addListener(message => {
         if (turn?.port !== port) return;
-        if (panel && message.status === 'revoked') {
+        if (message.status === 'revoked') {
           client.postMessage({type:'axon-control-revoked', handle}, origin);
         }
-        if (panel && message.status === 'prompt' && !prompt) {
-          if (!message.url.startsWith(chrome.runtime.getURL('control.html#'))) return close();
+        if (message.status === 'height' && prompt) prompt.style.height = message.height + 'px';
+        if (message.status === 'prompt' && !prompt) {
+          const host = panel ? document.body : document.querySelector('[data-axon-control="' + CSS.escape(handle) + '"]');
+          if (!host || !message.url.startsWith(chrome.runtime.getURL('control.html#'))) {
+            // A workbench loaded before an extension update may lack the slot.
+            turn.unavailable();
+            return close();
+          }
           prompt = document.createElement('iframe');
           prompt.id = 'operation';
           prompt.title = '网页操作许可';
           prompt.src = message.url;
-          document.body.append(prompt);
-          client.postMessage({type:'axon-control-visible', handle, visible:true}, origin);
+          host.append(prompt);
+          if (panel) client.postMessage({type:'axon-control-visible', handle, visible:true}, origin);
         }
         if (message.status === 'armed') {
           armed = true;
@@ -62,7 +68,8 @@ if (panel || location.origin === origin) window.addEventListener('message', asyn
     else {
       turn.started = true;
       const { port } = turn;
-      port.onDisconnect.addListener(() => reply('unavailable'));
+      turn.unavailable = () => reply('unavailable');
+      port.onDisconnect.addListener(turn.unavailable);
       port.onMessage.addListener(message => {
         if (message.status === 'connected') reply('ok', message.persistent);
         if (message.status === 'deny' || message.status === 'timeout') reply(message.status);

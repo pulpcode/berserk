@@ -8,9 +8,9 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ex-surface:#1b211e;--ex-faint:#262f2b;--ex-line:#2c3631;--ex-text:#edf2ef;--ex-text-2:#c2cec7;--ex-muted:#93a399;--ex-accent-fill:#197366;--ex-accent-fill-hover:#1e8274;--ex-accent-text:#52c4b0;--ex-focus:#52c4b0}}
 *{box-sizing:border-box}
 body{font:14px/1.5 system-ui,-apple-system,'PingFang SC',sans-serif;background:var(--ex-surface);color:var(--ex-text);margin:0;overflow-wrap:anywhere}
-main{max-width:440px;margin:auto;padding:18px}
-.inline main{padding:12px 16px;border-top:1px solid var(--ex-line)}
-h1{font-size:17px;margin:0 0 6px}
+main{padding:14px 16px}
+.panel main{padding:12px 16px;border-top:1px solid var(--ex-line)}
+h1{font-size:15px;margin:0 0 6px}
 strong{display:block;color:var(--ex-accent-text);unicode-bidi:isolate}
 #page,#receiver{font-size:12px;color:var(--ex-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 p{margin:10px 0;font-size:13px;color:var(--ex-text-2)}
@@ -24,14 +24,22 @@ footer:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify
 #allow:hover,#take:hover{background:var(--ex-accent-fill-hover);filter:none}
 #downloads{display:block;margin-top:6px}
 [hidden]{display:none!important}
-.running main{padding:12px 16px}
+
 .running h1{font-size:14px;margin:0}
 .running strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .running section{min-width:0;flex:1}
 .running footer{margin:0;gap:5px}
 .running button{font-size:13px;padding:7px 9px}
-.running main{display:flex;align-items:center;gap:6px}
-.inline.running main{padding:8px 12px}
+.running main{padding:8px 12px;display:flex;align-items:center;gap:6px}
+.running h1::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--ex-accent-fill);border-radius:50%}
+@media(min-width:500px){
+  section{display:flex;align-items:baseline;gap:10px}
+  form{display:grid;grid-template-columns:auto auto 1fr;align-items:center}
+  #page,#receiver,p,#downloads{grid-column:1/-1}
+  #downloads{justify-self:start}
+  form footer:not([hidden]){margin:0}
+  .running h1{flex:none}
+}
 @media(max-width:340px){.running button{padding:7px 6px}.running h1{font-size:13px}}
 </style>
 <main>
@@ -42,7 +50,7 @@ footer:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify
 <label><input type="radio" name="duration" value="once">仅本次</label>
 <label><input type="radio" name="duration" value="session" checked>当前会话</label>
 <button hidden type="button" id="downloads">启用本机下载</button>
-<footer><button type="button" id="deny">拒绝</button><button id="allow">允许操作</button></footer>
+<footer><button type="button" id="deny">拒绝</button><button type="button" id="allow">允许操作</button></footer>
 </form>
 <footer id="controls" hidden><button id="stop">停止</button><button id="take">我来操作</button><button id="revoke">撤销许可</button></footer>
 </main>

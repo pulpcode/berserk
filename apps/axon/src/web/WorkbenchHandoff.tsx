@@ -1,29 +1,44 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { useApi } from './api';
 import { randomUUID } from './random-uuid';
 
 interface Conversation { sessionId: string; workspaceId: string; draft: string }
 
-export function useHandoffTarget({ enabled, sessionId, workspaceId, draft, setDraft }:
-  Conversation & { enabled: boolean; setDraft: (text: string) => void }) {
+export function useHandoffTarget({ enabled, sessionId, workspaceId, draft, setDraft, refreshBrowser }:
+  Conversation & { enabled: boolean; setDraft: (text: string) => void; refreshBrowser: () => Promise<void> }) {
   const viewId = useApi().headers['x-axon-view'];
+  const acceptDraft = useEffectEvent((text: string, commit: boolean) => {
+    if (text && draft && text !== draft) return 'conflict';
+    if (commit && text && !draft) setDraft(text);
+    return 'ready';
+  });
   useEffect(() => {
     if (!enabled || !viewId || window !== window.top) return;
-    function receive(event: MessageEvent) {
+    let current = true;
+    async function receive(event: MessageEvent) {
       const data = event.data;
       if (event.source !== window || event.origin !== location.origin || data?.type !== 'axon-handoff') return;
       const matches = data.viewId === viewId && data.sessionId === sessionId && data.workspaceId === workspaceId;
       let status = matches ? 'ready' : 'other';
-      if (matches && typeof data.draft === 'string' && data.draft) {
-        if (draft && draft !== data.draft) status = 'conflict';
-        else if (!draft) setDraft(data.draft);
+      // Discovery probes omit draft. Only the selected tab rechecks its own
+      // grant, including when the side panel has no text to transfer.
+      if (matches && typeof data.draft === 'string') {
+        status = acceptDraft(data.draft, false);
+        if (status === 'ready') {
+          await refreshBrowser();
+          // The user may have typed or switched conversations during the ping.
+          status = current ? acceptDraft(data.draft, true) : 'other';
+        }
       }
       window.postMessage({ type: 'axon-handoff-result', id: data.id, status }, location.origin);
     }
     window.addEventListener('message', receive);
-    return () => window.removeEventListener('message', receive);
-  }, [enabled, viewId, sessionId, workspaceId, draft, setDraft]);
+    return () => {
+      current = false;
+      window.removeEventListener('message', receive);
+    };
+  }, [enabled, viewId, sessionId, workspaceId, refreshBrowser]);
 }
 
 export function ExpandWorkbench({ sessionId, workspaceId, draft, blocked }: Conversation & { blocked: boolean }) {

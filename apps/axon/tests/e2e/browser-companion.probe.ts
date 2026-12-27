@@ -18,7 +18,9 @@ import { fakeRuntime, testConfig } from '../pi/fake-runtime';
 const dir = await mkdtemp(join(tmpdir(), 'axon-companion-'));
 const live = process.argv.includes('--qwen');
 if (live && !['--https','--read','--actions'].every(arg=>process.argv.includes(arg))) throw Error('Use --https --read --actions with --qwen');
-const control = process.argv.includes('--control');
+const handoff = process.argv.includes('--handoff');
+if (handoff && (live || process.argv.includes('--https'))) throw Error('Run --handoff alone with the local HTTP fixture');
+const control = handoff || process.argv.includes('--control');
 const reads = control || process.argv.includes('--read');
 const tls = process.argv.includes('--https');
 const port = tls ? 5198 : 5197;
@@ -59,7 +61,7 @@ const workspace = await lab.workspaces.ensureWorkspace(task.id, 'probe', task.ti
 const session = await lab.createSession(workspace.id, 'probe');
 const app = await createApp(lab, true);
 let gateway: ReturnType<typeof createServer> | undefined;
-try {
+async function run() {
   const upstream = await app.listen({ port: tls ? 0 : port, host: '127.0.0.1' });
   const extension = join(dir, 'extension');
   const args = ['--disable-extensions-except=' + extension, '--load-extension=' + extension];
@@ -104,6 +106,12 @@ try {
       gateway!.once('error', reject).listen(port, '127.0.0.1', resolve);
     });
   }
+  if (handoff) {
+    // Use the unmodified package, before the headless fixture grants permissions.
+    const { checkHandoff } = await import('./browser-handoff-flow.js');
+    await checkHandoff({ extension, origin, password, workspaceId: workspace.id, sessionId: session.id, calls: fake.calls });
+    return;
+  }
   if (reads) {
     // Headless Chrome cannot click its native context menu. Dispatch its payload
     // in the disposable worker and test native panel activation separately below.
@@ -129,13 +137,15 @@ try {
     await writeFile(file, JSON.stringify(manifest));
   }
   const context = await chromium.launchPersistentContext('', {
-    channel: 'chromium', headless: !process.argv.includes('--focus'), downloadsPath:join(dir,'downloads'), viewport: { width: 380, height: 780 },
-    args,
+    channel: 'chromium', headless: !process.argv.includes('--focus'), downloadsPath:join(dir,'downloads'),
+    // Chrome hit-tests out-of-process frames against the initial window size.
+    viewport: { width: 1440, height: 960 }, args,
   });
   try {
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 10000 });
     const url = new URL('sidepanel.html', worker.url()).href;
     const page = context.pages()[0];
+    await page.setViewportSize({width:380, height:780});
     page.on('pageerror', error => console.error(error.message));
     page.on('response', res => { if (res.status() >= 400) console.warn(res.status(), res.url().split('?')[0]); });
     // Keep the initial iframe on about:blank while the extension scripts start.
@@ -427,6 +437,10 @@ try {
   } finally {
     await context.close();
   }
+}
+
+try {
+  await run();
 } finally {
   gateway?.close();
   await app.close();

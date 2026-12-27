@@ -109,7 +109,7 @@ export function useBrowserReference(sessionId: string, draft = '') {
         setInlineHandle(event.data.visible ? grant?.handle : undefined);
         return;
       }
-      if (companion && event.data.type === 'axon-control-revoked') {
+      if (event.data.type === 'axon-control-revoked') {
         setGrant(old => old?.handle === grant?.handle && old ? { ...old, persistent:false } : old);
         return;
       }

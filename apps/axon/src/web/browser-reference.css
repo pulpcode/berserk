@@ -106,3 +106,16 @@
   border-left: 1px solid var(--accent-soft-strong);
 }
 .composer .browser-reference button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+[data-axon-control]:empty,
+[data-axon-control]:not(:empty) ~ .composer .browser-reference { display: none; }
+[data-axon-control] > iframe {
+  display: block;
+  width: 100%;
+  height: 56px;
+  max-height: 50vh;
+  border: 0;
+  outline: 1px solid var(--line);
+  border-radius: 14px;
+  margin-bottom: 8px;
+}
