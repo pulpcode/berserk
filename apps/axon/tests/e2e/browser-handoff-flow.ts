@@ -1,5 +1,6 @@
 // npm run build && node --import tsx tests/e2e/browser-companion.probe.ts --handoff
 // A real, headed Chrome side panel has a different sender from a sidepanel.html tab.
+import { mkdir } from 'node:fs/promises';
 import { chromium, expect } from '@playwright/test';
 import puppeteer, { type Frame, type Page } from 'puppeteer-core';
 import type { CapturedCall } from '../pi/fake-runtime';
@@ -80,6 +81,7 @@ export async function checkHandoff({ extension, origin, password, sessionId, wor
     expect(await inline.$eval('form', node => node.hidden)).toBe(true);
     const approval = await visible(web, 'button::-p-text(确认执行)');
     await expect.poll(status).toBe('等待确认');
+    await mkdir('test-results', { recursive: true });
     await web.screenshot({path:'test-results/work-control-review.png'});
     expect(receipts('browser_snapshot')).toBe(2);
     expect(await count()).toBe('1');
