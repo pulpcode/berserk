@@ -238,3 +238,57 @@ it('cancels network confirmation with disconnect reason and restores tool phase 
     { status: 'rejected', execution: 'not_started', action: { payload: { targetKind: 'private', resolvedAddresses: ['10.0.0.1'] } } },
   ]);
 });
+
+it('managed browser network callStore deduplicates parallel once-approved connections within one tool call without leaking across calls', async () => {
+  const { ApprovalEngine, SessionApprovalStore } = await import('../../src/pi/approval-engine.js');
+  const reviewed: string[] = [];
+  const recorded: Array<Record<string, unknown>> = [];
+  const engine = new ApprovalEngine({
+    mode: 'auto',
+    store: new SessionApprovalStore(),
+    authorize: () => {},
+    reviewer: {
+      review: async item => {
+        reviewed.push(`${item.toolName}:${item.action.title}`);
+        await new Promise(resolve => setTimeout(resolve, 15));
+        return { ...item, status: 'approved', approvedScope: 'once', resolvedAt: new Date().toISOString() };
+      },
+    },
+  });
+  const invocation = {
+    workspaceId: 'w1',
+    sessionId: 's1',
+    requestId: 'r1',
+    seatId: 'seat1',
+    origin: { kind: 'main' as const },
+    authorize: () => {},
+    record: (data: Record<string, unknown>) => { recorded.push(data); },
+  };
+
+  // Three concurrent HTTPS CONNECT requests to the exact same origin inside one browser_open call
+  const firstCallStore = new SessionApprovalStore();
+  const baseInput = {
+    toolCallId: 'tc-open-1',
+    toolName: 'browser_open',
+    parameters: { url: 'https://www.baidu.com' },
+    host: 'www.baidu.com',
+    port: 443,
+    protocol: 'https' as const,
+    method: 'CONNECT',
+    callStore: firstCallStore,
+  };
+  const results = await Promise.all([
+    engine.evaluateNetworkEgress(baseInput, invocation),
+    engine.evaluateNetworkEgress(baseInput, invocation),
+    engine.evaluateNetworkEgress(baseInput, invocation),
+  ]);
+  expect(results.every(r => r.allowed && r.statusCode === 200)).toBe(true);
+  expect(reviewed).toHaveLength(1);
+  expect(recorded.filter(r => (r.policy as { ruleId?: string }).ruleId === 'tool_call.trust')).toHaveLength(2);
+
+  // Next tool call gets a fresh callStore: since previous approval was 'once', it must prompt again
+  const nextCallStore = new SessionApprovalStore();
+  const nextRes = await engine.evaluateNetworkEgress({ ...baseInput, toolCallId: 'tc-click-2', callStore: nextCallStore }, invocation);
+  expect(nextRes.allowed).toBe(true);
+  expect(reviewed).toHaveLength(2);
+});

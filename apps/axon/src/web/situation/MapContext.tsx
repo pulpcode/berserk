@@ -187,46 +187,86 @@ export function OpenSituationMap({ disabled = false }: { disabled?: boolean }) {
 }
 
 // Layout changes hide the existing panes; only business navigation replaces their scope.
-type WorkspaceProps = {children: ReactNode; active?: boolean; onChatHidden?: (mode: 'narrow' | 'maximized' | null) => void};
-export function SituationWorkspace({children,active=true,onChatHidden}:WorkspaceProps) {
-  const map = useSituationMap();
-  if (!map.enabled) return <div hidden={!active} className="conversation-map-workspace layout-conversation"><div className="conversation-pane">{children}</div></div>;
-  return <MapWorkspace active={active} onChatHidden={onChatHidden}>{children}</MapWorkspace>;
+export interface ExtraRightBrowserPanel {
+  open: boolean;
+  activeTab: 'map' | 'browser';
+  onSelectTab: (tab: 'map' | 'browser') => void;
+  browserNode: ReactNode;
+  browserLabel?: string;
+  detached: boolean;
 }
-function MapWorkspace({children,active,onChatHidden}:WorkspaceProps) {
-  const {layout,panel,opening}=useSituationMap();
-  const root=useRef<HTMLDivElement>(null);
-  const [width,setWidth]=useState(0);
-  const [chatFraction,setChatFraction]=useState(.37);
-  useEffect(()=>{
-    const element=root.current;if(!element)return;
-    const observer=new ResizeObserver(()=>setWidth(element.clientWidth));
+type WorkspaceProps = { children: ReactNode; active?: boolean; onChatHidden?: (mode: 'narrow' | 'maximized' | null) => void; extraRightPanel?: ExtraRightBrowserPanel };
+export function SituationWorkspace({ children, active = true, onChatHidden, extraRightPanel }: WorkspaceProps) {
+  const map = useSituationMap();
+  if (!map.enabled && !extraRightPanel) return <div hidden={!active} className="conversation-map-workspace layout-conversation"><div className="conversation-pane">{children}</div></div>;
+  return <MapWorkspace active={active} onChatHidden={onChatHidden} extraRightPanel={extraRightPanel}>{children}</MapWorkspace>;
+}
+function MapWorkspace({ children, active, onChatHidden, extraRightPanel }: WorkspaceProps) {
+  const { layout: mapLayout, panel, opening } = useSituationMap();
+  const root = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [chatFraction, setChatFraction] = useState(.37);
+  useEffect(() => {
+    const element = root.current; if (!element) return;
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
     observer.observe(element);
-    return()=>observer.disconnect();
-  },[]);
-  const {available,narrow,minimum,maximum,fraction}=splitMetrics(width, chatFraction);
-  const split=layout==='split' && !narrow;
-  const chatHidden=layout==='map' || (layout==='split' && narrow);
+    return () => observer.disconnect();
+  }, []);
+  const browserOpen = Boolean(extraRightPanel?.open);
+  const mapOpen = mapLayout !== 'conversation';
+  const showTabs = mapOpen && browserOpen && !extraRightPanel?.detached;
+  const showingBrowser = browserOpen && (!mapOpen || (showTabs && extraRightPanel?.activeTab === 'browser'));
+  // Closing or detaching the map also restores the browser subscription and toolbar state.
+  const selectTab = extraRightPanel?.onSelectTab;
+  useLayoutEffect(() => {
+    if (browserOpen && !mapOpen && extraRightPanel?.activeTab === 'map') selectTab?.('browser');
+  }, [browserOpen, mapOpen, extraRightPanel?.activeTab, selectTab]);
+  const layout: WorkspaceLayout = mapOpen
+    ? mapLayout
+    : browserOpen
+      ? 'split'
+      : 'conversation';
+  const { available, narrow, minimum, maximum, fraction } = splitMetrics(width, chatFraction);
+  const split = layout === 'split' && !narrow;
+  const chatHidden = layout === 'map' || (layout === 'split' && narrow);
   useLayoutEffect(() => {
     onChatHidden?.(chatHidden ? (narrow ? 'narrow' : 'maximized') : null);
     return () => onChatHidden?.(null);
   }, [chatHidden, narrow, onChatHidden]);
-  const mapHidden=layout==='conversation';
-  const resize=(pixels:number)=>{
-    const next=Math.min(maximum,Math.max(minimum,pixels/available));
+  const rightHidden = layout === 'conversation';
+  const resize = (pixels: number) => {
+    const next = Math.min(maximum, Math.max(minimum, pixels / available));
     setChatFraction(next);
   };
-  return <div ref={root} hidden={!active} className={`conversation-map-workspace layout-${layout}${narrow?' narrow-map-workspace':''}`} style={{'--conversation-width':`${fraction*available}px`} as CSSProperties}>
+  return <div ref={root} hidden={!active} className={`conversation-map-workspace layout-${layout}${narrow ? ' narrow-map-workspace' : ''}`} style={{ '--conversation-width': `${fraction * available}px` } as CSSProperties}>
     <div className="conversation-pane" hidden={chatHidden}>{children}</div>
-    <div className="map-splitter" role="separator" aria-label="调整对话与地图宽度" aria-orientation="vertical" aria-valuemin={Math.round(minimum*100)} aria-valuemax={Math.round(maximum*100)} aria-valuenow={Math.round(fraction*100)} aria-valuetext={`对话 ${Math.round(fraction*100)}%，地图 ${Math.round((1-fraction)*100)}%`} tabIndex={split?0:-1} hidden={!split} data-map-layout-control
-      onPointerDown={event=>{if(event.button!==0)return;event.preventDefault();event.currentTarget.focus();event.currentTarget.setPointerCapture(event.pointerId);}}
-      onPointerMove={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId) && root.current)resize(event.clientX-root.current.getBoundingClientRect().left);}}
-      onPointerUp={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}}
-      onKeyDown={event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();resize(event.key==='Home'?320:event.key==='End'?available-420:fraction*available+(event.key==='ArrowLeft'?-24:24));}}
-    ><span/></div>
-    {active && <aside inert={opening} className="situation-side-panel" aria-label="地图工作区" hidden={mapHidden}>
-      {narrow && <p className="map-narrow-hint">窗口较窄，关闭地图即可返回对话。</p>}
-      {panel}
+    <div className="map-splitter" role="separator" aria-label="调整对话与右侧工作区宽度" aria-orientation="vertical" aria-valuemin={Math.round(minimum * 100)} aria-valuemax={Math.round(maximum * 100)} aria-valuenow={Math.round(fraction * 100)} aria-valuetext={`对话 ${Math.round(fraction * 100)}%，右侧工作区 ${Math.round((1 - fraction) * 100)}%`} tabIndex={split ? 0 : -1} hidden={!split} data-map-layout-control
+      onPointerDown={event => { if (event.button !== 0) return; event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); }}
+      onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId) && root.current) resize(event.clientX - root.current.getBoundingClientRect().left); }}
+      onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
+      onKeyDown={event => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); resize(event.key === 'Home' ? 320 : event.key === 'End' ? available - 420 : fraction * available + (event.key === 'ArrowLeft' ? -24 : 24)); }}
+    ><span /></div>
+    {active && <aside inert={opening && !showingBrowser} className="situation-side-panel" aria-label={showingBrowser ? '托管浏览器工作区' : '地图工作区'} hidden={rightHidden}>
+      {narrow && <p className="map-narrow-hint">窗口较窄，收起右侧面板即可返回对话。</p>}
+      {showTabs && extraRightPanel && (
+        <div className="mb-right-tabs" role="tablist" aria-label="右侧分栏切换">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!showingBrowser}
+            className={`mb-right-tab${!showingBrowser ? ' is-active' : ''}`}
+            onClick={() => extraRightPanel.onSelectTab('map')}
+          >态势地图</button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showingBrowser}
+            className={`mb-right-tab${showingBrowser ? ' is-active' : ''}`}
+            onClick={() => extraRightPanel.onSelectTab('browser')}
+          >{extraRightPanel.browserLabel || '托管浏览器'}</button>
+        </div>
+      )}
+      {showingBrowser ? extraRightPanel?.browserNode : panel}
     </aside>}
   </div>;
 }

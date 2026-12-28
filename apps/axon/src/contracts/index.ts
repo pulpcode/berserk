@@ -20,6 +20,7 @@ import type { FileRef, FileOutput } from './files.js';
 export type * from './files.js';
 export type * from './collaboration.js';
 export type * from './network.js';
+export type * from './managed-browser.js';
 export interface SourceInfo { id: string; title: string; description: string; hash: string }
 export interface PublicAssistantContent { id: string; type: 'text' | 'thinking'; text: string }
 export interface PublicToolInput { path?: string; offset?: number; limit?: number; pattern?: string; command?: string }
@@ -160,6 +161,7 @@ export interface AppInfo {
   testSeats?: Array<{ id: string; name: string }>;
   defaultSeatId?: string;
   files?: { enabled: boolean; maxFileBytes: number; maxAttachments: number; executionAvailable: boolean };
+  managedBrowser?: { enabled: boolean; available: boolean; reason?: string; maxDownloadBytes: number };
   speech?: import('./speech.js').SpeechCapability;
   model: string;
   configured: boolean;

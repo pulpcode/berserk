@@ -34,3 +34,39 @@ it('the unified authoring confirmation exposes both exact connector-reference ca
   const html=renderToStaticMarkup(createElement(ComposerInteractionCard,{interaction:item,respond:async()=>{},query:async()=>{},composerInput:createRef<HTMLTextAreaElement>(),dockFocus:{current:false},focusScope:{current:'scope'}}));
   for(const text of ['本次变更：连接器依赖','保存前的完整内容','查看完整候选','before-connection','lookup-before','after-connection','lookup-after','b'.repeat(64),'确认保存草稿'])expect(html).toContain(text);
 });
+
+it('managed browser network confirmation emphasizes session approval and labels itself as browser networking while keeping bash unchanged', () => {
+  const browserNet: ConfirmationInteraction = {
+    ...confirmation,
+    allowSessionApproval: true,
+    toolName: 'browser_open',
+    action: {
+      title: '允许托管浏览器连接 www.baidu.com:443',
+      description: '代理仅确认 HTTPS 隧道目标，无法检查隧道内的请求方法和路径。',
+      parameters: { url: 'https://www.baidu.com' },
+      payload: { type: 'network', host: 'www.baidu.com', port: 443, protocol: 'https', targetKind: 'public', sessionKey: 'network:https://www.baidu.com:443' },
+    },
+    rule: { ruleId: 'network.ask_unknown', version: 'axon-net-v1', reason: '网页加载同一目标通常会建立多条连接，建议选择「本次会话允许该目标」。' },
+  };
+  const browserHtml = renderToStaticMarkup(createElement(ComposerInteractionCard, {
+    interaction: browserNet, respond: async () => {}, query: async () => {},
+    composerInput: createRef<HTMLTextAreaElement>(), dockFocus: { current: false }, focusScope: { current: 'scope' },
+  }));
+  expect(browserHtml).toContain('浏览器联网');
+  expect(browserHtml).not.toContain('沙箱联网');
+  expect(browserHtml).toContain('class="primary-action">本次会话允许该目标</button>');
+  expect(browserHtml).toContain('<button type="button">允许本次连接</button>');
+
+  const bashNet: ConfirmationInteraction = {
+    ...browserNet,
+    toolName: 'bash',
+    action: { ...browserNet.action, title: '允许沙箱连接 www.baidu.com:443' },
+  };
+  const bashHtml = renderToStaticMarkup(createElement(ComposerInteractionCard, {
+    interaction: bashNet, respond: async () => {}, query: async () => {},
+    composerInput: createRef<HTMLTextAreaElement>(), dockFocus: { current: false }, focusScope: { current: 'scope' },
+  }));
+  expect(bashHtml).toContain('沙箱联网');
+  expect(bashHtml).toContain('class="primary-action">允许本次连接</button>');
+  expect(bashHtml).toContain('<button type="button">本次会话允许该目标</button>');
+});

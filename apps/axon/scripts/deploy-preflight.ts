@@ -103,7 +103,7 @@ export function deployPreflight(
   if (!options.allowAuthEnvInInput && ['LAB_AUTH_MODE', 'LAB_SESSION_SECRET', 'LAB_DATA_DIR'].some(key => env[key] !== undefined)) {
     throw new Error('instance.env 中的认证与数据目录由 auth.env 管理。');
   }
-  if (env.LAB_EXECUTION_ENABLED === 'false') {
+  if (env.LAB_EXECUTION_ENABLED === 'false' && env.LAB_MANAGED_BROWSER_ENABLED !== 'true') {
     const { port } = loadServerConfig({ ...env, LAB_SESSION_SECRET: env.LAB_SESSION_SECRET || 'preflight-only-configuration-value' });
     return port;
   }
@@ -116,12 +116,15 @@ export function deployPreflight(
   if (env.LAB_SKILL_SCANNER_IMAGE !== undefined && allEntries.some(item => item.scanner) && !allEntries.some(item => item.scanner?.image === env.LAB_SKILL_SCANNER_IMAGE)) {
     throw new Error('LAB_SKILL_SCANNER_IMAGE 与发行版本的扫描镜像摘要冲突，请移除该覆盖配置。');
   }
+  if (env.LAB_MANAGED_BROWSER_IMAGE !== undefined && allEntries.some(item => item.browser) && !allEntries.some(item => item.browser?.image === env.LAB_MANAGED_BROWSER_IMAGE)) {
+    throw new Error('LAB_MANAGED_BROWSER_IMAGE 与发行版本的托管浏览器镜像摘要冲突，请移除该覆盖配置。');
+  }
 
   const docker = (...args: string[]) => execFileSync('docker', args, { stdio: ['ignore', 2, 2] });
   const daemonPlatform = detectDockerDaemonPlatform(env);
   const { bindings } = resolvePlatformImageBindings(env, bindingPath, daemonPlatform);
   const effectiveEnv = sandboxReleaseEnv(env, bindingPath, daemonPlatform);
-  const { dataDir, execution, port } = loadServerConfig({
+  const { dataDir, execution, managedBrowser, port } = loadServerConfig({
     ...effectiveEnv,
     LAB_SESSION_SECRET: effectiveEnv.LAB_SESSION_SECRET || 'preflight-only-configuration-value',
   });
@@ -170,6 +173,19 @@ export function deployPreflight(
         rmSync(probeDir, { recursive: true, force: true });
       }
     }
+  }
+
+  if (managedBrowser?.enabled) {
+    if (!bindings.browser) {
+      throw new Error('已启用托管浏览器（LAB_MANAGED_BROWSER_ENABLED=true），但 release/sandbox-image.json 未绑定托管浏览器镜像。');
+    }
+    ensureImageReady(bindings.browser, daemonPlatform, docker);
+    docker(
+      'run', '--rm', '--pull=never', `--platform=${daemonPlatform}`, '--network=none', '--read-only',
+      '--user', `${managedBrowser.uid}:${managedBrowser.gid}`,
+      '--cap-drop=ALL', '--security-opt=no-new-privileges', '--entrypoint', '/bin/sh',
+      managedBrowser.image, '-c', 'test "$(id -u)" -ne 0 && command -v chrome-headless-shell >/dev/null && test -r /opt/axon-browser/browser-container-bridge.py',
+    );
   }
   return port;
 }

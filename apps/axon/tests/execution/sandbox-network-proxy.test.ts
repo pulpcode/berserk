@@ -305,6 +305,18 @@ describe('SandboxEgressProxy SSRF, skill whitelist, session trust & disconnect c
     await vi.waitFor(() => expect(pending).toHaveLength(2));
     rawClient.destroy();
     await pending[1].aborted;
+
+    // 4. Bug #12 regression: CONNECT client abruptly closing mid-authorization must not emit unhandled EPIPE
+    const connectClient = netConnect(proxy.socketPath, () => {
+      connectClient.write('CONNECT aborted-connect.example.test:443 HTTP/1.1\r\nHost: aborted-connect.example.test:443\r\n\r\n');
+    });
+    await vi.waitFor(() => expect(pending).toHaveLength(3));
+    connectClient.destroy();
+    await pending[2].aborted;
+    // Wait a tick to ensure any deferred Socket.end write EPIPE error would have fired
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const afterRes = await proxyGet(proxy.socketPath, `http://unknown.example.test:${upstream.port}/after-epipe`);
+    expect(afterRes.status).toBe(200);
   });
 
   it('checks CONNECT against the configured origin before opening any tunnel', async () => {

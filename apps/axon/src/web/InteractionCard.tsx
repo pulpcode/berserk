@@ -142,7 +142,7 @@ function confirmationKindLabel(item: ConfirmationInteraction): string {
     case 'browser': return '网页操作';
     case 'handoff': return '工作交接';
     case 'bash': return '命令执行';
-    case 'network': return '沙箱联网';
+    case 'network': return item.toolName.startsWith('browser_') ? '浏览器联网' : '沙箱联网';
     case 'file': return '文件变更';
     case 'mcp': return '外部连接器';
     case 'command': return '指令下达';
@@ -288,6 +288,11 @@ function ComposerQuestion({ item, submission, respond, query, section, focusHand
 function ComposerConfirmation({ item, submission, respond, query, section, focusHandlers }: VariantProps & { item: ConfirmationInteraction }) {
   const [feedback, setFeedback] = useState('');
   const command = item.action.payload.type === 'bash' || item.action.payload.type === 'network';
+  const preferSessionApprove = Boolean(
+    item.allowSessionApproval
+    && item.action.payload.type === 'network'
+    && item.toolName.startsWith('browser_'),
+  );
   const busy = Boolean(submission?.busy || submission?.needsQuery);
   const Icon = command ? CircleAlert : Clock3;
   const originBadge = subagentOriginLabel(item);
@@ -310,8 +315,13 @@ function ComposerConfirmation({ item, submission, respond, query, section, focus
       <div className="interaction-actions">
         {submission?.needsQuery ? <button type="button" disabled={submission.busy} onClick={() => void query(item)}>{submission.busy ? '正在查询…' : '查询最新状态'}</button> : <>
           <button type="button" disabled={busy} onClick={submitReject}>拒绝</button>
-          {item.allowSessionApproval && <button type="button" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve_session' })}>{sessionApproveLabel(item)}</button>}
-          <button type="button" className="primary-action" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve' })}>{submission?.busy ? '提交中…' : confirmActionLabel(item)}</button>
+          {preferSessionApprove ? <>
+            <button type="button" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve' })}>{confirmActionLabel(item)}</button>
+            <button type="button" className="primary-action" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve_session' })}>{submission?.busy ? '提交中…' : sessionApproveLabel(item)}</button>
+          </> : <>
+            {item.allowSessionApproval && <button type="button" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve_session' })}>{sessionApproveLabel(item)}</button>}
+            <button type="button" className="primary-action" disabled={busy} onClick={() => void respond(item, { requestId: item.requestId, kind: 'confirmation', decision: 'approve' })}>{submission?.busy ? '提交中…' : confirmActionLabel(item)}</button>
+          </>}
         </>}
       </div>
     </footer>

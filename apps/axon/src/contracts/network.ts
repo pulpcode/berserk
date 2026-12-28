@@ -1,5 +1,11 @@
 export type SandboxNetworkPolicyMode = 'ask_unknown' | 'allow_public';
 
+export interface HumanBrowserNetworkConfig {
+  policy: 'allow_public' | 'allowlist_only' | 'disabled';
+  allowedDomains: string[];
+  allowPrivateTargets: string[];
+}
+
 export interface SandboxNetworkConfig {
   enabled: boolean;
   policy: SandboxNetworkPolicyMode;

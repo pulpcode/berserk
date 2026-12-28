@@ -11,6 +11,14 @@ export class BrowserSnapshot {
   private closed?: 'deny' | 'timeout' | 'stopped' | 'unavailable';
 
   private failure() {
+    if (this.mode === 'managed') {
+      switch (this.closed) {
+        case 'deny': return '用户已拒绝本次网页操作许可。本轮无法通过网页操作完成该步骤，也无法再次申请。';
+        case 'timeout': return '托管浏览器请求超时，操作通道已关闭。请核实页面状态，不要重复执行。';
+        case 'unavailable': return '托管浏览器当前不可用或已断开，请检查右栏托管浏览器状态后重试。';
+        default: return '托管浏览器本轮操作已停止，通道已关闭。本轮不要再尝试操作。';
+      }
+    }
     switch (this.closed) {
       case 'deny': return '用户已拒绝本次网页操作许可。本轮无法通过网页操作完成该步骤，也无法再次申请。已有读取授权不受影响，已读数据仍可用于用户指定的备选任务。无需预先授权；用户重新发送消息后，扩展才会按需弹出许可窗口。';
       case 'timeout': return '网页请求超时，操作通道已关闭。请核实页面状态，不要重复执行。';
@@ -18,7 +26,7 @@ export class BrowserSnapshot {
       default: return '网页操作已停止，通道已关闭。本轮不要再尝试操作。';
     }
   }
-  constructor(private readonly turn: AbortSignal) {}
+  constructor(private readonly turn: AbortSignal, private readonly mode: 'extension' | 'managed' = 'extension') {}
 
   get stopped() { return Boolean(this.closed); }
   get waiting() { return Boolean(this.pending); }

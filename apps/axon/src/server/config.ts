@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { parsePrivateTargets } from '../execution/sandbox-private-network.js';
 import type { ModelParameters, ModelThinkingMode, ModelCapabilities, ModelApi, ModelCompatibility, SandboxNetworkConfig } from '../contracts/index.js';
-import { parseDomainPatternList } from '../contracts/network.js';
+import { parseDomainPatternList, type HumanBrowserNetworkConfig } from '../contracts/network.js';
 import { normalizeHostMountRoot, type HostMountMapping } from '../execution/host-mount.js';
 import { normalizeServerEnv } from './env-bootstrap.js';
 
@@ -25,6 +25,45 @@ const defaultSubagentLimits: SubagentLimits = {
 };
 export function getSubagentLimits(config: Pick<LabConfig, 'subagentLimits'>): SubagentLimits {
   return { ...defaultSubagentLimits, ...config.subagentLimits };
+}
+function humanBrowserNetwork(env: NodeJS.ProcessEnv): HumanBrowserNetworkConfig | undefined {
+  const policy = env.LAB_MANAGED_BROWSER_HUMAN_NETWORK_POLICY?.trim();
+  const domains = env.LAB_MANAGED_BROWSER_HUMAN_ALLOWED_DOMAINS?.trim();
+  const targets = env.LAB_MANAGED_BROWSER_HUMAN_ALLOW_PRIVATE_TARGETS?.trim();
+  if (!policy && !domains && !targets) return undefined;
+  if (policy !== 'allow_public' && policy !== 'allowlist_only' && policy !== 'disabled') {
+    throw new Error('LAB_MANAGED_BROWSER_HUMAN_NETWORK_POLICY 必须设置为 allow_public、allowlist_only 或 disabled。');
+  }
+  if (domains && policy !== 'allowlist_only') {
+    throw new Error('LAB_MANAGED_BROWSER_HUMAN_ALLOWED_DOMAINS 仅可用于 allowlist_only。');
+  }
+  if (targets && policy === 'disabled') {
+    throw new Error('禁用人工联网时不能配置 LAB_MANAGED_BROWSER_HUMAN_ALLOW_PRIVATE_TARGETS。');
+  }
+  const allowedDomains = parseDomainPatternList(domains, 'LAB_MANAGED_BROWSER_HUMAN_ALLOWED_DOMAINS');
+  try {
+    return { policy, allowedDomains, allowPrivateTargets: parsePrivateTargets(targets) };
+  } catch {
+    throw new Error('LAB_MANAGED_BROWSER_HUMAN_ALLOW_PRIVATE_TARGETS 须填写主机、IP、HTTP(S) 源站或有效 CIDR。');
+  }
+}
+
+export interface ManagedBrowserConfig {
+  humanNetwork?: HumanBrowserNetworkConfig;
+  enabled: boolean;
+  image: string;
+  maxPerUser: number;
+  maxTotal: number;
+  minHostAvailMb: number;
+  idleMinutes: number;
+  maxDownloadBytes: number;
+  cpus: number;
+  memoryMb: number;
+  shmMb: number;
+  tmpfsMb: number;
+  pidsLimit: number;
+  uid: number;
+  gid: number;
 }
 export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   intelOnly?: boolean;
@@ -60,6 +99,7 @@ export interface LabConfig extends ResolvedModelParameters, ModelCapabilities {
   hitlDemoEnabled?: boolean;
   fileLimits?: { maxFileBytes: number; maxAttachments: number };
   execution?: { enabled: boolean; image: string; cpus: number; memoryMb: number; tmpfsMiB?: number; pidsLimit: number; uid: number; gid: number; hostMountMapping?: HostMountMapping };
+  managedBrowser?: ManagedBrowserConfig;
   sandboxNetwork?: SandboxNetworkConfig;
 }
 export const modelParameterKeys = ['contextWindow', 'maxOutputTokens', 'compactionReserveTokens', 'compactionKeepRecentTokens'] as const;
@@ -157,6 +197,12 @@ function integer(env: NodeJS.ProcessEnv, key: string, fallback: number, min: num
   if (!Number.isSafeInteger(value) || value < min || value > max) throw new Error(`${key} 必须是 ${min}～${max} 的整数。`);
   return value;
 }
+function positiveFloat(env: NodeJS.ProcessEnv, key: string, fallback: number, min: number, max: number) {
+  const raw = env[key];
+  const value = raw === undefined ? fallback : /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isFinite(value) || value < min || value > max) throw new Error(`${key} 必须是 ${min}～${max} 的数值。`);
+  return value;
+}
 export function parseTestSeats(raw: string | undefined, seatId: string): LabConfig['testSeats'] {
   if (raw === undefined) return undefined;
   try {
@@ -220,19 +266,46 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): LabConfig {
   if (env.LAB_SKILL_SCANNER_IMAGE !== undefined && !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(env.LAB_SKILL_SCANNER_IMAGE)) {
     throw new Error('LAB_SKILL_SCANNER_IMAGE 镜像名称无效。');
   }
+  if (env.LAB_MANAGED_BROWSER_ENABLED !== undefined && !['true', 'false'].includes(env.LAB_MANAGED_BROWSER_ENABLED)) {
+    throw new Error('LAB_MANAGED_BROWSER_ENABLED 必须为 true 或 false。');
+  }
+  if (env.LAB_MANAGED_BROWSER_IMAGE !== undefined && env.LAB_MANAGED_BROWSER_IMAGE !== '' && !/^[a-zA-Z0-9][a-zA-Z0-9_./:@-]*$/.test(env.LAB_MANAGED_BROWSER_IMAGE)) {
+    throw new Error('LAB_MANAGED_BROWSER_IMAGE 镜像名称无效。');
+  }
+  const maxFileBytes = integer(env, 'LAB_MAX_FILE_BYTES', 100 * 1024 * 1024, 1, 1024 * 1024 * 1024);
+  const execUid = integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647);
+  const execGid = integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647);
+  const managedDownloadMax = integer(env, 'LAB_MANAGED_BROWSER_MAX_DOWNLOAD_BYTES', Math.min(20 * 1024 * 1024, maxFileBytes), 1024, 1024 * 1024 * 1024);
   return { ...(edition === 'intel-only' ? {intelOnly: true} : {}), ...identity, ...resolveModelParameters(identity, parameters), thinkingMode: env.LLM_THINKING_MODE === undefined ? undefined : resolveModelThinking(identity, env.LLM_THINKING_MODE).thinkingMode, listenHost, publicOrigin, trustProxy,
     ...(env.LAB_SKILL_SCANNER_IMAGE ? { skillScannerImage: env.LAB_SKILL_SCANNER_IMAGE } : {}),
     ...(httpConfirmed ? { httpConfirmed } : {}), apiKey: env.LLM_API_KEY?.trim() || '', dataDir,
     ...(mode === 'login' ? { auth: { secret: env.LAB_SESSION_SECRET!, sessionMs: integer(env, 'LAB_SESSION_HOURS', 8, 1, 168) * 3600000 } } : {}),
     seatId, testSeats: parseTestSeats(env.LAB_TEST_SEATS, seatId), hitlDemoEnabled: env.LAB_HITL_DEMO_ENABLED === 'true',
-    fileLimits: { maxFileBytes: integer(env, 'LAB_MAX_FILE_BYTES', 100 * 1024 * 1024, 1, 1024 * 1024 * 1024), maxAttachments: integer(env, 'LAB_MAX_ATTACHMENTS', 20, 1, 100) },
+    fileLimits: { maxFileBytes, maxAttachments: integer(env, 'LAB_MAX_ATTACHMENTS', 20, 1, 100) },
     execution: { enabled: env.LAB_EXECUTION_ENABLED !== 'false', image: env.LAB_EXECUTION_IMAGE || 'axon-file-runtime:java17-1',
       cpus: integer(env, 'LAB_EXECUTION_CPUS', 2, 1, 32), memoryMb: integer(env, 'LAB_EXECUTION_MEMORY_MB', 1024, 128, 65536),
       tmpfsMiB: integer(env, 'LAB_EXECUTION_TMPFS_MB', 512, 1, 65536),
       pidsLimit: integer(env, 'LAB_EXECUTION_PIDS', 128, 16, 4096),
-      uid: integer(env, 'LAB_EXECUTION_UID', process.getuid?.() || 1000, 1, 2147483647),
-      gid: integer(env, 'LAB_EXECUTION_GID', process.getgid?.() || 1000, 1, 2147483647),
+      uid: execUid,
+      gid: execGid,
       ...(hostMountMapping ? { hostMountMapping } : {}) },
+    managedBrowser: {
+      humanNetwork: humanBrowserNetwork(env),
+      enabled: env.LAB_MANAGED_BROWSER_ENABLED === 'true',
+      image: env.LAB_MANAGED_BROWSER_IMAGE || 'axon-browser-runtime:headless-shell-1',
+      maxPerUser: integer(env, 'LAB_MANAGED_BROWSER_MAX_PER_USER', 1, 1, 8),
+      maxTotal: integer(env, 'LAB_MANAGED_BROWSER_MAX_TOTAL', 6, 1, 64),
+      minHostAvailMb: integer(env, 'LAB_MANAGED_BROWSER_MIN_HOST_AVAIL_MB', 512, 0, 65536),
+      idleMinutes: integer(env, 'LAB_MANAGED_BROWSER_IDLE_MINUTES', 15, 1, 240),
+      maxDownloadBytes: Math.min(managedDownloadMax, maxFileBytes),
+      cpus: positiveFloat(env, 'LAB_MANAGED_BROWSER_CPUS', 1.5, 0.5, 16),
+      memoryMb: integer(env, 'LAB_MANAGED_BROWSER_MEMORY_MB', 512, 256, 8192),
+      shmMb: integer(env, 'LAB_MANAGED_BROWSER_SHM_MB', 128, 32, 2048),
+      tmpfsMb: integer(env, 'LAB_MANAGED_BROWSER_TMPFS_MB', 256, 64, 4096),
+      pidsLimit: integer(env, 'LAB_MANAGED_BROWSER_PIDS', 256, 64, 4096),
+      uid: execUid,
+      gid: execGid,
+    },
     sandboxNetwork: {
       enabled: env.LAB_SANDBOX_NETWORK_ENABLED !== 'false',
       policy: sandboxNetworkPolicy,

@@ -10,9 +10,10 @@ import { CapabilityManagement } from './CapabilityManagement';
 import { SkillManagement } from './SkillLibrary';
 import { LoadingIndicator } from './LoadingIndicator';
 import { MapReferenceChips } from './MapReferenceChips';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Clapperboard, Cpu, FolderOpen, Layers, LayoutDashboard, ListTodo, Map as MapIcon, Workflow, Menu, MessageSquare, Plus, Square, SquarePen } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, BookOpen, Check, CircleAlert, Clapperboard, Cpu, FolderOpen, Globe, Layers, LayoutDashboard, ListTodo, Map as MapIcon, Workflow, Menu, MessageSquare, Plus, Square, SquarePen } from 'lucide-react';
 import type { ConnectorSummary } from '../contracts/connectors';
 import type { SkillInfo, WorkspaceResources } from '../contracts/index';
 import { InputQueue } from './InputQueue';
@@ -65,6 +66,9 @@ import { ComposerInteractionCard, currentInteraction } from './InteractionCard';
 import { isMapPopout } from './situation/popout-protocol';
 import { guardMapNavigation } from './situation/popout';
 import { OpenSituationMap, SituationProvider, SituationWorkspace, type SituationMapHandle } from './situation/MapContext';
+import { isManagedBrowserPopout, ManagedBrowserPopoutHost } from './managed-browser-popout';
+import { ManagedBrowserPanel } from './ManagedBrowserPanel';
+import type { ManagedBrowserStateSnapshot } from '../contracts/managed-browser';
 import { refKey } from './situation/evidence';
 import { readSituationRoute, SituationPage } from './situation/SituationPage';
 import { useSituationConversation } from './situation/useSituationConversation';
@@ -72,6 +76,7 @@ import './situation/situation.css';
 // 560px reading space + 320px panel + 32px clearance.
 const WORK_PANEL_PERSIST_WIDTH = 912;
 const SituationPopoutPage = lazy(() => import('./situation/SituationPopoutPage'));
+const ManagedBrowserPopoutPage = lazy(() => import('./ManagedBrowserPopoutPage'));
 const ScenarioDirector = lazy(()=>import('./ScenarioDirector'));
 import './styles.css';
 import './login.css';
@@ -104,6 +109,14 @@ function routeView(formal: boolean, canCollaborate=true, personalOnly=false, int
   }
 
 function App(view: SeatView) {
+  if (isManagedBrowserPopout()) {
+    if (view.identity && !isBusinessIdentity(view.identity)) {
+      return <main className="bootstrap-message" role="alert">当前账号无法访问托管浏览器。</main>;
+    }
+    return view.active ? <Suspense fallback={<LoadingIndicator label="正在连接托管浏览器…" />}>
+      <ManagedBrowserPopoutPage seatId={view.seatId} identityKey={view.identityKey} />
+    </Suspense> : null;
+  }
   if (isMapPopout()) {
     if (view.intelOnly || (view.identity && !isBusinessIdentity(view.identity))) {
       return <main className="bootstrap-message" role="alert">当前账号无法访问态势地图。</main>;
@@ -154,6 +167,42 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   }
   const [workPanelOpen, setWorkPanelOpen] = useState(false);
   const [chatHiddenByMap, setChatHiddenByMap] = useState<'narrow' | 'maximized' | null>(null);
+  const managedBrowserEnabled = Boolean(!companion && !personalOnly && canCollaborate && chat.info?.managedBrowser?.enabled);
+  const [browserPanelOpen, setBrowserPanelOpen] = useState(false);
+  const [rightPaneTab, setRightPaneTab] = useState<'map' | 'browser'>('map');
+  const [managedBrowserState, setManagedBrowserState] = useState<ManagedBrowserStateSnapshot | null>(null);
+  const [browserTransferOnce, setBrowserTransferOnce] = useState(false);
+  const [browserPopoutHost] = useState(() => new ManagedBrowserPopoutHost());
+  const browserPopout = useSyncExternalStore(browserPopoutHost.subscribe, browserPopoutHost.read, browserPopoutHost.read);
+  const browserDetached = browserPopout.phase === 'external' || browserPopout.phase === 'opening';
+  useEffect(() => {
+    if (!seatActive) return;
+    return browserPopoutHost.attach();
+  }, [browserPopoutHost, seatActive]);
+  useEffect(() => {
+    browserPopoutHost.configure({
+      identityKey,
+      sessionId: view === 'chat' ? chat.selected || undefined : undefined,
+      // Collapse before the external store publishes 'inline', or the panel mounts and requests a new ticket.
+      onPopupClosed: () => flushSync(() => setBrowserPanelOpen(false)),
+      onDock: () => {
+        setBrowserTransferOnce(true);
+        setBrowserPanelOpen(true);
+        setRightPaneTab('browser');
+      },
+    });
+  }, [browserPopoutHost, identityKey, view, chat.selected]);
+  useEffect(() => {
+    if (!managedBrowserEnabled || !chat.selected || view !== 'chat') {
+      setManagedBrowserState(null);
+      return;
+    }
+    let cancelled = false;
+    void api<{ instance: ManagedBrowserStateSnapshot | null }>(`/api/sessions/${encodeURIComponent(chat.selected)}/managed-browser`)
+      .then(res => { if (!cancelled) setManagedBrowserState(res.instance); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [api, managedBrowserEnabled, chat.selected, view]);
   const workPanelVisible = workPanelOpen && !chatHiddenByMap;
   const assignDrawerOpen = chatDrawer === 'assign';
   const filesOpen = chatDrawer === 'files';
@@ -164,9 +213,29 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   const toggleChatDrawer = (target: ChatDrawer) => {
     const next = chatDrawer === target ? null : target;
     setChatDrawer(next);
-    if (next) mapControl.current?.close();
+    if (next) {
+      mapControl.current?.close();
+      setBrowserPanelOpen(false);
+    }
   };
-  const handleMapOpen = useCallback(() => setChatDrawer(null), []);
+  const handleMapOpen = useCallback(() => {
+    setChatDrawer(null);
+    setRightPaneTab('map');
+  }, []);
+  const toggleManagedBrowser = () => {
+    if (!chat.selected) return;
+    if (browserDetached && browserPopout.sessionId === chat.selected) {
+      browserPopoutHost.focus();
+      return;
+    }
+    if (browserPanelOpen && rightPaneTab === 'browser') {
+      setBrowserPanelOpen(false);
+      return;
+    }
+    setChatDrawer(null);
+    setBrowserPanelOpen(true);
+    setRightPaneTab('browser');
+  };
   function toggleWorkPanel() {
     if (chatHiddenByMap) mapControl.current?.restoreChat(chatHiddenByMap === 'narrow');
     setWorkPanelOpen(!workPanelVisible);
@@ -888,6 +957,15 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
             if (event.key === 'Escape' && workPanelVisible) closeWorkPanel();
           }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="5.5" cy="6.5" r="3" /><circle cx="5.5" cy="17.5" r="3" /><path d="M13 6.5h8M13 17.5h8" /></svg></button>
           {mapEnabled && <OpenSituationMap disabled={!chat.workspaceId || chat.loading}/>}
+          {managedBrowserEnabled && <button
+            type="button"
+            className="icon-button workspace-tool open-managed-browser"
+            aria-label={browserDetached ? '定位托管浏览器（已在独立窗口打开）' : browserPanelOpen && rightPaneTab === 'browser' ? '收起托管浏览器' : '打开托管浏览器'}
+            title={browserDetached ? '定位托管浏览器（已在独立窗口打开）' : managedBrowserState?.privacyPaused ? '托管浏览器（隐私暂停中）' : managedBrowserState?.controlOwner === 'human' ? '托管浏览器（人工接管中）' : '托管浏览器'}
+            aria-expanded={browserPanelOpen && rightPaneTab === 'browser'}
+            disabled={!chat.selected || chat.loading}
+            onClick={toggleManagedBrowser}
+          ><Globe size={20} strokeWidth={1.75} aria-hidden="true"/>{managedBrowserState && managedBrowserState.status === 'ready' && <span className={`workspace-tool-dot ${managedBrowserState.privacyPaused ? 'is-danger' : managedBrowserState.controlOwner === 'human' ? 'is-warning' : 'is-active'}`} aria-hidden="true"/>}</button>}
           {personalOnly && currentTask && <button className="icon-button workspace-tool" aria-label="空间说明" title="空间说明" onClick={() => setTaskPanel({task:currentTask,visibility:'private'})}><BookOpen size={20} aria-hidden="true" /></button>}
           {!personalOnly&&seats.length > 0 && (!identity || currentTask?.visibility==='public') && <button ref={assignButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="分派工作" title="分派工作" aria-expanded={assignDrawerOpen} aria-controls={domId('work-assign-drawer')} disabled={!composerReady} onClick={() => toggleChatDrawer('assign')}><Workflow size={20} strokeWidth={1.75} aria-hidden="true" /></button>}
           {fileLimits?.enabled && <button ref={filesButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="项目文件" title={filesOpen || filesUploadStatus === 'idle' ? '项目文件' : filesUploadStatus === 'failed' ? '项目文件（有上传未完成）' : '项目文件（后台上传中）'} onClick={() => toggleChatDrawer('files')} disabled={!chat.workspaceId} aria-expanded={filesOpen} aria-controls={domId('files-drawer')}><FolderOpen size={20} strokeWidth={1.75} aria-hidden="true" />{!filesOpen && filesUploadStatus !== 'idle' && <span className={`workspace-tool-dot ${filesUploadStatus === 'failed' ? 'is-danger' : 'is-active'}`} aria-hidden="true" />}</button>}
@@ -895,7 +973,56 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
         </div>}
       </header>}
 
-      <SituationWorkspace active={view!=='information'} onChatHidden={setChatHiddenByMap}>
+      <SituationWorkspace
+        active={view!=='information'}
+        onChatHidden={setChatHiddenByMap}
+        extraRightPanel={managedBrowserEnabled && view === 'chat' && chat.selected ? {
+          open: browserPanelOpen,
+          activeTab: rightPaneTab,
+          detached: browserDetached,
+          browserLabel: managedBrowserState?.privacyPaused ? '托管浏览器（隐私）' : managedBrowserState?.controlOwner === 'human' ? '托管浏览器（接管）' : '托管浏览器',
+          onSelectTab: setRightPaneTab,
+          browserNode: browserDetached && browserPopout.sessionId === chat.selected ? (
+            <div className="mb-detached-placeholder" role="status">
+              <strong>托管浏览器已在独立窗口打开</strong>
+              <span>当前主窗口可同时查看态势地图，关闭或切走地图不会影响独立窗口。</span>
+              <div className="mb-banner-actions">
+                <button type="button" onClick={() => browserPopoutHost.focus()}>定位窗口</button>
+                <button type="button" onClick={() => browserPopoutHost.dock()}>收回主窗</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {browserPopout.notice && <div className="mb-banner is-warning" role="status"><span>{browserPopout.notice}</span></div>}
+              <ManagedBrowserPanel
+                key={chat.selected}
+                sessionId={chat.selected}
+                enabled={managedBrowserEnabled}
+                subscribed={browserPanelOpen && rightPaneTab === 'browser' && !browserDetached}
+                mode="inline"
+                transferOnConnect={browserTransferOnce}
+                onPopout={() => {
+                  setBrowserTransferOnce(false);
+                  if (chat.selected) browserPopoutHost.open(chat.selected, seatId);
+                }}
+                onClose={() => {
+                  setBrowserTransferOnce(false);
+                  setBrowserPanelOpen(false);
+                }}
+                onStateSync={next => {
+                  setManagedBrowserState(next);
+                  if (browserTransferOnce) setBrowserTransferOnce(false);
+                }}
+                onSavedToWorkspace={file => {
+                  if (chat.workspaceId) {
+                    chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, { path: file.path, name: file.filename }, fileLimits?.maxAttachments || 20);
+                  }
+                }}
+              />
+            </>
+          ),
+        } : undefined}
+      >
       {!canCollaborate&&['work','chat'].includes(view)&&<section id={domId('business-forbidden')} className="information-empty" tabIndex={-1}><CircleAlert size={26} aria-hidden="true"/><h1>无权进入业务办理页面</h1><p>当前席位仅支持场景控制与只读核对，不能分派、接收或办理业务工作。</p>{!intelOnly && <button onClick={showScenarioDirector}>返回导演台</button>}</section>}
       {creationError && <div className="notice error-notice activity-error" role="alert"><CircleAlert size={16} aria-hidden="true" /><span>{creationError}</span><button onClick={() => setCreationError('')}>关闭提示</button></div>}
       {!companion&&!personalOnly&&canCollaborate&&seats.length > 0 && <Workbench capabilities={information.data} activityWorkspaces={chat.workspaces} identity={identity} tasks={directory.tasks} information={{ savedTask: directory.saved, openTask: showTaskInformation, tasks: directory.tasks, workspaces: chat.workspaces, seats, prepared: preparedAnalysis, openSession: id => void openInformationSession(id) }} visible={seatActive && view === 'work'} control={workControl} seatId={seatId!} seats={seats} workspaces={identity ? chat.workspaces.filter(w=>directory.tasks.some(t=>t.id===w.taskSpaceId && t.visibility==='public' && t.state==='active')) : chat.workspaces} activities={chat.activities} maxFiles={fileLimits?.maxAttachments || 20} createSession={(workspaceId, workItemId) => chat.create(workspaceId, workItemId, { useDraft: false, navigate: false })} openSession={selectSession} refreshActivity={chat.refreshActivity} adoptSession={chat.adopt} />}
@@ -1022,6 +1149,24 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
             {companion && <WebSelection key={'web-selection:' + chat.draftKey} error={selectionError} setError={setSelectionError}
               append={(host, text) => chat.composerSelections.appendWebQuote(chat.resolveDraftOwner(), host, text)} />}
             {(busy || !hasWebQuote(picks?.quotes)) && <BrowserReference browser={chat.browser} companion={companion} busy={busy || !snapshot} label={browserLabel} />}
+            {managedBrowserEnabled && managedBrowserState && managedBrowserState.status === 'ready' && !chat.browser.attached && (
+              <div className={`mb-composer-pill${managedBrowserState.privacyPaused ? ' is-privacy' : managedBrowserState.controlOwner === 'human' ? ' is-human' : ''}`} role="status" data-testid="mb-composer-pill">
+                <Globe size={13} aria-hidden="true" />
+                <span>
+                  {managedBrowserState.privacyPaused
+                    ? '托管浏览器 · 隐私保护中'
+                    : managedBrowserState.controlOwner === 'human'
+                      ? '托管浏览器 · 人工接管中'
+                      : `托管浏览器${managedBrowserState.title ? `· ${managedBrowserState.title}` : '· 已就绪'}`}
+                </span>
+                {(!browserPanelOpen || rightPaneTab !== 'browser') && !browserDetached && (
+                  <button type="button" onClick={toggleManagedBrowser}>展开预览</button>
+                )}
+                {browserDetached && (
+                  <button type="button" onClick={() => browserPopoutHost.focus()}>定位窗口</button>
+                )}
+              </div>
+            )}
             <ComposerReferences openBrowser={chat.browser.openBrowser && (() => chat.browser.openBrowser?.(browserLabel))} key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} allowManagement={canSelectManagement} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
             {chat.attachments.notice[chat.draftKey] && <p className="attachment-notice" role="status">{chat.attachments.notice[chat.draftKey]}</p>}
             {draggingFiles && <p className="attachment-notice">松开文件，上传到当前项目</p>}

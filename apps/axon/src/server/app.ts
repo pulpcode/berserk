@@ -41,6 +41,7 @@ import { RequestError } from '../contracts/errors.js';
 import { chatHeartbeatMs, chatSseWriteLimit, registerTurnRoutes } from './turn-routes.js';
 import { blockDeltaStream, modelProfileIdPattern, type ComposerSelection, type ModelSettingsUpdate, type ModelPlatformUpdate, type PlatformModelImport, type UserModelPreferenceUpdate } from '../contracts/index.js';
 import { fileRoutes } from './file-routes.js';
+import { managedBrowserRoutes } from './managed-browser-routes.js';
 import { speechRoutes } from './speech-routes.js';
 import { apiScope } from './seat-scope.js';
 import { collaborationRoutes } from './collaboration-routes.js';
@@ -101,7 +102,7 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
     }
     return reply.code(500).send({ error: { code: 'SERVER_ERROR', message: '服务暂时无法处理请求，请稍后重试。' } });
   });
-  if (lab.access && lab.config.auth) { await registerAuth(app,lab.access,{...lab.config.auth,secureCookie:Boolean(lab.config.publicOrigin?.startsWith('https://'))},lab.config.intelOnly); await taskRoutes(app,lab, taskId => background?.store.hasTaskReservations(taskId) ?? false); }
+  if (lab.access && lab.config.auth) { await registerAuth(app,lab.access,{...lab.config.auth,secureCookie:Boolean(lab.config.publicOrigin?.startsWith('https://'))},lab.config.intelOnly, userId => { void lab.managedBrowser?.destroyByUser(userId); }); await taskRoutes(app,lab, taskId => background?.store.hasTaskReservations(taskId) ?? false); }
   else app.get('/api/auth/session',async()=>({mode:'test'}));
   if (lab.access) {
     await backgroundRoutes(app,background,legacyEnv,(sourceId,receiptOnly)=>lab.connectors!.resolveLegacy({sourceId,receiptOnly}).token);
@@ -145,7 +146,7 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
   await app.register(async scoped => {
     const scope = apiScope(lab.config);
     scoped.addHook('onRequest', async request => { scope.seat(request); });
-    await registerApi(scoped, lab, scope);
+    await registerApi(scoped, lab, scope, { trustedOrigins, rootServer: app });
     if (lab.annotations) await annotationRoutes(scoped, lab.annotations, scope, request => lab.annotations!.actorForSeat(scope.seat(request), lab.access ? identityOf(request).userId : undefined));
     await contextRoutes(scoped,lab,scope,background,legacyEnv);
     if (lab.context) lab.context.scenario = lab.scenario;
@@ -166,15 +167,16 @@ export async function createApp(lab: SessionService, serveWeb = false, backgroun
   if (serveWeb && existsSync(resolve('dist/index.html'))) {
     await app.register(fastifyStatic, { root: resolve('dist'), wildcard: true, list: false });
     app.get('/login',(_request,reply)=>reply.sendFile('index.html'));
-    for (const path of ['/browser-companion','/information','/inbox','/work','/overview',...(lab.config.intelOnly ? [] : ['/situation','/director']),'/capabilities','/models','/admin']) app.get(path,(_request,reply)=>reply.sendFile('index.html'));
+    for (const path of ['/browser-companion','/managed-browser-popout','/information','/inbox','/work','/overview',...(lab.config.intelOnly ? [] : ['/situation','/director']),'/capabilities','/models','/admin']) app.get(path,(_request,reply)=>reply.sendFile('index.html'));
     app.get('/tasks/:taskId/information',(_request,reply)=>reply.sendFile('index.html'));
   }
   return app;
 }
 
-async function registerApi(app: FastifyInstance, lab: SessionService, scope: ReturnType<typeof apiScope>) {
+async function registerApi(app: FastifyInstance, lab: SessionService, scope: ReturnType<typeof apiScope>, wsContext: { trustedOrigins: Set<string>; rootServer: FastifyInstance }) {
   const params = scope.params({ id: { type: 'string', pattern: '^[0-9a-f-]{36}$' } });
   await fileRoutes(app, lab, lab.config.fileLimits?.maxFileBytes ?? 100 * 1024 * 1024, scope);
+  await managedBrowserRoutes(app, lab, scope, wsContext);
   await collaborationRoutes(app, lab, scope);
   await workActivityRoutes(app, lab, scope);
   app.get(`${scope.base}/context/catalog`, {schema: {querystring: {type: 'object', additionalProperties: false}}}, async request => {
@@ -410,7 +412,7 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
     }},
   }}, async request => lab.actOnInput(request.params.id, request.params.submissionId, request.body, scope.seat(request)));
   const composerAgent = { type: 'object', additionalProperties: false, required: ['name', 'hash'], properties: { name: { type: 'string', pattern: '^[a-z][a-z0-9_-]*$', maxLength: 256 }, hash: { type: 'string', pattern: '^[0-9a-f]{64}$' } } };
-  const messageProperties = { browserSnapshot: { type:'boolean' }, browserReadId: { type: 'string', format: 'uuid' }, text: { type: 'string', maxLength: 16000 }, quoteAnchors: {type:'array', minItems:1, items:{type:'object'}}, quotes: {type:'array', minItems:1, items:{type:'object'}},
+  const messageProperties = { browserMode: { enum: ['extension', 'managed'] }, browserSnapshot: { type:'boolean' }, browserReadId: { type: 'string', format: 'uuid' }, text: { type: 'string', maxLength: 16000 }, quoteAnchors: {type:'array', minItems:1, items:{type:'object'}}, quotes: {type:'array', minItems:1, items:{type:'object'}},
       authoring: { type: 'object', additionalProperties: false, required: ['kind'], properties: { kind: { enum: ['expert','skill'] }, targetId: { type: 'string', minLength: 1, maxLength: 160 }, baseline: { type:'object', additionalProperties:false, required:['draftRevision','digest'], properties:{draftRevision:{type:'integer',minimum:1},digest:{type:'string',pattern:'^[0-9a-f]{64}$'}} } } },
       connectorIds: {type:'array',maxItems:8,uniqueItems:true,items:{type:'string',minLength:1,maxLength:160}},
       ...(lab.config.intelOnly ? {} : {
@@ -424,12 +426,12 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
       agents: { type: 'array', maxItems: 32, items: composerAgent },
   };
   registerTurnRoutes(app, lab, scope, messageProperties);
-  app.post<{ Params: { id: string }; Body: ComposerSelection & { browserSnapshot?: boolean; browserReadId?: string; text: string; uploadIds?: string[]; fileRefs?: { path: string }[] } }>(`${scope.base}/sessions/:id/messages`, {
+  app.post<{ Params: { id: string }; Body: ComposerSelection & { browserMode?: 'extension' | 'managed'; browserSnapshot?: boolean; browserReadId?: string; text: string; uploadIds?: string[]; fileRefs?: { path: string }[] } }>(`${scope.base}/sessions/:id/messages`, {
     schema: { params, body: { type: 'object', properties: messageProperties, required: ['text'], additionalProperties: false } },
   }, async (request, reply) => {
     const text = request.body.text.trim();
     validateMessage(text, request.body.quotes, request.body.quoteAnchors);
-    const execution = lab.start(request.params.id, text, { browserSnapshot: request.body.browserSnapshot, browserReadId: request.body.browserReadId, quoteAnchors: request.body.quoteAnchors, quotes: request.body.quotes, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
+    const execution = lab.start(request.params.id, text, { browserMode: request.body.browserMode, browserSnapshot: request.body.browserSnapshot, browserReadId: request.body.browserReadId, quoteAnchors: request.body.quoteAnchors, quotes: request.body.quotes, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
     reply.hijack();
     const stream = reply.raw;
     stream.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });

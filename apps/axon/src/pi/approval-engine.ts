@@ -55,6 +55,7 @@ export interface ApprovalInvocation {
 }
 export interface NetworkApprovalInput {
   toolCallId: string;
+  toolName?: string;
   parameters: Record<string, unknown>;
   host: string;
   port: number;
@@ -64,6 +65,8 @@ export interface NetworkApprovalInput {
   resolvedAddresses?: string[];
   denyRule?: { ruleId: string; reason: string };
   allowRule?: { ruleId: string; reason: string; skillId?: string };
+  /** Optional per-tool-call trust store (used for managed browser parallel connections within one tool call). */
+  callStore?: SessionApprovalStore;
 }
 
 export class ApprovalEngine {
@@ -71,6 +74,7 @@ export class ApprovalEngine {
   constructor(readonly options: EngineOptions) { this.queue = options.queue ?? new InteractionMutexQueue(); }
   async evaluateNetworkEgress(input: NetworkApprovalInput, invocation: ApprovalInvocation, signal?: AbortSignal): Promise<{ allowed: boolean; statusCode: number; reason: string }> {
     const mode = this.options.mode;
+    const toolName = input.toolName ?? 'bash';
     const parameters = structuredClone(input.parameters);
     const targetKind = input.targetKind ?? 'public';
     const local = targetKind !== 'public';
@@ -85,7 +89,7 @@ export class ApprovalEngine {
       const clean: PolicyMeta = { decision: policy.decision, ruleId: policy.ruleId, reason: policy.reason, version: policy.version, ...(policy.sessionMatched ? { sessionMatched: true } : {}) };
       invocation.record({
         schemaVersion: 1, workspaceId: invocation.workspaceId, sessionId: invocation.sessionId, requestId: invocation.requestId, seatId: invocation.seatId,
-        toolCallId: input.toolCallId, toolName: 'bash', origin: invocation.origin, mode, subjectKind: 'network', parameters, policy: clean,
+        toolCallId: input.toolCallId, toolName, origin: invocation.origin, mode, subjectKind: 'network', parameters, policy: clean,
       }, clean);
     };
     check();
@@ -115,9 +119,17 @@ export class ApprovalEngine {
       record({ decision: 'allow', ruleId: 'session.trust', reason: `匹配本次会话已授权目标 ${endpoint}。`, version: 'axon-net-v1', sessionMatched: true });
       return { allowed: true, statusCode: 200, reason: '匹配本次会话授权。' };
     }
-    const askReason = local
+    if (input.callStore && await input.callStore.matches(trust)) {
+      check();
+      record({ decision: 'allow', ruleId: 'tool_call.trust', reason: `复用本次操作已批准目标 ${endpoint}。`, version: 'axon-net-v1' });
+      return { allowed: true, statusCode: 200, reason: '复用本次操作已批准连接。' };
+    }
+    const scopeNote = local
       ? `会话授权仅适用于 ${endpoint} 及当前解析地址。`
       : `会话授权仅适用于 ${endpoint}。`;
+    const askReason = toolName.startsWith('browser_')
+      ? `网页加载同一目标通常会建立多条连接，建议选择「本次会话允许该目标」；${scopeNote}`
+      : scopeNote;
     const askPolicy: PolicyMeta = {
       decision: 'ask', ruleId: local ? 'network.ask_local' : allowRule ? 'mode.manual' : 'network.ask_unknown',
       reason: askReason, version: 'axon-net-v1',
@@ -129,16 +141,23 @@ export class ApprovalEngine {
     return await this.queue.run(async () => {
       check();
       if (await this.options.store.matches(trust)) {
+        check();
         record({ decision: 'allow', ruleId: 'session.trust', reason: `匹配本次会话已授权目标 ${endpoint}。`, version: 'axon-net-v1', sessionMatched: true });
         return { allowed: true, statusCode: 200, reason: '匹配本次会话授权。' };
       }
+      if (input.callStore && await input.callStore.matches(trust)) {
+        check();
+        record({ decision: 'allow', ruleId: 'tool_call.trust', reason: `复用本次操作已批准目标 ${endpoint}。`, version: 'axon-net-v1' });
+        return { allowed: true, statusCode: 200, reason: '复用本次操作已批准连接。' };
+      }
+      check();
       record(askPolicy);
       const item: ConfirmationInteraction = {
         schemaVersion: 1, interactionId: randomUUID(), workspaceId: invocation.workspaceId, sessionId: invocation.sessionId,
-        requestId: invocation.requestId, toolCallId: input.toolCallId, toolName: 'bash', createdAt: new Date().toISOString(),
+        requestId: invocation.requestId, toolCallId: input.toolCallId, toolName, createdAt: new Date().toISOString(),
         kind: 'confirmation', status: 'pending', origin: invocation.origin, allowSessionApproval: true,
         action: {
-          title: `允许沙箱连接 ${host}:${input.port}`,
+          title: `${toolName === 'bash' ? '允许沙箱连接' : '允许托管浏览器连接'} ${host}:${input.port}`,
           description: input.protocol === 'http'
             ? 'HTTP 明文传输，请求内容和凭证可能被读取或篡改。'
             : '代理仅确认 HTTPS 隧道目标，无法检查隧道内的请求方法和路径。',
@@ -157,6 +176,7 @@ export class ApprovalEngine {
         return { allowed: false, statusCode: 403, reason: resolved.feedback ? `用户拒绝访问 ${input.host}：${resolved.feedback}` : `用户拒绝访问 ${endpoint}。` };
       }
       if (resolved.approvedScope === 'session') this.options.store.grant(trust);
+      else if (input.callStore) input.callStore.grant(trust);
       return { allowed: true, statusCode: 200, reason: '已批准连接。' };
     }, signal);
   }

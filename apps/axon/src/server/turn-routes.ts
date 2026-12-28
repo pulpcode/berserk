@@ -17,7 +17,7 @@ export const chatHeartbeatMs = 15_000;
 
 type SessionParams = { id: string };
 type TurnParams = SessionParams & { requestId: string };
-type SubmissionBody = ComposerSelection & { text: string; browserSnapshot?: boolean; browserReadId?: string; submissionId: string; uploadIds?: string[]; fileRefs?: {path: string}[] };
+type SubmissionBody = ComposerSelection & { text: string; browserMode?: 'extension' | 'managed'; browserSnapshot?: boolean; browserReadId?: string; submissionId: string; uploadIds?: string[]; fileRefs?: {path: string}[] };
 
 export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, scope: ReturnType<typeof apiScope>, messageProperties: Record<string, unknown>) {
   const receipts = new SubmissionReceipts(lab.config.dataDir);

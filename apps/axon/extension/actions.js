@@ -1,6 +1,6 @@
 /* global chrome */
 // A plan and its target live only for this attachment. No command is replayed.
-export function browserActions(observer, driver, foreground, signal, navigation) {
+export function browserActions(observer, driver, foreground, signal, navigation, localDownload) {
   let pending, paused = false;
   const consumed = new Set();
   const unknown = {dispatch:'unknown',effect:'unverified',postcondition:'not_checked',evidence:'派发情况未知，已暂停，请人工核对'};
@@ -11,7 +11,7 @@ export function browserActions(observer, driver, foreground, signal, navigation)
     const target = command.kind === 'scroll' && !command.ref ? {key:0,label:'页面'} :
       await observer.resolve(command.ref,command.kind,report);
     if (!target) return;
-    const plan = await driver.inspect(target.key,command);
+    const plan = await driver.inspect(target.key,command,report);
     if (!plan || (target.offscreen && (plan.mode !== 'click' || plan.risk === 'commit'))) {
       if (target.offscreen) report?.(target.offscreen);
       return;
@@ -41,11 +41,15 @@ export function browserActions(observer, driver, foreground, signal, navigation)
         : status === 'below_viewport' ? '目标在当前视口下方，未派发。'
         : status === 'outside_viewport' ? '目标不在视口内，未派发。'
         : status === 'obscured' ? '目标被遮挡，未执行。请核对弹窗或滚动位置。'
+        : status === 'cross_origin_link' ? '目标链接指向跨来源站点，当前策略禁止助手自动跨站跳转；请由用户人工接管打开。'
+        : status === 'new_tab_link' ? '目标链接会打开新标签页，当前模式仅支持在当前页内跳转；请由用户人工点击或切换页面。'
         : '目标受保护、已变化或类型不匹配。原生选项请对下拉框使用 browser_set。';
       return {blocked,receipt:await observe(notSent('未通过目标检查'))};
     }
-    if (command.kind==='download' && command.destination==='local' &&
-        !await chrome.permissions.contains({permissions:['downloads']})) return {blocked:'请在网站许可窗口启用本机下载后重试，不会改存工作区。'};
+    if (command.kind==='download' && command.destination==='local') {
+      const allowed = localDownload ? await localDownload.allowed() : await chrome.permissions.contains({permissions:['downloads']});
+      if (!allowed) return {blocked: localDownload?.deniedReason || '请在网站许可窗口启用本机下载后重试，不会改存工作区。'};
+    }
     const token = crypto.randomUUID();
     pending = {...result,command,token};
     return {token, willScroll:!!result.target.offscreen, name:result.plan.name, target:result.target.label, risk:result.plan.risk, met:result.plan.met};
@@ -105,20 +109,25 @@ export function browserActions(observer, driver, foreground, signal, navigation)
       } else if (command.kind==='download') {
         if (command.destination==='local') {
           await foreground();
-          const id=await chrome.downloads.download({url:'data:application/octet-stream;base64,'+position.data,
-            filename:plan.name,conflictAction:'uniquify',saveAs:false});
-          for (let i=0;i<30;i++) {
-            signal.throwIfAborted();
-            const [item]=await chrome.downloads.search({id});
-            if (!item || item.state==='interrupted') throw Error();
-            if (item.state==='complete' && item.exists && item.fileSize===atob(position.data).length) {
-              receipt.evidence='本机下载完成 '+item.filename.split(/[\\/]/).pop();
-              receipt.postcondition='met';
-              break;
+          if (localDownload) {
+            receipt.evidence = await localDownload.save(plan.name, position.data, signal);
+            receipt.postcondition = 'met';
+          } else {
+            const id=await chrome.downloads.download({url:'data:application/octet-stream;base64,'+position.data,
+              filename:plan.name,conflictAction:'uniquify',saveAs:false});
+            for (let i=0;i<30;i++) {
+              signal.throwIfAborted();
+              const [item]=await chrome.downloads.search({id});
+              if (!item || item.state==='interrupted') throw Error();
+              if (item.state==='complete' && item.exists && item.fileSize===atob(position.data).length) {
+                receipt.evidence='本机下载完成 '+item.filename.split(/[\\/]/).pop();
+                receipt.postcondition='met';
+                break;
+              }
+              await new Promise(resolve=>setTimeout(resolve,100));
             }
-            await new Promise(resolve=>setTimeout(resolve,100));
+            if (receipt.postcondition!=='met') throw Error();
           }
-          if (receipt.postcondition!=='met') throw Error();
         } else receipt.data=position.data;
       } else if (command.kind === 'scroll') {
         const {before,top,atStart,atEnd} = position;

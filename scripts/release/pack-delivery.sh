@@ -39,6 +39,9 @@ Axon 本地一键构建与离线交付包生成脚本
   --npm-registry <URL>       自定义 npm 镜像源（默认 https://registry.npmjs.org）
   --debian-mirror <URL>      自定义 Debian apt 镜像源（默认 https://deb.debian.org）
   --pip-index-url <URL>      自定义 PyPI 镜像源（默认 https://pypi.org/simple）
+  --playwright-cdn <URL>     自定义 Playwright CfT 镜像基址（默认 https://cdn.playwright.dev）
+  --headless-shell-url <URL> 指定 Headless Shell 离线压缩包完整 URL（覆盖架构拼接）
+  --with-browser             额外构建并打包第 4 镜像 axon-browser-runtime（Chromium Headless Shell）
   --skip-probes              跳过构建后的沙盒与扫描容器试运行探针
   --no-archive               仅生成交付文件夹，不压缩外层 .tar.gz
   -h, --help                 显示本帮助
@@ -51,21 +54,27 @@ OUT_ROOT="${REPO_ROOT}/dist-release"
 NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmjs.org}"
 DEBIAN_MIRROR="${DEBIAN_MIRROR:-https://deb.debian.org}"
 PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.org/simple}"
+PLAYWRIGHT_CDN="${PLAYWRIGHT_CDN:-}"
+HEADLESS_SHELL_URL="${HEADLESS_SHELL_URL:-}"
 SKIP_PROBES=false
 NO_ARCHIVE=false
+WITH_BROWSER=false
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --arch)          [ $# -ge 2 ] || fail "--arch 缺少值"; ARCH_OPT="$2"; shift 2 ;;
-    --version)       [ $# -ge 2 ] || fail "--version 缺少值"; VERSION_OPT="$2"; shift 2 ;;
-    --output)        [ $# -ge 2 ] || fail "--output 缺少值"; OUT_ROOT="$2"; shift 2 ;;
-    --npm-registry)  [ $# -ge 2 ] || fail "--npm-registry 缺少值"; NPM_REGISTRY="$2"; shift 2 ;;
-    --debian-mirror) [ $# -ge 2 ] || fail "--debian-mirror 缺少值"; DEBIAN_MIRROR="$2"; shift 2 ;;
-    --pip-index-url) [ $# -ge 2 ] || fail "--pip-index-url 缺少值"; PIP_INDEX_URL="$2"; shift 2 ;;
-    --skip-probes)   SKIP_PROBES=true; shift ;;
-    --no-archive)    NO_ARCHIVE=true; shift ;;
-    -h|--help)       show_help; exit 0 ;;
-    *)               fail "未知参数：$1（运行 --help 查看说明）" ;;
+    --arch)               [ $# -ge 2 ] || fail "--arch 缺少值"; ARCH_OPT="$2"; shift 2 ;;
+    --version)            [ $# -ge 2 ] || fail "--version 缺少值"; VERSION_OPT="$2"; shift 2 ;;
+    --output)             [ $# -ge 2 ] || fail "--output 缺少值"; OUT_ROOT="$2"; shift 2 ;;
+    --npm-registry)       [ $# -ge 2 ] || fail "--npm-registry 缺少值"; NPM_REGISTRY="$2"; shift 2 ;;
+    --debian-mirror)      [ $# -ge 2 ] || fail "--debian-mirror 缺少值"; DEBIAN_MIRROR="$2"; shift 2 ;;
+    --pip-index-url)      [ $# -ge 2 ] || fail "--pip-index-url 缺少值"; PIP_INDEX_URL="$2"; shift 2 ;;
+    --playwright-cdn)     [ $# -ge 2 ] || fail "--playwright-cdn 缺少值"; PLAYWRIGHT_CDN="$2"; shift 2 ;;
+    --headless-shell-url) [ $# -ge 2 ] || fail "--headless-shell-url 缺少值"; HEADLESS_SHELL_URL="$2"; shift 2 ;;
+    --with-browser)       WITH_BROWSER=true; shift ;;
+    --skip-probes)        SKIP_PROBES=true; shift ;;
+    --no-archive)         NO_ARCHIVE=true; shift ;;
+    -h|--help)            show_help; exit 0 ;;
+    *)                    fail "未知参数：$1（运行 --help 查看说明）" ;;
   esac
 done
 
@@ -111,7 +120,9 @@ ACTUAL_RULES_DIGEST="$(sha256_file "${RULES_FILE}")"
 
 RUNTIME_TAG="axon-file-runtime:${PRODUCT_VERSION}"
 SCANNER_TAG="axon-skill-scanner:${PRODUCT_VERSION}"
+BROWSER_TAG="axon-browser-runtime:${PRODUCT_VERSION}"
 APP_TAG="axon:${PRODUCT_VERSION}"
+BROWSER_ID=""
 
 info "目标平台：${PLATFORM} | 产品版本：${PRODUCT_VERSION} | 提交：${GIT_REVISION:0:12}"
 
@@ -134,6 +145,21 @@ docker build --platform "${PLATFORM}" \
 
 RUNTIME_ID="$(docker image inspect --format '{{.Id}}' "${RUNTIME_TAG}")"
 SCANNER_ID="$(docker image inspect --format '{{.Id}}' "${SCANNER_TAG}")"
+
+if [ "${WITH_BROWSER}" = true ]; then
+  info "2b/5 正在构建托管浏览器镜像 ${BROWSER_TAG}（单一 Chromium Headless Shell）..."
+  BROWSER_BUILD_ARGS=(--platform "${PLATFORM}" --build-arg "DEBIAN_MIRROR=${DEBIAN_MIRROR}")
+  if [ -n "${PLAYWRIGHT_CDN}" ]; then
+    BROWSER_BUILD_ARGS+=(--build-arg "PLAYWRIGHT_CDN=${PLAYWRIGHT_CDN}")
+  fi
+  if [ -n "${HEADLESS_SHELL_URL}" ]; then
+    BROWSER_BUILD_ARGS+=(--build-arg "HEADLESS_SHELL_URL=${HEADLESS_SHELL_URL}")
+  fi
+  docker build "${BROWSER_BUILD_ARGS[@]}" \
+    -t "${BROWSER_TAG}" \
+    "${REPO_ROOT}/apps/axon/browser-image"
+  BROWSER_ID="$(docker image inspect --format '{{.Id}}' "${BROWSER_TAG}")"
+fi
 
 # 3. 真实容器隔离与功能探针验证
 if [ "${SKIP_PROBES}" = false ]; then
@@ -159,6 +185,17 @@ if [ "${SKIP_PROBES}" = false ]; then
       printf "x = input()\neval(x)\n" > /tmp/sample.py
       semgrep scan --config /opt/axon-scanner/rules.yaml --json --metrics=off --disable-version-check /tmp/sample.py >/dev/null
     '
+  if [ "${WITH_BROWSER}" = true ]; then
+    docker run --rm --pull=never --platform "${PLATFORM}" --network=none --read-only \
+      --user 1000:1000 --cap-drop=ALL --security-opt=no-new-privileges \
+      --tmpfs /tmp:rw,nosuid,nodev,size=134217728,mode=1777 \
+      --entrypoint /bin/sh "${BROWSER_TAG}" -c '
+        set -e
+        test "$(id -u)" = "1000"
+        command -v chrome-headless-shell >/dev/null
+        test -r /opt/axon-browser/browser-container-bridge.py
+      '
+  fi
   info "沙盒与扫描探针自检通过。"
 else
   info "3/5 已按 --skip-probes 跳过镜像探针自检。"
@@ -172,6 +209,14 @@ trap cleanup EXIT
 mkdir -p -- "${STAGE_CONTEXT}/release" "${STAGE_CONTEXT}/apps"
 cp -- "${REPO_ROOT}/Dockerfile" "${REPO_ROOT}/.dockerignore" "${STAGE_CONTEXT}/"
 cp -- "${REPO_ROOT}/release/product.json" "${STAGE_CONTEXT}/release/product.json"
+BROWSER_BINDING_JSON=""
+if [ "${WITH_BROWSER}" = true ]; then
+  BROWSER_BINDING_JSON=",
+      \"browser\": {
+        \"image\": \"${BROWSER_TAG}\",
+        \"imageId\": \"${BROWSER_ID}\"
+      }"
+fi
 cat > "${STAGE_CONTEXT}/release/sandbox-image.json" <<JSON
 {
   "schemaVersion": 2,
@@ -185,7 +230,7 @@ cat > "${STAGE_CONTEXT}/release/sandbox-image.json" <<JSON
       "scanner": {
         "image": "${SCANNER_TAG}",
         "imageId": "${SCANNER_ID}"
-      }
+      }${BROWSER_BINDING_JSON}
     }
   }
 }
@@ -216,8 +261,12 @@ BUNDLE_DIR="${OUT_ROOT}/${BUNDLE_NAME}"
 rm -rf -- "${BUNDLE_DIR}"
 mkdir -p -- "${BUNDLE_DIR}/images" "${BUNDLE_DIR}/config"
 
-info "5/5 正在导出三个镜像至离线包（可能需要 1～3 分钟）..."
-docker save "${APP_TAG}" "${RUNTIME_TAG}" "${SCANNER_TAG}" | gzip -c > "${BUNDLE_DIR}/images/axon-images-${ARCH}.tar.gz"
+SAVE_IMAGES=("${APP_TAG}" "${RUNTIME_TAG}" "${SCANNER_TAG}")
+if [ "${WITH_BROWSER}" = true ]; then
+  SAVE_IMAGES+=("${BROWSER_TAG}")
+fi
+info "5/5 正在导出 ${#SAVE_IMAGES[@]} 个镜像至离线包（可能需要 1～3 分钟）..."
+docker save "${SAVE_IMAGES[@]}" | gzip -c > "${BUNDLE_DIR}/images/axon-images-${ARCH}.tar.gz"
 
 cp -- "${REPO_ROOT}/docker-compose.yml" "${BUNDLE_DIR}/docker-compose.yml"
 cp -- "${REPO_ROOT}/deploy.sh" "${BUNDLE_DIR}/deploy.sh"
@@ -229,6 +278,11 @@ cp -- "${REPO_ROOT}/apps/axon/fixtures/seat-deployment.scenario.example.json" "$
 
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 IMAGES_SHA256="$(sha256_file "${BUNDLE_DIR}/images/axon-images-${ARCH}.tar.gz")"
+MANIFEST_BROWSER_JSON=""
+if [ "${WITH_BROWSER}" = true ]; then
+  MANIFEST_BROWSER_JSON=",
+    \"browser\": { \"image\": \"${BROWSER_TAG}\", \"imageId\": \"${BROWSER_ID}\" }"
+fi
 cat > "${BUNDLE_DIR}/release-manifest.json" <<JSON
 {
   "product": "${PRODUCT_NAME}",
@@ -243,7 +297,7 @@ cat > "${BUNDLE_DIR}/release-manifest.json" <<JSON
   "images": {
     "app": { "image": "${APP_TAG}", "imageId": "${APP_ID}" },
     "runtime": { "image": "${RUNTIME_TAG}", "imageId": "${RUNTIME_ID}" },
-    "scanner": { "image": "${SCANNER_TAG}", "imageId": "${SCANNER_ID}" }
+    "scanner": { "image": "${SCANNER_TAG}", "imageId": "${SCANNER_ID}" }${MANIFEST_BROWSER_JSON}
   }
 }
 JSON

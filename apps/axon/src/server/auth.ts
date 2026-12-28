@@ -12,7 +12,7 @@ declare module 'fastify' {
   interface FastifyRequest { identity?: Identity; accountIdentity?: AccountIdentity; workspaceIdentity?: Identity; authValid?: () => boolean }
 }
 const unauthorized = () => new RequestError('AUTH_REQUIRED','请登录后继续。',401);
-export async function registerAuth(app: FastifyInstance, access: AccessStore, config: {secret:string;sessionMs:number;secureCookie?:boolean}, intelOnly = false) {
+export async function registerAuth(app: FastifyInstance, access: AccessStore, config: {secret:string;sessionMs:number;secureCookie?:boolean}, intelOnly = false, onLogout?: (userId: string) => void) {
   const db = access.db;
   const store: SessionStore = {
     set(id, value, callback) {
@@ -107,6 +107,7 @@ export async function registerAuth(app: FastifyInstance, access: AccessStore, co
     return result(request);
   });
   app.post('/api/auth/logout', async request => {
+    const previousUserId = request.session.userId;
     // Rotate once before notifying other tabs, so they share the same anonymous
     // session instead of racing to set different cookies and CSRF tokens.
     await request.session.regenerate();
@@ -116,6 +117,7 @@ export async function registerAuth(app: FastifyInstance, access: AccessStore, co
     request.identity=undefined;
     request.accountIdentity=undefined;
     request.workspaceIdentity=undefined;
+    if (previousUserId) onLogout?.(previousUserId);
     return result(request);
   });
   const cleanup=setInterval(()=>db.prepare('DELETE FROM auth_sessions WHERE expires<=?').run(Date.now()),60000); cleanup.unref();

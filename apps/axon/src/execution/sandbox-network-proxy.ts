@@ -195,6 +195,9 @@ export class SandboxEgressProxy {
     const idleTimeout = this.options.idleTimeoutMs ?? 30_000;
     netServer.on('connection', (socket: TaggedSocket) => {
       if (this.closed) { socket.destroy(); return; }
+      socket.on('error', () => {
+        if (!socket.destroyed) socket.destroy();
+      });
       this.sockets.add(socket);
       socket.once('close', () => this.sockets.delete(socket));
       let prelude: Buffer = Buffer.alloc(0);
@@ -340,7 +343,7 @@ export class SandboxEgressProxy {
     const method = (req.method ?? 'GET').toUpperCase();
     const gate = await this.evaluateTarget(socket, host, port, 'http', method);
     if (!gate.allowed) {
-      if (!res.writableEnded && !socket.destroyed) {
+      if (!res.writableEnded && !socket.destroyed && socket.writable) {
         res.writeHead(gate.statusCode, gate.statusCode === 403 ? 'Sandbox network policy denied' : 'Proxy error', { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' });
         res.end(`Proxy Denied: ${gate.reason}\n`);
       }
@@ -391,12 +394,14 @@ export class SandboxEgressProxy {
   private async handleConnect(req: IncomingMessage, clientSocket: TaggedSocket, head: Buffer, idleTimeout: number): Promise<void> {
     const target = parseConnectAuthority(req.url);
     if (!target) {
-      clientSocket.end('HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\nInvalid CONNECT authority.\n');
+      if (!clientSocket.destroyed && clientSocket.writable) {
+        clientSocket.end('HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\nInvalid CONNECT authority.\n');
+      }
       return;
     }
     const gate = await this.evaluateTarget(clientSocket, target.host, target.port, 'https', 'CONNECT');
     if (!gate.allowed) {
-      if (!clientSocket.destroyed) {
+      if (!clientSocket.destroyed && clientSocket.writable) {
         const body = `Proxy Denied: ${gate.reason}\n`;
         clientSocket.end(`HTTP/1.1 ${gate.statusCode} ${gate.statusCode === 403 ? 'Sandbox network policy denied' : 'Proxy error'}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
       }
@@ -412,8 +417,10 @@ export class SandboxEgressProxy {
     gate.signal.addEventListener('abort', tearDown, { once: true });
     upstream.once('error', () => {
       if (!clientSocket.destroyed && !upstream.connecting) tearDown();
-      else if (!clientSocket.destroyed) {
+      else if (!clientSocket.destroyed && clientSocket.writable) {
         clientSocket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+        tearDown();
+      } else {
         tearDown();
       }
     });
@@ -421,7 +428,7 @@ export class SandboxEgressProxy {
     clientSocket.once('close', tearDown);
     upstream.once('close', tearDown);
     upstream.once('connect', () => {
-      if (clientSocket.destroyed || gate.signal.aborted) { tearDown(); return; }
+      if (clientSocket.destroyed || !clientSocket.writable || gate.signal.aborted) { tearDown(); return; }
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length) upstream.write(head);
       clientSocket.pipe(upstream);

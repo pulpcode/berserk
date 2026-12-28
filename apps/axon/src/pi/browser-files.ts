@@ -29,9 +29,9 @@ export function requestsLocalDownload(text:string) {
 }
 
 export class BrowserFiles {
-  constructor(private files:FileService, private workspace:string, private seat:string, readonly allowLocal:boolean) {}
+  constructor(private files:FileService, private workspace:string, private seat:string, readonly allowLocal:boolean, private readonly maxLimitBytes: number = browserFileLimit) {}
   get scope() { return this.files.workspaces.get(this.workspace,this.seat).name; }
-  get limit() { return Math.min(browserFileLimit,this.files.maxFileBytes); }
+  get limit() { return Math.min(this.maxLimitBytes,this.files.maxFileBytes); }
 
   async candidates(search:string) {
     const list=await this.files.list(this.workspace,{search,limit:50},this.seat);
@@ -72,6 +72,11 @@ export class BrowserFiles {
     if (typeof data!=='string' || data.length>4*Math.ceil(this.limit/3)) throw Error('下载过大或未完成');
     const bytes=Buffer.from(data,'base64');
     if (bytes.length>this.limit || bytes.toString('base64')!==data) throw Error('下载不完整');
+    return this.saveBytes(name,bytes,signal);
+  }
+  async saveBytes(name:string,bytes:Buffer,signal?:AbortSignal) {
+    this.downloadName(name);
+    if (bytes.length>this.limit) throw Error('下载过大或未完成');
     validate(name,bytes);
     signal?.throwIfAborted();
     const ticket=await this.files.createUpload(this.workspace,{name,size:bytes.length},this.seat);

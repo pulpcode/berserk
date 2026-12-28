@@ -107,14 +107,18 @@ export function createApiClient(seatId?: string, auth?: AuthSession, invalid?: (
     storageKey: (key: string, scope: 'login' | 'user-preference' = 'login') => auth
       ? scope === 'user-preference' && auth.identity ? `${key}:user:${auth.identity.userId}` : `${key}:login:${auth.viewId}`
       : seatId ? `${key}:seat:${seatId}` : key,
-    api: async <T,>(path: string, body?: object, method: 'POST' | 'PUT' | 'DELETE' = 'POST'): Promise<T> => {
-      const response=await checkResponse(await request(url(path),body===undefined ? {cache:'no-store'} : {method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+    api: async <T,>(path: string, body?: object, method?: 'POST' | 'PUT' | 'DELETE'): Promise<T> => {
+      const resolvedMethod = method ?? (body === undefined ? 'GET' : 'POST');
+      const init: RequestInit = body === undefined
+        ? (resolvedMethod === 'GET' ? { cache: 'no-store' } : { method: resolvedMethod })
+        : { method: resolvedMethod, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+      const response=await checkResponse(await request(url(path),init));
       try {
         return await response.json() as T;
       } catch (error) {
         controller.signal.throwIfAborted();
         // Fetch can return headers before the connection drops partway through a snapshot.
-        if (body === undefined && error instanceof TypeError) throw new NetworkFailure();
+        if (resolvedMethod === 'GET' && error instanceof TypeError) throw new NetworkFailure();
         throw error;
       }
     },

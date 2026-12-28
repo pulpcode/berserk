@@ -23,9 +23,12 @@ if changelog.is_file():
 if not changes:
     changes = '没有与此版本号匹配的变更记录。首次安装可按手册进行。升级前请向交付方确认兼容性和迁移要求，勿自行推断。'
 
+image_entries = [('app', '主服务'), ('runtime', '执行沙盒'), ('scanner', '技能扫描')]
+if 'browser' in images:
+    image_entries.append(('browser', '托管浏览器'))
 rows = '\n'.join(
     f"| {label} | `{images[key]['image']}` | `{images[key]['imageId']}` |"
-    for key, label in [('app', '主服务'), ('runtime', '执行沙盒'), ('scanner', '技能扫描')]
+    for key, label in image_entries
 )
 notes = f"""# {manifest['product']} {version} 离线版本说明
 

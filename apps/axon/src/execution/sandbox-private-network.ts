@@ -56,3 +56,27 @@ export function privateTargetPolicy(config: SandboxNetworkConfig) {
     }));
   };
 }
+
+/**
+ * Strictly matches ONLY explicitly allowlisted ordinary private targets (RFC1918/ULA).
+ * Used by Managed Browser human takeover (PD-1): rejects deny policy, empty allowlists
+ * (even when privatePolicy === 'ask'), unmatched private targets, and ALL loopback/special
+ * addresses (including legacy configurations).
+ */
+export function matchesExplicitPrivateTarget(config: SandboxNetworkConfig) {
+  const targets = config.allowPrivateTargets.map(parseTarget);
+  return (host: string, port: number, protocol: string, addresses: string[]) => {
+    if (config.privatePolicy === 'deny' || !targets.length || !addresses.length) return false;
+    const normalizedHost = normalizedIp(host.replace(/\.$/, ''));
+    return addresses.every(raw => {
+      const address = normalizedIp(raw);
+      if (sandboxAddressKind(address) !== 'private') return false;
+      return targets.some(target => {
+        if (target.subnet) return target.family === isIP(address)
+          && target.subnet.check(address, target.family === 4 ? 'ipv4' : 'ipv6');
+        if (target.protocol && (target.protocol !== protocol || target.port !== port || target.host !== normalizedHost)) return false;
+        return target.host === address || target.host === normalizedHost;
+      });
+    });
+  };
+}

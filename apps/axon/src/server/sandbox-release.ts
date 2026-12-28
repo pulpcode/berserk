@@ -13,6 +13,7 @@ export interface BoundImageSpec {
 export interface PlatformImageBindings {
   runtime: BoundImageSpec;
   scanner?: BoundImageSpec;
+  browser?: BoundImageSpec;
 }
 
 export interface NormalizedSandboxManifest {
@@ -93,10 +94,11 @@ export function loadSandboxReleaseManifest(path: URL = defaultSandboxBindingPath
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
         throw new Error(`release/sandbox-image.json 中 ${normalized} 的配置格式无效。`);
       }
-      const item = entry as { runtime?: unknown; scanner?: unknown };
+      const item = entry as { runtime?: unknown; scanner?: unknown; browser?: unknown };
       platforms[normalized] = {
         runtime: parseBoundImageSpec(item.runtime, `${normalized}.runtime`),
         ...(item.scanner !== undefined ? { scanner: parseBoundImageSpec(item.scanner, `${normalized}.scanner`) } : {}),
+        ...(item.browser !== undefined ? { browser: parseBoundImageSpec(item.browser, `${normalized}.browser`) } : {}),
       };
     }
     if (!Object.keys(platforms).length) {
@@ -114,7 +116,10 @@ export function loadSandboxReleaseManifest(path: URL = defaultSandboxBindingPath
   const scanner = obj.scannerImage !== undefined
     ? parseBoundImageSpec({ image: obj.scannerImage, imageId: obj.scannerImageId }, 'scanner')
     : undefined;
-  return { platforms: { [platform]: { runtime, ...(scanner ? { scanner } : {}) } } };
+  const browser = obj.browserImage !== undefined
+    ? parseBoundImageSpec({ image: obj.browserImage, imageId: obj.browserImageId }, 'browser')
+    : undefined;
+  return { platforms: { [platform]: { runtime, ...(scanner ? { scanner } : {}), ...(browser ? { browser } : {}) } } };
 }
 
 export function resolveTargetDockerPlatform(
@@ -152,7 +157,7 @@ export function sandboxReleaseEnv(
   path: URL = defaultSandboxBindingPath,
   explicitPlatform?: string,
 ): NodeJS.ProcessEnv {
-  if (env.LAB_EXECUTION_ENABLED === 'false') return env;
+  if (env.LAB_EXECUTION_ENABLED === 'false' && env.LAB_MANAGED_BROWSER_ENABLED !== 'true') return env;
 
   const { bindings } = resolvePlatformImageBindings(env, path, explicitPlatform);
   if (env.LAB_EXECUTION_IMAGE !== undefined && env.LAB_EXECUTION_IMAGE !== '' && env.LAB_EXECUTION_IMAGE !== bindings.runtime.image) {
@@ -161,10 +166,14 @@ export function sandboxReleaseEnv(
   if (bindings.scanner && env.LAB_SKILL_SCANNER_IMAGE !== undefined && env.LAB_SKILL_SCANNER_IMAGE !== '' && env.LAB_SKILL_SCANNER_IMAGE !== bindings.scanner.image) {
     throw new Error('LAB_SKILL_SCANNER_IMAGE 与发行版本的扫描镜像摘要冲突，请移除该覆盖配置。');
   }
+  if (bindings.browser && env.LAB_MANAGED_BROWSER_IMAGE !== undefined && env.LAB_MANAGED_BROWSER_IMAGE !== '' && env.LAB_MANAGED_BROWSER_IMAGE !== bindings.browser.image) {
+    throw new Error('LAB_MANAGED_BROWSER_IMAGE 与发行版本的托管浏览器镜像摘要冲突，请移除该覆盖配置。');
+  }
   return {
     ...env,
     LAB_EXECUTION_IMAGE: immutableImage(bindings.runtime),
     ...(bindings.scanner ? { LAB_SKILL_SCANNER_IMAGE: immutableImage(bindings.scanner) } : {}),
+    ...(bindings.browser ? { LAB_MANAGED_BROWSER_IMAGE: immutableImage(bindings.browser) } : {}),
   };
 }
 

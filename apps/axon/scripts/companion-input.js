@@ -1,16 +1,17 @@
 // Fixed operations only. Resolve the retained node in Puppeteer's isolated world.
 // Raw current values and form context stay inside the driver.
-export function inputDriver(page, signal) {
+export function inputDriver(page, signal, options = {}) {
+  const allowSameOriginNewTab = options.allowSameOriginNewTab === true;
   const world = page.mainFrame().isolatedRealm();
   async function handle(key) {
     signal.throwIfAborted();
     return key ? world.adoptBackendNode(key) : world.evaluateHandle(() => document.scrollingElement);
   }
 
-  async function inspect(key, command) {
+  async function inspect(key, command, report) {
     const el = await handle(key);
     try {
-      return await el.evaluate((node, {kind,value,key:press}) => {
+      const outcome = await el.evaluate((node, {kind,value,key:press,allowSameOriginNewTab:allowBlank}) => {
         const form = node.form || node.closest('form');
         const dialog = node.closest('dialog,[role=dialog],[role=alertdialog]');
         const region = dialog || form || node.closest('[role=group],fieldset,tr,li');
@@ -42,8 +43,12 @@ export function inputDriver(page, signal) {
             /password|passcode|one.time|otp|login|sign.in|oauth|authorize|payment|cvv|密码|登录|验证码|支付|付款|转账|账户安全|第三方授权|密钥|银行卡/i.test(context)) return;
         const link = node.closest('a[href]');
         const target = link?.getAttribute('target') ?? document.querySelector('base[target]')?.target;
-        if (link && (target && target.toLowerCase() !== '_self' || !/^https?:$/.test(link.protocol) ||
-            link.username || link.password || link.origin !== location.origin)) return;
+        const isBlankTarget = Boolean(target && target.toLowerCase() !== '_self');
+        if (link) {
+          if (!/^https?:$/.test(link.protocol) || link.username || link.password) return { blockedReason: 'protected_link' };
+          if (link.origin !== location.origin) return { blockedReason: 'cross_origin_link' };
+          if (isBlankTarget && !allowBlank) return { blockedReason: 'new_tab_link' };
+        }
         if (node.matches('option') || node.closest('select') && !node.matches('select')) return;
         const toggle = ['checkbox','radio','switch'].includes(type);
         let desired = value;
@@ -94,8 +99,17 @@ export function inputDriver(page, signal) {
           document.activeElement?.id,node.scrollTop,risk]);
         const destination = link && mode === 'click' && risk === 'routine' && !link.hasAttribute('download') &&
           link.href !== location.href ? link.href : undefined;
-        return {prior,desired,mode,risk,destination,name:download?node.download:undefined,href:download?node.href:undefined,met:kind === 'set' && state === desired};
-      },command);
+        return {
+          prior,desired,mode,risk,destination,
+          sameOriginBlankTarget: Boolean(link && isBlankTarget && allowBlank),
+          name:download?node.download:undefined,href:download?node.href:undefined,met:kind === 'set' && state === desired,
+        };
+      }, { ...command, allowSameOriginNewTab });
+      if (outcome && 'blockedReason' in outcome) {
+        report?.(outcome.blockedReason);
+        return undefined;
+      }
+      return outcome;
     } finally { await el.dispose(); }
   }
 
@@ -147,57 +161,79 @@ export function inputDriver(page, signal) {
         return {data};
       }
       if (verified.destination !== plan.destination) return {stale:true};
-      if (verified.destination && navigation) {
-        // Inspect only this trusted click in Puppeteer's isolated realm. A lost
-        // context during a real navigation is not evidence of cancellation.
-        const probe = await el.evaluateHandle(node => {
-          let event;
-          const capture = e => { if (e.isTrusted) event = e; };
-          node.addEventListener('click',capture,true);
+      let restoreTarget;
+      if (plan.sameOriginBlankTarget && (plan.mode === 'click' || plan.mode === 'toggle')) {
+        restoreTarget = await el.evaluateHandle(node => {
+          const link = node.closest('a[href]');
+          if (!link) return () => {};
+          const hadTarget = link.hasAttribute('target');
+          const prevTarget = link.getAttribute('target');
+          link.setAttribute('target', '_self');
           return () => {
-            node.removeEventListener('click',capture,true);
-            return event?.defaultPrevented === true;
+            if (!link.isConnected) return;
+            if (hadTarget && prevTarget !== null) link.setAttribute('target', prevTarget);
+            else link.removeAttribute('target');
           };
         });
-        try {
-          signal.throwIfAborted();
-          navigation.begin(verified.destination);
-          await el.click();
-        } finally {
-          const prevented = await probe.evaluate(read => read()).catch(()=>false);
-          await probe.dispose();
-          if (prevented) navigation.prevented();
-        }
-        return;
       }
-      if (plan.mode === 'toggle' || plan.mode === 'click') await el.click();
-      else if (plan.mode === 'select') await el.select(plan.desired);
-      else if (plan.mode === 'press') await el.press(command.key);
-      else if (plan.mode === 'hover') await el.hover();
-      else if (plan.mode === 'scroll') {
-        const position = await el.evaluate((node,dir) => {
-          const before = node.scrollTop;
-          node.scrollBy({top: Math.round(node.clientHeight * .8) * (dir === 'up' ? -1 : 1),behavior:'instant'});
-          const top = node.scrollTop;
-          return {before,top,atStart:top <= 1,atEnd:top + node.clientHeight >= node.scrollHeight - 1};
-        },command.direction);
-        return position;
-      } else if (plan.mode === 'text') {
-        await el.focus();
-        await el.evaluate(node => {
-          if (!node.matches(':focus')) throw Error();
-          if (node.isContentEditable) {
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            const selection = getSelection();
-            selection.removeAllRanges();
-            selection.addRange(range);
-          } else node.select();
-        });
-        signal.throwIfAborted();
-        if (plan.desired) await page.keyboard.sendCharacter(plan.desired);
-        else await page.keyboard.press('Backspace');
-      } else throw Error();
+      try {
+        if (verified.destination && navigation) {
+          // Inspect only this trusted click in Puppeteer's isolated realm. A lost
+          // context during a real navigation is not evidence of cancellation.
+          const probe = await el.evaluateHandle(node => {
+            let event;
+            const capture = e => { if (e.isTrusted) event = e; };
+            node.addEventListener('click',capture,true);
+            return () => {
+              node.removeEventListener('click',capture,true);
+              return event?.defaultPrevented === true;
+            };
+          });
+          try {
+            signal.throwIfAborted();
+            navigation.begin(verified.destination);
+            await el.click();
+          } finally {
+            const prevented = await probe.evaluate(read => read()).catch(()=>false);
+            await probe.dispose();
+            if (prevented) navigation.prevented();
+          }
+          return;
+        }
+        if (plan.mode === 'toggle' || plan.mode === 'click') await el.click();
+        else if (plan.mode === 'select') await el.select(plan.desired);
+        else if (plan.mode === 'press') await el.press(command.key);
+        else if (plan.mode === 'hover') await el.hover();
+        else if (plan.mode === 'scroll') {
+          const position = await el.evaluate((node,dir) => {
+            const before = node.scrollTop;
+            node.scrollBy({top: Math.round(node.clientHeight * .8) * (dir === 'up' ? -1 : 1),behavior:'instant'});
+            const top = node.scrollTop;
+            return {before,top,atStart:top <= 1,atEnd:top + node.clientHeight >= node.scrollHeight - 1};
+          },command.direction);
+          return position;
+        } else if (plan.mode === 'text') {
+          await el.focus();
+          await el.evaluate(node => {
+            if (!node.matches(':focus')) throw Error();
+            if (node.isContentEditable) {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const selection = getSelection();
+              selection.removeAllRanges();
+              selection.addRange(range);
+            } else node.select();
+          });
+          signal.throwIfAborted();
+          if (plan.desired) await page.keyboard.sendCharacter(plan.desired);
+          else await page.keyboard.press('Backspace');
+        } else throw Error();
+      } finally {
+        if (restoreTarget) {
+          await restoreTarget.evaluate(restore => restore()).catch(() => {});
+          await restoreTarget.dispose().catch(() => {});
+        }
+      }
     } finally { await el.dispose(); }
   }
   async function waitForResult() {
