@@ -8,17 +8,18 @@ import type { ExpertRevision } from '../contracts/capabilities.js';
 import { RequestError } from '../contracts/errors.js';
 import type { SubagentSummary } from '../contracts/index.js';
 import { SharedRequestSandboxScope } from '../execution/subagent-scope.js';
-import { filePath, type FileService } from '../files/service.js';
+import type { FileService } from '../files/service.js';
 import { checkDirectory, hashContent, stateError } from '../resources/files.js';
 import { resolveSnapshotSkill, type ResourceSnapshot } from '../resources/service.js';
 import type { LabConfig, SubagentLimits } from '../server/config.js';
 import { emptyUsage } from './controlled-stream.js';
 import { selectedChildInput } from './composer-input.js';
+import { fileHistory, inputPath } from './file-history.js';
 import type { Active, RecordState } from '../session/session-service.js';
 import { RESULT_ENTRY } from './resource-tools.js';
 import type { AgentRole } from './roles.js';
 import { saveSubagentArtifact } from './subagent-artifacts.js';
-import { addUsage, CHILD_ORIGIN, initialSubagent, SUBAGENT_RESULT, SUBAGENT_RESULT_V2, SUBAGENT_START,
+import { addUsage, CHILD_ORIGIN, delegatedFilePath, initialSubagent, SUBAGENT_RESULT, SUBAGENT_RESULT_V2, SUBAGENT_START,
   SUBAGENT_START_V2, subagentResultText, type SubagentStart } from './subagent-history.js';
 
 export interface DelegationInput { agent: string; task: string; context?: string; files?: string[]; skillId?: string }
@@ -41,6 +42,7 @@ interface Waiting { id: string; parent: string; admit: () => void }
 interface Host {
   config: LabConfig;
   files: FileService;
+  projectFiles?: FileService;
   watch: (record: RecordState) => void;
   check: () => void;
   accept: (child: RecordState, active: Active, expert: ExpertRevision) => () => void;
@@ -77,17 +79,33 @@ async function resolveInput(host: Host, parent: RecordState, owner: Active, snap
   if ((request.files?.length ?? 0) > 10) throw new Error('一次委派最多指定 10 个文件。');
   if (!request.files?.length) return skill ? { skill, files: selected?.files ?? [] } : selected;
   if (parent.service) throw new Error('后台子任务仅接收已固定的附件。');
-  const refs = request.files.map(path => ({ path: filePath(path) }));
-  const files = new Map((selected?.files ?? []).map(file => [file.path, file]));
-  if (new Set([...files.keys(), ...refs.map(ref => ref.path)]).size > host.files.maxAttachments) {
+  const paths = new Set(request.files.map(delegatedFilePath));
+  const files = new Map((selected?.files ?? []).map(file => [inputPath(file), file]));
+  if (new Set([...files.keys(), ...paths]).size > host.files.maxAttachments) {
     throw new Error('本次委派的合并附件数量超过限制。');
   }
-  const explicit = await host.files.resolveInputs(parent.workspaceId, { fileRefs: refs }, parent.seatId);
-  signal.throwIfAborted();
-  for (const file of explicit) {
-    const pinned = files.get(file.path);
+  const root = owner.approvalParent?.record ?? parent;
+  const sessionId = root.manager.getSessionId();
+  const sent = [...paths].some(path => path.startsWith('/inputs/'))
+    ? [...fileHistory(root.manager.getBranch(), root.workspaceId, sessionId).inputs.values()].flat() : [];
+  for (const path of paths) {
+    let file;
+    if (path.startsWith('/inputs/')) {
+      file = sent.find(ref => inputPath(ref) === path);
+      if (!file) throw new Error('当前对话没有该附件。');
+      await host.files.verifySessionInput(root.workspaceId, sessionId, file, root.seatId);
+    } else {
+      const project = path.startsWith('/project/');
+      const service = project ? host.projectFiles : host.files;
+      if (!service) throw new Error('当前对话没有挂载项目目录。');
+      const relative = path.slice(project ? '/project/'.length : '/workspace/'.length);
+      [file] = await service.resolveInputs(parent.workspaceId, { fileRefs: [{path: relative}] }, parent.seatId);
+      if (project) file.source = 'project';
+    }
+    signal.throwIfAborted();
+    const pinned = files.get(path);
     if (pinned && (pinned.hash !== file.hash || pinned.size !== file.size)) throw new Error('用户选中的附件内容已变化，请重新选择该文件。');
-    if (!pinned) files.set(file.path, file);
+    if (!pinned) files.set(path, file);
   }
   return { ...(skill ? { skill } : {}), files: [...files.values()] };
 }
@@ -299,7 +317,7 @@ export function subagentTool(
     update: (child: SubagentSummary) => void) => ReturnType<SubagentRuntime['run']>,
 ) {
   return defineTool({
-    name: 'subagent', label: '委派子任务', description: `将明确任务委派给独立上下文的专家。可用专家：${roles.join('、')}。可传入所需的上下文、工作区文件与技能。`,
+    name: 'subagent', label: '委派子任务', description: `将明确任务委派给独立上下文的专家。可用专家：${roles.join('、')}。可传入所需的上下文、文件与技能。files 相对路径从 /workspace 解析，已挂载的 /inputs、/project 文件请传绝对路径。`,
     parameters: Type.Object({ agent: Type.String({ minLength: 1 }), task: Type.String({ minLength: 1 }),
       context: Type.Optional(Type.String({ maxLength: 16000 })), files: Type.Optional(Type.Array(Type.String({minLength:1,maxLength:4096}), {maxItems:10})),
       skillId: Type.Optional(Type.String({minLength:1,maxLength:128})) }, { additionalProperties: false }), executionMode: 'parallel',

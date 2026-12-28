@@ -35,6 +35,10 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
   });
   const lab = await SessionService.create(config, fake.runtime);
   const session = await lab.createSession();
+  // Pause after admission so the live checkpoint initially contains only the user text.
+  const inputs = gate();
+  const prepare = lab.files.prepareInputs.bind(lab.files);
+  lab.files.prepareInputs = async (...args) => { await inputs.promise; return prepare(...args); };
   const app = await createApp(lab);
   const target = new URL(await app.listen({ port: 0, host: '127.0.0.1' }));
   const sessionPath = '/api/sessions/' + session.id;
@@ -98,10 +102,21 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
   try {
     await page.goto(origin + '/?session=' + session.id);
     const input = page.getByRole('textbox', { name: '发送消息', exact: true });
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 96, height: 64 } });
+    await page.getByLabel('选择附件', { exact: true }).setInputFiles({ name: '截图.png', mimeType: 'image/png', buffer: png });
+    const draft = page.getByLabel('消息附件');
+    await expect(draft.locator('.chat-file-open')).toBeEnabled();
+    const thumbnail = draft.locator('.chat-file-mini img');
+    await expect(thumbnail).toHaveJSProperty('naturalWidth', 96);
+    const local = await thumbnail.getAttribute('src');
     await input.fill('分四段给出验证回复');
     await input.press('Enter');
+    const admitted = page.locator('article[data-work-message-id$=":user"]');
+    await expect(admitted.locator('.chat-file-mini img')).toHaveAttribute('src', local!, { timeout: 12_000 });
+    inputs.open();
     const reply = page.getByLabel('Axon 的回复', { exact: true });
     await expect(reply).toHaveText('开头。', { timeout: 12_000 });
+    await expect(admitted.locator('.chat-file-mini img')).toHaveAttribute('src', local!);
     await expect.poll(() => receiptReads).toBeGreaterThan(0);
     const path = sessionPath + '/requests/' + lab.get(session.id).active!.requestId + '/events';
     expect(subscriptions).toEqual([path]);
@@ -148,7 +163,7 @@ test('丢失受理回包后找回同轮，断线期间通过状态追平，重�
     expect(runs).toBe(1);
     expect(lab.get(session.id).messages.filter(message => message.role === 'user')).toHaveLength(1);
   } finally {
-    offline.open(); online.open(); done.open();
+    inputs.open(); offline.open(); online.open(); done.open();
     await page.goto('about:blank');
     proxy.closeAllConnections();
     await new Promise<void>(resolve => proxy.close(() => resolve()));

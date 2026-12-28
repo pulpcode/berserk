@@ -35,12 +35,28 @@ describe('file HTTP and Pi history integration', () => {
     expect((await app.inject(`${url}/files`)).json().entries).toMatchObject([{ name: '资料.txt', kind: 'file' }]);
     const preview = await app.inject(`${url}/files/content?path=${encodeURIComponent('资料.txt')}&preview=1`);
     expect(preview.statusCode).toBe(200); expect(preview.rawPayload).toEqual(bytes); expect(preview.headers['content-type']).toContain('text/plain');
+    expect((await app.inject(`${url}/files/content?path=${encodeURIComponent('资料.txt')}&hash=${'0'.repeat(64)}`)).statusCode).toBe(409);
     const download = await app.inject(`${url}/files/content?path=${encodeURIComponent('资料.txt')}`);
     expect(download.headers['content-disposition']).toContain('attachment;');
     expect((await app.inject(`${url}/files/content?path=../AGENTS.md`)).statusCode).toBe(400);
     const foreign = await lab.workspaces.create('另一项目');
     expect((await app.inject(`/api/workspaces/${foreign.id}/uploads/${upload.uploadId}`)).statusCode).toBe(404);
     expect((await app.inject({ method: 'POST', url: '/api/workspaces', payload: { name: 'x'.repeat(256 * 1024) } })).statusCode).toBe(413);
+  });
+  it('lets an uploader preview and discard a chat draft without exposing a project or conversation file', async () => {
+    const { app, session, url } = await setup();
+    const create = await app.inject({ method: 'POST', url: `${url}/uploads`, payload: { name: 'draft.md', size: 3, purpose: 'chat' } });
+    expect(create.statusCode).toBe(201);
+    const { uploadId } = create.json<Upload>();
+    const draft = `${url}/uploads/${uploadId}`;
+    const finish = await app.inject({ method: 'PUT', url: draft + '/content', headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('abc') });
+    expect(finish.json()).toMatchObject({ purpose: 'chat', status: 'completed', expiresAt: expect.any(String) });
+    expect(finish.json()).not.toHaveProperty('path');
+    expect((await app.inject(draft + '/content?preview=1')).payload).toBe('abc');
+    expect((await app.inject(`${url}/files`)).json().entries).toEqual([]);
+    expect((await app.inject(`/api/sessions/${session.id}/inputs/${uploadId}/content`)).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url: draft })).json().status).toBe('cancelled');
+    expect((await app.inject(draft + '/content?preview=1')).statusCode).toBe(410);
   });
   it('sends only file metadata into Pi context, keeps original user text and restores references without replay', async () => {
     const { app, lab, fake, config, session, url } = await setup();
@@ -62,13 +78,21 @@ describe('file HTTP and Pi history integration', () => {
   });
   it('persists real download cards before tool success, retains bytes after source changes and reopens history', async () => {
     const { app, lab, session, config, fake, url } = await setup(true);
-    await writeFile(join(lab.files.filesDirectory(session.workspaceId), 'result.md'), '# 固定成果');
+    const { workspaceDir } = await lab.files.executionDirectories(session.workspaceId, session.id, undefined, true);
+    await writeFile(join(workspaceDir, 'result.md'), '# 固定成果');
     const response = await app.inject({ method: 'POST', url: `/api/sessions/${session.id}/messages`, payload: { text: '交付 result.md' } });
     expect(response.payload).toContain('files.output');
     const snapshot = lab.get(session.id); expect(snapshot.lastResult?.status).toBe('succeeded');
     const file = snapshot.fileOutputs![0]; expect(file.name).toBe('result.md');
-    await writeFile(join(lab.files.filesDirectory(session.workspaceId), 'result.md'), 'later');
+    await writeFile(join(workspaceDir, 'result.md'), 'later');
     expect((await app.inject(`${url}/downloads/${file.downloadId}`)).payload).toBe('# 固定成果');
+    expect((await app.inject(`${url}/downloads/${file.downloadId}?preview=1`)).payload).toBe('# 固定成果');
+    expect((await app.inject(`${url}/files`)).json().entries).toEqual([]);
+    const save = `/api/sessions/${session.id}/save-to-project`;
+    const source = { downloadId: file.downloadId };
+    expect((await app.inject({ method: 'POST', url: save, payload: { ...source, inputId: file.downloadId } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: save, payload: source })).json()).toMatchObject({ path: 'result.md', state: 'current' });
+    expect((await app.inject(`${url}/files/content?path=result.md&hash=${file.hash}`)).payload).toBe('# 固定成果');
     await lab.close(); const restored = await SessionService.create(config, fake.runtime); cleanup.push(() => restored.close());
     expect(restored.get(session.id).fileOutputs).toEqual(snapshot.fileOutputs);
     expect(restored.get(session.id).recoveryWarning).toBeUndefined();

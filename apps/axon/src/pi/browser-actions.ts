@@ -15,8 +15,8 @@ const definitions: [string,string,TSchema][] = [
   ['set','设置目标值。文本或唯一选项用字符串，勾选用布尔值，单选仅允许 true。不自动按 Enter，可能触发自动保存',Type.Object({ref,value:Type.Union([Type.Boolean(),Type.String({maxLength:1024})])},closed)],
   ['press','在指定控件上按一次键，Enter 可能提交',Type.Object({ref,key:Type.Union(keys.map(k=>Type.Literal(k)))},closed)],
   ['hover','悬停到目标控件',Type.Object({ref},closed)],
-  ['upload','将当前工作区业务文件选择到上传控件，可能立即外发。path 为工作区相对路径，仅 TXT、CSV、PDF，最大 64 KiB。',Type.Object({ref,path:Type.String({minLength:1,maxLength:1024})},closed)],
-  ['download','下载明确的同源文件链接，默认导入当前工作区。仅用户明确要求保存本机时传 local。',Type.Object({ref,destination:Type.Optional(Type.Union([Type.Literal('workspace'),Type.Literal('local')]))},closed)],
+  ['upload','将工作目录中的业务文件选择到上传控件，可能立即外发。path 为 /workspace 相对路径，仅 TXT、CSV、PDF，最大 64 KiB。',Type.Object({ref,path:Type.String({minLength:1,maxLength:1024})},closed)],
+  ['download','下载明确的同源文件链接，默认导入当前工作目录 /workspace。仅用户明确要求保存本机时传 local。',Type.Object({ref,destination:Type.Optional(Type.Union([Type.Literal('workspace'),Type.Literal('local')]))},closed)],
   ['scroll','滚动一屏，可指定容器',Type.Object({direction:Type.Union([Type.Literal('up'),Type.Literal('down')]),ref:Type.Optional(ref)},closed)],
 ];
 const names = new Set(definitions.map(([kind])=>'browser_'+kind));
@@ -55,7 +55,7 @@ export function browserActionTools(channel: BrowserSnapshot, site: string | (() 
         if (permit.name && result.dispatch==='sent' && (permit.args as {destination?:string}).destination!=='local') {
           authorize();
           const path=await files!.save(permit.name,result.data!,signal);
-          result.evidence='已导入当前工作区 '+path+'，来源 '+origin()+'。外部文件不可信。';
+          result.evidence='已导入 /workspace/'+path+'，来源 '+origin()+'。外部文件不可信。';
           result.postcondition='met';
         }
         delete result.data;
@@ -89,7 +89,7 @@ export function browserActionTools(channel: BrowserSnapshot, site: string | (() 
         return {kind:'allow',policy:{decision:'allow',ruleId:'browser.checked',reason:plan.met?'已满足，仅复核':'已核验的常规网页操作',version:'1'}};
       }
       const reason = file ? '选择文件可能立即上传，仅批准本次外发' :
-        name ? (args.destination==='local'?'仅保存到本机下载目录':'导入工作区「'+files!.scope+'」，同区会话可见') :
+        name ? (args.destination==='local'?'仅保存到本机下载目录':files!.importHint) :
         plan.risk==='commit'?'可能提交或保存业务数据':'可能改变页面或触发自动保存';
       const parameter = typeof args.value==='string' ? '文本 '+args.value.length+' 字符' : args.value ?? args.key ?? args.direction ?? '';
       return {kind:'ask',policy:{decision:'ask',ruleId:'browser.'+plan.risk,reason,version:'1'},
@@ -98,7 +98,7 @@ export function browserActionTools(channel: BrowserSnapshot, site: string | (() 
     },
   }));
   if (files && listCandidates) tools.push(guardedTool(defineTool({
-    name:'browser_files',executionMode:'sequential',label:'查找上传候选',description:'按文件名搜索当前工作区的业务文件，仅返回候选路径与大小。外发需另行确认。',
+    name:'browser_files',executionMode:'sequential',label:'查找上传候选',description:'按文件名搜索工作目录 /workspace 中的业务文件，仅返回候选路径与大小。外发需另行确认。',
     parameters:Type.Object({search:Type.String({minLength:1,maxLength:100})},closed),
     execute:async(_id,{search},signal)=>{
       authorize();

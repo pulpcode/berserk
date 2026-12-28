@@ -1,20 +1,19 @@
-"""Read-only discovery in the child view of the locked workspace."""
+"""Read-only discovery in the child view, using the mounted-files.py prelude."""
 import fnmatch
 import json
 import os
-import runpy
 import stat
 import subprocess
 import sys
 
 work, verb, path, raw, skill_root = sys.argv[1:]
 options = json.loads(raw)
-parent = runpy.run_path('/opt/axon/files.py' if os.path.exists('/opt/axon/files.py') else '/opt/berserk/files.py')['parent']
+parent = files['parent']
 parts = path.split('/')
 if any(part in ('', '.', '..') for part in parts[1:]) or any(ord(c) < 32 or c == '\\' for c in path):
     raise ValueError('子专家文件路径无效')
 in_skill = skill_root.startswith('/skills/') and (path == skill_root or path.startswith(skill_root + '/'))
-if not in_skill and path != '/workspace' and not path.startswith('/workspace/'):
+if not in_skill and not (path.startswith('/') and parts[1] in ('workspace', 'inputs', 'project')):
     raise ValueError('路径超出工作区')
 if len(parts) > 2 and parts[2].casefold() == '.axon-subagents':
     if path != work and not path.startswith(work + '/'):
@@ -47,7 +46,7 @@ def search(fd, name):
 
 def walk(fd, prefix):
     for leaf in sorted(os.listdir(fd)):
-        if path == '/workspace' and not prefix and leaf.casefold() == '.axon-subagents':
+        if path in ('/workspace', '/project', '/inputs') and not prefix and leaf.casefold() == '.axon-subagents':
             continue
         name = os.path.join(prefix, leaf)
         if any(fnmatch.fnmatchcase(name, pat) for pat in options.get('ignore', [])):

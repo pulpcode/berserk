@@ -5,7 +5,7 @@ import { getSubagentLimits } from '../server/config.js';
 import { filePath } from '../files/service.js';
 import { isSubagentToolAllowed } from './subagent-policy.js';
 import { validSubagentArtifacts } from './subagent-artifacts.js';
-import { fileHistory, validFileRef } from './file-history.js';
+import { fileHistory, inputPath, validInputRef } from './file-history.js';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { FileRef, SkillFile, SubagentSummary, UsageSummary } from '../contracts/index.js';
 import { hashContent, stateError } from '../resources/files.js';
@@ -18,6 +18,15 @@ export const SUBAGENT_RESULT = 'berserk.subagent-result.v1';
 export const SUBAGENT_START_V2 = 'berserk.subagent-start.v2';
 export const SUBAGENT_RESULT_V2 = 'berserk.subagent-result.v2';
 export const CHILD_ORIGIN = 'berserk.subagent-origin.v1';
+
+/** The same canonical paths are used at admission and when replaying a delegation. */
+export function delegatedFilePath(path: string): string {
+  const prefix = path.match(/^\/(?:project|inputs)\//)?.[0];
+  if (!prefix) return '/workspace/' + filePath(path);
+  const relative = path.slice(prefix.length);
+  if (relative.startsWith('/') || path.length > 4096) throw new Error('委派文件路径无效。');
+  return prefix + filePath(relative);
+}
 export interface SubagentStart {
   schemaVersion?: 2;
   depth?: number; expertRef?: ExpertRef; expertDigest?: string;
@@ -62,8 +71,8 @@ export function decodeSubagentStart(value: unknown, workspaceId: string, parentS
   if(value.schemaVersion!==undefined && value.schemaVersion!==2)throw stateError();
   if (value.input !== undefined && (!object(value.input) || !keys(value.input, ['skill', 'files'])
     || (value.input.skill !== undefined && !validSkill(value.input.skill, true, v2 || value.schemaVersion === 2)) || !Array.isArray(value.input.files)
-    || !value.input.files.every(file => validFileRef(file) && object(file) && keys(file, ['path', 'name', 'size', 'hash']))
-    || new Set(value.input.files.map(file => file.path)).size !== value.input.files.length)) throw stateError();
+    || !value.input.files.every(validInputRef)
+    || new Set(value.input.files.map(inputPath)).size !== value.input.files.length)) throw stateError();
   const role = value.role;
   if (!object(role) || !keys(role, ['name', 'description', 'tools', 'systemPrompt', 'hash'])
     || typeof role.name !== 'string' || (v2 ? !role.name.trim() || role.name.length > 128 : !/^[a-z][a-z0-9_-]*$/.test(role.name)) || typeof role.description !== 'string' || !role.description.trim()
@@ -173,9 +182,9 @@ export function subagentHistory(entries: SessionEntry[], workspaceId: string, pa
         const selected = selectedChildInput(selections.get(start.requestId), files.get(start.requestId) ?? [], start.role.name);
         const explicit = filesByCall.get(start.subagentId) ?? [];
         if (!Array.isArray(explicit) || explicit.length > 10 || !explicit.every(path => typeof path === 'string')) throw stateError();
-        const paths = new Set([...(selected?.files ?? []).map(file => file.path), ...explicit.map(path => filePath(path))]);
+        const paths = new Set([...(selected?.files ?? []).map(inputPath), ...explicit.map(delegatedFilePath)]);
         const received = start.input?.files ?? [];
-        if (received.length !== paths.size || received.some(file => !paths.has(file.path))
+        if (received.length !== paths.size || received.some(file => !paths.has(inputPath(file)))
           || selected?.files.some(file => !received.some(ref => isDeepStrictEqual(file, ref)))
           || (start.skillId ? start.input?.skill?.id !== start.skillId : !isDeepStrictEqual(start.input?.skill, selected?.skill))) throw stateError();
       }

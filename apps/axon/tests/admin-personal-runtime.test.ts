@@ -29,19 +29,20 @@ async function setup(reply: Parameters<typeof fakeRuntime>[1] = () => ({ text: '
   db.close();
   const config = testConfig(dataDir, { auth: { secret: 'test-only-signing-key-at-least-32-characters', sessionMs: 28800000 } });
   const fake = await fakeRuntime(config, reply);
-  const commands: string[] = []; let workspace = '';
+  const commands: string[] = []; let workspace = '', project = '';
   const result = (body = '') => ({ code: 0, stdout: Buffer.from(body), stderr: Buffer.alloc(0) });
   const runner: DockerRunner = async (args, options) => {
     if (args[0] === 'info') return result('linux');
     if (args[0] === 'run') {
       const mount = args.find(arg => arg.startsWith('type=bind,src=') && arg.endsWith(',dst=/workspace'))!;
+      project = args.find(arg => arg.startsWith('type=bind,src=') && arg.endsWith(',dst=/project,readonly'))!.slice('type=bind,src='.length, -',dst=/project,readonly'.length);
       workspace = mount.slice('type=bind,src='.length, -',dst=/workspace'.length); return result();
     }
     if (args[0] !== 'exec') return result();
     if (args.includes('/opt/axon/command.py')) { commands.push(options?.input?.toString() ?? ''); options?.onData?.(Buffer.from('executed')); return result(); }
-    const at = args.indexOf('/opt/axon/files.py');
+    const at = args.findIndex(arg => arg === '/opt/axon/files.py' || arg.endsWith('\nrun_mounted_operation()'));
     const [operation, file] = args.slice(at + 1);
-    const path = join(workspace, (file ?? '').replace(/^\/workspace\/?/, ''));
+    const path = file?.startsWith('/project/') ? join(project, file.slice('/project/'.length)) : join(workspace, (file ?? '').replace(/^\/workspace\/?/, ''));
     if (operation === 'write') { await writeFile(path, options?.input ?? ''); return result(); }
     if (operation === 'mkdir') { await mkdir(path, { recursive: true }); return result(); }
     if (operation === 'stat') return result(JSON.stringify({ directory: file === '/workspace' }));
@@ -177,12 +178,14 @@ it.each(['revoke', 'disable'] as const)('stops subsequent tools after administra
   const state = await setup((_context, index) => index === 0 ? { delayMs: 200, tools: [{ name: 'write', arguments: { path: 'should-not-exist.md', content: 'forbidden' } }] } : { text: '不应继续' });
   const { lab, app, fake, login, call, personal } = state;
   const admin = await login('admin'); const identity = admin.identity as AdministratorIdentity; const { session, workspace } = await personal(admin);
+  const work = lab.files.forSession(session.id).filesDirectory(workspace.id, identity.personalScopeId);
   const run = lab.start(session.id, '等待期间撤权', {}, identity.personalScopeId, undefined, identity.userId);
   const done = run.run(() => {});
   await vi.waitFor(() => expect(fake.calls).toHaveLength(1));
   if (action === 'revoke') new SystemRoles(lab.access!.db).revoke('admin'); else lab.access!.disable('admin');
   await done;
   expect(fake.calls).toHaveLength(1); expect(lab.get(session.id, identity.personalScopeId).lastResult?.status).toBe('failed');
+  await expect(readFile(join(work, 'should-not-exist.md'))).rejects.toMatchObject({ code: 'ENOENT' });
   await expect(readFile(join(lab.files.filesDirectory(workspace.id, identity.personalScopeId), 'should-not-exist.md'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect((await call(admin, '/api/tasks')).statusCode).toBe(401);
   expect(() => lab.start(session.id, '不可继续', {}, identity.personalScopeId, undefined, identity.userId)).toThrow();
@@ -244,7 +247,7 @@ it.each(['admin', 'business'])('%s uses a previous upload and native methods to 
   const bytes = Buffer.from(instructions);
   const upload = await state.lab.files.createUpload(workspace.id, { name: '核对要求.md', size: bytes.length }, seatId);
   const received = await state.lab.files.receiveUpload(workspace.id, upload.uploadId, (async function* () { yield bytes; })(), undefined, seatId);
-  uploadedPath = received.path!;
+  uploadedPath = '/project/' + received.path!;
   await state.lab.start(session.id, '帮我创建一个分析脚本，稍后再处理这份材料。', { uploadIds: [upload.uploadId] }, seatId, undefined, userId).run();
   const turn = state.lab.start(session.id, '用上一轮的材料起草日期核对专家及配套技能。', {}, seatId, undefined, userId);
   await turn.run(event => {

@@ -55,7 +55,7 @@ export function workspaceFileTools(sandbox: Pick<RequestSandbox, 'access' | 'sta
       return result;
     }}),
     defineTool({ ...createLsToolDefinition('/workspace', { operations: { exists: path => sandbox.exists(path), stat: path => sandbox.stat(path), readdir: path => sandbox.readdir(path) } }), executionMode: 'parallel' }),
-    defineTool({name:'grep',label:'搜索文件内容',description:'在/workspace、只读/logs或当前请求已激活的/skills中搜索文本；不读取其他宿主路径。',parameters:Type.Object({pattern:Type.String({minLength:1,maxLength:1024}),path:Type.Optional(Type.String({maxLength:4096})),glob:Type.Optional(Type.String({maxLength:1024})),ignoreCase:Type.Optional(Type.Boolean()),literal:Type.Optional(Type.Boolean()),limit:Type.Optional(Type.Integer({minimum:1,maximum:1000}))},{additionalProperties:false}),executionMode:'parallel',execute:async(_id,params)=>{const path=params.path??'/workspace';const resolved=path.startsWith('/')?path:`/workspace/${path}`;const result=await sandbox.grep(resolved,params);return{content:[{type:'text' as const,text:JSON.stringify(result)}],details:result};}}),
+    defineTool({name:'grep',label:'搜索文件内容',description:'在工作目录 /workspace 或本次挂载的只读目录 /inputs、/project、/logs、/skills 中搜索文本。',parameters:Type.Object({pattern:Type.String({minLength:1,maxLength:1024}),path:Type.Optional(Type.String({maxLength:4096})),glob:Type.Optional(Type.String({maxLength:1024})),ignoreCase:Type.Optional(Type.Boolean()),literal:Type.Optional(Type.Boolean()),limit:Type.Optional(Type.Integer({minimum:1,maximum:1000}))},{additionalProperties:false}),executionMode:'parallel',execute:async(_id,params)=>{const path=params.path??'/workspace';const resolved=path.startsWith('/')?path:`/workspace/${path}`;const result=await sandbox.grep(resolved,params);return{content:[{type:'text' as const,text:JSON.stringify(result)}],details:result};}}),
     defineTool({ ...createFindToolDefinition('/workspace', { operations: { exists: path => sandbox.exists(path), glob: (pattern, cwd, options) => sandbox.glob(pattern, cwd, options) } }), executionMode: 'parallel' }),
   ];
 }
@@ -157,7 +157,7 @@ export function writableFileTools(sandbox: RequestSandbox, options: { readState?
         return result!;
       },
     }),
-    defineTool({ name: 'file_output', label: '提供文件下载', description: '将当前工作区已生成的普通文件作为交付文件，保存固定下载副本。文件仍保留在工作目录中；请完成内容后调用，成功后网页展示下载卡。',
+    defineTool({ name: 'file_output', label: '提供文件下载', description: '将工作目录 /workspace 中已生成的普通文件作为交付文件，保存固定下载副本。文件仍保留在工作目录中；请完成内容后调用，成功后网页展示下载卡。',
       parameters: Type.Object({ path: Type.String({ minLength: 1, maxLength: 4096 }) }, { additionalProperties: false }), executionMode: 'sequential',
       execute: async (toolCallId, params, signal) => {
         options.signal.throwIfAborted(); signal?.throwIfAborted();

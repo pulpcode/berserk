@@ -20,6 +20,7 @@ export interface DockerCommandResult { code: number; stdout: Buffer; stderr: Buf
 export type DockerRunner = (args: string[], options?: DockerCommandOptions) => Promise<DockerCommandResult>;
 
 const supervisor = readFileSync(new URL('./call-supervisor.py', import.meta.url), 'utf8');
+export const mountedFileHelper = readFileSync(new URL('./mounted-files.py', import.meta.url), 'utf8');
 class DockerCallInterrupted extends Error {}
 class DockerTransportFailure extends Error {}
 
@@ -121,8 +122,11 @@ export interface ExecutionOptions {
 export interface SandboxScope {
   requestId: string;
   workspaceDir: string;
-  /** Workspace executions directory, so previous /logs/<requestId>/ references remain readable. */
+  /** Persistent command logs for the matching working directory. */
   logsDir: string;
+  /** Only the active session's confirmed inputs and its authorized project. */
+  inputsDir?: string;
+  projectDir?: string;
   signal?: AbortSignal;
   /** Private root containing only packages activated by this request. */
   skillsDir?: string;
@@ -266,28 +270,28 @@ export class RequestSandbox {
     this.assertActive();
   }
   private async prepareMounts() {
-    const roots = await Promise.all([this.scope.workspaceDir, this.scope.logsDir].map(async path => {
+    const mounts = [
+      { path: this.scope.workspaceDir, target: '/workspace' },
+      { path: this.scope.logsDir, target: '/logs' },
+      ...(this.scope.inputsDir === undefined ? [] : [{ path: this.scope.inputsDir, target: '/inputs' }]),
+      ...(this.scope.projectDir === undefined ? [] : [{ path: this.scope.projectDir, target: '/project' }]),
+      ...(this.scope.skillsDir === undefined ? [] : [{ path: this.scope.skillsDir, target: '/skills' }]),
+    ];
+    const roots = await Promise.all(mounts.map(async ({path, target}) => {
       if (!isAbsolute(path) || path.includes(',') || /[\r\n\0]/.test(path)) throw new Error('执行目录配置无效。');
       const stat = await lstat(path);
       if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('执行目录必须是受控的实际目录。');
-      return realpath(path);
+      return { source: resolveHostMountSource(await realpath(path), this.service.options.hostMountMapping), target };
     }));
-    let skillRoot: string | undefined;
-    if (this.scope.skillsDir) {
-      const path = this.scope.skillsDir;
-      if (!isAbsolute(path) || path.includes(',') || /[\r\n\0]/.test(path)) throw new Error('技能资源目录无效。');
-      const stat = await lstat(path);
-      if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('技能资源必须是受控目录。');
-      skillRoot = await realpath(path);
+    for (const root of roots) {
+      if (root.source === '/' || roots.some(other => root !== other && (root.source === other.source || root.source.startsWith(other.source + '/')))) {
+        throw new Error('执行挂载目录不能重叠。');
+      }
     }
-    const { hostMountMapping } = this.service.options;
-    const hostWorkspace = resolveHostMountSource(roots[0], hostMountMapping);
-    const hostLogs = resolveHostMountSource(roots[1], hostMountMapping);
-    const hostSkills = skillRoot ? resolveHostMountSource(skillRoot, hostMountMapping) : undefined;
-    return { hostWorkspace, hostLogs, hostSkills };
+    return roots.flatMap(({source, target}) => ['--mount', `type=bind,src=${source},dst=${target}${target === '/workspace' ? '' : ',readonly'}`]);
   }
   private async start() {
-    const { hostWorkspace, hostLogs, hostSkills } = await this.prepareMounts().catch(error => {
+    const mounts = await this.prepareMounts().catch(error => {
       logDockerFailure('mount');
       throw error;
     });
@@ -298,8 +302,7 @@ export class RequestSandbox {
       '--cap-drop=ALL', '--security-opt=no-new-privileges:true', '--user', `${uid}:${gid}`,
       '--cpus', String(cpus), '--memory', `${memoryMiB}m`, '--memory-swap', `${memoryMiB}m`, '--pids-limit', String(pidsLimit),
       '--tmpfs', `/tmp:rw,nosuid,nodev,size=${this.service.options.tmpfsMiB * 1024 * 1024},mode=1777`, '--workdir', '/workspace',
-      '--mount', `type=bind,src=${hostWorkspace},dst=/workspace`, '--mount', `type=bind,src=${hostLogs},dst=/logs,readonly`,
-      ...(hostSkills ? ['--mount', `type=bind,src=${hostSkills},dst=/skills,readonly`] : []),
+      ...mounts,
       '--env', 'HOME=/tmp', '--env', 'LANG=C.UTF-8', '--env', 'PYTHONDONTWRITEBYTECODE=1', '--env', 'MPLCONFIGDIR=/tmp/matplotlib',
       image, 'sleep', 'infinity'];
     try {
@@ -355,8 +358,13 @@ export class RequestSandbox {
     if (result.code) throw new Error(result.stderr.toString().trim() || '文件操作失败。');
     return result.stdout;
   }
-  private helper(operation: string, path: string, input?: Buffer, extra: string[] = [], signal?: AbortSignal, maxBytes = this.service.options.maxReadBytes) {
-    return this.runFileHelper([this.helperScriptPath('files.py'), operation, path, String(maxBytes), ...extra], input, signal, maxBytes);
+  private async helper(operation: string, path: string, input?: Buffer, extra: string[] = [], signal?: AbortSignal, maxBytes = this.service.options.maxReadBytes) {
+    const root = path.split('/', 2)[1];
+    const mounted = root === 'inputs' || root === 'project';
+    if (mounted && (operation === 'write' || operation === 'mkdir')) throw new Error('对话附件和项目文件只读。');
+    if (mounted && !(root === 'inputs' ? this.scope.inputsDir : this.scope.projectDir)) throw new Error('该文件目录未挂载。');
+    const helper = mounted ? ['-c', mountedFileHelper + '\nrun_mounted_operation()'] : [this.helperScriptPath('files.py')];
+    return this.runFileHelper([...helper, operation, path, String(maxBytes), ...extra], input, signal, maxBytes);
   }
   readFile = (path: string, signal?: AbortSignal, maxBytes?: number): Promise<Buffer> => this.helper('read', path, undefined, [], signal, maxBytes);
   access = async (path: string, signal?: AbortSignal): Promise<void> => { await this.helper('stat', path, undefined, [], signal); };
@@ -366,7 +374,7 @@ export class RequestSandbox {
   stat = async (path: string, signal?: AbortSignal): Promise<{ isDirectory: () => boolean; mtimeMs?: number; size?: number }> => {
     // Reuse the image's anchored O_NOFOLLOW opener, including on older locked images.
     const code = `import runpy,os,stat,json,sys; helper=runpy.run_path('${this.helperScriptPath('files.py')}'); fd=helper['opened'](sys.argv[1]); info=os.fstat(fd); os.close(fd); print(json.dumps({'directory':stat.S_ISDIR(info.st_mode),'mtimeMs':info.st_mtime_ns/1000000,'size':info.st_size}))`;
-    const bytes = this.service.runner === runDocker
+    const bytes = this.service.runner === runDocker && !/^\/(inputs|project)(?:\/|$)/.test(path)
       ? await this.runFileHelper(['-c', code, path], undefined, signal)
       : await this.helper('stat', path, undefined, ['full'], signal);
     const result: { directory: boolean; mtimeMs?: number; size?: number } = JSON.parse(bytes.toString());

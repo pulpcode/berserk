@@ -17,7 +17,9 @@ attachment.onchange=async()=>{const r=await fetch('/attachment',{method:'POST',b
 send.onclick=async()=>{const r=await fetch('/submit',{method:'POST',body:memo.value});statusText.textContent=await r.text()};
 </script>`;
 
-export async function checkTransfers(context:BrowserContext,origin:string,id:string,workspace:string,files:FileService,dir:string) {
+export async function checkTransfers(context:BrowserContext,origin:string,id:string,workspace:string,storage:FileService,dir:string) {
+  await storage.executionDirectories(workspace,id,'probe',true);
+  const files=storage.forSession(id);
   const data=Buffer.from('fixture-upload-identity-918');
   const result=Buffer.from('fixture-download-receipt-250');
   const events:string[]=[];

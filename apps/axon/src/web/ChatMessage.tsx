@@ -8,6 +8,7 @@ import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { DelegatableAgent, PublicMessage } from '../contracts/index';
 import { HistoricalFile } from './Files';
+import { MessageAttachments } from './Attachments';
 import { useChatItemFocus, type ChatFocusTransfer } from './useChatItemFocus';
 import { AnnotationHistoryLinks, MapLink, EvidenceMapLinks } from './situation/MapContext';
 import { requestMapEvidence } from './situation/evidence';
@@ -139,16 +140,18 @@ export const Message = memo(function Message({ quoteBlock, message, text = messa
   </details>;
   const source = { type: 'message', role: message.role, messageId: message.id } as const;
   const copyText = message.role === 'assistant' ? assistantReplyMarkdown(message, text) : '';
+  const legacy = message.attachments?.some(file => file.source) ? undefined : message.attachments;
   const resourceCount = (message.selections?.context?.refs.length ?? 0)
-    + (message.selections?.annotationRefs?.length ?? 0) + (message.attachments?.length ?? 0);
+    + (message.selections?.annotationRefs?.length ?? 0) + (legacy?.length ?? 0);
   return <article data-work-message-id={message.id} ref={focusRef} className={`message ${message.role}`} aria-label={message.role === 'user' ? '你的消息' : 'Axon 的回复'}>
     <div className="message-content">{message.role === 'user' ? <>
+      {!legacy && <MessageAttachments message={message} />}
       <div className="message-references">
         <QuoteHistory anchors={message.selections?.quoteAnchors} quotes={message.selections?.quotes} resourceCount={resourceCount}>
           {message.selections?.context?.queries?.length ? <EvidenceMapLinks messages={[message]} /> : null}
           {message.selections?.annotationRefs?.length ? <AnnotationHistoryLinks message={message} /> : null}
-          {!!message.attachments?.length && <ul className="message-attachments" aria-label="本条消息引用的文件">
-            {message.attachments.map((file, index) => <HistoricalFile key={`${workspaceId}:${file.path}:${file.hash}:${index}`} file={file} workspaceId={workspaceId} />)}
+          {!!legacy?.length && <ul className="message-attachments" aria-label="本条消息引用的文件">
+            {legacy.map((file, index) => <HistoricalFile key={`${workspaceId}:${file.path}:${file.hash}:${index}`} file={file} workspaceId={workspaceId} />)}
           </ul>}
         </QuoteHistory>
         <SelectionHistory experts={experts} selections={message.selections} connectorRefs={message.connectorRefs} />

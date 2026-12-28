@@ -4,6 +4,7 @@ import type { ExpertRevision } from '../../src/contracts/capabilities.js';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SessionService } from '../../src/session/session-service.js';
 import { DockerExecutionService } from '../../src/execution/docker.js';
@@ -81,7 +82,7 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('removes a running child s
   }, {maxConcurrentSubagents:1}, {execution});
   expect(execution.status().available).toBe(true);
   await lab.capabilities.registerExpert(definition('writer', '写入工作目录', {allowedTools:['write']}));
-  const workspace = lab.files.filesDirectory(lab.get(id).workspaceId);
+  const workspace = lab.files.forSession(id).filesDirectory(lab.get(id).workspaceId);
   const request = lab.start(id, 'cancel after writing');
   const run = request.run(() => {});
   try {
@@ -148,19 +149,46 @@ it('keeps invalid file and skill references as replayable failed children withou
 
 it('deduplicates signed and explicit inputs before applying the attachment cap', async () => {
   const {lab,id,calls,config,runtime} = await runLab((_context, i) => i ? {text:'done'} : {tools:[
-    {name:'subagent', arguments:{agent:'analyst', task:'reuse', files:['/workspace/a.txt','a.txt']}},
-    {name:'subagent', arguments:{agent:'analyst', task:'overflow', files:['b.txt']}},
+    {name:'subagent', arguments:{agent:'analyst', task:'reuse', files:['/project/a.txt','/project/a.txt']}},
+    {name:'subagent', arguments:{agent:'analyst', task:'overflow', files:['/workspace/a.txt']}},
   ]}, {}, {maxAttachments:1});
   const workspaceId = lab.get(id).workspaceId;
   const workspace = lab.files.filesDirectory(workspaceId);
   await writeFile(join(workspace, 'a.txt'), 'signed');
-  await writeFile(join(workspace, 'b.txt'), 'other');
   const [agent] = (await lab.agents(workspaceId)).filter(role => role.name === 'analyst');
   await lab.start(id, 'use attachment', {agents:[agent], fileRefs:[{path:'a.txt'}]}).run(() => {});
   const children = lab.get(id).subagents ?? [];
   expect(children.find(child => child.task === 'reuse')).toMatchObject({status:'succeeded'});
   expect(children.find(child => child.task === 'overflow')).toMatchObject({status:'failed', error:expect.stringContaining('数量')});
   expect(calls).toHaveLength(3);
+  await lab.close();
+  const restored = await SessionService.create(config, runtime);
+  cleanups.push(() => restored.close());
+  expect(restored.get(id).recoveryWarning).toBeUndefined();
+  expect(restored.get(id).subagents).toEqual(children);
+});
+
+it('resolves explicit child paths by scope and never falls back to a same-name project file', async () => {
+  const {lab,id,calls,config,runtime} = await runLab((_context, i) => i ? {text:'done'} : {tools:[
+    {name:'subagent', arguments:{agent:'analyst', task:'read', files:[attachment, '/project/report.txt', 'report.txt', '/workspace/report.txt']}},
+    {name:'subagent', arguments:{agent:'analyst', task:'missing', files:['project-only.txt']}},
+    {name:'subagent', arguments:{agent:'analyst', task:'unconfirmed', files:['/inputs/' + randomUUID() + '/report.txt']}},
+  ]}, {}, {maxAttachments:3});
+  const {workspaceId} = lab.get(id);
+  const {workspaceDir, projectDir} = await lab.files.executionDirectories(workspaceId, id, undefined, true);
+  await writeFile(join(workspaceDir, 'report.txt'), 'working');
+  await writeFile(join(projectDir!, 'report.txt'), 'project');
+  await writeFile(join(projectDir!, 'project-only.txt'), 'other');
+  const bytes = Buffer.from('private');
+  const {uploadId} = await lab.files.createUpload(workspaceId, {name:'report.txt',size:bytes.length,purpose:'chat'});
+  await lab.files.receiveUpload(workspaceId, uploadId, Readable.from([bytes]));
+  const attachment = '/inputs/' + uploadId + '/report.txt';
+  await lab.start(id,'use attachment',{attachments:[{uploadId}]}).run();
+  const children = lab.get(id).subagents ?? [];
+  expect(children.find(child => child.task === 'read')).toMatchObject({status:'succeeded'});
+  for (const task of ['missing','unconfirmed']) expect(children.find(child => child.task === task)).toMatchObject({status:'failed'});
+  const context = JSON.stringify(calls.find(call => call.context.systemPrompt?.includes('你是子 Agent'))?.context.messages);
+  for (const path of [attachment, '/workspace/report.txt', '/project/report.txt']) expect(context).toContain(path);
   await lab.close();
   const restored = await SessionService.create(config, runtime);
   cleanups.push(() => restored.close());

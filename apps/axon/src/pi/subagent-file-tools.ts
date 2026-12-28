@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { createWriteToolDefinition, createEditToolDefinition, defineTool } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import type { RequestSandbox } from '../execution/docker.js';
+import { mountedFileHelper, type RequestSandbox } from '../execution/docker.js';
 import type { SubagentSandboxScope } from '../execution/subagent-scope.js';
 import { workspaceFileTools, bashGuard } from './file-tools.js';
 
-const discovery = readFileSync(new URL('./subagent-discovery.py', import.meta.url), 'utf8');
+const discovery = mountedFileHelper + '\n' + readFileSync(new URL('./subagent-discovery.py', import.meta.url), 'utf8');
 
 export function childSandboxTools(sandbox: RequestSandbox, scope: SubagentSandboxScope, signal: AbortSignal,
   activatedSkillRoots: () => string[]) {

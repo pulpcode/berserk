@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -48,16 +48,21 @@ describe('DooD host mount path translation', () => {
     }
   });
 
-  it('passes mapped host bind paths and axon-sandbox naming into docker run', async () => {
+  it.each([false, true])('passes only authorized host bind paths into docker run (isolated=%s)', async isolated => {
     const containerRoot = await mkdtemp(join(tmpdir(), 'axon-dood-sandbox-'));
     try {
-      const workspaceDir = join(containerRoot, 'workspaces', 'ws-1', 'files');
-      const logsDir = join(containerRoot, 'file-storage', 'ws-1', 'executions');
+      const projectDir = join(containerRoot, 'workspaces', 'ws-1', 'files');
+      const session = join(containerRoot, 'file-storage', 'ws-1', 'sessions', 'chat-a');
+      const workspaceDir = isolated ? join(session, 'work') : projectDir;
+      const logsDir = isolated ? join(session, 'logs') : join(containerRoot, 'file-storage', 'ws-1', 'executions');
+      const inputsDir = join(session, 'inputs');
       const skillsDir = join(containerRoot, 'request-skills', 'req-1');
       await Promise.all([
         mkdir(workspaceDir, { recursive: true }),
         mkdir(logsDir, { recursive: true }),
         mkdir(skillsDir, { recursive: true }),
+        mkdir(projectDir, { recursive: true }),
+        mkdir(inputsDir, { recursive: true }),
       ]);
 
       const calls: string[][] = [];
@@ -78,7 +83,7 @@ describe('DooD host mount path translation', () => {
       );
 
       expect((await service.initialize()).available).toBe(true);
-      const sandbox = service.create({ requestId: 'req-1', workspaceDir, logsDir, skillsDir });
+      const sandbox = service.create({ requestId: 'req-1', workspaceDir, logsDir, skillsDir, inputsDir, ...(isolated ? { projectDir } : {}) });
       expect(sandbox.name).toMatch(/^axon-sandbox-[0-9a-f]{24}-req-1$/);
       expect(await sandbox.exists('/workspace/readme.md')).toBe(true);
 
@@ -86,10 +91,27 @@ describe('DooD host mount path translation', () => {
       expect(runCall).toContain(`io.axon.sandbox.instance=${service.owner}`);
       expect(runCall).toContain('io.axon.sandbox.request=req-1');
       expect(runCall).toContain('axon-file-runtime:java17-1');
-      expect(runCall).toContain('type=bind,src=/srv/axon/prod/data/workspaces/ws-1/files,dst=/workspace');
-      expect(runCall).toContain('type=bind,src=/srv/axon/prod/data/file-storage/ws-1/executions,dst=/logs,readonly');
-      expect(runCall).toContain('type=bind,src=/srv/axon/prod/data/request-skills/req-1,dst=/skills,readonly');
+      const storage = 'type=bind,src=/srv/axon/prod/data/file-storage/ws-1';
+      const chat = storage + '/sessions/chat-a';
+      const project = 'type=bind,src=/srv/axon/prod/data/workspaces/ws-1/files';
+      expect(runCall.filter(arg => arg.startsWith('type=bind,'))).toEqual([
+        (isolated ? chat + '/work' : project) + ',dst=/workspace',
+        (isolated ? chat + '/logs' : storage + '/executions') + ',dst=/logs,readonly',
+        chat + '/inputs,dst=/inputs,readonly',
+        ...(isolated ? [project + ',dst=/project,readonly'] : []),
+        'type=bind,src=/srv/axon/prod/data/request-skills/req-1,dst=/skills,readonly',
+      ]);
+      await expect(sandbox.writeFile('/inputs/overwrite', 'bad')).rejects.toThrow('只读');
+      await expect(sandbox.mkdir('/project/folder')).rejects.toThrow('只读');
+      if (!isolated) await expect(sandbox.readFile('/project/file')).rejects.toThrow('未挂载');
       await sandbox.close();
+      await symlink(workspaceDir, join(session, 'alias'));
+      for (const dir of [workspaceDir, join(session, 'alias'), containerRoot]) {
+        const unsafe = service.create({requestId: 'bad', workspaceDir, logsDir, inputsDir: dir});
+        await expect(unsafe.readFile('/workspace/file')).rejects.toThrow();
+        await unsafe.close();
+      }
+      expect(calls.filter(args => args[0] === 'run')).toHaveLength(1);
     } finally {
       await rm(containerRoot, { recursive: true, force: true });
     }

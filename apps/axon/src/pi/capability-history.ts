@@ -13,7 +13,8 @@ const uuid = (v: unknown) => typeof v === 'string' && UUID.test(v);
 const ref = (v: unknown) => object(v) && exact(v, ['expertId', 'revisionId']) && text(v.expertId) && text(v.revisionId);
 
 export function decodeExpertBinding(value: unknown, workspaceId: string, sessionId?: string): ExpertBinding {
-  if (!object(value) || !exact(value, ['schemaVersion', 'sessionId', 'workspaceId', 'seatId', 'expertRef', 'digest', 'boundAt', 'legacy', 'userId'])
+  if (!object(value) || !exact(value, ['schemaVersion', 'sessionId', 'workspaceId', 'seatId', 'expertRef', 'digest', 'boundAt', 'legacy', 'userId', 'isolatedFiles'])
+    || value.isolatedFiles !== undefined && (value.isolatedFiles !== true || value.legacy !== undefined)
     || value.schemaVersion !== 1 || value.workspaceId !== workspaceId || !uuid(value.sessionId)
     || sessionId !== undefined && value.sessionId !== sessionId || !text(value.seatId) || !ref(value.expertRef)
     || !hash(value.digest) || !text(value.boundAt) || !Number.isFinite(Date.parse(value.boundAt))

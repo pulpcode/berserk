@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +22,27 @@ async function setup() {
   await writeFile(join(root,'report.txt'),'approved');
   return {files,root,ws,adapter:new BrowserFiles(files,ws,store.get(ws).seatId,false)};
 }
+it('confines browser imports and upload candidates to the current chat, even with identical project names', async () => {
+  const {files,ws,adapter} = await setup();
+  const seat = files.workspaces.get(ws).seatId;
+  const create = async () => {
+    const id = randomUUID();
+    await files.workspaces.bind(id, ws, seat);
+    await files.executionDirectories(ws, id, seat, true);
+    return new BrowserFiles(files.forSession(id), ws, seat, false);
+  };
+  const a = await create();
+  const b = await create();
+  expect(adapter.importHint).toContain('同区会话可见');
+  expect(a.importHint).toContain('其他对话不可见');
+  await expect(a.version('report.txt')).rejects.toThrow();
+  const content = Buffer.from('isolated').toString('base64');
+  expect(await a.save('report.txt', content)).toBe('report.txt');
+  expect((await a.copy(await a.version('report.txt'))).data).toBe(content);
+  expect((await adapter.copy(await adapter.version('report.txt'))).data).toBe(Buffer.from('approved').toString('base64'));
+  expect(await b.candidates('report')).toEqual([]);
+  await expect(b.version('report.txt')).rejects.toThrow();
+});
 it('pins a scoped version and blocks replacements, links, oversize and private files',async()=>{
   const {adapter,root,files,ws}=await setup();
   const ref=await adapter.version('report.txt');

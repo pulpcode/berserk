@@ -39,7 +39,7 @@ import { resolve } from 'node:path';
 import type { SessionService } from '../session/session-service.js';
 import { RequestError } from '../contracts/errors.js';
 import { chatHeartbeatMs, chatSseWriteLimit, registerTurnRoutes } from './turn-routes.js';
-import { blockDeltaStream, modelProfileIdPattern, type ComposerSelection, type ModelSettingsUpdate, type ModelPlatformUpdate, type PlatformModelImport, type UserModelPreferenceUpdate } from '../contracts/index.js';
+import { blockDeltaStream, modelProfileIdPattern, type ComposerSelection, type MessageFiles, type ModelSettingsUpdate, type ModelPlatformUpdate, type PlatformModelImport, type UserModelPreferenceUpdate } from '../contracts/index.js';
 import { fileRoutes } from './file-routes.js';
 import { speechRoutes } from './speech-routes.js';
 import { apiScope } from './seat-scope.js';
@@ -417,6 +417,12 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
         annotationRefs: { type: 'array', maxItems: 20, items: annotationSelectionSchema },
         contextRefs: { type: 'array', maxItems: 20, items: {type:'object',additionalProperties:false,required:['systemId','objectType','objectId'],properties:{systemId:{type:'string',minLength:1,maxLength:128},objectType:{enum:['road','resource','area']},objectId:{type:'string',minLength:1,maxLength:128}}} },
       }),
+      attachments: { type: 'array', maxItems: 100, items: { oneOf: [
+        ...['uploadId', 'inputId', 'downloadId'].map(key => ({ type: 'object', additionalProperties: false, required: [key], properties: { [key]: uuid } })),
+        { type: 'object', additionalProperties: false, required: ['path'], properties: {
+          path: { type: 'string', minLength: 1, maxLength: 4096 }, hash: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+        } },
+      ] } },
       uploadIds: { type: 'array', maxItems: 100, items: uuid },
       fileRefs: { type: 'array', maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['path'], properties: { path: { type: 'string', minLength: 1, maxLength: 4096 } } } },
       skill: { type: 'object', additionalProperties: false, required: ['id', 'hash'], dependencies: { revisionId: ['packageDigest'], packageDigest: ['revisionId'] }, properties: { id: { type: 'string', minLength: 1, maxLength: 128 }, hash: { type: 'string', pattern: '^[0-9a-f]{64}$' }, revisionId: { type: 'string', minLength: 1, maxLength: 160, pattern: '^[a-zA-Z0-9_-]+$' }, packageDigest: { type: 'string', pattern: '^[0-9a-f]{64}$' } } },
@@ -424,12 +430,12 @@ async function registerApi(app: FastifyInstance, lab: SessionService, scope: Ret
       agents: { type: 'array', maxItems: 32, items: composerAgent },
   };
   registerTurnRoutes(app, lab, scope, messageProperties);
-  app.post<{ Params: { id: string }; Body: ComposerSelection & { browserSnapshot?: boolean; browserReadId?: string; text: string; uploadIds?: string[]; fileRefs?: { path: string }[] } }>(`${scope.base}/sessions/:id/messages`, {
+  app.post<{ Params: { id: string }; Body: ComposerSelection & MessageFiles & { browserSnapshot?: boolean; browserReadId?: string; text: string } }>(`${scope.base}/sessions/:id/messages`, {
     schema: { params, body: { type: 'object', properties: messageProperties, required: ['text'], additionalProperties: false } },
   }, async (request, reply) => {
     const text = request.body.text.trim();
     validateMessage(text, request.body.quotes, request.body.quoteAnchors);
-    const execution = lab.start(request.params.id, text, { browserSnapshot: request.body.browserSnapshot, browserReadId: request.body.browserReadId, quoteAnchors: request.body.quoteAnchors, quotes: request.body.quotes, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
+    const execution = lab.start(request.params.id, text, { browserSnapshot: request.body.browserSnapshot, browserReadId: request.body.browserReadId, quoteAnchors: request.body.quoteAnchors, quotes: request.body.quotes, connectorIds: request.body.connectorIds, authoring: request.body.authoring, annotationRefs: request.body.annotationRefs, contextRefs: request.body.contextRefs, attachments: request.body.attachments, uploadIds: request.body.uploadIds, fileRefs: request.body.fileRefs, skill: request.body.skill, agent: request.body.agent, agents: request.body.agents }, scope.seat(request), undefined, lab.access ? workspaceIdentityOf(request).userId : undefined);
     reply.hijack();
     const stream = reply.raw;
     stream.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });

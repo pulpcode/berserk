@@ -1,4 +1,4 @@
-import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
@@ -84,7 +84,7 @@ test('typed references select using keyboard, preserve prose, show historical Sk
     await input(page).press('Enter');
     await expect(visible(page).getByLabel('Axon 的回复')).toContainText('本轮处理完成');
     expect(env.messages).toHaveLength(1);
-    expect(env.messages[0]).toMatchObject({ text: '请处理', fileRefs: [{ path: 'plans/方案.md' }], skill: { id: 'synthesis' }, agents: [{ name: 'analyst' }] });
+    expect(env.messages[0]).toMatchObject({ text: '请处理', attachments: [{ path: 'plans/方案.md', hash: expect.any(String) }], skill: { id: 'synthesis' }, agents: [{ name: 'analyst' }] });
     expect(env.messages[0]?.skill).not.toHaveProperty('content');
     await expect(picks(page)).toHaveCount(0);
     await expect(visible(page).getByLabel('本条消息使用的能力')).toContainText('analyst');
@@ -92,6 +92,38 @@ test('typed references select using keyboard, preserve prose, show historical Sk
     await visible(page).getByRole('button', { name: 'Skill · 资料综合写作', exact: true }).click();
     await expect(page.getByRole('dialog', { name: '本次使用的 Skill · 资料综合写作' })).toContainText('区分资料事实');
     expect(env.calls).toHaveLength(1);
+  } finally { await env.close(); }
+});
+
+test('a changed project reference needs explicit selection before resending', async ({ page }) => {
+  const env = await setup(page);
+  try {
+    await env.lab.createSession();
+    await page.goto('/');
+    await menu(page, '引用文件');
+    await visible(page).getByRole('textbox', { name: '筛选引用' }).fill('任务书');
+    await visible(page).getByRole('option', { name: /任务书.md/ }).click();
+    const files = visible(page).getByLabel('消息附件');
+    await expect(files.getByRole('button', { name: '预览 任务书.md' })).toBeEnabled();
+    await input(page).fill('请核实这份任务书');
+    await writeFile(join(env.files, '任务书.md'), '# 修订版');
+    await input(page).press('Enter');
+    await expect(files).toContainText('项目文件已变化，请重新选择。');
+    await expect(visible(page).getByRole('button', { name: '发送消息', exact: true })).toBeDisabled();
+    await expect(input(page)).toHaveValue('请核实这份任务书');
+    expect(env.calls).toHaveLength(0);
+    await page.reload();
+    await expect(files).toContainText('项目文件已变化，请重新选择。');
+    await expect(files.getByRole('button', { name: '移除 任务书.md' })).toBeEnabled();
+    await menu(page, '引用文件');
+    await visible(page).getByRole('textbox', { name: '筛选引用' }).fill('任务书');
+    await visible(page).getByRole('option', { name: /任务书.md/ }).click();
+    await expect(files.locator('.chat-file-tile')).toHaveCount(1);
+    await expect(files.locator('h1')).toHaveText('修订版');
+    await input(page).press('Enter');
+    await expect(visible(page).getByLabel('Axon 的回复')).toContainText('本轮处理完成');
+    expect(env.calls).toHaveLength(1);
+    expect(env.messages[1]?.attachments).not.toEqual(env.messages[0]?.attachments);
   } finally { await env.close(); }
 });
 
@@ -142,7 +174,7 @@ test('file picker browses directories and pagination, shares upload count and de
     await visible(page).getByLabel('选择附件').setInputFiles({ name: '上传.md', mimeType: 'text/markdown', buffer: Buffer.from('# 上传文件') });
     await expect(visible(page).getByLabel('消息附件')).toContainText('上传.md');
     await expect(visible(page).getByText('上传中', { exact: false })).toHaveCount(0);
-    await menu(page, '引用文件'); await visible(page).getByRole('textbox', { name: '筛选引用' }).fill('上传'); await visible(page).getByRole('option', { name: /上传.md/ }).click();
+    await menu(page, '引用文件'); await visible(page).getByRole('textbox', { name: '筛选引用' }).fill('上传'); await expect(visible(page).getByText('没有匹配项')).toBeVisible(); await visible(page).getByRole('button', { name: '关闭选择' }).click();
     await expect(visible(page).getByLabel('消息附件').locator('li')).toHaveCount(2);
     await menu(page, '引用文件'); await visible(page).getByRole('textbox', { name: '筛选引用' }).fill('资料00'); await visible(page).getByRole('option', { name: /资料00.txt/ }).click();
     await expect(visible(page).getByText('每条消息最多关联 2 个文件。')).toBeVisible();
@@ -460,5 +492,51 @@ test('consecutive parallel tool-only assistant turns retain separate child group
     await page.reload();
     await checkGroups();
     expect(batch).toBe(2);
+  } finally { await env.close(); }
+});
+
+test('chat draft, project reference, saved copy and reused input use their own scopes through the local API', async ({ page }) => {
+  const env = await setup(page);
+  try {
+    await env.lab.createSession();
+    await page.goto('/');
+    await expect(input(page)).toBeEnabled();
+    await visible(page).getByLabel('选择附件').setInputFiles({ name: '评审.md', mimeType: 'text/markdown', buffer: Buffer.from('# 评审材料') });
+    const draft = visible(page).getByLabel('消息附件');
+    await expect(draft.getByRole('button', { name: '预览 评审.md' })).toBeEnabled();
+    await expect(readFile(join(env.files, '评审.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await page.reload();
+    await expect(draft.locator('h1')).toHaveText('评审材料');
+    await menu(page, '引用文件');
+    await visible(page).getByRole('textbox', { name: '筛选引用' }).fill('任务书');
+    await visible(page).getByRole('option', { name: /任务书.md/ }).click();
+    await expect(draft.getByRole('button', { name: '预览 任务书.md' })).toBeEnabled();
+    await input(page).fill('核对这两份材料');
+    await input(page).press('Enter');
+    const sent = visible(page).getByLabel('本条消息引用的文件').first();
+    await expect(sent.locator('h1')).toHaveText(['评审材料', '任务']);
+    const attachment = { uploadId: expect.any(String) };
+    expect(env.messages[0]?.attachments).toEqual([attachment, { path: '任务书.md', hash: expect.any(String) }]);
+    await expect(readFile(join(env.files, '评审.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await page.reload();
+    await expect(sent.locator('h1')).toHaveText(['评审材料', '任务']);
+    await sent.getByRole('button', { name: '评审.md 更多操作' }).click();
+    await visible(page).getByRole('button', { name: '保存到当前项目' }).click();
+    await expect(visible(page).getByText('已保存到项目 · 评审.md')).toBeVisible();
+    await expect(readFile(join(env.files, '评审.md'), 'utf-8')).resolves.toBe('# 评审材料');
+    await writeFile(join(env.files, '评审.md'), '项目已更改');
+    await sent.getByRole('button', { name: '评审.md 更多操作' }).click();
+    await visible(page).getByRole('button', { name: '保存到当前项目' }).click();
+    await expect(visible(page).getByText('项目副本已修改')).toBeVisible();
+    await visible(page).getByRole('button', { name: '另存一份' }).click();
+    await expect(visible(page).getByText(/已保存到项目 · 评审 \(1\).md/)).toBeVisible();
+    await expect(readFile(join(env.files, '评审.md'), 'utf-8')).resolves.toBe('项目已更改');
+    await sent.getByRole('button', { name: '评审.md 更多操作' }).click();
+    await visible(page).getByRole('button', { name: '添加到聊天' }).click();
+    await expect(draft.locator('h1')).toHaveText('评审材料');
+    await input(page).fill('再次核对原件');
+    await input(page).press('Enter');
+    await expect(visible(page).getByLabel('本条消息引用的文件')).toHaveCount(2);
+    expect(env.messages[1]?.attachments).toEqual([{ inputId: (env.messages[0]?.attachments as { uploadId: string }[])[0]!.uploadId }]);
   } finally { await env.close(); }
 });

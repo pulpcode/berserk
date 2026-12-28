@@ -33,6 +33,8 @@ export interface CapabilityLibrary { skills: Array<{ id: string; name: string; d
 export interface ExpertBinding {
   schemaVersion: 1; sessionId: string; workspaceId: string; seatId: string;
   expertRef: ExpertRef; digest: string; boundAt: string; userId?: string; legacy?: true;
+  /** Fixed when this session is created. Older sessions retain the shared workspace. */
+  isolatedFiles?: true;
 }
 export interface SessionExpert extends ExpertSummary {
   currentRevisionId: string; updateAvailable: boolean; legacy?: true;

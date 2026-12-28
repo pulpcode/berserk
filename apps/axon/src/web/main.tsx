@@ -46,7 +46,9 @@ import { ModelPicker } from './ModelPicker';
 import { ApprovalModePicker } from './ApprovalModePicker';
 import { isUsableModel } from './model-default';
 import { DirectoryStatus } from './DirectoryStatus';
-import { Attachments, FilesPanel, useWorkspaceUploads } from './Files';
+import { Attachments } from './Attachments';
+import { ChatFilesProvider } from './ChatFiles';
+import { FilesPanel, useWorkspaceUploads } from './Files';
 import { LinkedWork, type WorkInboxHandle } from './WorkInbox';
 import { HandoffProvider } from './HandoffActions';
 import { WorkAssignmentDrawer } from './WorkAssignment';
@@ -268,7 +270,6 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
   const attachmentItems = chat.attachments.all[chat.draftKey] || [];
   const blockedAttachments = attachmentItems.some(item => item.status !== 'ready');
   const uploadFiles = (files: File[]) => { if (composerReady && fileLimits?.enabled && chat.workspaceId) chat.attachments.add(chat.resolveDraftOwner(), chat.workspaceId, files, fileLimits); };
-  const readyFiles = attachmentItems.filter(item => item.status === 'ready');
 
   const [compactionDetail, setCompactionDetail] = useState<{ sessionId: string; entryId: string }>();
   const [workspaceForm, setWorkspaceForm] = useState(false);
@@ -688,6 +689,10 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
     if (!action.jobId && !session.messages.length && !session.active && !session.lastResult && !chat.hasDraft(session.id)) {
       const resources = action.selection?.skill ? await api<WorkspaceResources>(`/api/workspaces/${encodeURIComponent(action.workspaceId)}/resources`) : undefined;
       const roles = action.selection?.agent ? await api<DelegatableAgent[]>(delegatableAgentsPath(session.id)) : undefined;
+      // Explicit first-send needs every project version before we publish the draft.
+      const max = fileLimits?.maxAttachments || 20;
+      if ((action.fileRefs?.length || 0) > max) throw new Error(`每条消息最多关联 ${max} 个文件。`);
+      const files = await Promise.all((action.fileRefs || []).map(file => chat.attachments.projectFile(session.workspaceId, file.path)));
       if (!current()) return false;
       const skill = resources?.skills.find(item => item.id === action.selection?.skill?.id);
       const role = roles?.find(item => item.agent.name === action.selection?.agent?.name && item.agent.hash === action.selection.agent.hash);
@@ -698,7 +703,7 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
         if (freshDraft) {
           if (skill && action.selection?.skill) chat.composerSelections.setSkill(session.id, { ...skill, hash: action.selection.skill.hash });
           if (role) chat.composerSelections.setAgents(session.id, [{ ...role.agent, displayName: role.name }]);
-          for (const file of action.fileRefs || []) chat.attachments.reference(session.id, action.workspaceId, { ...file, name: file.name || file.path.split('/').at(-1) || file.path }, fileLimits?.maxAttachments || 20);
+          for (const file of files) chat.attachments.reference(session.id, session.workspaceId, file, max, true);
         }
       }
     }
@@ -892,7 +897,7 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
           {mapEnabled && <OpenSituationMap disabled={!chat.workspaceId || chat.loading}/>}
           {personalOnly && currentTask && <button className="icon-button workspace-tool" aria-label="空间说明" title="空间说明" onClick={() => setTaskPanel({task:currentTask,visibility:'private'})}><BookOpen size={20} aria-hidden="true" /></button>}
           {!personalOnly&&seats.length > 0 && (!identity || currentTask?.visibility==='public') && <button ref={assignButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="分派工作" title="分派工作" aria-expanded={assignDrawerOpen} aria-controls={domId('work-assign-drawer')} disabled={!composerReady} onClick={() => toggleChatDrawer('assign')}><Workflow size={20} strokeWidth={1.75} aria-hidden="true" /></button>}
-          {fileLimits?.enabled && <button ref={filesButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="项目文件" title={filesOpen || filesUploadStatus === 'idle' ? '项目文件' : filesUploadStatus === 'failed' ? '项目文件（有上传未完成）' : '项目文件（后台上传中）'} onClick={() => toggleChatDrawer('files')} disabled={!chat.workspaceId} aria-expanded={filesOpen} aria-controls={domId('files-drawer')}><FolderOpen size={20} strokeWidth={1.75} aria-hidden="true" />{!filesOpen && filesUploadStatus !== 'idle' && <span className={`workspace-tool-dot ${filesUploadStatus === 'failed' ? 'is-danger' : 'is-active'}`} aria-hidden="true" />}</button>}
+          {fileLimits?.enabled && <button ref={filesButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="文件" title={filesOpen || filesUploadStatus === 'idle' ? '文件' : filesUploadStatus === 'failed' ? '项目文件（有上传未完成）' : '项目文件（后台上传中）'} onClick={() => toggleChatDrawer('files')} disabled={!chat.workspaceId} aria-expanded={filesOpen} aria-controls={domId('files-drawer')}><FolderOpen size={20} strokeWidth={1.75} aria-hidden="true" />{!filesOpen && filesUploadStatus !== 'idle' && <span className={`workspace-tool-dot ${filesUploadStatus === 'failed' ? 'is-danger' : 'is-active'}`} aria-hidden="true" />}</button>}
           <button ref={resourceButton} className="icon-button workspace-tool" data-chat-drawer-control aria-label="项目资料" title="项目资料" onClick={() => toggleChatDrawer('resources')} disabled={!chat.workspaceId} aria-controls={domId('resources-drawer')} aria-expanded={resourceOpen}><BookOpen size={20} strokeWidth={1.75} aria-hidden="true" /></button>
         </div>}
       </header>}
@@ -931,6 +936,11 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
           if (drawer && getComputedStyle(drawer).position === 'absolute') setChatDrawer(null);
           input?.focus({ preventScroll: true });
         }}>
+      <ChatFilesProvider workspaceId={chat.workspaceId} sessionId={chat.selected}
+        submitting={chat.attachments.submitted[chat.selected]} receiptRequestId={chat.receiptRequestId}
+        canWrite={composerReady && Boolean(fileLimits?.enabled)} snapshot={snapshot}
+        reference={file => chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 20)}
+        showProject={() => setChatDrawer('files')}>
       <div className="chat-work-layout" data-quote-scope={chat.draftKey}><div className="chat-work-main"
         onClickCapture={event => {
           if (!workPanelVisible || !(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
@@ -997,22 +1007,17 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
           {currentCard ? <>
             <ComposerInteractionCard key={currentCard.interactionId} interaction={currentCard} submission={chat.interactionSubmissions[currentCard.interactionId]} respond={chat.respondInteraction} query={chat.queryInteraction} composerInput={textarea} dockFocus={dockFocus} focusScope={interactionFocusScope} />
           </> : <form className={`composer${draggingFiles ? ' file-dragging' : ''}${voice.status === 'recording' ? ' is-voice-recording' : ''}`} onDragOver={event => { if (fileLimits?.enabled && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDraggingFiles(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDraggingFiles(false); }} onDrop={event => { if (fileLimits?.enabled && event.dataTransfer.files.length) { event.preventDefault(); setDraggingFiles(false); uploadFiles(Array.from(event.dataTransfer.files)); } }} onSubmit={event => { event.preventDefault(); if (voice.status !== 'idle') return; submitComposer(); }}>
-            {blockedAttachments && <Attachments items={attachmentItems.filter(item => item.status !== 'ready')}
+            {attachmentItems.length > 0 && <Attachments key={'attachments:' + chat.draftKey} items={attachmentItems}
               remove={item => { if (!choosingNewSpace) void chat.attachments.remove(chat.draftKey, item); }}
               retry={item => { if (!choosingNewSpace) void chat.attachments.retry(item); }} />}
             <QuoteReferenceList clearResources={() => {
               const owner = chat.resolveDraftOwner();
               if (sources.length) chat.composerSelections.setContextRefs(owner, []);
               if (annotations.length) chat.composerSelections.setAnnotationRefs(owner, []);
-              for (const item of readyFiles) void chat.attachments.remove(chat.draftKey, item);
-            }} key={chat.draftKey} resourceCount={readyFiles.length + sources.length + annotations.length}
+            }} key={chat.draftKey} resourceCount={sources.length + annotations.length}
               renderResources={limit => {
-                const mapLimit = Math.max(0, limit - readyFiles.length);
+                const mapLimit = limit;
                 return <>
-                  {readyFiles.length > 0 && limit > 0 && <Attachments
-                    items={readyFiles.slice(0, limit)}
-                    remove={item => { if (!choosingNewSpace) void chat.attachments.remove(chat.draftKey, item); }}
-                    retry={item => { if (!choosingNewSpace) void chat.attachments.retry(item); }} />}
                   {mapEnabled && <MapReferenceChips sources={sources.slice(0, mapLimit)}
                     annotations={annotations.slice(0, Math.max(0, mapLimit - sources.length))}
                     removeSource={ref => {
@@ -1028,9 +1033,21 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
             {(busy || !hasWebQuote(picks?.quotes)) && <BrowserReference browser={chat.browser} companion={companion} busy={busy || !snapshot} label={browserLabel} />}
             <ComposerReferences openBrowser={chat.browser.openBrowser && (() => chat.browser.openBrowser?.(browserLabel))} key={`${chat.draftKey}:${seatActive}:${view}`} control={referenceControl} onOpenChange={setReferenceOpen} scope={chat.draftKey} workspaceId={chat.workspaceId} enabled={seatActive && view === 'chat' && !choosingNewSpace && !chat.loading && !busy} managementSkills={managementSkills} allowManagement={canSelectManagement} fileEnabled={Boolean(fileLimits?.enabled && chat.workspaceId)} text={chat.draft} textarea={textarea} selection={chat.composerSelections.all[chat.draftKey] || {}} setText={chat.setDraft} delegatable={delegatable} selectSkill={skill => chat.composerSelections.setSkill(chat.resolveDraftOwner(), skill)} selectAgents={agents => chat.composerSelections.setAgents(chat.resolveDraftOwner(), agents)} selectConnectors={refs => { if (!busy && !choosingNewSpace) chat.composerSelections.setConnectorRefs(chat.resolveDraftOwner(), refs); }} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 0)} upload={() => attachmentInput.current?.click()} />
             {chat.attachments.notice[chat.draftKey] && <p className="attachment-notice" role="status">{chat.attachments.notice[chat.draftKey]}</p>}
-            {draggingFiles && <p className="attachment-notice">松开文件，上传到当前项目</p>}
+            {draggingFiles && <p className="attachment-notice">松开以添加到消息</p>}
             <VoiceNoticeBanner voice={voice} />
-            <textarea id={domId('message-input')} aria-label="发送消息" ref={textarea} disabled={!composerReady} rows={1} value={chat.draft} placeholder={prediction.text || "描述你的问题，或继续补充想法…"} title={prediction.text} className={prediction.text ? "has-prompt-suggestion" : undefined} onChange={event => { prediction.edit(); chat.setDraft(event.target.value); const input = event.nativeEvent as InputEvent; if (composing.current || input.isComposing) return; referenceControl.current?.input(event.target.value, event.target.selectionStart, !composing.current && !input.isComposing && input.inputType !== 'insertFromPaste'); }} onPaste={() => referenceControl.current?.close()} onCompositionStart={() => { composing.current = true; prediction.startComposition(); }} onCompositionEnd={event => { composing.current = false; prediction.endComposition(); referenceControl.current?.input(event.currentTarget.value, event.currentTarget.selectionStart, true); }} onClick={event => referenceControl.current?.caret(event.currentTarget.selectionStart, event.currentTarget.selectionEnd)} onKeyDown={event => {
+            <textarea id={domId('message-input')} aria-label="发送消息" ref={textarea} disabled={!composerReady} rows={1} value={chat.draft} placeholder={prediction.text || "描述你的问题，或继续补充想法…"} title={prediction.text} className={prediction.text ? "has-prompt-suggestion" : undefined} onChange={event => { prediction.edit(); chat.setDraft(event.target.value); const input = event.nativeEvent as InputEvent; if (composing.current || input.isComposing) return; referenceControl.current?.input(event.target.value, event.target.selectionStart, !composing.current && !input.isComposing && input.inputType !== 'insertFromPaste'); }} onPaste={event => {
+              referenceControl.current?.close();
+              if (!fileLimits?.enabled || !event.clipboardData.files.length) return;
+              event.preventDefault();
+              const text = event.clipboardData.getData('text/plain');
+              if (text) {
+                prediction.edit();
+                const input = event.currentTarget;
+                input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+                chat.setDraft(input.value);
+              }
+              uploadFiles(Array.from(event.clipboardData.files));
+            }} onCompositionStart={() => { composing.current = true; prediction.startComposition(); }} onCompositionEnd={event => { composing.current = false; prediction.endComposition(); referenceControl.current?.input(event.currentTarget.value, event.currentTarget.selectionStart, true); }} onClick={event => referenceControl.current?.caret(event.currentTarget.selectionStart, event.currentTarget.selectionEnd)} onKeyDown={event => {
               if (!composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && referenceControl.current?.keyDown(event)) return;
               if (!composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
                 if (event.key === 'Tab' && prediction.text && prediction.accept()) { event.preventDefault(); return; }
@@ -1057,8 +1074,8 @@ function BusinessApp({ identityKey, intelOnly = false, active: seatActive, seatI
       {resourceOpen && chat.workspaceId && <Resources id={domId('resources-drawer')}
         tab={resourceTabs[chat.workspaceId] || '指令'} selectTab={selectResourceTab} positions={resourcePositions}
         key={chat.workspaceId} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} resources={currentResources && !canSelectManagement ? { ...currentResources, skills: currentResources.skills.filter(skill => !isManagementSkill(skill.id)) } : currentResources} resourceError={resourceErrors[chat.workspaceId]} reloadResources={() => setResourceReload(value => value + 1)} instructions={instructions} close={() => { setChatDrawer(null); resourceButton.current?.focus(); }} />}
-      {filesOpen && fileLimits?.enabled && chat.workspaceId && <FilesPanel key={chat.workspaceId} id={domId('files-drawer')} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} close={() => { setChatDrawer(null); filesButton.current?.focus(); }} canUpload={composerReady && Boolean(fileLimits?.enabled)} canReference={composerReady && !choosingNewSpace} queue={workspaceUploads} executionAvailable={Boolean(fileLimits?.executionAvailable)} referencedPaths={new Set(attachmentItems.filter(item => item.workspaceId === chat.workspaceId && item.status === 'ready' && item.path).map(item => item.path!))} refreshKey={attachmentItems.filter(item => item.status === 'ready').map(item => item.id).join(',')} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 20)} unreference={filePath => { const existing = attachmentItems.find(item => item.workspaceId === chat.workspaceId && item.path === filePath); if (existing && !choosingNewSpace) void chat.attachments.remove(chat.draftKey, existing); }} />}
-      </div></QuoteProvider>}
+      {filesOpen && fileLimits?.enabled && chat.workspaceId && <FilesPanel key={chat.draftKey} id={domId('files-drawer')} workspaceId={chat.workspaceId} name={chat.workspace?.name || '项目'} close={() => { setChatDrawer(null); filesButton.current?.focus(); }} canUpload={composerReady && Boolean(fileLimits?.enabled)} canReference={composerReady && !choosingNewSpace} queue={workspaceUploads} executionAvailable={Boolean(fileLimits?.executionAvailable)} referencedPaths={new Set(attachmentItems.filter(item => item.workspaceId === chat.workspaceId && item.status === 'ready' && !item.inputId && item.path).map(item => item.path!))} refreshKey={attachmentItems.filter(item => item.status === 'ready').map(item => item.id).join(',')} reference={file => !choosingNewSpace && chat.attachments.reference(chat.resolveDraftOwner(), chat.workspaceId, file, fileLimits?.maxAttachments || 20)} unreference={filePath => { const existing = attachmentItems.find(item => item.workspaceId === chat.workspaceId && !item.inputId && item.path === filePath); if (existing && !choosingNewSpace) void chat.attachments.remove(chat.draftKey, existing); }} />}
+      </div></ChatFilesProvider></QuoteProvider>}
       </SituationWorkspace>
     </main>
     <SituationWorkspace active={view==='information'}>

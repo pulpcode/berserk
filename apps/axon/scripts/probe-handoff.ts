@@ -240,7 +240,7 @@ async function attachmentScenario(item:AttachmentFixture) {
     assert.deepEqual(card.action.payload.handoff?.files,work.inputFiles,'卡片实际附件与交接文件一致');
     const paths = action.payload.inputPaths;
     assert.ok(Array.isArray(paths),'真实附件参数应为路径数组');
-    assert.deepEqual(sorted(paths.map(path => path.replace(/^\/workspace\//,''))),sorted(expected.map(file => file.name)), '实际调用选择的路径必须与本场景资料一致');
+    assert.deepEqual(sorted(paths),sorted(expected.map(file => '/project/' + file.name)), '实际调用选择的路径必须与本场景资料一致');
     assert.deepEqual(confirmed.files,work.inputFiles,'准备时的固定附件应与确认交接后的工作输入相同');
     for (const file of work.inputFiles) {
       const original = expected.find(value => value.name === file.name)!;

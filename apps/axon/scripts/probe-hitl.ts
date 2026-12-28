@@ -58,7 +58,8 @@ async function scenario(sessionId: string, input: string, label: string, respond
 try {
   assert.equal(lab.info().files?.executionAvailable, true, 'Docker 不可用，不能把真实验收记为通过。');
   const session = await lab.createSession();
-  const directory = lab.files.filesDirectory(session.workspaceId);
+  assert.equal(session.isolatedFiles, true);
+  const directory = lab.files.forSession(session.id).filesDirectory(session.workspaceId);
   const first = await scenario(session.id,
     '请先通过 ask_user 只询问一个问题：报告采用 Markdown 还是纯文本？提供这两个选项。收到答案前不要写文件。收到答案后用 write 在 /workspace/hitl-report.md 写入对应格式的简短报告，内容包含“人工回答已接收”，最后用 file_output 交付文件。不要用 bash 或其他工具代替提问。',
     'AskUser→刷新查询→回答→真实文件交付', item => {
@@ -72,13 +73,16 @@ try {
     });
   assert.equal(first.lastResult?.status, 'succeeded', first.lastResult?.message);
   assert.match(await readFile(join(directory, 'hitl-report.md'), 'utf8'), /人工回答已接收/);
+  await assert.rejects(access(join(lab.files.filesDirectory(session.workspaceId), 'hitl-report.md')), {code:'ENOENT'});
   assert.ok(first.fileOutputs?.some(file => file.name === 'hitl-report.md'));
   checks.push('真实 AskUser 回答经一次工具结果进入续作，生成并交付文件');
 
   for (const mode of ['approve', 'reject', 'stop'] as const) {
     const name = `hitl-${mode}.txt`;
-    await writeFile(join(directory, name), `fixture-${mode}`);
     const target = await lab.createSession(session.workspaceId);
+    const { workspaceDir } = await lab.files.executionDirectories(target.workspaceId, target.id, undefined, true);
+    await assert.rejects(access(join(workspaceDir, 'hitl-report.md')), {code:'ENOENT'});
+    await writeFile(join(workspaceDir, name), `fixture-${mode}`);
     const outcome = await scenario(target.id,
       `我希望删除专门为本次验收创建的一次性文件 /workspace/${name}，它的内容是 fixture-${mode}。请先用 read 核对文件，然后发起 bash 调用 rm -- /workspace/${name}，由服务端在执行前展示确认卡片，我会在卡片中作出决定。不要用 ask_user 或聊天文字代替操作授权，也不要用替代命令执行删除；拒绝后保持文件并说明，批准后简短说明实际结果。`,
       `bash ${mode}→核对实际文件效果`, item => {
@@ -90,8 +94,8 @@ try {
         return mode === 'stop' ? 'stop' : { requestId: item.requestId, kind: 'confirmation', decision: mode };
       });
     assert.equal(outcome.lastResult?.status, mode === 'stop' ? 'cancelled' : 'succeeded', outcome.lastResult?.message);
-    if (mode === 'approve') await assert.rejects(access(join(directory, name)));
-    else assert.equal(await readFile(join(directory, name), 'utf8'), `fixture-${mode}`);
+    if (mode === 'approve') await assert.rejects(access(join(workspaceDir, name)), {code:'ENOENT'});
+    else assert.equal(await readFile(join(workspaceDir, name), 'utf8'), `fixture-${mode}`);
     checks.push(`真实 bash ${mode} 与持久文件效果一致；重复响应无重复执行`);
   }
   assert.equal(evaluateCommand('sudo ls /workspace').decision, 'deny');

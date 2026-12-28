@@ -30,7 +30,10 @@ export function requestsLocalDownload(text:string) {
 
 export class BrowserFiles {
   constructor(private files:FileService, private workspace:string, private seat:string, readonly allowLocal:boolean) {}
-  get scope() { return this.files.workspaces.get(this.workspace,this.seat).name; }
+  get importHint() {
+    const workspace = this.files.workspaces.get(this.workspace,this.seat);
+    return this.files.sessionScoped ? '导入当前对话的工作目录，其他对话不可见' : '导入工作区「' + workspace.name + '」，同区会话可见';
+  }
   get limit() { return Math.min(browserFileLimit,this.files.maxFileBytes); }
 
   async candidates(search:string) {

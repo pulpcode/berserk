@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { disposeSubagentScratch } from '../files/service.js';
 import { evaluateSubagentCommand, inspectionPipeline } from './command-policy.js';
-import type { BashExecutionOptions, RequestSandbox } from './docker.js';
+import { mountedFileHelper, type BashExecutionOptions, type RequestSandbox } from './docker.js';
 
 export interface SubagentSandboxScope {
   readonly subagentId?: string;
   readonly inputsRoot: string;
   readonly workRoot: string;
   ensureWorkDir(signal?: AbortSignal): Promise<void>;
-  /** Relative paths are local to workRoot. Use absolute /workspace paths for seat inputs. */
+  /** Relative paths are local to workRoot. Use absolute paths for mounted inputs. */
   readFile(path: string, signal?: AbortSignal): Promise<Buffer>;
   writeWorkFile(path: string, data: string | Buffer, signal?: AbortSignal): Promise<void>;
   editWorkFile(path: string, oldText: string, newText: string, signal?: AbortSignal): Promise<void>;
@@ -18,7 +18,7 @@ export interface SubagentSandboxScope {
   dispose(): Promise<void>;
 }
 
-const fileHelper = readFileSync(new URL('./subagent-files.py', import.meta.url), 'utf8');
+const fileHelper = mountedFileHelper + '\n' + readFileSync(new URL('./subagent-files.py', import.meta.url), 'utf8');
 const commandHelper = readFileSync(new URL('./subagent-command.py', import.meta.url), 'utf8');
 const inspectHelper = readFileSync(new URL('./subagent-inspect.py', import.meta.url), 'utf8');
 const quote = (arg: string) => "'" + arg.replaceAll("'", "'\"'\"'") + "'";
@@ -69,7 +69,11 @@ export class SharedRequestSandboxScope implements SubagentSandboxScope {
       .some(part => !part || part === '.' || part === '..')) throw new Error('子专家文件路径无效。');
     const absolute = posix.resolve(this.workRoot, path);
     if (absolute.startsWith(this.workRoot + '/')) return absolute;
-    if (!workOnly && absolute.startsWith(this.inputsRoot + '/') && absolute.split('/')[2].toLowerCase() !== '.axon-subagents') return absolute;
+    if (!workOnly && absolute.split('/')[2]?.toLowerCase() !== '.axon-subagents') {
+      if (absolute.startsWith(this.inputsRoot + '/')
+        || (this.sandbox.scope.inputsDir && absolute.startsWith('/inputs/'))
+        || (this.sandbox.scope.projectDir && absolute.startsWith('/project/'))) return absolute;
+    }
     throw new Error('目标路径超出子专家工作目录。');
   }
 

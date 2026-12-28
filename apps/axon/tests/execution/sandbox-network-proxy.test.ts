@@ -482,7 +482,7 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('bridges real --network=no
   const app = await createApp(lab);
   cleanups.push(() => app.close());
   const session = await lab.createSession();
-  const workspaceDir = lab.files.filesDirectory(session.workspaceId);
+  const { workspaceDir } = await lab.files.executionDirectories(session.workspaceId, session.id, undefined, true);
   await writeFile(join(workspaceDir, scriptName), [
     'import json, urllib.request, urllib.error',
     'results = {}',

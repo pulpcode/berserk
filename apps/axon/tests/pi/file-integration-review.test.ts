@@ -19,7 +19,7 @@ async function setup(reply:(index:number)=>Reply, unavailable=false, cleanupFail
     if(cleanupFailure && args[0]==='ps' && args.includes('--no-trunc')) return {code:0,stdout:Buffer.from('remaining-container'),stderr:Buffer.alloc(0)};
     if(args[0]==='exec') {
       if(args.some(arg=>arg.includes('info=os.fstat(fd)'))) return {code:0,stdout:Buffer.from(JSON.stringify({directory:false,mtimeMs:100,size:12})),stderr:Buffer.alloc(0)};
-      const operation=args[args.indexOf('/opt/axon/files.py')+1];
+      const operation=args[args.findIndex(arg=>arg==='/opt/axon/files.py' || arg.endsWith('\nrun_mounted_operation()'))+1];
       return {code:0,stdout:Buffer.from(operation==='stat'?JSON.stringify({directory:false}):'文件内容'),stderr:Buffer.alloc(0)};
     }
     return {code:0,stdout:Buffer.alloc(0),stderr:Buffer.alloc(0)};
@@ -45,12 +45,19 @@ describe('file execution integration review',()=>{
     expect(calls.some(args=>args[0]==='run')).toBe(false);
   });
   it('initializes logs for the first file read in a fresh workspace without an upload or file-panel visit',async()=>{
-    const {lab,calls}=await setup(index=>index===0?{tools:[{name:'read',arguments:{path:'hello.txt'}}]}:{text:'读取完成'});
+    const {lab,calls}=await setup(index=>index===0?{tools:[{name:'read',arguments:{path:'/project/hello.txt'}}]}:{text:'读取完成'});
     const workspace=await lab.workspaces.create('新项目');const session=await lab.createSession(workspace.id);
     await writeFile(join(lab.files.filesDirectory(workspace.id),'hello.txt'),'hello');
     await lab.start(session.id,'读取文件').run(()=>{});
     const snapshot=lab.get(session.id);
     expect(snapshot.messages.find(message=>message.role==='tool'&&message.toolName==='read')?.isError).toBe(false);
+    const mounts = calls.find(args=>args[0]==='run')!.filter(arg=>arg.startsWith('type=bind,'));
+    expect(mounts).toEqual(expect.arrayContaining([
+      expect.stringContaining('/sessions/' + session.id + '/work,dst=/workspace'),
+      expect.stringContaining('/sessions/' + session.id + '/logs,dst=/logs,readonly'),
+      expect.stringContaining('/sessions/' + session.id + '/inputs,dst=/inputs,readonly'),
+      expect.stringContaining('/' + workspace.id + '/files,dst=/project,readonly'),
+    ]));
     expect(calls.filter(args=>args[0]==='run')).toHaveLength(1);
     expect(calls.filter(args=>args[0]==='rm')).toHaveLength(1);
   });

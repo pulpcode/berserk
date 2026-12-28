@@ -16,7 +16,7 @@ import type { AnnotationContext, AnnotationSelection, LoadedAnnotationSelection 
 import type { ContextRef, LoadedContextSelection } from './context.js';
 import type { CommandPolicyRecord, Interaction } from './interactions.js';
 export type * from './interactions.js';
-import type { FileRef, FileOutput } from './files.js';
+import type { FileRef, FileOutput, ChatFileSelection } from './files.js';
 export type * from './files.js';
 export type * from './collaboration.js';
 export type * from './network.js';
@@ -107,6 +107,12 @@ export interface ConversationTurn {
   completedAt?: string;
 }
 export interface SessionSummary { id: string; workspaceId: string; workItemId?: string; title: string; updatedAt: string }
+export interface MessageFiles {
+  attachments?: ChatFileSelection[];
+  /** Legacy callers submit project uploads and file references separately. */
+  uploadIds?: string[];
+  fileRefs?: { path: string }[];
+}
 /** Host queue projection only; never appended to native conversation history. */
 export interface BackgroundJobReservation { id: string; status: 'queued' | 'running'; revision: number }
 export interface SessionActivity extends SessionSummary {
@@ -134,6 +140,7 @@ export interface InputAction {
 }
 export interface InputResult { receipt: InputReceipt | null; queue: InputQueueState }
 export interface SessionSnapshot extends SessionSummary {
+  isolatedFiles?: boolean;
   approvalMode: import('./interactions.js').SessionApprovalMode;
   historyLeaf?: string | null;
   expert?: SessionExpert;

@@ -14,7 +14,7 @@ import { appendBlockText } from '../contracts/turn-messages';
 import { randomUUID } from './random-uuid';
 import { sessionAction } from './session-action';
 import { useInputQueue } from './useInputQueue';
-import { useAttachments } from './useAttachments';
+import { attachmentSelection, useAttachments } from './useAttachments';
 import { isManagementSkill, useComposerSelections, selectionInput, hasSelections, hasIntent, quoteLimitError } from './useComposerSelections';
 import { isUsableModel, resolveBaseDefaultModel, resolveNewSessionModel } from './model-default';
 import { useModelPreference } from './useModelPreference';
@@ -233,8 +233,9 @@ export function useChat(enabled = true, authenticated = false, visible = true, c
   }, [draft, recoverAttachments, recoverSelections]);
   const settleSubmitted = useCallback((id: string, result: Pick<RequestResult, 'requestId' | 'status'>, messages: PublicMessage[]) => {
     const marker = connectorSends.current[id];
-    const saved = messages.some(message => message.role === 'user' && message.requestId === result.requestId);
-    if (result.status === 'succeeded' || saved && (result.status === 'interrupted' || marker !== undefined)) {
+    const saved = messages.find(message => message.role === 'user' && message.requestId === result.requestId);
+    // Once accepted, any uploaded drafts belong to this user message even if the reply failed.
+    if (result.status === 'succeeded' || saved && (saved.attachments?.length || result.status === 'interrupted' || marker !== undefined)) {
       rememberSubmitted(id, '');
       clearSubmittedAttachments(id);
       clearSubmittedSelections(id);
@@ -924,7 +925,7 @@ export function useChat(enabled = true, authenticated = false, visible = true, c
     const files = attachments.current(key);
     const picks = composerSelections.current(key);
     if (!info || !hasIntent(text, picks) || files.some(file => file.status !== 'ready') || !isUsableModel(model) || modelsError || modelErrors[key] || modelLocks.current.has(key)) return;
-    const selectionInputs = { ...selectionInput(picks), ...(files.length ? { uploadIds: files.filter(file => file.uploadId).map(file => file.uploadId!), fileRefs: files.filter(file => !file.uploadId).map(file => ({ path: file.path! })) } : {}) };
+    const selectionInputs = { ...selectionInput(picks), ...(files.length ? { attachments: files.map(attachmentSelection) } : {}) };
     const limitError = quoteLimitError(text, selectionInputs, Boolean(info.chatStreamReconnect));
     if (limitError) {
       setErrors(previous => ({ ...previous, [key]: limitError }));
@@ -958,7 +959,7 @@ export function useChat(enabled = true, authenticated = false, visible = true, c
     setPriorOutcome(undefined);
     const baseline = before.lastResult?.requestId || '';
     const hasConnectorRefs = Boolean(picks.connectorRefs?.length);
-    const trackAdmission = hasConnectorRefs || Boolean(picks.quotes?.length);
+    const trackAdmission = Boolean(files.length) || hasConnectorRefs || Boolean(picks.quotes?.length);
     markConnectorSend(id, trackAdmission ? `pending:${baseline}` : undefined);
     const stream: ReplyStream = { previousResultId: baseline, terminal: false, lastActivity: Date.now(), controller: new AbortController() };
     const pulse = () => {
@@ -1190,7 +1191,7 @@ export function useChat(enabled = true, authenticated = false, visible = true, c
     }, workspaces, workspaceId,
     workspace: workspaces.find(item => item.id === workspaceId), selectWorkspace,
     beginNew, selectedForWorkspace: (id: string) => selectionsRef.current[id] || '', createWorkspace,
-    loading, creating, create, send, cancel, draftKey, attachments, composerSelections, inputQueue, completedForeground,
+    loading, creating, create, send, cancel, draftKey, attachments, receiptRequestId, composerSelections, inputQueue, completedForeground,
     resolveDraftOwner: () => movedDrafts.current.get(draftKey) || draftKey,
     interactionSubmissions, respondInteraction, queryInteraction,
     draft: drafts[draftKey] || '',

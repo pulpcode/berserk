@@ -1,0 +1,82 @@
+.chat-file-strip { max-width: 100%; min-width: 0; }
+.message.user .chat-file-strip { margin: 0 0 8px; }
+.composer .chat-file-strip { flex: 0 0 100%; max-height: min(34dvh, 400px); overflow: auto; }
+.chat-file-strip .chat-file-tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.chat-file-strip .chat-file-tile { position: relative; width: var(--cover-size); margin: 0; padding: 0; }
+.chat-file-cover {
+  position: relative; width: 100%; aspect-ratio: 1; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; isolation: isolate;
+}
+.chat-file-cover:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-file-cover:hover { border-color: var(--control-border-hover); }
+.chat-file-cover > .chat-file-open {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 9px;
+  padding: 0; background: transparent; cursor: zoom-in; opacity: 1;
+}
+.chat-file-cover > .chat-file-open:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 3%, transparent); }
+.chat-file-mini, .chat-file-caption, .chat-file-progress { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+.chat-file-mini { bottom: 30px; overflow: hidden; text-align: left; }
+.chat-file-mini > svg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--muted); }
+.chat-file-mini > :is(pre, .markdown-preview) {
+  width: 435%; transform-origin: top left; transform: scale(.23); overflow: hidden;
+  margin: 0; padding: 20px; font-size: 16px; line-height: 1.38; color: var(--text); text-align: left;
+}
+.chat-file-mini > pre { font-family: var(--font-mono); white-space: pre; }
+.chat-file-mini > .markdown-preview :is(ul,ol) { margin-left: 0; padding-left: 22px; }
+.chat-file-mini > .markdown-preview :is(p,ol,ul) { margin-block: 6px; }
+.chat-file-mini > img { display: block; width: 100%; height: auto; }
+.chat-file-cover.chat-image .chat-file-mini { bottom: 0; }
+.chat-file-cover.chat-image .chat-file-mini img { height: 100%; object-fit: cover; }
+.chat-file-caption { top: auto; display: flex; align-items: center; padding: 0 7px; gap: 4px; height: 30px; font-size: 12px; line-height: 16px; color: var(--text); }
+.chat-file-caption svg { flex: none; }
+.chat-file-name { display: flex; min-width: 0; overflow: hidden; white-space: nowrap; }
+.chat-file-name > span { overflow: hidden; text-overflow: ellipsis; }
+.chat-file-progress {
+  top: auto; display: grid; justify-items: center; gap: 2px; padding: 4px 6px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--text); line-height: 18px; font-size: 12px;
+}
+.chat-file-progress progress { width: 100%; height: 5px; accent-color: var(--accent); }
+.chat-file-origin, .chat-file-problem { display: block; font-size: 12px; line-height: 1.45; color: var(--muted); padding: 4px 2px 0; overflow-wrap: anywhere; }
+.chat-file-problem, .chat-file-progress.is-error { color: var(--danger); }
+.chat-file-tile > :is(.chat-file-remove, .chat-file-more).icon-button {
+  position: absolute; top: 5px; right: 5px; width: 24px; min-height: 24px; height: 24px;
+  padding: 0; border: 1px solid var(--line); color: var(--text); background: var(--surface);
+  border-radius: 50%; opacity: 0; box-shadow: var(--shadow-xs); transition: opacity 120ms;
+}
+.chat-file-tile:is(:hover,:focus-within,:has(:popover-open)) > .icon-button { opacity: 1; }
+.chat-file-overflow button {
+  display: grid; align-content: center; width: 44px; height: var(--cover-size);
+  background: var(--surface-subtle); border: 1px solid var(--line); color: var(--muted); border-radius: 10px; padding: 0; font-size: 13px;
+}
+.chat-file-overflow small { color: var(--danger); }
+.chat-file-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+.chat-file-actions > :is(a,button), .chat-file-notice button, .chat-file-problem button, .chat-file-tabs button {
+  display: inline-flex; align-items: center; gap: 8px; border: none; border-radius: 7px;
+  font-size: inherit; text-decoration: none; background: transparent; color: var(--text); min-height: 34px; padding: 6px 10px;
+}
+.chat-file-actions > :is(a,button):hover:not(:disabled), .chat-file-tabs button:hover:not(:disabled) { background: var(--control-hover); }
+.chat-file-actions.chat-file-popover {
+  position: fixed; width: 180px; margin: 0; padding: 5px; inset: auto;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-lg);
+}
+.chat-file-actions.chat-file-popover:not(:popover-open) { display: none; }
+.chat-file-actions.chat-file-popover:popover-open { display: grid; gap: 1px; }
+.chat-file-actions.chat-file-popover > :is(a,button) { justify-content: flex-start; color: var(--text); }
+.resource-panel.chat-file-gallery { max-width: min(1000px, 94vw); }
+.chat-file-gallery .panel-body { padding-block: 14px; }
+.chat-file-gallery .file-preview { margin: 0; padding: 0; border: 0; max-height: 68dvh; overflow: auto; }
+.chat-file-gallery .file-preview pre { max-height: none; }
+.chat-file-gallery .file-preview img { max-height: 67dvh; object-fit: contain; }
+.chat-file-gallery .chat-file-actions { justify-content: center; margin-top: 12px; }
+.chat-file-notice {
+  display: flex; align-items: center; gap: 8px; position: fixed; bottom: 20px; left: 50%;
+  transform: translateX(-50%); background: var(--surface); z-index: 20;
+  padding: 5px 12px; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); font-size: 13px;
+}
+.chat-file-notice > span { overflow-wrap: anywhere; }
+.chat-file-gallery .chat-file-notice { position: static; transform: none; justify-content: center; box-shadow: none; margin-top: 10px; }
+.chat-file-notice button, .chat-file-problem button { color: var(--accent-text); flex-shrink: 0; padding: 0 4px; min-height: 26px; }
+.chat-file-tabs { display: flex; gap: 4px; margin: 10px 16px 0; font-size: 13px; }
+.chat-file-tabs button { color: var(--muted); }
+.chat-file-tabs button[aria-selected=true] { color: var(--text); font-weight: 500; background: var(--faint); }
+.chat-file-tabs span { font-size: 11px; color: var(--muted); }

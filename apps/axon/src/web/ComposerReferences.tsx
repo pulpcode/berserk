@@ -1,7 +1,8 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from 'react';
 import { ArrowLeft, BookOpen, Bot, Check, ChevronRight, FileText, Folder, Globe2, Link, Upload, X } from 'lucide-react';
 import type { DelegatableAgent, LoadedComposerSelection, SkillFile, SkillInfo, WorkspaceResources } from '../contracts/index';
-import type { FileEntry, FileList } from '../contracts/files';
+import { useChatFiles } from './ChatFiles';
+import type { FileEntry, FileList, FileRef } from '../contracts/files';
 import { isManagementSkill, maxComposerAgents, type DraftAgent, type DraftSelection } from './useComposerSelections';
 import type { useDelegatableAgents } from './useDelegatableAgents';
 import './composer-experts.css';
@@ -12,7 +13,7 @@ import { connectorReady } from './ConnectorLibrary';
 
 type Mode = 'files' | 'skills' | 'agents' | 'menu' | 'connectors';
 type Picker = { scope: string; mode: Mode; query: string; directory: string; offset: number; index: number; fragment?: { start: number; end: number; text: string } };
-type Option = { kind: 'file'; file: FileEntry } | { kind: 'skill'; skill: SkillInfo } | { kind: 'agent'; expert: DelegatableAgent };
+type Option = { kind: 'file'; file: FileEntry & Partial<FileRef> } | { kind: 'skill'; skill: SkillInfo } | { kind: 'agent'; expert: DelegatableAgent };
 export interface ComposerReferenceHandle {
   open: (mode?: Mode) => void;
   input: (text: string, caret: number, allowTrigger: boolean) => void;
@@ -84,9 +85,13 @@ export function ComposerReferences({ openBrowser, control, scope, workspaceId, e
   useEffect(() => { const request = detailRequest.current; request.value++; return () => { request.value++; }; }, [scope, enabled]);
   const pathQuery = splitPath(picker?.query || '', picker?.directory || '');
   const queryKey = picker && (picker.mode === 'files' || picker.mode === 'skills') ? JSON.stringify([scope, workspaceId, picker.mode, pathQuery.path, pathQuery.search, picker.query, picker.offset, retry, allowManagement]) : '';
+  const chat = useChatFiles();
+  const recent: Option[] = picker?.mode === 'files' && !picker.offset && !pathQuery.path
+    ? (chat?.files || []).filter(file => file.inputId && file.name.toLocaleLowerCase().includes(pathQuery.search.toLocaleLowerCase()))
+      .map(file => ({ kind: 'file', file: { ...file, kind: 'file' } })) : [];
   const options: Option[] = picker?.mode === 'agents'
     ? filterDelegatableAgents(delegatable.agents, picker.query).map(expert => ({ kind: 'agent', expert }))
-    : result?.key === queryKey ? result.options : [];
+    : result?.key === queryKey ? [...recent, ...result.options] : [];
   const loading = picker?.mode === 'agents' ? delegatable.loading : Boolean(queryKey && result?.key !== queryKey);
   const index = Math.min(picker?.index || 0, Math.max(0, options.length - 1));
   const listId = domId('composer-references');
@@ -230,12 +235,12 @@ export function ComposerReferences({ openBrowser, control, scope, workspaceId, e
     {picker && <div className="reference-popover" aria-label="选择引用" onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setState(undefined); textarea.current?.focus({ preventScroll: true }); } }}>
       {picker.mode === 'menu' ? <div className="reference-menu">
         {openBrowser && <button type="button" onClick={()=>{setState(undefined);openBrowser();}}><Globe2 size={16} aria-hidden="true"/>引用网页</button>}
-        {fileEnabled && <><button type="button" onClick={() => { setState(undefined); upload(); }}><Upload size={16} aria-hidden="true" />上传文件</button><button type="button" onClick={() => open('files')}><Folder size={16} aria-hidden="true" />引用文件</button></>}
+        {fileEnabled && <><button type="button" onClick={() => { setState(undefined); upload(); }}><Upload size={16} aria-hidden="true" />添加附件</button><button type="button" onClick={() => open('files')}><Folder size={16} aria-hidden="true" />引用文件</button></>}
         <button type="button" disabled={!workspaceId} onClick={() => open('connectors')}><Link size={16} aria-hidden="true" />使用连接器</button>
         <button type="button" onClick={() => open('skills')}><BookOpen size={16} aria-hidden="true" />使用 Skill</button>{delegatable.agents.length > 0 && <button type="button" onClick={() => open('agents')}><Bot size={16} aria-hidden="true" />选择子专家</button>}
         {delegatable.error && <p role="alert">{delegatable.error} <button type="button" onClick={delegatable.retry}>重读子专家目录</button></p>}
       </div> : picker.mode === 'connectors' ? <ConnectorPicker workspaceId={workspaceId} refs={selection.connectorRefs || []} change={selectConnectors} close={() => { setState(undefined); textarea.current?.focus({ preventScroll: true }); }} /> : <>
-        <div className="reference-heading"><strong>{picker.mode === 'skills' ? 'Skill' : picker.mode === 'agents' ? '选择子专家' : '项目文件'}</strong>
+        <div className="reference-heading"><strong>{picker.mode === 'skills' ? 'Skill' : picker.mode === 'agents' ? '选择子专家' : '引用文件'}</strong>
           <button type="button" className="icon-button" aria-label="关闭选择" onClick={() => { setState(undefined); textarea.current?.focus({ preventScroll: true }); }}><X size={16} /></button>
         </div>
         {!picker.fragment && <input autoFocus aria-label="筛选引用" value={picker.query} placeholder={picker.mode === 'files' ? '文件名或目录/文件名' : '按名称或说明筛选'} onChange={event => setState({ ...picker, query: event.target.value, offset: 0, index: 0 })} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Enter') { event.preventDefault(); if (options[index]) choose(options[index]); } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setState({ ...picker, index: options.length ? (index + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length : 0 }); } }} />}
@@ -243,8 +248,8 @@ export function ComposerReferences({ openBrowser, control, scope, workspaceId, e
         {loading ? <p role="status">正在读取…</p> : result?.key === queryKey && result.error ? <p role="alert">{result.error}<button type="button" onClick={() => setRetry(value => value + 1)}>重试</button></p> : <div role="listbox" id={listId} aria-label={picker.mode === 'agents' ? '可选子专家' : '可选引用'} aria-multiselectable={picker.mode === 'agents' || undefined} className="reference-options">
           {options.map((option, position) => {
             const name = option.kind === 'file' ? option.file.name : option.kind === 'skill' ? option.skill.name : option.expert.name;
-            const description = option.kind === 'file' ? option.file.path : option.kind === 'skill' ? option.skill.description : option.expert.description;
-            const key = option.kind === 'file' ? option.file.path : option.kind === 'skill' ? option.skill.id : option.expert.expertId;
+            const description = option.kind === 'file' ? (option.file.inputId ? '当前对话' : '项目 · ' + option.file.path) : option.kind === 'skill' ? option.skill.description : option.expert.description;
+            const key = option.kind === 'file' ? option.file.inputId || option.file.path : option.kind === 'skill' ? option.skill.id : option.expert.expertId;
             const selected = option.kind === 'agent' && agents.find(item => item.name === option.expert.agent.name);
             const checked = Boolean(selected && option.kind === 'agent' && selected.hash === option.expert.agent.hash);
             return <div key={key}><button type="button" role="option" title={description} id={`${listId}-${position}`}

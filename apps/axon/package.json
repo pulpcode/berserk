@@ -85,6 +85,7 @@
     "fflate": "0.8.3",
     "lucide-react": "1.46.0",
     "maplibre-gl": "6.4.0",
+    "pdfjs-dist": "6.5.438",
     "puppeteer-core": "25.16.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

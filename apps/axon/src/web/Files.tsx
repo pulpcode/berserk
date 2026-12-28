@@ -1,17 +1,14 @@
-import { fingerprint } from './quoteAnchors';
-import { quoteSource, useQuoteFile } from './QuoteReferences';
+import { currentFileUrl, fileKind, fileSize, PreviewBody, useFilePreview } from './FilePreview';
+import { ConversationFiles, FileMenu, outputRef, useChatFiles } from './ChatFiles';
+export { fileSize, currentFileUrl } from './FilePreview';
+import { useQuoteFile } from './QuoteReferences';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, File, FileArchive, FileCode, FileImage, FileSpreadsheet, FileText, Folder, Maximize2, Paperclip, RefreshCw, Search, Upload, X } from 'lucide-react';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, Folder, Maximize2, Paperclip, RefreshCw, Search, Upload, X } from 'lucide-react';
 import type { FileEntry, FileList, FileOutput, FileRef, FileStatus, Upload as UploadRecord } from '../contracts/files';
 import { useApi, checkResponse } from './api';
 import { Panel } from './Resources';
 import { randomUUID } from './random-uuid';
-import type { DraftAttachment } from './useAttachments';
 
-export function fileSize(bytes: number) { return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KiB` : `${(bytes / 1024 / 1024).toFixed(1)} MiB`; }
-export const currentFileUrl = (workspaceId: string, path: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}/files/content?path=${encodeURIComponent(path)}`;
 const uploadEndpoint = (workspaceId: string, uploadId?: string) => `/api/workspaces/${encodeURIComponent(workspaceId)}/uploads${uploadId ? `/${encodeURIComponent(uploadId)}` : ''}`;
 
 export function HistoricalFile({ file, workspaceId }: { file: FileRef; workspaceId: string }) {
@@ -33,26 +30,10 @@ export function HistoricalFile({ file, workspaceId }: { file: FileRef; workspace
   return <li className="historical-file"><button onClick={() => void inspect()} disabled={loading} aria-label={`查看引用文件 ${file.name}`}><Paperclip size={14} aria-hidden="true" />{file.name}</button><small>引用路径：{file.path}</small>{loading && <small role="status">正在核对文件…</small>}{error && <small className="resource-error" role="alert">{error}</small>}{status && <><small role="status">{status.state === 'missing' ? '此路径的文件已不可用，请重新选择文件。' : status.state === 'changed' ? '文件已修改，下面链接为当前文件。' : '核对时文件与发送时一致。'}</small>{status.state !== 'missing' && <a href={url(currentFileUrl(workspaceId, file.path))} download={file.name}>下载当前文件</a>}</>}</li>;
 }
 
-type FileKindTone = 'doc' | 'sheet' | 'image' | 'code' | 'archive' | 'generic';
-type FileKind = { label: string; Icon: typeof FileText; tone: FileKindTone };
-const fileKinds: Record<string, FileKind> = {
-  md: { label: 'Markdown', Icon: FileText, tone: 'doc' }, txt: { label: '文本', Icon: FileText, tone: 'doc' }, pdf: { label: 'PDF', Icon: FileText, tone: 'doc' },
-  csv: { label: 'CSV 表格', Icon: FileSpreadsheet, tone: 'sheet' }, xls: { label: 'Excel 表格', Icon: FileSpreadsheet, tone: 'sheet' }, xlsx: { label: 'Excel 表格', Icon: FileSpreadsheet, tone: 'sheet' },
-  png: { label: 'PNG 图像', Icon: FileImage, tone: 'image' }, jpg: { label: 'JPEG 图像', Icon: FileImage, tone: 'image' }, jpeg: { label: 'JPEG 图像', Icon: FileImage, tone: 'image' }, gif: { label: 'GIF 图像', Icon: FileImage, tone: 'image' }, webp: { label: 'WebP 图像', Icon: FileImage, tone: 'image' },
-  json: { label: 'JSON', Icon: FileCode, tone: 'code' }, html: { label: 'HTML', Icon: FileCode, tone: 'code' }, css: { label: 'CSS', Icon: FileCode, tone: 'code' }, js: { label: 'JavaScript', Icon: FileCode, tone: 'code' }, ts: { label: 'TypeScript', Icon: FileCode, tone: 'code' }, tsx: { label: 'TypeScript', Icon: FileCode, tone: 'code' }, jsx: { label: 'JavaScript', Icon: FileCode, tone: 'code' }, py: { label: 'Python', Icon: FileCode, tone: 'code' }, sh: { label: 'Shell', Icon: FileCode, tone: 'code' }, yaml: { label: 'YAML', Icon: FileCode, tone: 'code' }, yml: { label: 'YAML', Icon: FileCode, tone: 'code' }, toml: { label: 'TOML', Icon: FileCode, tone: 'code' }, xml: { label: 'XML', Icon: FileCode, tone: 'code' }, svg: { label: 'SVG', Icon: FileCode, tone: 'code' },
-  zip: { label: 'ZIP 压缩包', Icon: FileArchive, tone: 'archive' }, tar: { label: 'TAR 压缩包', Icon: FileArchive, tone: 'archive' }, gz: { label: 'Gzip 压缩包', Icon: FileArchive, tone: 'archive' },
-};
-
-/** Local presentation metadata only: known extensions get a label and icon, everything else stays generic. */
-function fileKind(name: string): FileKind {
-  const extension = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
-  return fileKinds[extension] || { label: extension ? extension.toUpperCase() : '文件', Icon: File, tone: 'generic' };
-}
-
 export function FileOutputCard({ file }: { file: FileOutput }) {
   const { url } = useApi();
   const kind = fileKind(file.name);
-  return <div className="file-output" aria-label={`可下载文件：${file.name}`}><span className="file-output-icon" aria-hidden="true"><kind.Icon size={20} /></span><div className="file-output-text"><strong>{file.name}</strong><small>{kind.label} · {fileSize(file.size)}</small></div><a className="file-output-download" href={url(`/api/workspaces/${encodeURIComponent(file.workspaceId)}/downloads/${encodeURIComponent(file.downloadId)}`)} download={file.name} aria-label={`下载 ${file.name}`} title={`下载 ${file.name}`}><Download size={17} aria-hidden="true" /></a></div>;
+  return <div className="file-output" aria-label={`可下载文件：${file.name}`}><span className="file-output-icon" aria-hidden="true"><kind.Icon size={20} /></span><div className="file-output-text"><strong>{file.name}</strong><small>{kind.label} · {fileSize(file.size)}</small></div><FileMenu file={outputRef(file)}/><a className="file-output-download" href={url(`/api/workspaces/${encodeURIComponent(file.workspaceId)}/downloads/${encodeURIComponent(file.downloadId)}`)} download={file.name} aria-label={`下载 ${file.name}`} title={`下载 ${file.name}`}><Download size={17} aria-hidden="true" /></a></div>;
 }
 
 /** Adjacent same-request deliveries; the collapse choice is local and survives later streamed files. */
@@ -62,84 +43,6 @@ export function FileOutputGroup({ files }: { files: FileOutput[] }) {
   const collapsible = files.length > 4;
   const visible = collapsible && !expanded ? files.slice(0, 4) : files;
   return <div className={`file-output-group${files.length === 1 ? ' single' : ''}`}><div className="file-output-grid" id={gridId}>{visible.map(file => <FileOutputCard key={file.downloadId} file={file} />)}</div>{collapsible && <button type="button" className="file-output-toggle" aria-expanded={expanded} aria-controls={gridId} onClick={() => setExpanded(value => !value)}>{expanded ? '收起文件列表' : `展开其余 ${files.length - 4} 个文件`}<ChevronDown size={14} aria-hidden="true" /></button>}</div>;
-}
-
-export function Attachments({ items, remove, retry, notice }: { items: DraftAttachment[]; remove: (item: DraftAttachment) => void; retry: (item: DraftAttachment) => void; notice?: string }) {
-  const [detailId, setDetailId] = useState<string>();
-  return <div className="attachments">
-    <ul aria-label={items.some(item => item.status === 'ready') ? '消息附件' : '附件上传任务'}>{items.map(item => {
-      const ready = item.status === 'ready';
-      const expanded = detailId === item.id;
-      const status = ready ? item.uploadId ? '已保存到工作区' : '工作区文件'
-        : item.status === 'failed' ? '上传未完成' : '正在上传';
-      const original = item.originalName && item.originalName !== item.name ? '原文件名：' + item.originalName : '';
-      return <li key={item.id} className={`attachment ${item.status}`} aria-label={`${status}：${item.name}`}
-        title={[item.path || item.name, fileSize(item.size), original].filter(Boolean).join(' · ')}>
-        <Paperclip size={16} aria-hidden="true" />
-        <div className="attachment-detail">
-          {ready ? <button type="button" className="file-reference-detail" aria-expanded={expanded}
-            aria-label={`查看文件信息 ${item.name}`} onClick={() => setDetailId(expanded ? undefined : item.id)}>
-            <strong>{item.name}</strong>
-          </button> : <strong>{item.name}</strong>}
-          {original && <small>{original}</small>}
-          <small className="attachment-meta">{fileSize(item.size)} · {ready ? status : item.status === 'failed' ? '未完成' : item.progress === 100 ? '正在保存…' : `上传中 ${item.progress}%`}</small>
-          {item.path && item.path !== item.name && <small>{item.path}</small>}
-          {item.status === 'uploading' && <progress aria-label={`${item.name} 上传进度`} value={item.progress} max={100} />}
-          {item.error && <p className="resource-error" role="alert">{item.error}</p>}
-        </div>
-        {item.status === 'failed' && <button type="button" onClick={() => retry(item)} aria-label={`核对并重试 ${item.name}`}>核对并重试</button>}
-        <button type="button" className="icon-button" onClick={() => remove(item)}
-          aria-label={`${item.status === 'uploading' ? '取消上传' : '移除引用'} ${item.name}`}
-          title={item.status === 'uploading' ? '取消未完成的上传' : '仅移除引用，文件仍保留在工作区'}><X size={16} /></button>
-      </li>;
-    })}</ul>
-    {notice && <p className="attachment-notice" role="status">{notice}</p>}
-  </div>;
-}
-
-type PreviewPayload = { text?: string; image?: string };
-
-function useFilePreview(workspaceId: string, entry: FileEntry | undefined, reload: number) {
-  const { url, request: fetchScoped } = useApi();
-  const [state, setState] = useState<{ key: string; content?: PreviewPayload; error?: string }>();
-  const requestKey = entry ? `${workspaceId}:${entry.path}:${reload}` : '';
-  useEffect(() => {
-    if (!entry) return;
-    const controller = new AbortController();
-    let image: string | undefined;
-    void (async () => {
-      try {
-        const response = await checkResponse(await fetchScoped(url(`${currentFileUrl(workspaceId, entry.path)}&preview=1`), { signal: controller.signal, cache: 'no-store' }));
-        const type = response.headers.get('content-type')?.split(';')[0];
-        if (type === 'image/png' || type === 'image/jpeg') {
-          image = URL.createObjectURL(await response.blob());
-          if (!controller.signal.aborted) setState({ key: requestKey, content: { image } });
-          else URL.revokeObjectURL(image);
-        } else if (type === 'text/plain') {
-          const text = await response.text();
-          if (!controller.signal.aborted) setState({ key: requestKey, content: { text } });
-        } else {
-          throw new Error('此格式暂不支持预览，请下载查看。');
-        }
-      } catch (reason) {
-        if (!controller.signal.aborted) setState({ key: requestKey, error: reason instanceof Error ? reason.message : '读取失败，请下载查看。' });
-      }
-    })();
-    return () => { controller.abort(); if (image) URL.revokeObjectURL(image); };
-  }, [workspaceId, entry, requestKey, url, fetchScoped]);
-  if (!entry || state?.key !== requestKey) return { loading: Boolean(entry), content: undefined, error: '' };
-  return { loading: false, content: state.content, error: state.error || '' };
-}
-
-function PreviewBody({ entry, loading, content, error }: { entry: FileEntry; loading: boolean; content?: PreviewPayload; error: string }) {
-  if (error) return <p className="file-preview-status" role="status">{error}</p>;
-  if (loading || !content) return <p className="file-preview-status" role="status">正在读取文件…</p>;
-  if (content.image) return <img src={content.image} alt={entry.name} />;
-  const selection = { ...quoteSource({ type: 'file', path: entry.path }), 'data-file-digest': fingerprint(content.text || '') };
-  if (/\.md$/i.test(entry.name)) {
-    return <div {...selection} className="markdown-preview"><Markdown remarkPlugins={[remarkGfm]} components={{ img: ({ alt }) => <span>[图片：{alt || '未加载'}]</span>, a: ({ children }) => <span>{children}</span>, table: ({ children }) => <div className="markdown-table" role="region" tabIndex={0} aria-label="文件表格，可横向滚动"><table>{children}</table></div> }}>{content.text}</Markdown></div>;
-  }
-  return <pre {...selection} tabIndex={0}>{content.text}</pre>;
 }
 
 type WorkspaceUploadItem = {
@@ -292,6 +195,8 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
   executionAvailable: boolean;
 }) {
   const { url, request } = useApi();
+  const chat = useChatFiles();
+  const [project, setProject] = useState(!chat?.sessionId);
   const { uploads, transferUpload, dismissUpload, clearCompleted } = queue;
   function startWorkspaceUploads(files: File[]) {
     setNotice('');
@@ -311,10 +216,20 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
   useEffect(() => {
     setLoadingTarget(target);
     if (!target) return;
+    setProject(true);
     const path = target.path;
     setPreview({ path, name: path.split('/').pop()!, kind: 'file' });
     setReload(n => n + 1);
   }, [target]);
+  const locating = chat?.locating;
+  const located = chat?.located;
+  useEffect(() => {
+    if (!locating) return;
+    setProject(true);
+    setPreview({ ...locating, kind: 'file' });
+    setReload(n => n + 1);
+    located?.();
+  }, [locating, located]);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState('');
@@ -329,7 +244,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
     return () => window.clearTimeout(timer);
   }, [searchInput, search]);
 
-  const listKey = JSON.stringify([workspaceId, path, search, offset, reload, uploads.filter(item => item.status === 'completed').map(item => item.id), refreshKey || '']);
+  const listKey = JSON.stringify([workspaceId, chat?.saved, path, search, offset, reload, uploads.filter(item => item.status === 'completed').map(item => item.id), refreshKey || '']);
   const listing = listState?.listing;
   const error = listState?.error || '';
   const loading = listState?.key !== listKey;
@@ -377,7 +292,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
     }).catch(() => {});
   };
 
-  const previewData = useFilePreview(workspaceId, preview, reload);
+  const previewData = useFilePreview(preview?.name || '', preview ? currentFileUrl(workspaceId, preview.path) : undefined, undefined, false, reload);
   useEffect(() => {
     if (target && target === loadingTarget && preview?.path === target.path && !previewData.loading) target.ready();
   }, [target, loadingTarget, preview, previewData.loading]);
@@ -389,7 +304,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
       id={id}
       tabIndex={-1}
       className={`chat-right-drawer files-drawer${preview ? ' is-previewing' : ''}${dragging ? ' file-dragging' : ''}`}
-      aria-label="项目文件"
+      aria-label="文件"
       onKeyDown={event => {
         if (event.key === 'Escape' && !zoomOpen) {
           event.stopPropagation();
@@ -397,31 +312,34 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
         }
       }}
       onDragOver={event => {
-        if (canUpload && event.dataTransfer.types.includes('Files')) {
-          event.preventDefault();
-          setDragging(true);
-        }
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        if (project && canUpload) setDragging(true);
+        else event.dataTransfer.dropEffect = 'none';
       }}
       onDragLeave={event => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={event => {
-        if (canUpload && event.dataTransfer.files.length) {
-          event.preventDefault();
-          setDragging(false);
-          startWorkspaceUploads(Array.from(event.dataTransfer.files));
-        }
+        if (!event.dataTransfer.files.length) return;
+        event.preventDefault();
+        setDragging(false);
+        if (project && canUpload) startWorkspaceUploads(Array.from(event.dataTransfer.files));
       }}
     >
       <header className="chat-drawer-header">
         <div className="chat-drawer-heading">
-          <h2>项目文件</h2>
+          <h2>文件</h2>
           <p className="chat-drawer-subtitle" title={name}>{name}</p>
         </div>
-        <button type="button" className="icon-button" aria-label="关闭项目文件" title="关闭项目文件" onClick={close}><X size={18} aria-hidden="true" /></button>
+        <button type="button" className="icon-button" aria-label="关闭文件" title="关闭文件" onClick={close}><X size={18} aria-hidden="true" /></button>
       </header>
 
-      {preview ? <div className="files-preview-shell">
+      <div className="chat-file-tabs" role="tablist" aria-label="文件范围">
+        <button type="button" role="tab" aria-selected={!project} disabled={!chat?.sessionId} onClick={() => { setProject(false); setDragging(false); setPreview(undefined); }}>当前对话<span aria-hidden="true">{chat?.files.length}</span></button>
+        <button type="button" role="tab" aria-selected={project} onClick={() => setProject(true)}>项目文件{listing && !path && !search && <span aria-hidden="true">{listing.total}</span>}</button>
+      </div>
+      {!project ? <ConversationFiles/> : preview ? <div className="files-preview-shell">
         <div className="files-preview-bar">
           <button type="button" className="files-back-button" onClick={() => { setPreview(undefined); setZoomOpen(false); }}><ArrowLeft size={16} aria-hidden="true" />返回列表</button>
           <div className="files-preview-actions">
@@ -447,7 +365,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
       </div> : <div className="chat-drawer-body">
         <div className="files-controls">
           <div className="files-toolbar">
-            <button type="button" className="files-upload-button" disabled={!canUpload} onClick={() => input.current?.click()} title={canUpload ? '上传或拖入文件到工作区' : '当前空间不可上传文件'}><Upload size={15} aria-hidden="true" />上传文件</button>
+            <button type="button" className="files-upload-button" disabled={!canUpload} onClick={() => input.current?.click()} title={canUpload ? '上传或拖入文件到项目' : '当前空间不可上传文件'}><Upload size={15} aria-hidden="true" />上传到项目</button>
             <button type="button" className="icon-button" onClick={refresh} disabled={loading} aria-label="刷新文件列表" title="刷新文件列表"><RefreshCw size={16} aria-hidden="true" /></button>
             {listing && <span className="files-count" aria-live="polite">{listing.total} 项</span>}
             <input ref={input} className="visually-hidden" tabIndex={-1} type="file" multiple aria-label="上传项目文件" disabled={!canUpload} onChange={event => { startWorkspaceUploads(Array.from(event.target.files || [])); event.target.value = ''; }} />
@@ -461,7 +379,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
         </div>
         {!canUpload && <p className="files-inline-hint">当前空间为只读或已归档，仅可浏览、预览与下载。</p>}
         {!executionAvailable && <p className="files-inline-hint" role="status">可以上传和查看文件；处理环境尚未就绪。</p>}
-        {dragging && <p className="files-drop-banner" role="status">松开鼠标，上传到工作区文件库</p>}
+        {dragging && <p className="files-drop-banner" role="status">松开鼠标，上传到项目</p>}
         {notice && <p className="attachment-notice" role="status">{notice}</p>}
         {uploads.length > 0 && <div className="files-upload-section">
           <div className="files-upload-header">
@@ -529,7 +447,7 @@ export function FilesPanel({ id, workspaceId, name, close, canUpload, canReferen
               </div>
             </li>;
           })}
-          {listing?.entries.length === 0 && <li className="file-empty">{search ? '没有匹配的文件。' : '此目录还没有文件，可点击上方上传或直接拖入文件。'}</li>}
+          {listing?.entries.length === 0 && <li className="file-empty">{search ? '没有匹配的文件。' : '保存到项目后，可在本项目的其他对话中使用。'}</li>}
         </ul>}
         {listing && listing.total > listing.limit && <div className="file-pagination">
           <button type="button" disabled={offset === 0 || loading} onClick={() => setOffset(value => Math.max(0, value - 50))}>上一页</button>

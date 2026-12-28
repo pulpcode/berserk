@@ -209,7 +209,7 @@ export function subagentArtifactPromoteTool(files: FileService, parent: Parent, 
   onCorruption?: () => void;
   output: (file: FileOutput) => void;
 }) {
-  return guardedTool(defineTool({ name: 'subagent_artifact_promote', label: '晋升候选产物', description: '将已复核的候选产物复制到本工作区。已有同名文件时失败。可同时生成固定下载副本。',
+  return guardedTool(defineTool({ name: 'subagent_artifact_promote', label: '晋升候选产物', description: '将已复核的候选产物复制到当前工作目录 /workspace。已有同名文件时失败。可同时生成固定下载副本。',
     parameters: Type.Object({ artifactId: Type.String({ format: 'uuid' }), targetPath: Type.Optional(Type.String({ minLength: 1, maxLength: 4096 })),
       deliverToUser: Type.Optional(Type.Boolean()) }, { additionalProperties: false }), executionMode: 'sequential',
     execute: async (toolCallId, params, signal) => {

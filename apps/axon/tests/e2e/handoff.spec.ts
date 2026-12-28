@@ -169,18 +169,17 @@ test('seat switches preserve separate drafts, late Pi replies and scoped XHR upl
     await expect(visible(page).getByRole('textbox', { name: '发送消息' })).toHaveValue('');
     await visible(page).getByRole('textbox', { name: '发送消息' }).fill('B自己的草稿');
     await visible(page).getByLabel('选择附件', { exact: true }).setInputFiles({ name: 'B上传.txt', mimeType: 'text/plain', buffer: Buffer.from('B ONLY') });
-    await expect(visible(page).getByText('B上传.txt', { exact: true })).toBeVisible();
-    await expect(visible(page).getByRole('listitem', { name: /已保存到工作区/ })).toBeVisible();
+    await expect(visible(page).getByRole('button', { name: '预览 B上传.txt', exact: true })).toBeEnabled();
     await expect(visible(page).getByText('当前席位处理完毕', { exact: true })).toHaveCount(0);
     await expect.poll(() => env.lab.activity('test-seat').sessions[0]?.lastResult?.status).toBe('succeeded');
     await switchSeat(page, 'test-seat');
     await expect(visible(page).getByRole('textbox', { name: '发送消息' })).toHaveValue('A下一条草稿');
     await expect(visible(page).getByText('当前席位处理完毕', { exact: true })).toBeVisible();
-    await expect(visible(page).getByText('B上传.txt', { exact: true })).toHaveCount(0);
+    await expect(visible(page).getByRole('button', { name: '预览 B上传.txt', exact: true })).toHaveCount(0);
     const second = await context.newPage(); await env.connect(second); await second.goto('/'); await switchSeat(second, 'seat-b');
     expect(await visible(page).getByRole('combobox', { name: '测试席位' }).inputValue()).toBe('test-seat');
     const wb = env.lab.workspaces.list('seat-b').workspaces[0]!;
-    expect(await readFile(join(env.lab.files.filesDirectory(wb.id, 'seat-b'), 'B上传.txt'), 'utf8')).toBe('B ONLY');
+    await expect(readFile(join(env.lab.files.filesDirectory(wb.id, 'seat-b'), 'B上传.txt'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     await second.close();
     expect(env.paths.some(path => /test-seats\/seat-b\/workspaces\/.*\/uploads\/.*\/content$/.test(path))).toBe(true);
   } finally { await env.close(); }
@@ -258,7 +257,7 @@ test('text-only assignment shows zero actual attachments in confirmation and rec
 
 
 test('one native Agent action opens the existing card and browser approval commits exactly one handoff', async ({ page }) => {
-  const env = await setup(page, 0, index => index === 0 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { assigneeSeatId: 'seat-b', title: '浏览器交接', goal: '修订说明', inputPaths: ['任务书.md', '数据.csv'] } } } }] } : { text: '已完成交接' });
+  const env = await setup(page, 0, index => index === 0 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { assigneeSeatId: 'seat-b', title: '浏览器交接', goal: '修订说明', inputPaths: ['/project/任务书.md', '/project/数据.csv'] } } } }] } : { text: '已完成交接' });
   try {
     const session = await env.lab.createSession();
     const done = env.lab.start(session.id, '将两份资料交给 B').run(() => {});

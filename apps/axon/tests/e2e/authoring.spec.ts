@@ -25,12 +25,13 @@ async function setup(page: Page, reply: Parameters<typeof fakeRuntime>[1] = () =
   const fake = await fakeRuntime(config, context => context.tools?.length ? reply(context, authoringCall++) : { text: '' });
   let mounted = '';
   const runner: DockerRunner = async args => {
-    if (args[0] === 'run') mounted = args.find(arg => arg.startsWith('type=bind,src=') && arg.endsWith(',dst=/workspace'))!.slice('type=bind,src='.length, -',dst=/workspace'.length);
-    const at = args.indexOf('/opt/axon/files.py');
+    if (args[0] === 'run') mounted = args.find(arg => arg.startsWith('type=bind,src=') && arg.endsWith(',dst=/inputs,readonly'))!.slice('type=bind,src='.length, -',dst=/inputs,readonly'.length);
+    const at = args.findIndex(arg => arg.endsWith('\nrun_mounted_operation()'));
     let stdout = Buffer.from(args[0] === 'info' ? 'linux' : '');
     if (at >= 0 && ['read', 'stat'].includes(args[at + 1]!)) {
-      if (!reference || args[at + 2] !== '/workspace/' + reference) throw Error('Unexpected fixture read');
-      const file = join(mounted, reference);
+      const path = args[at + 2]!;
+      if (!reference || !/^\/inputs\/[\da-f-]+\/[^/]+$/.test(path) || !path.endsWith('/' + reference)) throw Error('Unexpected fixture read');
+      const file = join(mounted, path.slice('/inputs/'.length));
       if (args[at + 1] === 'stat') {
         const info = await stat(file);
         stdout = Buffer.from(JSON.stringify({ directory: info.isDirectory(), mtimeMs: info.mtimeMs, size: info.size }));
@@ -211,7 +212,11 @@ test('previous upload drives a team draft through native reads without selecting
   const reference = '交接步骤.md';
   const env = await setup(page, (context, index) => {
     if (index === 0) return { text: '已收到材料，等待下一步。' };
-    if (index === 1) return { tools: [{ name: 'read', arguments: { path: reference } }] };
+    if (index === 1) {
+      const path = JSON.stringify(context.messages).match(/\/inputs\/[\da-f-]+\/交接步骤\.md/)?.[0];
+      expect(path).toBeDefined();
+      return { tools: [{ name: 'read', arguments: { path } }] };
+    }
     if (index === 2) {
       const read = context.messages.findLast(message => message.role === 'toolResult' && message.toolName === 'read');
       expect(read?.role === 'toolResult' && JSON.stringify(read.content)).toContain(instructions);
@@ -228,9 +233,11 @@ test('previous upload drives a team draft through native reads without selecting
     await page.getByRole('button', { name: '新建对话', exact: true }).click();
     await personal(page);
     await page.getByLabel('选择附件', { exact: true }).setInputFiles({ name: reference, mimeType: 'text/markdown', buffer: Buffer.from(instructions) });
-    await expect(page.getByLabel('已保存到工作区：' + reference)).toBeVisible();
+    await expect(page.getByRole('button', { name: '预览 ' + reference, exact: true })).toBeEnabled();
     await send(page, '先收下这份交接参考材料。');
     await expect(page.locator('.message.assistant').last()).toContainText('已收到材料');
+    // A streamed text delta can arrive before the terminal snapshot accepts the next turn.
+    await expect(page.getByRole('button', { name: '发送消息', exact: true })).toBeVisible();
     await send(page, '根据上一轮文件起草交接检查专家团。');
     const card = page.locator('.composer-interaction.confirmation-card');
     for (const width of [1060, 1440]) {
@@ -247,8 +254,8 @@ test('previous upload drives a team draft through native reads without selecting
     await expect(page.getByRole('button', { name: '查看专家详情' })).toBeVisible();
     const sends = env.writes.filter(write => write.path.endsWith('/messages'));
     expect(sends).toHaveLength(2);
-    expect(sends[0].payload?.uploadIds).toHaveLength(1);
-    expect(sends[1].payload?.uploadIds).toBeUndefined();
+    expect(sends[0].payload?.attachments).toEqual([{ uploadId: expect.any(String) }]);
+    expect(sends[1].payload?.attachments).toBeUndefined();
     expect(sends.every(send => !send.payload?.skill && !send.payload?.authoring)).toBe(true);
   } finally { await env.close(); }
 });

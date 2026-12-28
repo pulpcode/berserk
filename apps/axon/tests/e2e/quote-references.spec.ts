@@ -53,7 +53,7 @@ test('quote snapshots and comments survive switching drafts and can be submitted
   await expect(page.locator('.quote-item')).toHaveCount(0);
   await page.getByRole('button', { name: /会话 A/ }).click();
   await expect(page.locator('.quote-comment')).toContainText('核对基准');
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await button(page, '预览 评估.md').click();
   await button(page, '放大查看 评估.md').click();
   await select(page.locator('dialog .markdown-preview strong'));
@@ -88,17 +88,17 @@ test('mixed draft shows first two cards and keeps independent comments at deskto
   await expect(page.locator('.quote-item .quote-snippet').last()).toHaveText('北部运力预计下降 40%。');
   await expect(page.locator('.quote-rail .quote-index')).toHaveText(['1', '2']);
   await input(page).fill('请统一统计口径，再修订报告。');
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await button(page, '引用 评估.md').click();
-  await button(page, '预览 评估.md').click();
+  await page.locator('.files-drawer').getByRole('button', { name: '预览 评估.md' }).click();
   for (let i = 0; i < 3; i++) {
     await select(page.locator(['.message.assistant strong', '.file-preview .markdown-preview p', '.message.assistant p'][i]!));
     await button(page, '批注').click();
     await page.getByRole('textbox', { name: '批注' }).fill(['核对基准日期', '补充计算依据', '说明对发车时间的影响'][i]!);
     await button(page, '添加批注').click();
   }
-  await expect(page.locator('.quote-summary')).toHaveAccessibleName(/7 项引用 · 3 条批注/);
-  await expect(page.locator('.quote-summary')).toHaveText('+5');
+  await expect(page.locator('.quote-summary')).toHaveAccessibleName(/6 项引用 · 3 条批注/);
+  await expect(page.locator('.quote-summary')).toHaveText('+4');
   await expect(page.locator('.quote-rail .quote-index')).toHaveText(['1', '2']);
   await expect(page.locator('.quote-rail .quote-snippet')).toHaveText(['评估运输能力', '北部运力预计下降 40%。']);
   for (const width of [1440, 1280, 1024]) {
@@ -128,7 +128,7 @@ test('mixed draft shows first two cards and keeps independent comments at deskto
   await page.locator('.quote-summary').click();
   await expect(page.getByRole('dialog', { name: '审阅引用' })).toBeVisible();
   expect((await send.boundingBox())!.y).toBe(before!.y);
-  await expect(page.locator('.quote-details .quote-item, .attachment.ready, .context-reference-chips > span')).toHaveCount(7);
+  await expect(page.locator('.quote-details .quote-item, .composer .chat-file-tile, .context-reference-chips > span')).toHaveCount(7);
   await expect(page.getByLabel('本次引用的地图对象')).toContainText('北部道路');
   await page.screenshot({ animations: 'disabled', path: info.outputPath('expanded.png') });
   await button(page, '编辑引用 4').click();
@@ -163,20 +163,21 @@ test('rejected comment-only request recovers the quote, editing and clearing pre
   await expect(button(page, '发送消息')).toBeDisabled();
 });
 
-test('file and map resources share the fold limit with text without losing source operations', async ({ page }) => {
+test('file previews remain separate from map and text quote expansion', async ({ page }) => {
   await setup(page);
   await restoreMapReference(page);
   await page.locator('.message.user .quote-message-button').click();
   await page.locator('.message.assistant .quote-message-button').click();
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await button(page, '引用 评估.md').click();
-  await expect(page.locator('.quote-summary')).toHaveText('+2');
+  await expect(page.locator('.quote-summary')).toHaveText('+1');
+  await page.locator('.composer').getByRole('button', { name: '预览 评估.md' }).click();
+  await expect(page.getByRole('dialog', { name: '评估.md' })).toContainText('来自项目');
+  await page.keyboard.press('Escape');
   await page.locator('.quote-summary').click();
-  await button(page, '查看文件信息 评估.md').click();
-  await expect(page.locator('.attachment.ready .attachment-meta')).toBeVisible();
-  await expect(button(page, '移除引用 评估.md')).toBeVisible();
   await button(page, '移除 ui-road-west-01').click();
-  await button(page, '移除引用 评估.md').click();
+  await button(page, '关闭审阅').click();
+  await button(page, '移除 评估.md').click();
   await expect(page.locator('.quote-summary')).toHaveAccessibleName(/2 项引用/);
 });
 
@@ -226,9 +227,9 @@ test('B+ review closes with Escape, preserves reading focus and clears only refe
   const app = await setup(page);
   await restoreMapReference(page);
   await input(page).fill('保留正文');
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await button(page, '引用 评估.md').click();
-  await button(page, '预览 评估.md').click();
+  await page.locator('.files-drawer').getByRole('button', { name: '预览 评估.md' }).click();
   for (const note of ['第一条', '第二条', '第三条']) {
     await select(page.locator('.file-preview .markdown-preview p'));
     await button(page, '批注').click();
@@ -239,7 +240,7 @@ test('B+ review closes with Escape, preserves reading focus and clears only refe
   await expect(page.locator('.quote-rail .quote-index')).toHaveText(['1', '2']);
   await expect(page.locator('.quote-rail .quote-opinion')).toHaveText(['第一条', '第二条']);
   const toggle = page.locator('.quote-summary');
-  await expect(toggle).toHaveText('+3');
+  await expect(toggle).toHaveText('+2');
   await toggle.click();
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
@@ -257,7 +258,7 @@ test('B+ review closes with Escape, preserves reading focus and clears only refe
 test('single text card fits its content and keeps the review control adjacent', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await setup(page);
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await select(page.locator('.message.assistant strong'));
   await button(page, '引用').click();
   const card = page.locator('.quote-rail .quote-item');
@@ -377,7 +378,7 @@ test('anchors distinguish identical selections and follow presentation id into r
 
 test('draft file anchor reopens the preview and falls back after file changes', async ({ page }, info) => {
   const app = await setup(page);
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await button(page, '预览 评估.md').click();
   await select(page.locator('.markdown-preview strong'));
   await button(page,'批注').click();
@@ -445,7 +446,7 @@ test('history shows the comment first and uses compact source controls in three 
   }});
   await page.setViewportSize({width:1280,height:800});
   await page.reload();
-  await button(page,'项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   const history = page.locator('.quote-history');
   await expect(history.locator('.history-preview')).toHaveText('补充这两条线路的运力数据');
   await history.locator('..').locator('..').screenshot({path:info.outputPath('collapsed.png')});
@@ -551,7 +552,7 @@ test('overlapping markers merge into a picker and inline file editor stays insid
   await expect(page.locator('.quote-inline textarea')).toHaveValue('核对整句');
   await page.keyboard.press('Escape');
 
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await button(page, '预览 评估.md').click();
   await select(page.locator('.file-preview .markdown-preview strong'));
   await button(page, '批注').click();
@@ -617,7 +618,7 @@ test('mixed plain quote and annotated quote align heights, number continuously a
   await page.locator('.composer').screenshot({ path: info.outputPath('mixed-quote-comment-review.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
 
-  await button(page, '项目文件').click();
+  await button(page, '文件').click(); await page.getByRole('tab', { name: '项目文件' }).click();
   await button(page, '预览 评估.md').click();
   const narrowFirst = (await items.nth(0).boundingBox())!;
   const narrowSecond = (await items.nth(1).boundingBox())!;

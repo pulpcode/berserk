@@ -61,14 +61,18 @@ export function compactionSummary(entry: Extract<SessionEntry, { type: 'compacti
     usage: tokenUsage(entry.usage)?.totalTokens ? tokenUsage(entry.usage) : null };
 }
 /** Guard public append operations: a failed append may already have mutated Pi's in-memory tree. */
-export function guardPersistence(manager: SessionManager, failed: () => void): void {
+export function guardPersistence(manager: SessionManager, failed: () => void, userPersisted?: () => void): void {
   let poisoned = false;
   for (const name of ['appendMessage', 'appendCompaction', 'appendCustomEntry', 'appendThinkingLevelChange', 'appendModelChange', 'appendCustomMessageEntry', 'appendSessionInfo', 'appendLabelChange'] as const) {
     const original = manager[name];
     Object.defineProperty(manager, name, { configurable: true, value: (...args: unknown[]) => {
       if (poisoned) throw new Error('会话记录保存失败，已停止继续写入。');
-      try { return Reflect.apply(original, manager, args); }
+      let result;
+      try { result = Reflect.apply(original, manager, args); }
       catch { poisoned = true; failed(); throw new Error('会话记录保存失败，已停止继续写入。'); }
+      // Pi notifies message_end listeners before persisting. Only a successful append commits the input.
+      if (name === 'appendMessage' && object(args[0]) && args[0].role === 'user') userPersisted?.();
+      return result;
     } });
   }
 }

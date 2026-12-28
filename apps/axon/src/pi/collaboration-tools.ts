@@ -7,15 +7,28 @@ import { CollaborationService, type AgentCommitGrant } from '../collaboration/se
 import { handoffConfirmation, workActionToolSchema, workReadSchema, handoffImportSchema, type ActorContext, type WorkPrepareInput } from '../contracts/collaboration.js';
 import type { Workspace } from '../contracts/index.js';
 import { RequestError } from '../contracts/errors.js';
+import { filePath } from '../files/service.js';
 
 export interface ApprovedWorkAction { operationId: string; parameters: Record<string, unknown>; grant: AgentCommitGrant }
 interface Options {
   actor: ActorContext; workspace: Workspace; sessionId: string; requestId: string; signal: AbortSignal;
+  isolatedFiles?: boolean;
   check: () => void;
   authorizeTask?: (taskId:string)=>void;
   fail: () => void;
 }
-const relative = (path: string) => path.startsWith('/workspace/') ? path.slice('/workspace/'.length) : path;
+// The collaboration service always operates on project files. Translating a
+// session path by basename could silently hand off a different, older file.
+function projectPath(path: string, isolated: boolean, importing = false) {
+  if (!isolated) return path.startsWith('/workspace/') ? path.slice('/workspace/'.length) : path;
+  const prefix = '/project/';
+  if (!path.startsWith(prefix) || path.length === prefix.length || path[prefix.length] === '/') {
+    throw new RequestError('INVALID_INPUT', importing
+      ? '接收文件时请省略目标路径，或指定 /project/ 下的完整项目路径。'
+      : '交接仅支持 /project/ 下的完整项目路径。对话附件或交付文件请先保存到项目，核对实际路径后再交接。');
+  }
+  return filePath(path.slice(prefix.length));
+}
 
 /** Only explicit business/input rejections can be corrected by the model. */
 export function recoverableWorkError(error: unknown): error is RequestError {
@@ -25,22 +38,25 @@ export function recoverableWorkError(error: unknown): error is RequestError {
   ].includes(error.code);
 }
 /** Separate service DTO: never rewrite the model call or its native history. */
-export function scopedWorkAction(service: CollaborationService, actor: ActorContext, workspace: Workspace, parameters: unknown): WorkPrepareInput {
+export function scopedWorkAction(service: CollaborationService, actor: ActorContext, workspace: Workspace, parameters: unknown, isolated = false): WorkPrepareInput {
   if (!Check(workActionToolSchema, parameters)) throw new RequestError('INVALID_INPUT', '工作操作参数无效。');
   if (!workspace.taskSpaceId) throw new RequestError('WORK_NOT_FOUND', '当前工作区没有可交接的项目。', 404);
   const value = structuredClone(parameters.action);
   if (value.kind === 'assign') return { ...value, taskSpaceId: workspace.taskSpaceId,
-    payload: { ...value.payload, workspaceId: workspace.id, inputPaths: value.payload.inputPaths.map(relative) } };
+    payload: { ...value.payload, workspaceId: workspace.id, inputPaths: value.payload.inputPaths.map(path => projectPath(path, isolated)) } };
   if (service.read(actor, value.workItemId).taskSpaceId !== workspace.taskSpaceId) {
     throw new RequestError('WORK_NOT_FOUND', '操作不属于当前会话项目，请进入对应项目会话。', 404);
   }
-  if (value.kind === 'submit') return { ...value, payload: { ...value.payload, workspaceId: workspace.id, path: relative(value.payload.path) } };
+  if (value.kind === 'submit') return { ...value, payload: { ...value.payload, workspaceId: workspace.id, path: projectPath(value.payload.path, isolated) } };
   return value;
 }
 
 /** Ordinary Pi tools; the host's existing beforeToolCall hook owns approval. */
 export function collaborationTools(service: CollaborationService, options: Options) {
-  const { actor, workspace } = options;
+  const { actor, workspace, isolatedFiles = false } = options;
+  const fileGuidance = isolatedFiles
+    ? '交接使用项目文件的固定副本。assign 的 inputPaths 和 submit 的 path 必须是 /project/ 下的完整路径。对话附件或交付文件请先保存到项目并核对实际路径，不能用同名项目文件替代。'
+    : '文件来自当前工作区，交接使用固定副本。';
   const approvals = new Map<string, ApprovedWorkAction>();
   async function execute<T>(operation: (signal: AbortSignal) => T | Promise<T>, signal?: AbortSignal) {
     options.check();
@@ -67,7 +83,7 @@ export function collaborationTools(service: CollaborationService, options: Optio
         const result=params.operationId ? service.getAction(actor, params.operationId) : service.read(actor, params.workItemId!);
         options.authorizeTask?.(result.taskSpaceId);return result;
       }, signal) }),
-    defineTool({ name: 'work_item_action', label: '工作交接', description: '发起分派（assign）、签收（claim）、提交文件（submit）或验收／退回（review）。系统核对内容并展示确认卡，本次调用等待用户批准后执行；成功返回 committed=true、交接回执及实际文件清单，表示已执行。文件来自当前工作区，交接使用固定副本。assign 新建分派，依据已有对话和资料确定接收席位、工作目标与附件，不需要已有工作编号或修订号。claim、submit、review 操作已有工作，工作编号与 expectedRevision 从工作详情取得。当现有信息不足以确定接收对象、工作范围或附件选择时，先澄清。',
+    defineTool({ name: 'work_item_action', label: '工作交接', description: '发起分派（assign）、签收（claim）、提交文件（submit）或验收／退回（review）。系统核对内容并展示确认卡，本次调用等待用户批准后执行；成功返回 committed=true、交接回执及实际文件清单，表示已执行。' + fileGuidance + 'assign 新建分派，依据已有对话和资料确定接收席位、工作目标与附件，不需要已有工作编号或修订号。claim、submit、review 操作已有工作，工作编号与 expectedRevision 从工作详情取得。当现有信息不足以确定接收对象、工作范围或附件选择时，先澄清。',
       parameters: workActionToolSchema, executionMode: 'sequential',
       execute: (toolCallId, params, signal) => execute(async scopedSignal => {
         const approved = approvals.get(toolCallId); approvals.delete(toolCallId);
@@ -90,9 +106,11 @@ export function collaborationTools(service: CollaborationService, options: Optio
           throw new RequestError(code, `${reason} operationId=${approved.operationId}`, error instanceof RequestError ? error.statusCode : 503);
         }
       }, signal) }),
-    defineTool({ name: 'handoff_import_file', label: '接收交接文件', description: '将获准交接的固定文件复制到当前席位同项目工作区，返回普通文件路径供read/bash处理。已有相同内容可复用，同名不同内容不覆盖，可指定其他相对路径。',
+    defineTool({ name: 'handoff_import_file', label: '接收交接文件', description: isolatedFiles
+      ? '将获准交接的固定文件复制到当前席位的项目文件中，同名不同内容不覆盖。省略 path 或指定 /project/ 下的完整路径。返回的 path 是项目相对路径，读取时请加 /project/ 前缀。'
+      : '将获准交接的固定文件复制到当前席位同项目工作区，返回普通文件路径供read/bash处理。已有相同内容可复用，同名不同内容不覆盖，可指定其他相对路径。',
       parameters: handoffImportSchema, executionMode: 'sequential',
-      execute: (_id, params, signal) => execute(scopedSignal => service.importFile(actor, params.fileId, workspace.id, params.path ? relative(params.path) : undefined, scopedSignal), signal) }),
+      execute: (_id, params, signal) => execute(scopedSignal => service.importFile(actor, params.fileId, workspace.id, params.path ? projectPath(params.path, isolatedFiles, true) : undefined, scopedSignal), signal) }),
   ];
   return tools.map((definition): GuardedTool => {
     if (definition.name !== 'work_item_action') return guardedTool(definition, {traits:safetyTraits(definition.name === 'handoff_import_file' ? 'R1_WORKSPACE_WRITE' : 'R0_READ')});
@@ -101,7 +119,7 @@ export function collaborationTools(service: CollaborationService, options: Optio
         try {
           options.check();
           const parameters = structuredClone(call.args);
-          const input = scopedWorkAction(service,actor,workspace,parameters);
+          const input = scopedWorkAction(service,actor,workspace,parameters,isolatedFiles);
           const prepared = await service.prepare(actor,input,{source:'agent',sessionId:options.sessionId,requestId:options.requestId,toolCallId:call.toolCallId},options.signal);
           options.check(); options.signal.throwIfAborted();
           const action = service.getAction(actor,prepared.operationId);

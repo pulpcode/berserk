@@ -94,7 +94,8 @@ try {
   const execution=new DockerExecutionService({instanceId:dataDir+'-isolation',...config.execution,memoryMiB:config.execution?.memoryMb});await execution.initialize();
   const {mkdir}=await import('node:fs/promises');const privateRoot=join(dataDir,'physical-skills');await mkdir(join(privateRoot,method.skillId),{recursive:true});
   await lab.skills.materialize(method,{userId:business.userId,seatId:business.seatId,canCollaborate:true},join(privateRoot,method.skillId,method.revisionId));
-  const logs=join(dataDir,'physical-logs');await mkdir(logs);const sandbox=execution.create({requestId:randomUUID(),workspaceDir:lab.files.filesDirectory(workspace.id,business.seatId),logsDir:logs,skillsDir:privateRoot});
+  const directories=await lab.files.executionDirectories(workspace.id,selectedTemplate.id,business.seatId,true);
+  const sandbox=execution.create({requestId:randomUUID(),...directories,skillsDir:privateRoot});
   try{
     await sandbox.readFile(`${packageMethod(method).resourceRoot}/SKILL.md`);
     const searched=await sandbox.grep(packageMethod(method).resourceRoot!,{pattern:'probe-method',literal:true}) as {matches:unknown[]};assert.ok(searched.matches.length,'只读技能资源grep无实际命中');

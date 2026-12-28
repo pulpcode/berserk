@@ -3,7 +3,7 @@ import { connectionDenied, type ConnectionRequest } from '../session/browser-cha
 import type { BrowserReadBody } from '../pi/browser-read.js';
 import { validateMessage } from './validate-message.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { ComposerSelection } from '../contracts/index.js';
+import type { ComposerSelection, MessageFiles } from '../contracts/index.js';
 import { encodeTurnFrame } from '../pi/turn-frame.js';
 import { TurnWriter } from './turn-writer.js';
 import { RequestError } from '../contracts/errors.js';
@@ -17,7 +17,7 @@ export const chatHeartbeatMs = 15_000;
 
 type SessionParams = { id: string };
 type TurnParams = SessionParams & { requestId: string };
-type SubmissionBody = ComposerSelection & { text: string; browserSnapshot?: boolean; browserReadId?: string; submissionId: string; uploadIds?: string[]; fileRefs?: {path: string}[] };
+type SubmissionBody = ComposerSelection & MessageFiles & { text: string; browserSnapshot?: boolean; browserReadId?: string; submissionId: string };
 
 export function registerTurnRoutes(app: FastifyInstance, lab: SessionService, scope: ReturnType<typeof apiScope>, messageProperties: Record<string, unknown>) {
   const receipts = new SubmissionReceipts(lab.config.dataDir);

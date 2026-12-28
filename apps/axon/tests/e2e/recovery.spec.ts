@@ -34,6 +34,13 @@ async function fixture(page: Page, { saved = true, draft = '', warning = '' } = 
     if (path.endsWith('/resources')) return json({ workspaceId: 'w1', instructions: [], sources: [], skills: [] });
     if (path === '/api/sessions/A') { state.reads++; return json(a); }
     if (path === '/api/sessions/B') return json(b);
+    if (path === '/api/workspaces/w1/files/status' && request.method() === 'GET') {
+      const name = new URL(request.url()).searchParams.get('path');
+      if (name === '此前附件.txt' || name === '新草稿附件.txt') {
+        return json({ state: 'current', file: { path: name, name, size: 12, hash: 'a'.repeat(64) } });
+      }
+      return json({ state: 'missing' });
+    }
     if (path === '/api/sessions/A/messages') {
       const input = request.postDataJSON(); state.sends.push(input);
       a.messages.push({ id: 'u2', role: 'user', text: input.text, requestId: 'r2' }, { id: 'a2', role: 'assistant', text: '已检查并继续处理。', requestId: 'r2' });
@@ -58,7 +65,7 @@ test('interrupted saved input stays in history; only an explicit new message con
   await expect(page.getByLabel('有新回复未读')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '停止回复', exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole('article', { name: '你的消息' })).toHaveText('此前发送的内容');
+  await expect(page.getByRole('article', { name: '你的消息' }).locator('.message-content')).toHaveText('此前发送的内容');
   await expect(composer).toHaveValue('');
   await page.getByRole('button', { name: '另一会话', exact: true }).click();
   await expect(page.getByRole('button', { name: '中断会话', exact: true }).getByRole('img', { name: '已中断' })).toBeVisible();
@@ -76,7 +83,7 @@ test('interrupted saved input stays in history; only an explicit new message con
 test('interruption preserves independent draft, attachments and focus across switch and refresh', async ({ page }) => {
   const { state } = await fixture(page, { draft: '正在编辑的新草稿' });
   const composer = page.getByRole('textbox', { name: '发送消息' });
-  await expect(page.getByRole('article', { name: '你的消息' })).toHaveText('此前发送的内容');
+  await expect(page.getByRole('article', { name: '你的消息' }).locator('.message-content')).toHaveText('此前发送的内容');
   await expect(composer).toHaveValue('正在编辑的新草稿');
   await expect(page.getByText('新草稿附件.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('此前附件.txt', { exact: true })).toHaveCount(0);

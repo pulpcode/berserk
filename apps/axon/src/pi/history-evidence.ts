@@ -17,7 +17,7 @@ import { hashContent, stateError } from '../resources/files.js';
 import { controlledSkillIds } from '../resources/service.js';
 import { UUID } from '../workspaces/store.js';
 import { CHANGE_ENTRY, RESOURCE_ENTRY, RESULT_ENTRY, SKILL_ENTRY } from './resource-tools.js';
-import { FILE_INPUT, FILE_OUTPUT, decodeFileInput, decodeFileOutput, fileReferenceText } from './file-history.js';
+import { FILE_INPUT, FILE_OUTPUT, decodeFileInput, decodeFileOutput, fileReferenceText, type FileInputRecord } from './file-history.js';
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const hash = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 const keys = (value: Record<string, unknown>, allowed: string[]) => Object.keys(value).every(key => allowed.includes(key));
@@ -41,6 +41,23 @@ export function decodeResourceRecord(value: unknown, workspaceId: string, readon
   if (!record.readSkills.every(read => record.skills.some(allowed => allowed.id === read.id && allowed.hash === read.hash && allowed.version === read.version && allowed.packageDigest === read.packageDigest && allowed.revisionId === read.revisionId))) throw stateError();
   return record;
 }
+/** On an already validated native branch only a user entry commits its preceding file references. */
+export function committedInputs(entries: SessionEntry[]) {
+  const committed = new Map<string, FileInputRecord['files']>();
+  let pending: FileInputRecord | undefined;
+  for (const entry of entries) {
+    if (entry.type === 'custom' && (entry.customType === RESOURCE_ENTRY || entry.customType === RESULT_ENTRY)) {
+      pending = undefined;
+    } else if (entry.type === 'custom_message' && entry.customType === FILE_INPUT) {
+      pending = entry.details as FileInputRecord;
+    } else if (pending && entry.type === 'message' && entry.message.role === 'user') {
+      committed.set(pending.requestId, pending.files);
+      pending = undefined;
+    }
+  }
+  return committed;
+}
+
 /** Read only after strict evidence validation. Request boundaries do not require a terminal entry. */
 export function unfinishedRequests(entries: SessionEntry[]) {
   const requests = new Map<string, { requestId: string; pendingTools: Map<string, string>; usedSandbox: boolean }>();

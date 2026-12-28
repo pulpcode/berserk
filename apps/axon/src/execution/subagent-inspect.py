@@ -20,8 +20,9 @@ def parts(root, value, write=False):
     path = os.path.normpath(os.path.join(root, value))
     work = path == root or path.startswith(root + '/')
     tmp = path == '/tmp' or path.startswith('/tmp/')
-    seat = path == '/workspace' or (path.startswith('/workspace/') and
-                                    path.split('/')[2].casefold() != '.axon-subagents')
+    seat = any(path == mount or (path.startswith(mount + '/') and
+                                 path.split('/')[2].casefold() != '.axon-subagents')
+               for mount in ('/workspace', '/inputs', '/project'))
     if not (work or tmp or seat and not write):
         raise ValueError('子专家文件路径越界。')
     return path.split('/')[1:]
@@ -75,7 +76,7 @@ def utility(stack, root, part):
         names = []
         for leaf in os.listdir(fd):
             if (leaf.startswith('.') and not any('a' in flag for flag in flags)) or (
-                    path == ['workspace'] and leaf.casefold() == '.axon-subagents'):
+                    path in (['workspace'], ['project'], ['inputs']) and leaf.casefold() == '.axon-subagents'):
                 continue
             info = os.stat(leaf, dir_fd=fd, follow_symlinks=False)
             if stat.S_ISDIR(info.st_mode) or (stat.S_ISREG(info.st_mode) and info.st_nlink == 1):

@@ -1,12 +1,8 @@
-"""Fixed file operations for a child, anchored at the locked image's workspace."""
+"""Fixed child operations using the mounted-files.py prelude."""
 import json
 import os
-import runpy
 import stat
 import sys
-
-files = runpy.run_path('/opt/axon/files.py' if os.path.exists('/opt/axon/files.py') else '/opt/berserk/files.py')
-
 
 def main():
     op, path, limit = sys.argv[1:4]

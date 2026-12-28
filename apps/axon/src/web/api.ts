@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AuthSession } from '../contracts/access';
-import { blockDeltaStream, type ApiError, type StreamEvent, type ComposerSelection } from '../contracts/index';
+import { blockDeltaStream, type ApiError, type StreamEvent, type ComposerSelection, type MessageFiles } from '../contracts/index';
 
 export const delegatableAgentsPath = (sessionId: string) => `/api/sessions/${encodeURIComponent(sessionId)}/delegatable-agents`;
 
@@ -32,7 +32,7 @@ export async function api<T>(path: string, body?: object, method: 'POST' | 'PUT'
   return response.json() as Promise<T>;
 }
 
-type MessageInputs = ComposerSelection & { uploadIds?: string[]; fileRefs?: { path: string }[] };
+type MessageInputs = ComposerSelection & MessageFiles;
 interface StreamOptions { onKeepalive?: () => void; signal?: AbortSignal }
 
 // A disconnected response never retries the POST: the server may still be working.

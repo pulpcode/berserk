@@ -9,9 +9,13 @@ import { DockerExecutionService, type RequestSandbox } from '../src/execution/do
 const root = await mkdtemp(join(tmpdir(), 'axon-execution-probe-'));
 const service = new DockerExecutionService({ instanceId: `probe-${randomUUID()}`, image: process.env.EXECUTION_IMAGE || 'axon-file-runtime:java17-1' });
 const checks: string[] = [];
-const directories = ['seat-a', 'seat-b', 'logs'];
-await Promise.all(directories.map(name => mkdir(join(root, name))));
-const scope = (seat: string) => ({ requestId: randomUUID(), workspaceDir: join(root, seat), logsDir: join(root, 'logs') });
+const scope = (seat: string, chat = 'first') => ({
+  requestId: randomUUID(), projectDir: join(root, seat, 'project'),
+  workspaceDir: join(root, seat, chat, 'work'), logsDir: join(root, seat, chat, 'logs'), inputsDir: join(root, seat, chat, 'inputs'),
+});
+for (const {workspaceDir, logsDir, inputsDir, projectDir} of [scope('seat-a'), scope('seat-a', 'second'), scope('seat-b')]) {
+  await Promise.all([workspaceDir, logsDir, inputsDir, projectDir].map(path => mkdir(path, {recursive:true})));
+}
 async function command(sandbox: RequestSandbox, text: string) {
   const chunks: Buffer[] = [];
   const result = await sandbox.exec(text, '/workspace', { onData: data => chunks.push(data) });
@@ -23,11 +27,21 @@ try {
   assert.equal(status.available, true, status.reason);
   const a = service.create(scope('seat-a'));
   const b = service.create(scope('seat-a'));
+  const otherChat = service.create(scope('seat-a', 'second'));
   const otherSeat = service.create(scope('seat-b'));
   await a.writeFile('/workspace/input.csv', 'name,value\n甲,10\n乙,20\n');
   assert.match((await b.readFile('/workspace/input.csv')).toString(), /甲,10/);
+  assert.equal(await otherChat.exists('/workspace/input.csv'), false);
   assert.equal(await otherSeat.exists('/workspace/input.csv'), false);
-  checks.push('同席位共享文件、不同席位隔离');
+  await writeFile(join(a.scope.projectDir!, 'shared.txt'), 'project');
+  await writeFile(join(a.scope.inputsDir!, 'private.txt'), 'attachment');
+  assert.equal((await otherChat.readFile('/project/shared.txt')).toString(), 'project');
+  assert.equal(await otherSeat.exists('/project/shared.txt'), false);
+  assert.equal((await b.readFile('/inputs/private.txt')).toString(), 'attachment');
+  assert.equal(await otherChat.exists('/inputs/private.txt'), false);
+  await assert.rejects(a.writeFile('/inputs/private.txt', 'changed'));
+  await assert.rejects(a.writeFile('/project/shared.txt', 'changed'));
+  checks.push('对话独享工作目录和只读附件，同席位仅共享只读项目文件');
 
   assert.match(await command(a, 'id -u; node --version; python --version'), /Python 3\.12/);
   assert.equal((await command(a, 'id -u')).trim() === '0', false);
@@ -54,8 +68,10 @@ PY`);
   await assert.rejects(a.readFile('/etc/passwd'));
   await command(a, 'ln -s /etc /workspace/escape');
   await assert.rejects(a.readFile('/workspace/escape/passwd'));
-  await writeFile(join(root, 'logs', 'previous.log'), 'previous output');
+  await writeFile(join(a.scope.logsDir, 'previous.log'), 'previous output');
   assert.equal((await a.readFile('/logs/previous.log')).toString(), 'previous output');
+  assert.equal(await otherChat.exists('/logs/previous.log'), false);
+  await otherChat.close();
   await assert.rejects(a.writeFile('/logs/forbidden', 'no'));
   checks.push('非 root、只读系统、无网络、无凭证、路径与日志范围');
 
@@ -139,7 +155,7 @@ while True:
   await replacement.close();
   await b.close();
   await otherSeat.close();
-  assert.ok((await readFile(join(root, 'seat-a', 'result.xlsx'))).length > 0);
+  assert.ok((await readFile(join(a.scope.workspaceDir, 'result.xlsx'))).length > 0);
   const orphan = service.create(scope('seat-a'));
   await orphan.readFile('/workspace/result.json');
   const restartedService = new DockerExecutionService(service.options);

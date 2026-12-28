@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer, request } from 'node:http';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,11 +19,11 @@ const teamA = '甲班（临时跨单位多部门协作工单保障组）';
 const teamB = '乙班（临时区域联合登记与核对工单保障组）';
 const csv = Buffer.from('team\n' + `${teamA}\n`.repeat(12) + `${teamB}\n`.repeat(8), 'utf8');
 const compute = `
-import csv, json
+import csv, json, sys
 from collections import Counter
 from itertools import accumulate
 
-with open('orders.csv', encoding='utf-8', newline='') as source:
+with open(sys.argv[1], encoding='utf-8', newline='') as source:
     counts = Counter(row['team'] for row in csv.DictReader(source))
 total = sum(counts.values())
 teams = sorted(counts)
@@ -71,13 +71,16 @@ test('renders five chart types from a real CSV calculation during streaming and 
     auth: { secret: 'dataset-ui-browser-secret-at-least-thirty-two-characters', sessionMs: 28_800_000 },
   });
   let workspaceDir: string;
+  let inputsDir: string;
   let calculationCount = 0;
   // Simulate Docker control only. The fixed test script actually reads the uploaded CSV.
   const runner: DockerRunner = async (args, options) => {
     const stdout = args[0] === 'info' ? 'linux' : '';
     if (args[0] === 'exec' && args.includes('/opt/axon/command.py')) {
       expect(options?.input?.toString()).toBe('python3 orders.py');
-      const calculated = await promisify(execFile)('python3', ['orders.py'], { cwd: workspaceDir });
+      const uploads = await readdir(inputsDir);
+      expect(uploads).toHaveLength(1);
+      const calculated = await promisify(execFile)('python3', ['orders.py', join(inputsDir, uploads[0]!, 'orders.csv')], { cwd: workspaceDir });
       expect(calculated.stderr).toBe('');
       options?.onData?.(Buffer.from(calculated.stdout));
       calculationCount++;
@@ -136,9 +139,9 @@ test('renders five chart types from a real CSV calculation during streaming and 
   const origin = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
   try {
     const workspace = await lab.workspaces.ensureWorkspace(task.id, 'alpha', task.title);
-    workspaceDir = lab.files.filesDirectory(workspace.id, 'alpha');
-    await writeFile(join(workspaceDir, 'orders.py'), compute);
     const session = await lab.createSession(workspace.id, 'alpha');
+    ({ workspaceDir, inputsDir } = await lab.files.executionDirectories(workspace.id, session.id, 'alpha', true));
+    await writeFile(join(workspaceDir, 'orders.py'), compute);
     const raster = await readFile(new URL('../fixtures/basemap-raster.png', import.meta.url));
     await page.route('**/api/context/map-config', route => route.fulfill({ json: basemapFixture(origin) }));
     await page.route('**/test-tiles/**', route => route.fulfill({ contentType: 'image/png', body: raster }));
@@ -151,7 +154,7 @@ test('renders five chart types from a real CSV calculation during streaming and 
     await expect(page.getByRole('button', { name: '选择模型', exact: true })).toBeEnabled();
     await page.getByRole('textbox', { name: '发送消息', exact: true }).fill('计算 orders.csv，每班工单数画柱状图并显示表格。');
     await page.getByLabel('选择附件', { exact: true }).setInputFiles({ name: 'orders.csv', mimeType: 'text/csv', buffer: csv });
-    await expect(page.getByRole('listitem', { name: /已保存到工作区/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: '预览 orders.csv', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: '发送消息', exact: true }).click();
 
     const block = page.locator('[data-result-ui-block="orders"]');

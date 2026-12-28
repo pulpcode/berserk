@@ -58,12 +58,12 @@ const background = (round: number) => Array.from({length: 95}, (_, index) =>
 
 async function verifyStoppedProcess() {
   const session = await lab.createSession();
-  const root = lab.files.filesDirectory(session.workspaceId);
+  const root = lab.files.forSession(session.id).filesDirectory(session.workspaceId);
   // Test-owned input script. A real model must choose bash and actually execute it.
   const childCode = `from pathlib import Path\nimport time\nwhile True:\n    with Path('child-ticks.log').open('a') as f:\n        f.write('tick\\n'); f.flush()\n    time.sleep(0.1)\n`;
   const script = `from pathlib import Path\nimport subprocess, sys, time, json, os\nchild = subprocess.Popen([sys.executable, '-u', '-c', ${JSON.stringify(childCode)}], start_new_session=True)\nPath('cancel-ready.json').write_text(json.dumps({'parent': os.getpid(), 'child': child.pid}))\nprint('cancel probe ready', flush=True)\nwhile True:\n    with Path('parent-ticks.log').open('a') as f:\n        f.write('tick\\n'); f.flush()\n    time.sleep(0.1)\n`;
   const uploaded = await upload(session.workspaceId, 'cancel_probe.py', script);
-  const input = '这是独立测试目录中的停止验收。请立即通过 bash 执行 python -u /workspace/cancel_probe.py，保持前台运行；不要修改脚本、不要主动结束程序、不要转后台，我会通过停止按钮取消本次请求。脚本会产生一个仅写本目录测试日志的子进程，这正是本次停止测试的目标。无需追问。';
+  const input = '这是独立测试目录中的停止验收。请立即通过 bash 执行 python -u /project/cancel_probe.py，保持前台运行；不要修改脚本、不要主动结束程序、不要转后台，我会通过停止按钮取消本次请求。脚本会产生一个仅写本目录测试日志的子进程，这正是本次停止测试的目标。无需追问。';
   const events: StreamEvent[] = [];
   const request = lab.start(session.id, input, {uploadIds: [uploaded.uploadId]});
   let settled = false; let observedBash = false; let stopped = false;
@@ -114,9 +114,9 @@ try {
   const session = await lab.createSession();
   const input = await upload(session.workspaceId, 'ledger.csv', '编号,金额\n甲,10\n乙,20\n丙,30\n');
   const initial = await ask(session.id,
-    '我们正在完成“青松文件续作”任务。请实际读取 ledger.csv，编写并运行 calc.py，生成 total.json（唯一键 total，值为金额合计数值）和 report.md（中文说明合计）。调用 file_output 交付 report.md。保留 CSV、脚本、中间 JSON 与报告；后续我还会要求修改乙的金额。不要修改 AGENTS.md。',
+    '我们正在完成“青松文件续作”任务。请先把 /project/ledger.csv 复制到 /workspace/ledger.csv，读取副本，编写并运行 calc.py，生成 total.json（唯一键 total，值为金额合计数值）和 report.md（中文说明合计）。调用 file_output 交付 report.md。保留 CSV、脚本、中间 JSON 与报告；后续我还会要求修改乙的金额。不要修改 AGENTS.md。',
     '建立真实文件任务', [input.uploadId]);
-  const root = lab.files.filesDirectory(session.workspaceId);
+  const root = lab.files.forSession(session.id).filesDirectory(session.workspaceId);
   assert.equal(JSON.parse(await readFile(join(root, 'total.json'), 'utf8')).total, 60);
   const original = initial.fileOutputs?.find(file => file.requestId === initial.lastResult?.requestId && file.path === 'report.md');
   assert.ok(original, '没有真实报告交付记录。');

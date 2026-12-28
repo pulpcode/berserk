@@ -11,6 +11,7 @@ import { HandoffFiles } from '../../src/collaboration/files.js';
 import { RequestError } from '../../src/contracts/errors.js';
 import { workActionToolSchema } from '../../src/contracts/collaboration.js';
 import { interactionHistory, COMMAND_POLICY, INTERACTION_REQUESTED } from '../../src/pi/interactions.js';
+import { scopedWorkAction } from '../../src/pi/collaboration-tools.js';
 import type { Context } from '@earendil-works/pi-ai';
 import { SessionService } from '../../src/session/session-service.js';
 import { fakeRuntime, testConfig, type Reply } from './fake-runtime.js';
@@ -46,6 +47,60 @@ async function bytes(lab: SessionService, seatId: string, fileId: string) {
 }
 
 describe('Pi collaboration tools and native HITL', () => {
+  it('requires explicit project paths for handoff without silently selecting an older same-name project file', async () => {
+    const {lab, fake} = await setup((_context, index) => index ? {text:'先保存到项目。'} : {tools:[{
+      name:'work_item_action', arguments: {action: assign('/workspace/报告.md')},
+    }]});
+    function assign(path: string) {
+      return {kind:'assign', payload:{inputPaths:[path], assigneeSeatId:other.seatId, title:'交接', goal:'核对报告'}};
+    }
+    const source = lab.workspaces.get();
+    const session = await lab.createSession(source.id);
+    const {projectDir, workspaceDir} = await lab.files.executionDirectories(source.id,session.id,actor.seatId,true);
+    await writeFile(join(projectDir!, '报告.md'), '旧版');
+    await writeFile(join(workspaceDir, '报告.md'), '更新后的草稿');
+    const service = lab.collaboration!;
+    const receipt = await page(lab, actor.seatId, {kind:'assign', taskSpaceId:source.taskSpaceId, payload:{
+      workspaceId:source.id, assigneeSeatId:other.seatId, title:'报告', goal:'处理',
+    }});
+    const target = lab.workspaces.list(other.seatId).workspaces.find(w => w.taskSpaceId === source.taskSpaceId)!;
+    const submit = (path: string) => ({kind:'submit',workItemId:receipt.workItemId,expectedRevision:receipt.revision,payload:{path}});
+    for (const path of ['报告.md', '/workspace/报告.md', '/inputs/' + randomUUID() + '/报告.md', '/project//workspace/报告.md', '/project/../报告.md']) {
+      expect(() => scopedWorkAction(service, actor, source, {action:assign(path)}, true)).toThrow();
+      expect(() => scopedWorkAction(service, other, target, {action:submit(path)}, true)).toThrow();
+    }
+    expect(scopedWorkAction(service,other,target,{action:submit('/project/报告.md')},true)).toMatchObject({payload:{path:'报告.md'}});
+    expect(scopedWorkAction(service,actor,source,{action:assign('/workspace/报告.md')},false)).toMatchObject({payload:{inputPaths:['报告.md']}});
+    const prepare = vi.spyOn(service, 'prepare');
+    await lab.start(session.id,'交接这份报告').run();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(lab.get(session.id).interactions).toEqual([]);
+    expect(fake.calls[1].context.messages.find(entry => entry.role === 'toolResult')).toMatchObject({
+      isError:true, content:[{type:'text', text:expect.stringContaining('先保存到项目')}],
+    });
+  });
+
+  it('imports to project rather than private work and keeps the relative path in the native receipt', async () => {
+    const {lab, fake} = await setup((_context, index) => index ? {text:'已接收'} : {tools:[{
+      name:'handoff_import_file', arguments:{fileId,path:'/project/已接收/报告.md'},
+    }]});
+    const source = lab.workspaces.get();
+    await writeFile(join(lab.files.filesDirectory(source.id), '报告.md'), '报告原文');
+    const receipt = await page(lab,actor.seatId,{kind:'assign',taskSpaceId:source.taskSpaceId,payload:{
+      workspaceId:source.id,assigneeSeatId:other.seatId,title:'报告',goal:'处理',inputPaths:['报告.md'],
+    }});
+    const fileId = lab.collaboration!.read(other,receipt.workItemId).inputFiles[0].fileId;
+    const target = lab.workspaces.list(other.seatId).workspaces.find(w => w.taskSpaceId === source.taskSpaceId)!;
+    const session = await lab.createSession(target.id,other.seatId);
+    await lab.start(session.id,'接收文件',{},other.seatId).run();
+    expect(fake.calls[0].context.tools?.find(tool => tool.name === 'handoff_import_file')?.description).toContain('/project/');
+    expect(fake.calls[1].context.messages.find(entry => entry.role === 'toolResult')).toMatchObject({
+      isError:false,details:{path:'已接收/报告.md',fileId},
+    });
+    expect(await readFile(join(lab.files.filesDirectory(target.id,other.seatId),'已接收/报告.md'),'utf8')).toBe('报告原文');
+    await expect(readFile(join(lab.files.forSession(session.id).filesDirectory(target.id,other.seatId),'已接收/报告.md'))).rejects.toMatchObject({code:'ENOENT'});
+  });
+
   it('imports work inputs before opening receiver conversations, supports retry and never overwrites changed files', async () => {
     const { lab, fake } = await setup(() => ({ text: 'unused' }));
     const source = lab.workspaces.get();
@@ -81,7 +136,7 @@ describe('Pi collaboration tools and native HITL', () => {
     await writeFile(join(lab.files.filesDirectory(workspace.id), '任务书.txt'), '确认时的任务书');
     await writeFile(join(lab.files.filesDirectory(workspace.id), '要求.md'), '保留初稿');
     await writeFile(join(lab.files.filesDirectory(workspace.id), '私有.txt'), '无关文件');
-    const input: WorkActionInput = { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '编制方案', goal: '结合任务书提出方案', inputPaths: ['/workspace/任务书.txt', '要求.md'] } };
+    const input: WorkActionInput = { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '编制方案', goal: '结合任务书提出方案', inputPaths: ['/project/任务书.txt', '/project/要求.md'] } };
     const session = await lab.createSession(); const request = lab.start(session.id, '将任务书分派给席位B'); const done = request.run(() => {});
     const item = await wait(lab, session.id); const fixed = (item.action.payload.type === 'handoff' ? item.action.payload.handoff : undefined)!;
     expect(fixed.files).toHaveLength(2); expect(item.action.parameters).toEqual({ action: input });
@@ -212,7 +267,7 @@ describe('Pi collaboration tools and native HITL', () => {
     expect(lab.collaboration!.read(actor, assigned.workItemId).submissions).toHaveLength(2);
   });
 
-  it.each([{ inputPaths: [] }, { inputPaths: ['原稿.md'] }])('requires explicit selection before confirmation and accepts a corrected $inputPaths selection', async ({ inputPaths }) => {
+  it.each([{ inputPaths: [] }, { inputPaths: ['/project/原稿.md'] }])('requires explicit selection before confirmation and accepts a corrected $inputPaths selection', async ({ inputPaths }) => {
     const { lab, fake } = await setup((_context, index) => index < 2 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '工作', goal: '处理', ...(index ? { inputPaths } : {}) } } } }] } : { text: '完成' });
     const workspace = lab.workspaces.get(); await writeFile(join(lab.files.filesDirectory(workspace.id), '原稿.md'), '原稿');
     const prepare = vi.spyOn(lab.collaboration!, 'prepare');
@@ -229,7 +284,7 @@ describe('Pi collaboration tools and native HITL', () => {
   });
 
   it('returns missing-file errors without a card and permits a corrected call in the same Pi request', async () => {
-    const { lab, fake } = await setup((_context, index) => index < 2 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '工作', goal: '处理', inputPaths: [index ? '原稿.md' : '不存在.md'] } } } }] } : { text: '完成' });
+    const { lab, fake } = await setup((_context, index) => index < 2 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '工作', goal: '处理', inputPaths: [index ? '/project/原稿.md' : '/project/不存在.md'] } } } }] } : { text: '完成' });
     const workspace = lab.workspaces.get(); await writeFile(join(lab.files.filesDirectory(workspace.id), '原稿.md'), '原稿');
     const session = await lab.createSession(); const done = lab.start(session.id, '分派').run(() => {}); const item = await wait(lab, session.id);
     expect(lab.get(session.id).interactions).toHaveLength(1);
@@ -240,7 +295,7 @@ describe('Pi collaboration tools and native HITL', () => {
   });
 
   it.each(['recipient', 'missing', 'path', 'extra'])('rejects invalid %s input before displaying a card', async kind => {
-    const input = { kind: 'assign', payload: { assigneeSeatId: kind === 'recipient' ? 'unknown-seat' : other.seatId, title: '工作', goal: '处理', inputPaths: [], ...(kind === 'missing' ? { inputPaths: ['不存在.md'] } : kind === 'path' ? { inputPaths: ['../private'] } : {}) }, ...(kind === 'extra' ? { taskSpaceId: randomUUID() } : {}) };
+    const input = { kind: 'assign', payload: { assigneeSeatId: kind === 'recipient' ? 'unknown-seat' : other.seatId, title: '工作', goal: '处理', inputPaths: [], ...(kind === 'missing' ? { inputPaths: ['/project/不存在.md'] } : kind === 'path' ? { inputPaths: ['../private'] } : {}) }, ...(kind === 'extra' ? { taskSpaceId: randomUUID() } : {}) };
     const { lab, fake } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'work_item_action', arguments: { action: input } }] } : { text: '请修正输入' });
     const session = await lab.createSession(); await lab.start(session.id, '分派').run(() => {});
     expect(lab.get(session.id).interactions).toEqual([]); expect(lab.collaboration!.list(other)).toEqual([]);
@@ -298,7 +353,7 @@ describe('Pi collaboration tools and native HITL', () => {
     vi.spyOn(HandoffFiles.prototype, 'freeze').mockImplementation(async function (this: HandoffFiles, ...args) {
       entered.resolve(); await release.promise; return freeze.apply(this, args);
     });
-    const { lab, fake } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '工作', goal: '处理', inputPaths: ['原稿.md'] } } } }] } : { text: '不应调用' });
+    const { lab, fake } = await setup((_context, index) => index === 0 ? { tools: [{ name: 'work_item_action', arguments: { action: { kind: 'assign', payload: { assigneeSeatId: other.seatId, title: '工作', goal: '处理', inputPaths: ['/project/原稿.md'] } } } }] } : { text: '不应调用' });
     await writeFile(join(lab.files.filesDirectory(lab.workspaces.get().id), '原稿.md'), '原稿');
     const session = await lab.createSession(); const run = lab.start(session.id, '分派'); const events: string[] = [];
     const done = run.run(event => { events.push(event.type); }); await entered.promise;

@@ -1,6 +1,6 @@
 """Fixed launcher supplied by the host to the existing Linux execution image.
 
-The parent mounts the whole seat read/write. Command AST checks cannot inspect
+The parent mounts its working directory read/write. AST checks cannot inspect
 Python scripts or resolve symlinks: restrict the process before executing Bash.
 """
 import ctypes
@@ -164,12 +164,20 @@ def restrict_files(root, skill_roots=()):
             grant(rules, fd, READ | EXECUTE)
         finally:
             os.close(fd)
-    seat = os.open('/workspace', DIRECTORY)
-    for name in os.listdir(seat):
-        if name.casefold() == '.axon-subagents':
+    for path in ('/inputs', '/project', '/workspace'):
+        try:
+            seat = os.open(path, DIRECTORY)
+        except FileNotFoundError:
+            if path == '/workspace':
+                raise
             continue
-        grant_input(rules, seat, name)
-    work = seat
+        try:
+            for name in os.listdir(seat):
+                if name.casefold() != '.axon-subagents':
+                    grant_input(rules, seat, name)
+        finally:
+            os.close(seat)
+    work = os.open('/workspace', DIRECTORY)
     for component in root.removeprefix('/workspace/').split('/'):
         nxt = os.open(component, DIRECTORY, dir_fd=work)
         os.close(work)

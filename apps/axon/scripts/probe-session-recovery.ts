@@ -17,6 +17,7 @@ const script = fileURLToPath(import.meta.url);
 const localCases = ['before_user', 'awaiting_model', 'partial_text', 'before_tool', 'after_effect', 'after_result',
   'waiting_question', 'waiting_confirmation', 'approved_confirmation', 'compaction_call', 'compaction_saved'];
 const dockerCases = ['docker_after_effect', 'docker_waiting_confirmation', 'docker_approved'];
+const appendEffect = 'printf "effect\\n" >> /workspace/effects.txt; sleep 60';
 const initial = '恢复验收编号789；请记住约定：报告使用中文。只在测试目录执行本次指定的测试操作。';
 const questions = [{ id: 'format', prompt: '报告格式？', options: [{ id: 'md', label: 'Markdown' }, { id: 'txt', label: '纯文本' }] }];
 const summary = '## Goal\n核对编号789并继续任务。\n## Progress\n已保存基线资料。\n## Next Steps\n按照用户本轮要求继续。';
@@ -50,25 +51,30 @@ async function child(scenario: string, mode: string, dir: string, live: boolean)
     if (scenario === 'waiting_question') return { tools: [{ name: 'ask_user', arguments: { questions } }] };
     if (scenario === 'waiting_confirmation' || scenario === 'approved_confirmation') return { tools: [{ name: 'confirmation_demo', arguments: { content: '只生成测试回执' } }] };
     if (docker) return { tools: [{ name: 'bash', arguments: { command: scenario === 'docker_after_effect'
-      ? 'printf "effect\\n" >> /workspace/effects.txt; sleep 60'
+      ? appendEffect
       : 'rm -- /workspace/disposable.txt' } }] };
     if (index === 0 && ['before_tool', 'after_effect', 'after_result'].includes(scenario)) return { tools: [{ name: 'instructions_update', arguments: { fileId: 'workspace', content: '报告使用中文。', expectedHash: instructionHash } }] };
     return { text: '完成' };
   });
   let lab = await SessionService.create(config, mode === 'recover' && live ? undefined : fake.runtime);
+  // Bootstrap the same stores on first use and recovery, including the connector schema.
+  const app = await createApp(lab);
   if (docker) assert.equal(lab.info().files?.executionAvailable, true, 'Docker required for this probe');
   const session = mode === 'seed' ? await lab.createSession() : lab.get(JSON.parse(await readFile(join(dir, 'meta.json'), 'utf8')).sessionId);
+  assert.equal(session.isolatedFiles, true);
   const file = await history(dir);
   instructionHash = (await lab.resources.readInstruction(session.workspaceId, 'workspace')).hash;
   if (mode === 'seed') {
     if (compacting) {
       for (let n = 0; n < 4; n++) await lab.start(session.id, `基线${n}编号789：` + '已经核对的资料。'.repeat(160)).run(() => {});
-      await lab.close(); config.compactionReserveTokens = 7000;
+      await app.close(); config.compactionReserveTokens = 7000;
       lab = await SessionService.create(config, fake.runtime);
+      await createApp(lab);
     }
-    if (docker) {
-      await writeFile(join(lab.files.filesDirectory(session.workspaceId), 'disposable.txt'), 'disposable fixture');
-      await writeFile(join(lab.files.filesDirectory(session.workspaceId), 'next-disposable.txt'), 'fresh confirmation fixture');
+    const directories = docker ? await lab.files.executionDirectories(session.workspaceId, session.id, undefined, true) : undefined;
+    if (directories) {
+      await writeFile(join(directories.workspaceDir, 'disposable.txt'), 'disposable fixture');
+      await writeFile(join(directories.workspaceDir, 'next-disposable.txt'), 'fresh confirmation fixture');
     }
     const originalPrompt = AgentSession.prototype.prompt;
     AgentSession.prototype.prompt = async function (...args: Parameters<AgentSession['prompt']>) {
@@ -89,8 +95,8 @@ async function child(scenario: string, mode: string, dir: string, live: boolean)
     const request = lab.start(session.id, initial);
     await writeFile(join(dir, 'meta.json'), JSON.stringify({ sessionId: session.id, workspaceId: session.workspaceId, requestId: request.requestId } satisfies Meta));
     let notified = false;
-    const timer = docker && scenario === 'docker_after_effect' ? setInterval(() => {
-      void readFile(join(lab.files.filesDirectory(session.workspaceId), 'effects.txt'), 'utf8').then(value => {
+    const timer = directories && scenario === 'docker_after_effect' ? setInterval(() => {
+      void readFile(join(directories.workspaceDir, 'effects.txt'), 'utf8').then(value => {
         if (value === 'effect\n' && !notified) { notified = true; process.send?.({ type: 'boundary' }); }
       }).catch(() => {});
     }, 50) : undefined;
@@ -101,14 +107,17 @@ async function child(scenario: string, mode: string, dir: string, live: boolean)
       if (event.type !== 'interaction.updated' || event.interaction.status !== 'pending') return;
       const item = event.interaction;
       if (['waiting_question', 'waiting_confirmation', 'docker_waiting_confirmation'].includes(scenario)) freeze();
-      if (['approved_confirmation', 'docker_approved'].includes(scenario)) lab.respondInteraction(session.id, item.interactionId,
+      if (scenario === 'docker_after_effect') {
+        assert.ok(item.kind === 'confirmation' && item.action.payload.type === 'bash');
+        assert.equal(item.action.payload.command, appendEffect);
+      }
+      if (['approved_confirmation', 'docker_approved', 'docker_after_effect'].includes(scenario)) lab.respondInteraction(session.id, item.interactionId,
         { requestId: request.requestId, kind: 'confirmation', decision: 'approve' });
     });
     clearInterval(timer); throw new Error(`Seed unexpectedly finished: ${JSON.stringify(lab.get(session.id).lastResult)}`);
   }
   const meta: Meta = JSON.parse(await readFile(join(dir, 'meta.json'), 'utf8'));
   const before = await readFile(file);
-  const app = await createApp(lab);
   try {
     for (let n = 0; n < 3; n++) {
       const response = await app.inject({ method: 'GET', url: `/api/sessions/${session.id}`, headers: { host: '127.0.0.1' } });
@@ -186,15 +195,17 @@ async function main() {
     }
     await run('recover'); await run('verify');
     const meta: Meta = JSON.parse(await readFile(join(dir, 'meta.json'), 'utf8'));
+    const work = join(dir, 'file-storage', meta.workspaceId, 'sessions', meta.sessionId, 'work');
     if (scenario === 'docker_after_effect') {
-      assert.equal(await readFile(join(dir, 'workspaces', meta.workspaceId, 'files', 'effects.txt'), 'utf8'), 'effect\n');
-      if (live) assert.match(await readFile(join(dir, 'workspaces', meta.workspaceId, 'files', 'recovered.md'), 'utf8'), /继续处理完成/);
+      assert.equal(await readFile(join(work, 'effects.txt'), 'utf8'), 'effect\n');
+      await assert.rejects(access(join(dir, 'workspaces', meta.workspaceId, 'files', 'effects.txt')), {code:'ENOENT'});
+      if (live) assert.match(await readFile(join(work, 'recovered.md'), 'utf8'), /继续处理完成/);
     }
     if (scenario === 'docker_approved') {
-      await assert.rejects(access(join(dir, 'workspaces', meta.workspaceId, 'files', 'disposable.txt')));
-      assert.equal(await readFile(join(dir, 'workspaces', meta.workspaceId, 'files', 'next-disposable.txt'), 'utf8'), 'fresh confirmation fixture');
+      await assert.rejects(access(join(work, 'disposable.txt')), {code:'ENOENT'});
+      assert.equal(await readFile(join(work, 'next-disposable.txt'), 'utf8'), 'fresh confirmation fixture');
     }
-    if (scenario === 'docker_waiting_confirmation') assert.equal(await readFile(join(dir, 'workspaces', meta.workspaceId, 'files', 'disposable.txt'), 'utf8'), 'disposable fixture');
+    if (scenario === 'docker_waiting_confirmation') assert.equal(await readFile(join(work, 'disposable.txt'), 'utf8'), 'disposable fixture');
     if (['before_tool', 'after_effect', 'after_result'].includes(scenario)) assert.equal(await readFile(join(dir, 'workspaces', meta.workspaceId, 'AGENTS.md'), 'utf8'), scenario === 'before_tool' ? '' : '报告使用中文。');
     const result = { scenario, passed: true, crash: 'SIGKILL', liveContinuation: live, nativeHistoryUnchangedOnLoad: true, originalBytes: original.length };
     results.push(result); console.info(JSON.stringify(result));

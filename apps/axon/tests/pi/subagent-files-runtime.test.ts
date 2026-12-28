@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { expect, it } from 'vitest';
 import { DockerExecutionService } from '../../src/execution/docker.js';
@@ -17,9 +18,10 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('carries a scoped file fro
   let fileId: string | undefined;
   let childStage = 0;
   let promoted = false;
+  let input: string;
   const fake = await fakeRuntime(config, (ctx, i) => {
     if (!i) return {tools:[
-      {name:'subagent', arguments:{agent:'document-helper', task:'清点已上传的文档。', files:['input.txt']}},
+      {name:'subagent', arguments:{agent:'document-helper', task:'清点已上传的文档。', files:[input, '/project/input.txt']}},
       {name:'subagent', arguments:{agent:'document-helper', task:'检查内联命令策略。'}},
     ]};
     if (ctx.systemPrompt?.includes('你是子 Agent')) {
@@ -31,11 +33,11 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('carries a scoped file fro
       const steps = [
         { name:'write', arguments:{path:'notes.md', content:'本轮清点结果'} },
         { name:'edit', arguments:{path:'notes.md', edits:[{oldText:'本轮清点结果',newText:'清点完成'}]} },
-        { name:'bash', arguments:{command:'cat /workspace/input.txt | wc -l > count'} },
-        { name:'read', arguments:{path:'/workspace/input.txt'} },
-        { name:'ls', arguments:{path:'/workspace'} },
-        { name:'find', arguments:{pattern:'*.txt', path:'/workspace'} },
-        { name:'grep', arguments:{pattern:'two', path:'/workspace',literal:true} },
+        { name:'bash', arguments:{command:'cat ' + input + ' | wc -l > count'} },
+        { name:'read', arguments:{path:input} },
+        { name:'ls', arguments:{path:'/project'} },
+        { name:'find', arguments:{pattern:'*.txt', path:'/project'} },
+        { name:'grep', arguments:{pattern:'two', path:'/inputs',literal:true} },
         { name:'subagent_artifact_save', arguments:{path:'count', name:'count.txt'} },
       ];
       const step = steps[childStage++];
@@ -64,10 +66,15 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('carries a scoped file fro
       description:'清点受控文件', instructions:'按任务处理输入文件。', modes:['delegated'], selectable:false, system:false,
       allowedTools:['read','write','edit','bash','ls','find','grep','subagent_artifact_save'], skills:[]});
     const { id, workspaceId } = await lab.createSession();
-    const workspace = lab.files.filesDirectory(workspaceId);
-    await writeFile(join(workspace,'input.txt'), 'one\ntwo\n');
+    const project = lab.files.filesDirectory(workspaceId);
+    const workspace = lab.files.forSession(id).filesDirectory(workspaceId);
+    await writeFile(join(project,'input.txt'), 'a different file\n');
+    const bytes = Buffer.from('one\ntwo\n');
+    const {uploadId} = await lab.files.createUpload(workspaceId, {name:'input.txt', size:bytes.length, purpose:'chat'});
+    await lab.files.receiveUpload(workspaceId, uploadId, Readable.from([bytes]));
+    input = '/inputs/' + uploadId + '/input.txt';
     const deliveries: FileOutput[] = [];
-    await lab.start(id,'清点文件').run(event => {
+    await lab.start(id,'清点文件',{attachments:[{uploadId}]}).run(event => {
       if (event.type === 'files.output') deliveries.push(event.file);
       if (event.type === 'interaction.updated' && event.interaction.kind === 'confirmation' && event.interaction.status === 'pending') {
         lab!.respondInteraction(id, event.interaction.interactionId, { requestId: event.requestId, kind: 'confirmation', decision: 'reject' });
@@ -90,6 +97,7 @@ it.skipIf(process.env.LAB_TEST_LOCKED_DOCKER !== '1')('carries a scoped file fro
     expect(fileId).toBe(child!.artifacts![0].artifactId);
     expect(deliveries).toHaveLength(1);
     expect((await readFile(join(workspace,'count.txt'),'utf8')).trim()).toBe('2');
+    await expect(readFile(join(project,'count.txt'))).rejects.toMatchObject({code:'ENOENT'});
     expect((await buffer((await lab.files.openDownload(workspaceId, deliveries[0].downloadId)).stream)).toString().trim()).toBe('2');
     await expect(readFile(join(workspace,'notes.md'))).rejects.toMatchObject({code:'ENOENT'});
     await expect(readFile(join(workspace,'.axon-subagents'))).rejects.toMatchObject({code:'ENOENT'});

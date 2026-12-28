@@ -120,7 +120,9 @@ export async function verifyProbeArtifact(lab: SessionService, app: FastifyInsta
     && item.toolCallId === promote.toolCallId && item.path === promotedPath);
   assert.ok(output && output.hash === artifact.hash && output.size === artifact.size, '缺少此次晋升产生的匹配交付回执');
   const seat = lab.config.seatId ?? 'test-seat';
-  const root = lab.files.filesDirectory(snapshot.workspaceId, seat);
+  assert.equal(snapshot.isolatedFiles, true);
+  const root = lab.files.forSession(snapshot.id).filesDirectory(snapshot.workspaceId, seat);
+  await assert.rejects(lstat(join(lab.files.filesDirectory(snapshot.workspaceId, seat), promotedPath)), { code: 'ENOENT' });
   const promoted = await readFile(join(root, promotedPath));
   assert.equal(promoted.toString('utf8').trim(), 'training-record-12');
   assert.equal(hash(promoted), artifact.hash);

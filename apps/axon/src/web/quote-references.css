@@ -188,7 +188,7 @@
 .quote-rail[data-single] { flex: 0 1 max-content; max-width: min(340px, 100%); }
 .quote-rail[data-single] :is(.quote-item, button.quote-open, .quote-copy) { flex: 0 1 auto; }
 .quote-rail .context-reference-chips { display: contents; }
-.quote-rail .quote-item, .composer .quote-rail .attachment.ready, .quote-rail .context-reference-chips > span { flex: 1 1 0; min-width: 0; max-width: 100%; border-radius: 10px; }
+.quote-rail .quote-item, .quote-rail .context-reference-chips > span { flex: 1 1 0; min-width: 0; max-width: 100%; border-radius: 10px; }
 .quote-list :focus-visible { outline: 2px solid var(--control-focus); outline-offset: -2px; }
 .quote-list button.quote-summary {
   flex: none;
@@ -461,41 +461,19 @@
 .quote-items .context-reference-chips > span { min-width: 0; padding: 4px 6px 4px 9px; }
 .quote-items .context-reference-chips .map-object-link { display: block; min-height: 24px; padding: 0; text-align: left; }
 .quote-items .context-reference-chips button:last-child { flex-shrink: 0; width: 24px; min-height: 24px; padding: 3px; background: transparent; border: 0; color: var(--muted); }
-.composer .quote-items .attachment.ready { min-width: 0; padding: 4px 6px 4px 9px; }
-.composer .quote-rail :is(.attachment.ready,.context-reference-chips > span) { max-width: 100%; border-radius: 10px; }
-.quote-rail :is(.attachment.ready strong,.map-reference-name) {
+.composer .quote-rail .context-reference-chips > span { max-width: 100%; border-radius: 10px; }
+.quote-rail .map-reference-name {
   display: block;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.quote-rail :is(.attachment.ready small,.context-reference-chips small) {
+.quote-rail .context-reference-chips small {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.composer .attachment.ready button.file-reference-detail {
-  display: block;
-  max-width: 100%;
-  min-height: 24px;
-  color: var(--text);
-  text-align: left;
-  padding: 0;
-}
-.composer .quote-items .attachment.ready:has(.file-reference-detail[aria-expanded="true"]) { max-width: 100%; }
-.composer .quote-items .attachment.ready .file-reference-detail[aria-expanded="true"] strong { white-space: normal; }
-.composer .quote-items .attachment.ready .file-reference-detail[aria-expanded="true"] ~ small {
-  position: static;
-  width: auto;
-  height: auto;
-  clip: auto;
-  clip-path: none;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  margin: 0;
 }
 
 ::highlight(axon-draft) { background-color: var(--quote-draft-bg); color: var(--quote-draft-ink); }
