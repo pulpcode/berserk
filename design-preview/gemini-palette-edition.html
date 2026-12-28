@@ -1,0 +1,1479 @@
+<!doctype html>
+<html lang="zh-CN" data-seed="clay" data-mode="light" data-material="tonal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Axon · Google Material 3 换色延伸方案（4 套非谷歌蓝色域）</title>
+  <style>
+    /* ========================================================================
+       Axon × Google Material 3 Dynamic Color Seeds (Extended Non-Blue Editions)
+       Preserves exact Google Gemini borderless tonal geometry + Atmospheric Glass,
+       re-seeded across 4 refined Material You HCT palettes:
+         1. clay     — 暖陶土 × 亚麻白 (Pixel Warm Clay / Terracotta M3)
+         2. iris     — 柔雾靛紫 × 瓷灰 (Material 3 Flagship Iris)
+         3. mineral  — 冰川矿青 × 雾银 (Arctic Mineral Cyan / GIS Spatial)
+         4. graphite — 石墨无彩 × 琥珀光 (Monochrome Graphite + Signal Amber)
+       ======================================================================== */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --font-sans: 'Google Sans Flex', 'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+
+      /* Invariant Map Business Colors (business-colors.ts — never themed) */
+      --biz-road-open: #376e5d;
+      --biz-road-restricted: #a26913;
+      --biz-road-closed: #b34d48;
+      --biz-neutral: #687582;
+      --biz-area: #62877a;
+      --biz-point-typed: #53687a;
+      --biz-point-default: #416858;
+      --biz-unconfirmed: #a26913;
+
+      --bar-h: 78px;
+    }
+
+    /* Shared semantic tones (harmonized light/dark, overridden subtly per seed where needed) */
+    :root[data-mode="light"] {
+      color-scheme: light;
+      --tone-action-bg: #fef0d3; --tone-action-ink: #8a4b00; --tone-action-dot: #e37400;
+      --tone-wait-bg: #dce8fc; --tone-wait-ink: #174185; --tone-wait-dot: #2b66c4;
+      --tone-review-bg: #ede7fe; --tone-review-ink: #4a238a; --tone-review-dot: #7b52d3;
+      --tone-done-bg: #eceef1; --tone-done-ink: #4a4d52; --tone-done-dot: #7a7e85;
+      --tone-danger-bg: #fce8e6; --tone-danger-ink: #a50e0e; --tone-danger-dot: #d93025;
+      --tone-success-bg: #e6f4ea; --tone-success-ink: #137333; --tone-success-dot: #1e8e3e;
+      --map-road: #ffffff;
+      --map-grid: rgb(31 31 31 / 0.036);
+      --map-chrome: rgb(255 255 255 / 0.92);
+      --map-chrome-shadow: 0 4px 18px -4px rgb(24 24 27 / 0.14), 0 0 0 1px rgb(24 24 27 / 0.06);
+    }
+
+    :root[data-mode="dark"] {
+      color-scheme: dark;
+      --tone-action-bg: rgb(253 214 99 / 0.15); --tone-action-ink: #fdd663; --tone-action-dot: #fbbc04;
+      --tone-wait-bg: rgb(138 180 248 / 0.16); --tone-wait-ink: #b6d2ff; --tone-wait-dot: #8ab4f8;
+      --tone-review-bg: rgb(197 138 249 / 0.16); --tone-review-ink: #d7aefb; --tone-review-dot: #c58af9;
+      --tone-done-bg: rgb(255 255 255 / 0.08); --tone-done-ink: #c4c7c5; --tone-done-dot: #8e918f;
+      --tone-danger-bg: rgb(242 139 130 / 0.16); --tone-danger-ink: #f6aea9; --tone-danger-dot: #f28b82;
+      --tone-success-bg: rgb(129 201 149 / 0.15); --tone-success-ink: #a8dab5; --tone-success-dot: #81c995;
+      --map-grid: rgb(255 255 255 / 0.04);
+      --map-chrome: rgb(26 26 28 / 0.88);
+      --map-chrome-shadow: 0 8px 26px -4px rgb(0 0 0 / 0.52), 0 0 0 1px rgb(255 255 255 / 0.10);
+    }
+
+    /* ========================================================================
+       SEED 1: CLAY — 暖陶土 × 亚麻白 (Google Pixel Material You Warm Clay)
+       ======================================================================== */
+    :root[data-seed="clay"][data-mode="light"] {
+      --bg-canvas: #fffdf9;
+      --bg-container: #f6f1eb;
+      --bg-container-low: #faf7f2;
+      --bg-container-high: #eee6dc;
+      --bg-container-highest: #e4d9cc;
+      --bg-elevated: #ffffff;
+      --outline-subtle: #e7dfd6;
+      --outline: #cbbeb0;
+      --divider: #ede5dc;
+      --ink: #201a17;
+      --ink-2: #50453f;
+      --ink-muted: #6e625b;
+      --ink-subtle: #8d8078;
+      --primary: #b54d2b;
+      --primary-hover: #9a3e20;
+      --primary-ink: #ffffff;
+      --brand: #c45834;
+      --brand-glow: #ffb599;
+      --tonal-active-bg: #fadcd0;
+      --tonal-active-ink: #471605;
+      --focus-ring: rgb(196 88 52 / 0.24);
+      --spark-grad: linear-gradient(135deg, #c95d38 0%, #e0824a 55%, #b54764 100%);
+      --welcome-grad: linear-gradient(95deg, #a84220 0%, #d46a3e 52%, #9e4b6e 100%);
+      --shadow-composer: 0 2px 12px rgb(32 26 23 / 0.06), 0 0 0 1px #e5dbd0;
+      --shadow-float: 0 12px 32px -8px rgb(32 26 23 / 0.14), 0 0 0 1px #e5dbd0;
+      --chart-1: #c45834; --chart-2: #4b5563; --chart-3: #2a7f62; --chart-4: #c6861e;
+      --map-bg: #f0ece6; --map-water: #d7e4ec; --map-park: #dfe9dd; --map-road-minor: #f7f4ef;
+      --bg-ambient:
+        radial-gradient(60% 56% at 10% 8%, rgb(255 186 153 / 0.52), transparent 64%),
+        radial-gradient(52% 50% at 88% 16%, rgb(242 204 176 / 0.48), transparent 62%),
+        radial-gradient(56% 52% at 72% 90%, rgb(232 184 196 / 0.34), transparent 66%),
+        linear-gradient(160deg, #faf4ee 0%, #f6efe9 52%, #f9f5f0 100%);
+    }
+    :root[data-seed="clay"][data-mode="dark"] {
+      --bg-canvas: #151211;
+      --bg-container: #201c1a;
+      --bg-container-low: #1b1715;
+      --bg-container-high: #2b2522;
+      --bg-container-highest: #362f2b;
+      --bg-elevated: #221d1b;
+      --outline-subtle: #332c28;
+      --outline: #4d433d;
+      --divider: #2c2623;
+      --ink: #f0e6e0;
+      --ink-2: #cfc2ba;
+      --ink-muted: #9e9088;
+      --ink-subtle: #786c65;
+      --primary: #ffb59a;
+      --primary-hover: #ffc8b3;
+      --primary-ink: #541d0a;
+      --brand: #f28a66;
+      --brand-glow: #ffb59a;
+      --tonal-active-bg: #612612;
+      --tonal-active-ink: #ffdbcd;
+      --focus-ring: rgb(255 181 154 / 0.30);
+      --spark-grad: linear-gradient(135deg, #f28a66 0%, #f7b06d 55%, #e57a93 100%);
+      --welcome-grad: linear-gradient(95deg, #ffb59a 0%, #f7be83 55%, #eb9ab0 100%);
+      --shadow-composer: 0 4px 20px rgb(0 0 0 / 0.38), 0 0 0 1px #3a312c;
+      --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.62), 0 0 0 1px #3a312c;
+      --chart-1: #f28a66; --chart-2: #cfc2ba; --chart-3: #75c79e; --chart-4: #f2be5c;
+      --map-bg: #191614; --map-water: #19242b; --map-park: #19241c; --map-road: #302a26; --map-road-minor: #221e1b;
+      --bg-ambient:
+        radial-gradient(58% 54% at 10% 10%, rgb(156 58 28 / 0.50), transparent 64%),
+        radial-gradient(50% 48% at 86% 18%, rgb(168 102 42 / 0.32), transparent 64%),
+        radial-gradient(52% 50% at 72% 88%, rgb(146 48 82 / 0.24), transparent 68%),
+        linear-gradient(155deg, #161110 0%, #1d1514 54%, #151211 100%);
+    }
+
+    /* ========================================================================
+       SEED 2: IRIS — 柔雾靛紫 × 瓷灰 (Google Material 3 Flagship Iris)
+       ======================================================================== */
+    :root[data-seed="iris"][data-mode="light"] {
+      --bg-canvas: #ffffff;
+      --bg-container: #f3f2fa;
+      --bg-container-low: #f9f8fd;
+      --bg-container-high: #eae7f6;
+      --bg-container-highest: #dfdcf0;
+      --bg-elevated: #ffffff;
+      --outline-subtle: #e4e2ee;
+      --outline: #c5c2d4;
+      --divider: #eae8f2;
+      --ink: #1c1b22;
+      --ink-2: #474554;
+      --ink-muted: #656375;
+      --ink-subtle: #838194;
+      --primary: #5446c8;
+      --primary-hover: #4336b0;
+      --primary-ink: #ffffff;
+      --brand: #5f50db;
+      --brand-glow: #c3baff;
+      --tonal-active-bg: #e3dfff;
+      --tonal-active-ink: #1a1159;
+      --focus-ring: rgb(95 80 219 / 0.24);
+      --spark-grad: linear-gradient(135deg, #5f50db 0%, #8f6bf4 55%, #d6658c 100%);
+      --welcome-grad: linear-gradient(95deg, #4b3ec2 0%, #8763eb 55%, #cc6287 100%);
+      --shadow-composer: 0 2px 12px rgb(28 27 34 / 0.06), 0 0 0 1px #e1dfed;
+      --shadow-float: 0 12px 32px -8px rgb(28 27 34 / 0.14), 0 0 0 1px #e1dfed;
+      --chart-1: #5f50db; --chart-2: #0ea5e9; --chart-3: #10b981; --chart-4: #f59e0b;
+      --map-bg: #eff0f7; --map-water: #d4e2f8; --map-park: #dceee3; --map-road-minor: #f7f7fb;
+      --bg-ambient:
+        radial-gradient(60% 56% at 12% 8%, rgb(186 174 255 / 0.52), transparent 64%),
+        radial-gradient(52% 50% at 88% 16%, rgb(174 212 255 / 0.40), transparent 62%),
+        radial-gradient(56% 52% at 72% 90%, rgb(242 184 218 / 0.34), transparent 66%),
+        linear-gradient(160deg, #f3f2fc 0%, #f5f2fa 52%, #f1f5fc 100%);
+    }
+    :root[data-seed="iris"][data-mode="dark"] {
+      --bg-canvas: #131317;
+      --bg-container: #1d1d24;
+      --bg-container-low: #18181e;
+      --bg-container-high: #272732;
+      --bg-container-highest: #323240;
+      --bg-elevated: #1e1e26;
+      --outline-subtle: #2f2f3c;
+      --outline: #48485a;
+      --divider: #282833;
+      --ink: #e8e7f0;
+      --ink-2: #c4c2d4;
+      --ink-muted: #9593a8;
+      --ink-subtle: #706e82;
+      --primary: #c5bfff;
+      --primary-hover: #d8d3ff;
+      --primary-ink: #221670;
+      --brand: #9c92ff;
+      --brand-glow: #c5bfff;
+      --tonal-active-bg: #362c78;
+      --tonal-active-ink: #e4e0ff;
+      --focus-ring: rgb(197 191 255 / 0.30);
+      --spark-grad: linear-gradient(135deg, #8b82ff 0%, #b594ff 55%, #f089ab 100%);
+      --welcome-grad: linear-gradient(95deg, #a79eff 0%, #cfa8ff 55%, #f29ab8 100%);
+      --shadow-composer: 0 4px 20px rgb(0 0 0 / 0.38), 0 0 0 1px #353545;
+      --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.62), 0 0 0 1px #353545;
+      --chart-1: #9c92ff; --chart-2: #72cff2; --chart-3: #6ee7b7; --chart-4: #fcd34d;
+      --map-bg: #16161f; --map-water: #172338; --map-park: #16261f; --map-road: #2c2c3d; --map-road-minor: #1e1e2b;
+      --bg-ambient:
+        radial-gradient(58% 54% at 10% 10%, rgb(86 68 204 / 0.56), transparent 64%),
+        radial-gradient(50% 48% at 86% 18%, rgb(138 56 184 / 0.40), transparent 64%),
+        radial-gradient(52% 50% at 72% 88%, rgb(196 58 124 / 0.24), transparent 68%),
+        linear-gradient(155deg, #0e0d1a 0%, #161224 54%, #10121c 100%);
+    }
+
+    /* ========================================================================
+       SEED 3: MINERAL — 冰川矿青 × 雾银 (Arctic Mineral Cyan / GIS Spatial M3)
+       ======================================================================== */
+    :root[data-seed="mineral"][data-mode="light"] {
+      --bg-canvas: #ffffff;
+      --bg-container: #eef4f6;
+      --bg-container-low: #f6fafb;
+      --bg-container-high: #e3edf0;
+      --bg-container-highest: #d6e4e8;
+      --bg-elevated: #ffffff;
+      --outline-subtle: #dce6ea;
+      --outline: #b8cad0;
+      --divider: #e4edf0;
+      --ink: #141e21;
+      --ink-2: #3d4d52;
+      --ink-muted: #5a6c72;
+      --ink-subtle: #788a90;
+      --primary: #00687a;
+      --primary-hover: #005261;
+      --primary-ink: #ffffff;
+      --brand: #007d92;
+      --brand-glow: #7dd8ec;
+      --tonal-active-bg: #cdecf4;
+      --tonal-active-ink: #002026;
+      --focus-ring: rgb(0 125 146 / 0.24);
+      --spark-grad: linear-gradient(135deg, #008ca3 0%, #26a6d1 55%, #4d7ef2 100%);
+      --welcome-grad: linear-gradient(95deg, #00687a 0%, #0e94b8 55%, #3b72e6 100%);
+      --shadow-composer: 0 2px 12px rgb(20 30 33 / 0.06), 0 0 0 1px #d7e4e8;
+      --shadow-float: 0 12px 32px -8px rgb(20 30 33 / 0.14), 0 0 0 1px #d7e4e8;
+      --chart-1: #007d92; --chart-2: #3b72e6; --chart-3: #d98218; --chart-4: #7c52d3;
+      --map-bg: #edf3f5; --map-water: #cbe3f0; --map-park: #d9ece4; --map-road-minor: #f6fafb;
+      --bg-ambient:
+        radial-gradient(60% 56% at 12% 8%, rgb(134 222 242 / 0.48), transparent 64%),
+        radial-gradient(52% 50% at 88% 16%, rgb(166 208 255 / 0.42), transparent 62%),
+        radial-gradient(56% 52% at 72% 90%, rgb(184 232 222 / 0.34), transparent 66%),
+        linear-gradient(160deg, #edf6f9 0%, #f2f7fa 52%, #edf3f9 100%);
+    }
+    :root[data-seed="mineral"][data-mode="dark"] {
+      --bg-canvas: #101517;
+      --bg-container: #192023;
+      --bg-container-low: #141a1d;
+      --bg-container-high: #232c30;
+      --bg-container-highest: #2e393e;
+      --bg-elevated: #1b2226;
+      --outline-subtle: #2a3438;
+      --outline: #425056;
+      --divider: #242d31;
+      --ink: #e2ecef;
+      --ink-2: #bac8cc;
+      --ink-muted: #8a9ba0;
+      --ink-subtle: #66777c;
+      --primary: #7cd5e9;
+      --primary-hover: #a0e2f0;
+      --primary-ink: #003640;
+      --brand: #55c4dc;
+      --brand-glow: #7cd5e9;
+      --tonal-active-bg: #004e5d;
+      --tonal-active-ink: #bceffd;
+      --focus-ring: rgb(124 213 233 / 0.30);
+      --spark-grad: linear-gradient(135deg, #4ec6df 0%, #6cb2ff 55%, #8b94ff 100%);
+      --welcome-grad: linear-gradient(95deg, #7cd5e9 0%, #86beff 55%, #a8b0ff 100%);
+      --shadow-composer: 0 4px 20px rgb(0 0 0 / 0.38), 0 0 0 1px #2f3b40;
+      --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.62), 0 0 0 1px #2f3b40;
+      --chart-1: #55c4dc; --chart-2: #8ab4f8; --chart-3: #f5b952; --chart-4: #c4a0ff;
+      --map-bg: #121a1e; --map-water: #112735; --map-park: #142722; --map-road: #25343b; --map-road-minor: #1a252a;
+      --bg-ambient:
+        radial-gradient(58% 54% at 10% 10%, rgb(0 108 130 / 0.56), transparent 64%),
+        radial-gradient(50% 48% at 86% 18%, rgb(32 94 168 / 0.38), transparent 64%),
+        radial-gradient(52% 50% at 72% 88%, rgb(24 128 118 / 0.24), transparent 68%),
+        linear-gradient(155deg, #0b1317 0%, #101820 54%, #0d1417 100%);
+    }
+
+    /* ========================================================================
+       SEED 4: GRAPHITE — 石墨无彩 × 琥珀光 (Monochrome M3 + Signal Amber)
+       ======================================================================== */
+    :root[data-seed="graphite"][data-mode="light"] {
+      --bg-canvas: #ffffff;
+      --bg-container: #f3f4f5;
+      --bg-container-low: #f8f9fa;
+      --bg-container-high: #e8eaed;
+      --bg-container-highest: #dcdfe4;
+      --bg-elevated: #ffffff;
+      --outline-subtle: #e2e4e7;
+      --outline: #c2c5ca;
+      --divider: #e8eaed;
+      --ink: #161719;
+      --ink-2: #44474c;
+      --ink-muted: #64686f;
+      --ink-subtle: #838890;
+      --primary: #1b1c1f;
+      --primary-hover: #303237;
+      --primary-ink: #ffffff;
+      --brand: #b86f00;
+      --brand-glow: #f5c35e;
+      --tonal-active-bg: #e2e4e8;
+      --tonal-active-ink: #111214;
+      --focus-ring: rgb(184 111 0 / 0.24);
+      --spark-grad: linear-gradient(135deg, #c97a00 0%, #e69d1e 60%, #44474c 100%);
+      --welcome-grad: linear-gradient(95deg, #161719 0%, #4b4e54 55%, #b86f00 100%);
+      --shadow-composer: 0 2px 12px rgb(22 23 25 / 0.06), 0 0 0 1px #dddfe3;
+      --shadow-float: 0 12px 32px -8px rgb(22 23 25 / 0.14), 0 0 0 1px #dddfe3;
+      --chart-1: #1f2125; --chart-2: #c97a00; --chart-3: #2563eb; --chart-4: #15803d;
+      --map-bg: #eef0f2; --map-water: #d7e3ee; --map-park: #dfe9e2; --map-road-minor: #f7f8f9;
+      --bg-ambient:
+        radial-gradient(60% 56% at 12% 8%, rgb(245 204 128 / 0.40), transparent 64%),
+        radial-gradient(52% 50% at 88% 16%, rgb(212 216 224 / 0.50), transparent 62%),
+        radial-gradient(56% 52% at 72% 90%, rgb(226 220 206 / 0.36), transparent 66%),
+        linear-gradient(160deg, #f5f5f6 0%, #f3f2f0 52%, #f1f2f4 100%);
+    }
+    :root[data-seed="graphite"][data-mode="dark"] {
+      --bg-canvas: #121214;
+      --bg-container: #1b1c1f;
+      --bg-container-low: #17171a;
+      --bg-container-high: #26272b;
+      --bg-container-highest: #323338;
+      --bg-elevated: #1e1f23;
+      --outline-subtle: #2e2f34;
+      --outline: #474950;
+      --divider: #26272b;
+      --ink: #ededf0;
+      --ink-2: #c2c4ca;
+      --ink-muted: #92959e;
+      --ink-subtle: #6e717a;
+      --primary: #f1f2f5;
+      --primary-hover: #ffffff;
+      --primary-ink: #121214;
+      --brand: #f2b138;
+      --brand-glow: #f7cb72;
+      --tonal-active-bg: #2e3036;
+      --tonal-active-ink: #ffffff;
+      --focus-ring: rgb(242 177 56 / 0.30);
+      --spark-grad: linear-gradient(135deg, #f2b138 0%, #f7cb72 60%, #b8bcc7 100%);
+      --welcome-grad: linear-gradient(95deg, #f1f2f5 0%, #b8bcc7 55%, #f2b138 100%);
+      --shadow-composer: 0 4px 20px rgb(0 0 0 / 0.40), 0 0 0 1px #33353b;
+      --shadow-float: 0 16px 40px -8px rgb(0 0 0 / 0.64), 0 0 0 1px #33353b;
+      --chart-1: #e4e6eb; --chart-2: #f2b138; --chart-3: #6ea8fe; --chart-4: #6ee7b7;
+      --map-bg: #151619; --map-water: #17212b; --map-park: #16211c; --map-road: #2a2c32; --map-road-minor: #1e2025;
+      --bg-ambient:
+        radial-gradient(58% 54% at 10% 10%, rgb(168 114 24 / 0.42), transparent 64%),
+        radial-gradient(50% 48% at 86% 18%, rgb(72 78 96 / 0.42), transparent 64%),
+        radial-gradient(52% 50% at 72% 88%, rgb(120 96 52 / 0.22), transparent 68%),
+        linear-gradient(155deg, #0e0f11 0%, #141416 54%, #101114 100%);
+    }
+
+    /* ---------------- ATMOSPHERIC GLASS SHARED MATERIAL OVERRIDE ---------------- */
+    :root[data-material="glass"][data-mode="light"] {
+      --glass-panel-bg: rgb(255 255 255 / 0.72);
+      --glass-side-bg: rgb(252 252 254 / 0.62);
+      --glass-card-bg: rgb(255 255 255 / 0.66);
+      --glass-blur: blur(22px) saturate(165%);
+      --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.86), 0 0 0 1px rgb(255 255 255 / 0.62), 0 10px 30px -12px rgb(20 20 30 / 0.13);
+    }
+    :root[data-material="glass"][data-mode="dark"] {
+      --glass-panel-bg: rgb(22 22 28 / 0.62);
+      --glass-side-bg: rgb(16 16 22 / 0.56);
+      --glass-card-bg: rgb(255 255 255 / 0.075);
+      --glass-blur: blur(24px) saturate(160%);
+      --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 0 0 1px rgb(255 255 255 / 0.12), 0 14px 36px -10px rgb(0 0 0 / 0.55);
+      --bg-container-low: rgb(255 255 255 / 0.055);
+      --bg-container-high: rgb(255 255 255 / 0.10);
+      --bg-elevated: rgb(28 28 36 / 0.78);
+      --divider: rgb(255 255 255 / 0.10);
+      --outline-subtle: rgb(255 255 255 / 0.14);
+    }
+
+    html, body {
+      margin: 0; height: 100%; font-family: var(--font-sans); font-size: 13.5px; line-height: 1.55;
+      color: var(--ink); background: var(--bg-canvas); -webkit-font-smoothing: antialiased; overflow: hidden;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+
+    /* ---------------- TWO-TIER M3 REVIEW HEADER ---------------- */
+    .review-chrome {
+      height: var(--bar-h); display: flex; flex-direction: column;
+      background: var(--bg-container); border-bottom: 1px solid var(--divider);
+      user-select: none; position: relative; z-index: 60;
+    }
+    [data-material="glass"] .review-chrome {
+      background: var(--glass-side-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    }
+    .review-row-1 {
+      height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 14px; border-bottom: 1px solid var(--divider);
+    }
+    .review-row-2 {
+      height: 37px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 0 14px;
+    }
+    .row-grp { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .review-badge { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+    .seed-label { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+
+    .seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: var(--bg-container-high); }
+    .seg button {
+      height: 24px; padding: 0 11px; border: 0; border-radius: 999px;
+      background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 500;
+      transition: background 150ms var(--ease), color 150ms var(--ease); white-space: nowrap;
+    }
+    .seg button:hover { color: var(--ink); }
+    .seg button[aria-pressed="true"] { background: var(--bg-elevated); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.10); }
+
+    .seed-pill {
+      height: 25px; padding: 0 10px; border: 0; border-radius: 999px;
+      background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+    .seed-pill:hover { background: var(--bg-container-high); color: var(--ink); }
+    .seed-pill[aria-pressed="true"] { background: var(--tonal-active-bg); color: var(--tonal-active-ink); }
+    .s-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14); }
+    .s-dot.clay { background: linear-gradient(135deg, #f6f1eb 38%, #c45834 38%); }
+    .s-dot.iris { background: linear-gradient(135deg, #f3f2fa 38%, #5f50db 38%); }
+    .s-dot.mineral { background: linear-gradient(135deg, #eef4f6 38%, #007d92 38%); }
+    .s-dot.graphite { background: linear-gradient(135deg, #1b1c1f 52%, #e69d1e 52%); }
+    .kbd { font-family: var(--font-mono); font-size: 10px; opacity: 0.58; }
+
+    .bar-btn {
+      height: 26px; padding: 0 10px; border-radius: 999px; border: 0;
+      background: var(--bg-container-high); color: var(--ink-2); font-size: 11.5px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; text-decoration: none;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+    .bar-btn:hover { background: var(--bg-container-highest); color: var(--ink); }
+    .bar-btn.is-glass-on { background: var(--tonal-active-bg); color: var(--tonal-active-ink); }
+
+    /* ---------------- STAGE & SHARED M3 CONTROLS ---------------- */
+    .stage { height: calc(100vh - var(--bar-h)); width: 100%; overflow: hidden; background: var(--bg-canvas); position: relative; }
+    [data-material="glass"] .stage { background: var(--bg-ambient); }
+    .view { height: 100%; width: 100%; display: none; }
+    .view.is-active { display: flex; }
+
+    .btn {
+      height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--outline-subtle);
+      background: var(--bg-elevated); color: var(--ink); font-size: 12.5px; font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 150ms var(--ease); white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-container-high); }
+    .btn-sm { height: 28px; padding: 0 12px; font-size: 12px; }
+    .btn-primary { background: var(--primary); border-color: transparent; color: var(--primary-ink); }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .icon-btn {
+      width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px;
+      background: transparent; color: var(--ink-muted);
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+    .icon-btn:hover { background: var(--bg-container-high); color: var(--ink); }
+    .icon-btn.is-active { background: var(--tonal-active-bg); color: var(--tonal-active-ink); }
+    .icon-btn svg { width: 16px; height: 16px; }
+
+    .pill { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+    .pill .dot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
+    .pill-action { background: var(--tone-action-bg); color: var(--tone-action-ink); } .pill-action .dot { background: var(--tone-action-dot); }
+    .pill-wait { background: var(--tone-wait-bg); color: var(--tone-wait-ink); } .pill-wait .dot { background: var(--tone-wait-dot); }
+    .pill-review { background: var(--tone-review-bg); color: var(--tone-review-ink); } .pill-review .dot { background: var(--tone-review-dot); }
+    .pill-done { background: var(--tone-done-bg); color: var(--tone-done-ink); } .pill-done .dot { background: var(--tone-done-dot); }
+    .pill-danger { background: var(--tone-danger-bg); color: var(--tone-danger-ink); } .pill-danger .dot { background: var(--tone-danger-dot); }
+    .pill-success { background: var(--tone-success-bg); color: var(--tone-success-ink); } .pill-success .dot { background: var(--tone-success-dot); }
+
+    /* ---------------- APP SHELL & SIDEBAR ---------------- */
+    .app-shell { display: flex; width: 100%; height: 100%; }
+    [data-material="glass"] .app-shell { padding: 10px; gap: 10px; }
+
+    .sidebar { width: 254px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--bg-container); padding: 14px 12px 12px; min-height: 0; }
+    [data-material="glass"] .sidebar { background: var(--glass-side-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border-radius: 20px; box-shadow: var(--glass-rim); }
+
+    .brand-row { display: flex; align-items: center; gap: 9px; padding: 2px 6px 14px; }
+    .brand-wordmark { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
+    .brand-row .icon-btn { margin-left: auto; }
+
+    .gm-new-chat {
+      align-self: flex-start; height: 36px; padding: 0 16px 0 12px; margin-bottom: 14px;
+      border: 0; border-radius: 999px; background: var(--bg-container-high); color: var(--ink-2);
+      font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 9px;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+    .gm-new-chat:hover { background: var(--bg-container-highest); color: var(--ink); }
+
+    .nav-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
+    .nav-item {
+      width: 100%; height: 34px; padding: 0 12px; border: 0; border-radius: 999px;
+      background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 450;
+      display: flex; align-items: center; gap: 10px; text-align: left;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+    .nav-item:hover { background: var(--bg-container-high); color: var(--ink); }
+    .nav-item.is-active { background: var(--tonal-active-bg); color: var(--tonal-active-ink); font-weight: 500; }
+    .nav-item svg { width: 15px; height: 15px; color: inherit; opacity: 0.78; flex-shrink: 0; }
+    .nav-item.is-active svg { opacity: 1; }
+    .nav-count { margin-left: auto; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 999px; background: var(--bg-elevated); color: var(--ink-2); }
+
+    .sidebar-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+    .sec-hd { display: flex; justify-content: space-between; padding: 8px 12px 4px; font-size: 11.5px; font-weight: 500; color: var(--ink-muted); }
+    .space-label { display: flex; align-items: center; gap: 7px; padding: 6px 12px 3px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+    .space-label svg { width: 13px; height: 13px; color: var(--ink-subtle); }
+
+    .sess-row {
+      width: 100%; min-height: 32px; padding: 5px 12px 5px 20px; border: 0; border-radius: 999px;
+      background: transparent; color: var(--ink-2); font-size: 12.5px;
+      display: flex; align-items: center; gap: 8px; text-align: left;
+      transition: background 150ms var(--ease), color 150ms var(--ease);
+    }
+    .sess-row:hover { background: var(--bg-container-high); color: var(--ink); }
+    .sess-row.is-selected { background: var(--tonal-active-bg); color: var(--tonal-active-ink); font-weight: 500; }
+    .sess-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sess-time { font-size: 11px; opacity: 0.65; flex-shrink: 0; }
+    .sdot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
+    .sdot.wait { background: var(--tone-action-dot); }
+    .sdot.run { background: var(--brand); }
+    .sdot.idle { background: var(--ink-subtle); opacity: 0.42; }
+
+    .sidebar-foot { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--divider); display: flex; align-items: center; justify-content: space-between; }
+    .seat-box { display: flex; align-items: center; gap: 9px; padding: 2px 6px; }
+    .seat-av { width: 28px; height: 28px; border-radius: 50%; background: var(--tonal-active-bg); color: var(--tonal-active-ink); display: grid; place-items: center; font-size: 12px; font-weight: 500; }
+    .seat-box strong { display: block; font-size: 12.5px; font-weight: 500; line-height: 1.25; }
+    .seat-box span { display: block; font-size: 11px; color: var(--ink-muted); line-height: 1.25; }
+
+    /* ---------------- VIEW 1: THREE-PANE WORKSPACE ---------------- */
+    .main-split { flex: 1; min-width: 0; min-height: 0; display: flex; }
+    [data-material="glass"] .main-split { gap: 10px; }
+
+    .chat-pane { flex: 1 1 57%; min-width: 400px; min-height: 0; display: flex; flex-direction: column; background: var(--bg-canvas); }
+    [data-material="glass"] .chat-pane { background: var(--glass-panel-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border-radius: 20px; box-shadow: var(--glass-rim); overflow: hidden; }
+
+    .pane-hd { height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 22px; }
+    [data-material="glass"] .pane-hd { border-bottom: 1px solid var(--divider); }
+    .pane-hd-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .pane-hd-title { font-size: 14px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pane-crumb { font-size: 11.5px; color: var(--ink-muted); padding: 3px 10px; border-radius: 999px; background: var(--bg-container); white-space: nowrap; }
+    [data-material="glass"] .pane-crumb { background: var(--bg-container-high); }
+    .pane-tools { display: flex; align-items: center; gap: 2px; }
+
+    .chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 28px 14px; }
+    .chat-col { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 15px; }
+
+    .user-turn { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .ref-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .ref-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 11px; border-radius: 999px; background: var(--bg-container); font-size: 11.5px; color: var(--ink-2); }
+    [data-material="glass"] .ref-chip { background: var(--bg-container-high); }
+    .ref-chip svg { width: 12px; height: 12px; color: var(--brand); }
+    .user-bubble { max-width: 82%; padding: 11px 17px; border-radius: 20px 6px 20px 20px; background: var(--bg-container-high); color: var(--ink); font-size: 14px; line-height: 1.62; }
+
+    .gm-assistant-row { display: flex; gap: 13px; align-items: flex-start; }
+    .gm-spark-col { padding-top: 3px; flex-shrink: 0; }
+    .gm-assistant-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+
+    .gm-think-box { border-radius: 16px; background: var(--bg-container); overflow: hidden; }
+    [data-material="glass"] .gm-think-box { background: var(--glass-card-bg); box-shadow: inset 0 0 0 1px var(--outline-subtle); }
+    .gm-think-hd { width: 100%; border: 0; background: transparent; padding: 9px 14px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); text-align: left; }
+    .gm-think-hd:hover { background: var(--bg-container-high); color: var(--ink); }
+    .gm-think-hd .pill { margin-left: auto; }
+    .gm-think-body { border-top: 1px solid var(--divider); }
+    .gm-think-body.is-collapsed { display: none; }
+
+    .trace-item { border-bottom: 1px solid var(--divider); }
+    .trace-item:last-child { border-bottom: 0; }
+    .trace-btn { width: 100%; border: 0; background: transparent; padding: 8px 14px; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 12px; }
+    .trace-btn:hover { background: var(--bg-container-high); }
+    .trace-tool { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); padding: 1px 7px; border-radius: 999px; background: var(--bg-canvas); }
+    [data-material="glass"] .trace-tool { background: var(--bg-container-high); }
+    .trace-right { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-subtle); }
+    .trace-chev { width: 13px; height: 13px; transition: transform 160ms var(--ease); }
+    .trace-item.is-open .trace-chev { transform: rotate(180deg); }
+    .trace-detail { display: none; padding: 0 14px 10px 28px; font-size: 12px; color: var(--ink-muted); line-height: 1.6; }
+    .trace-item.is-open .trace-detail { display: block; }
+    .trace-code { margin-top: 6px; padding: 7px 10px; border-radius: 10px; background: var(--bg-canvas); font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); }
+
+    .gm-h { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); line-height: 1.4; }
+    .prose { font-size: 14px; line-height: 1.72; color: var(--ink); max-width: 65ch; }
+    .prose p { margin: 0; }
+    .prose strong { font-weight: 500; }
+    .cite { display: inline-flex; align-items: center; height: 19px; padding: 0 8px; margin: 0 2px; border-radius: 999px; background: var(--tonal-active-bg); color: var(--tonal-active-ink); font-size: 11px; font-weight: 500; vertical-align: 1px; }
+
+    .data-card { border-radius: 18px; background: var(--bg-container); padding: 13px 16px; display: flex; flex-direction: column; gap: 11px; }
+    [data-material="glass"] .data-card { background: var(--glass-card-bg); box-shadow: inset 0 0 0 1px var(--outline-subtle); }
+    .data-hd { display: flex; align-items: center; justify-content: space-between; }
+    .data-hd strong { font-size: 13px; font-weight: 500; color: var(--ink); }
+    .data-hd small { font-size: 11.5px; color: var(--ink-muted); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .kpi { padding: 8px 12px; border-radius: 12px; background: var(--bg-canvas); }
+    [data-material="glass"] .kpi { background: var(--bg-container-low); }
+    .kpi label { display: block; font-size: 11px; color: var(--ink-muted); margin-bottom: 2px; }
+    .kpi strong { font-size: 16.5px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); }
+    .kpi em { font-style: normal; font-size: 11px; color: var(--ink-muted); margin-left: 2px; }
+
+    .bars { display: flex; flex-direction: column; gap: 6px; }
+    .bar-row { display: grid; grid-template-columns: 88px 1fr 48px; align-items: center; gap: 10px; font-size: 12px; }
+    .bar-row span:first-child { color: var(--ink-2); }
+    .bar-track { height: 7px; border-radius: 999px; background: var(--bg-container-high); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .bar-val { text-align: right; color: var(--ink-muted); }
+
+    .hitl-card { border-radius: 18px; background: var(--bg-container-low); border: 1px solid var(--outline-subtle); padding: 12px 16px; display: flex; flex-direction: column; gap: 9px; }
+    [data-material="glass"] .hitl-card { background: var(--glass-card-bg); }
+    .hitl-card.is-approved { border-color: var(--tone-success-dot); }
+    .hitl-card.is-rejected { border-color: var(--tone-danger-dot); }
+    .hitl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hitl-top strong { font-size: 13px; font-weight: 500; color: var(--ink); }
+    .hitl-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--bg-container); font-size: 11.5px; }
+    [data-material="glass"] .hitl-kv { background: var(--bg-container-low); }
+    .hitl-kv span { display: block; color: var(--ink-muted); margin-bottom: 1px; }
+    .hitl-kv b { font-weight: 500; color: var(--ink); }
+    .hitl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hitl-hint { font-size: 11.5px; color: var(--ink-muted); }
+    .hitl-btns { display: flex; gap: 7px; }
+
+    .composer-dock { padding: 8px 24px 14px; flex-shrink: 0; }
+    .composer { max-width: 720px; margin: 0 auto; border-radius: 28px; background: var(--bg-elevated); box-shadow: var(--shadow-composer); padding: 11px 14px 9px 18px; transition: box-shadow 180ms var(--ease); }
+    [data-material="glass"] .composer { background: var(--glass-card-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+    .composer:focus-within { box-shadow: 0 4px 20px rgb(0 0 0 / 0.10), 0 0 0 1.5px var(--brand-glow), 0 0 0 4px var(--focus-ring); }
+    .composer textarea { width: 100%; border: 0; background: transparent; resize: none; outline: none; font-size: 14px; line-height: 1.55; color: var(--ink); min-height: 26px; }
+    .composer textarea::placeholder { color: var(--ink-subtle); }
+    .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; }
+    .composer-grp { display: flex; align-items: center; gap: 4px; }
+    .gm-tool-chip { height: 29px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+    .gm-tool-chip:hover { background: var(--bg-container-high); color: var(--ink); }
+    .gm-tool-chip[aria-pressed="true"] { background: var(--tonal-active-bg); color: var(--tonal-active-ink); }
+    .send-pill { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--tonal-active-bg); color: var(--tonal-active-ink); display: grid; place-items: center; transition: background 150ms var(--ease), color 150ms var(--ease); }
+    .send-pill:hover { background: var(--primary); color: var(--primary-ink); }
+
+    /* Right Situation Map */
+    .map-wrap { flex: 0 0 42%; min-width: 310px; min-height: 0; padding: 10px 10px 10px 0; display: flex; transition: flex-basis 220ms var(--ease); }
+    [data-material="glass"] .map-wrap { padding: 0; }
+    .map-wrap.is-narrow { flex-basis: 31%; }
+    .map-frame { flex: 1; border-radius: 20px; background: var(--map-bg); position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px var(--outline-subtle); }
+    [data-material="glass"] .map-frame { box-shadow: var(--glass-rim); }
+    .map-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .map-top { position: relative; z-index: 2; padding: 12px; display: flex; justify-content: space-between; pointer-events: none; }
+    .map-bar { pointer-events: auto; display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; background: var(--map-chrome); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); box-shadow: var(--map-chrome-shadow); }
+    .map-tab { height: 26px; padding: 0 11px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font-size: 11.5px; font-weight: 500; }
+    .map-tab:hover { background: var(--bg-container-high); color: var(--ink); }
+    .map-tab[aria-pressed="true"] { background: var(--tonal-active-bg); color: var(--tonal-active-ink); }
+    .map-bottom { position: relative; z-index: 2; margin-top: auto; padding: 12px; display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
+    .map-legend { pointer-events: auto; padding: 10px 13px; border-radius: 16px; background: var(--map-chrome); backdrop-filter: blur(18px) saturate(160%); box-shadow: var(--map-chrome-shadow); font-size: 11px; display: flex; flex-direction: column; gap: 5px; }
+    .map-legend-hd { display: flex; justify-content: space-between; gap: 14px; color: var(--ink-muted); font-size: 10.5px; font-weight: 500; }
+    .legend-grid { display: grid; grid-template-columns: repeat(2, auto); gap: 4px 12px; color: var(--ink-2); }
+    .legend-grid span { display: flex; align-items: center; gap: 6px; }
+    .lg-line { width: 12px; height: 3px; border-radius: 2px; }
+    .lg-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .map-zoom { pointer-events: auto; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 999px; background: var(--map-chrome); backdrop-filter: blur(18px); box-shadow: var(--map-chrome-shadow); }
+
+    /* ---------------- VIEW 2: WELCOME ---------------- */
+    .welcome-pane { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px 80px; background: var(--bg-canvas); }
+    [data-material="glass"] .welcome-pane { background: var(--glass-panel-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border-radius: 20px; box-shadow: var(--glass-rim); }
+    .welcome-inner { width: min(700px, 100%); display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+    .welcome-greet { display: flex; flex-direction: column; gap: 4px; padding-left: 6px; }
+    .welcome-hi { margin: 0; font-size: 36px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.2; background: var(--welcome-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .welcome-sub { margin: 0; font-size: 26px; font-weight: 400; letter-spacing: -0.025em; color: var(--ink-subtle); }
+    .welcome-composer { width: 100%; }
+    .welcome-composer .composer { max-width: none; padding: 15px 16px 12px 20px; border-radius: 28px; }
+    .welcome-composer textarea { min-height: 52px; font-size: 14.5px; }
+    .welcome-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 4px; }
+    .quick-pill { height: 36px; padding: 0 15px; border-radius: 999px; border: 0; background: var(--bg-container); color: var(--ink-2); font-size: 13px; display: inline-flex; align-items: center; gap: 8px; }
+    [data-material="glass"] .quick-pill { background: var(--glass-card-bg); box-shadow: inset 0 0 0 1px var(--outline-subtle); }
+    .quick-pill:hover { background: var(--bg-container-high); color: var(--ink); }
+    .quick-pill svg { width: 15px; height: 15px; color: var(--brand); }
+
+    /* ---------------- VIEW 3: WORKBENCH ---------------- */
+    .wb-shell { flex: 1; display: flex; height: 100%; }
+    [data-material="glass"] .wb-shell { padding: 10px; gap: 10px; }
+    .wb-list { flex: 0 0 43%; min-width: 360px; display: flex; flex-direction: column; background: var(--bg-container); }
+    .wb-detail { flex: 1; display: flex; flex-direction: column; background: var(--bg-canvas); }
+    [data-material="glass"] .wb-list { background: var(--glass-side-bg); backdrop-filter: var(--glass-blur); border-radius: 20px; box-shadow: var(--glass-rim); overflow: hidden; }
+    [data-material="glass"] .wb-detail { background: var(--glass-panel-bg); backdrop-filter: var(--glass-blur); border-radius: 20px; box-shadow: var(--glass-rim); overflow: hidden; }
+    .wb-filters { display: flex; gap: 5px; padding: 6px 16px 12px; flex-wrap: wrap; }
+    .wb-tab { height: 28px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; color: var(--ink-muted); font-size: 12px; font-weight: 500; }
+    .wb-tab:hover { background: var(--bg-container-high); color: var(--ink); }
+    .wb-tab[aria-pressed="true"] { background: var(--tonal-active-bg); color: var(--tonal-active-ink); }
+    .wb-scroll { flex: 1; overflow-y: auto; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .wb-row { width: 100%; border: 0; border-radius: 16px; background: transparent; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+    .wb-row:hover { background: var(--bg-container-high); }
+    .wb-row.is-selected { background: var(--bg-elevated); box-shadow: 0 1px 4px rgb(0 0 0 / 0.06); }
+    .wb-row-top { display: flex; align-items: center; justify-content: space-between; }
+    .wb-row-title { font-size: 13.5px; font-weight: 500; color: var(--ink); }
+    .wb-row-meta { font-size: 11.5px; color: var(--ink-muted); display: flex; gap: 8px; }
+    .wb-body { flex: 1; overflow-y: auto; padding: 16px 30px 30px; display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
+    .wb-h { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; color: var(--ink); line-height: 1.35; }
+    .wb-meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--bg-container); }
+    [data-material="glass"] .wb-meta-grid { background: var(--glass-card-bg); }
+    .wb-meta-grid label { display: block; font-size: 11px; color: var(--ink-muted); margin-bottom: 2px; }
+    .wb-meta-grid strong { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+    .file-item { display: flex; align-items: center; justify-content: space-between; padding: 11px 15px; border-radius: 14px; background: var(--bg-container); }
+    [data-material="glass"] .file-item { background: var(--glass-card-bg); }
+
+    /* ---------------- VIEW 4: LOGIN ---------------- */
+    .login-stage { width: 100%; height: 100%; display: grid; place-items: center; padding: 24px; background: var(--bg-container); }
+    [data-material="glass"] .login-stage { background: transparent; }
+    .login-card { width: min(404px, 100%); padding: 36px 32px 28px; border-radius: 28px; background: var(--bg-elevated); box-shadow: var(--shadow-float); display: flex; flex-direction: column; gap: 20px; }
+    [data-material="glass"] .login-card { background: var(--glass-panel-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+    .login-hd { display: flex; flex-direction: column; gap: 10px; }
+    .login-hd h1 { margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -0.025em; color: var(--ink); }
+    .login-hd p { margin: -4px 0 0; font-size: 13px; color: var(--ink-muted); }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+    .field input, .field select { height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--outline); background: transparent; color: var(--ink); font-size: 13.5px; outline: none; }
+    .field select {
+      appearance: none; padding-right: 34px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23747775' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center;
+    }
+    .field input:focus, .field select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--focus-ring); }
+    .login-foot { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--divider); font-size: 11.5px; color: var(--ink-muted); }
+
+    /* ---------------- VIEW 5: 4-SEED GALLERY & TOKENS ---------------- */
+    .spec-scroll { width: 100%; height: 100%; overflow-y: auto; padding: 24px 32px 56px; }
+    .spec-inner { max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+    .spec-hero { padding: 20px 24px; border-radius: 22px; background: var(--bg-container); display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+    [data-material="glass"] .spec-hero { background: var(--glass-panel-bg); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+    .spec-hero h2 { margin: 0 0 6px; font-size: 24px; font-weight: 500; letter-spacing: -0.025em; color: var(--ink); }
+    .spec-hero p { margin: 0; font-size: 13px; color: var(--ink-2); max-width: 680px; }
+
+    .seed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .seed-card {
+      border-radius: 20px; padding: 16px; background: var(--bg-container); cursor: pointer;
+      display: flex; flex-direction: column; gap: 11px; transition: transform 150ms var(--ease), box-shadow 150ms var(--ease);
+    }
+    [data-material="glass"] .seed-card { background: var(--glass-panel-bg); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+    .seed-card:hover { transform: translateY(-2px); }
+    .seed-card.is-cur { box-shadow: 0 0 0 2px var(--brand); }
+    .seed-card-top { display: flex; align-items: center; gap: 11px; }
+    .seed-card-top strong { display: block; font-size: 14px; font-weight: 500; color: var(--ink); }
+    .seed-card-top span { display: block; font-size: 11.5px; color: var(--ink-muted); }
+    .seed-card p { margin: 0; font-size: 12px; color: var(--ink-2); line-height: 1.55; }
+    .mini-m3 {
+      height: 66px; border-radius: 12px; padding: 7px; display: grid; grid-template-columns: 74px 1fr; gap: 8px;
+      box-shadow: inset 0 0 0 0.5px rgb(128 128 128 / 0.22);
+    }
+    .mini-m3-side { border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+    .mini-m3-pill { height: 11px; border-radius: 999px; }
+    .mini-m3-main { border-radius: 8px; padding: 7px 10px; display: flex; flex-direction: column; justify-content: space-between; }
+    .mini-m3-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .mini-m3-cta { height: 17px; padding: 0 9px; border-radius: 999px; font-size: 9px; font-weight: 500; display: inline-flex; align-items: center; }
+
+    .token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 9px; }
+    .tok-card { border: 0; border-radius: 14px; padding: 8px; background: var(--bg-container); text-align: left; display: flex; flex-direction: column; gap: 7px; }
+    [data-material="glass"] .tok-card { background: var(--glass-panel-bg); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
+    .tok-card:hover { background: var(--bg-container-high); }
+    .tok-chip { height: 42px; border-radius: 9px; box-shadow: inset 0 0 0 0.5px rgb(128 128 128 / 0.24); }
+    .tok-card strong { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink); }
+    .tok-card code { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted); }
+
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(14px); opacity: 0;
+      pointer-events: none; padding: 8px 16px; border-radius: 999px; background: #1f1f1f; color: #ffffff;
+      font-size: 12px; font-weight: 500; box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
+      transition: opacity 160ms var(--ease), transform 160ms var(--ease); z-index: 200;
+    }
+    .toast.is-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <!-- Two-Tier M3 Dynamic Seed Review Chrome -->
+  <header class="review-chrome" role="banner" aria-label="Google Material 3 延伸配色审核栏">
+    <div class="review-row-1">
+      <div class="row-grp">
+        <span class="review-badge">
+          <span class="js-spark-mini" aria-hidden="true"></span>
+          <span>Axon × Google M3 延伸配色版</span>
+        </span>
+        <span class="seed-label" id="seed-title-badge">暖陶土 · Pixel Material You</span>
+      </div>
+
+      <div class="seg" role="group" aria-label="切换预览画面">
+        <button type="button" data-view-pick="workspace" aria-pressed="true">三栏对话与地图</button>
+        <button type="button" data-view-pick="welcome" aria-pressed="false">欢迎页</button>
+        <button type="button" data-view-pick="workbench" aria-pressed="false">工作台与待办</button>
+        <button type="button" data-view-pick="login" aria-pressed="false">登录页</button>
+        <button type="button" data-view-pick="spec" aria-pressed="false">4 套色域对比 & 令牌</button>
+      </div>
+
+      <div class="row-grp">
+        <button type="button" class="bar-btn" id="toggle-material" title="切换 M3 经典色阶 / Atmospheric Glass（快捷键 G）">材质：M3 色阶</button>
+        <button type="button" class="bar-btn" id="toggle-mode" title="切换浅/深色（快捷键 D）">☀ 浅色</button>
+        <a class="bar-btn" href="./gemini-edition.html">← 原版谷歌蓝</a>
+      </div>
+    </div>
+
+    <div class="review-row-2" role="group" aria-label="切换 Material 3 HCT 种子色域">
+      <div class="row-grp">
+        <span class="seed-label">Google M3 换色色域：</span>
+        <button type="button" class="seed-pill" data-seed-pick="clay" aria-pressed="true">
+          <span class="s-dot clay"></span>暖陶土 · Pixel Clay <span class="kbd">1</span>
+        </button>
+        <button type="button" class="seed-pill" data-seed-pick="iris" aria-pressed="false">
+          <span class="s-dot iris"></span>柔雾靛紫 · M3 Iris <span class="kbd">2</span>
+        </button>
+        <button type="button" class="seed-pill" data-seed-pick="mineral" aria-pressed="false">
+          <span class="s-dot mineral"></span>冰川矿青 · Mineral Cyan <span class="kbd">3</span>
+        </button>
+        <button type="button" class="seed-pill" data-seed-pick="graphite" aria-pressed="false">
+          <span class="s-dot graphite"></span>石墨无彩 × 琥珀光 <span class="kbd">4</span>
+        </button>
+      </div>
+      <div class="row-grp">
+        <a class="bar-btn" href="./claude-edition.html">Claude 版</a>
+        <a class="bar-btn" href="./deepseek-edition.html">DeepSeek 版</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- ==================== VIEW 1: 三栏对话与地图 ==================== -->
+    <section class="view is-active" data-view="workspace">
+      <div class="app-shell">
+        <aside class="sidebar">
+          <div class="brand-row">
+            <span class="js-logo" data-size="26"></span>
+            <span class="brand-wordmark">Axon</span>
+            <button type="button" class="icon-btn" title="折叠侧栏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+          </div>
+          <button type="button" class="gm-new-chat" data-jump="welcome">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>发起新对话</span>
+          </button>
+          <nav class="nav-list">
+            <button type="button" class="nav-item" data-jump="workbench">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+              <span>工作待办与总览</span><span class="nav-count tabular">3</span>
+            </button>
+            <button type="button" class="nav-item is-active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/><path d="M9 4v13M15 7v13"/></svg>
+              <span>态势地图</span>
+            </button>
+            <button type="button" class="nav-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/></svg>
+              <span>能力中心</span>
+            </button>
+          </nav>
+
+          <div class="sidebar-scroll">
+            <div class="sec-hd"><span>公共任务空间</span><span class="tabular">2</span></div>
+            <div class="space-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg><span>金海石化储罐区泄漏处置</span></div>
+            <button type="button" class="sess-row is-selected" data-sess="下风向疏散范围与堵漏调度"><span class="sdot wait"></span><span class="sess-title">下风向疏散范围与堵漏调度</span><span class="sess-time tabular">刚刚</span></button>
+            <button type="button" class="sess-row" data-sess="周边特勤站泡沫液补给核查"><span class="sdot run"></span><span class="sess-title">周边特勤站泡沫液补给核查</span><span class="sess-time tabular">6分钟</span></button>
+            <button type="button" class="sess-row" data-sess="初报态势摘要与警情核对"><span class="sdot idle"></span><span class="sess-title">初报态势摘要与警情核对</span><span class="sess-time tabular">32分钟</span></button>
+            <div class="space-label" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg><span>滨海隧道多车追尾救援</span></div>
+            <button type="button" class="sess-row" data-sess="排烟通道评估与医疗联动"><span class="sdot idle"></span><span class="sess-title">排烟通道评估与医疗联动</span><span class="sess-time tabular">2小时</span></button>
+            <div class="sec-hd" style="margin-top:8px"><span>个人工作区</span><span class="tabular">1</span></div>
+            <button type="button" class="sess-row" data-sess="危化品专家提示词修订草稿"><span class="sdot idle"></span><span class="sess-title">危化品专家提示词修订草稿</span><span class="sess-time tabular">昨天</span></button>
+          </div>
+
+          <div class="sidebar-foot">
+            <div class="seat-box"><span class="seat-av">张</span><div><strong>综合研判席</strong><span>张林 · 在岗</span></div></div>
+            <button type="button" class="icon-btn" title="4 套色域对比" data-jump="spec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+          </div>
+        </aside>
+
+        <div class="main-split">
+          <div class="chat-pane">
+            <div class="pane-hd">
+              <div class="pane-hd-left">
+                <span class="pane-hd-title" id="chat-title">下风向疏散范围与堵漏调度</span>
+                <span class="pane-crumb">金海石化储罐区</span>
+              </div>
+              <div class="pane-tools">
+                <button type="button" class="icon-btn" title="工作面板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M12 7h8M12 17h8"/></svg></button>
+                <button type="button" class="icon-btn is-active" id="toggle-map-icon" title="切换地图宽/窄分屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/><path d="M9 4v13M15 7v13"/></svg></button>
+                <button type="button" class="icon-btn" title="分派工作"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a2 2 0 0 1 2 2V14"/></svg></button>
+                <button type="button" class="icon-btn" title="项目文件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></button>
+                <button type="button" class="icon-btn" title="项目资料"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></button>
+              </div>
+            </div>
+
+            <div class="chat-scroll">
+              <div class="chat-col">
+                <div class="user-turn">
+                  <div class="ref-row">
+                    <span class="ref-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>危化品储罐处置预案_v3.pdf</span>
+                    <span class="ref-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z"/><circle cx="12" cy="11" r="2"/></svg>标注图层 · 3号储罐下风向</span>
+                  </div>
+                  <div class="user-bubble">
+                    结合东南风 4 级实测气象，研判 3 号液化烃储罐泄漏后下风向核心警戒范围、需优先疏散的敏感点位，并给出首批增援泡沫力量调度方案；确认后直接起草向通信保障席的封控分派单。
+                  </div>
+                </div>
+
+                <div class="gm-assistant-row">
+                  <div class="gm-spark-col js-spark" aria-hidden="true"></div>
+                  <div class="gm-assistant-main">
+                    <div class="gm-think-box">
+                      <button type="button" class="gm-think-hd" id="toggle-think-box" aria-expanded="true">
+                        <span>显示协同推理过程 · 已完成 2/3（4.2s）</span>
+                        <span class="pill pill-wait"><span class="dot"></span>交通核验中</span>
+                      </button>
+                      <div class="gm-think-body" id="gm-think-body">
+                        <div class="trace-item">
+                          <button type="button" class="trace-btn" aria-expanded="false">
+                            <span class="sdot" style="background:var(--chart-1)"></span>
+                            <span style="font-weight:500">气象扩散专家</span>
+                            <span class="trace-tool">spatial.plume_buffer</span>
+                            <span class="trace-right tabular">已完成 · 1.8s <svg class="trace-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></span>
+                          </button>
+                          <div class="trace-detail">
+                            按东南风 6.8 m/s、大气稳定度 D 级估算，重气羽流在 15 分钟内覆盖西北方向 1.2 km 扇区，与港务公寓、东区配电所产生交集。
+                            <div class="trace-code">buffer(origin="TANK-03", bearing=315°, radius_m=1200) → 3 targets, area=1.84 km²</div>
+                          </div>
+                        </div>
+                        <div class="trace-item">
+                          <button type="button" class="trace-btn" aria-expanded="false">
+                            <span class="sdot" style="background:var(--chart-2)"></span>
+                            <span style="font-weight:500">力量调度专家</span>
+                            <span class="trace-tool">source.read</span>
+                            <span class="trace-right tabular">已完成 · 2.4s <svg class="trace-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></span>
+                          </button>
+                          <div class="trace-detail">已核查半径 15 km 内 4 个特勤站泡沫液储备，建议从化工特勤一站、临港二站优先调派 6 台大流量泡沫车及 2 套远程供水模块。</div>
+                        </div>
+                        <div class="trace-item">
+                          <button type="button" class="trace-btn" aria-expanded="false">
+                            <span class="sdot" style="background:var(--chart-4)"></span>
+                            <span style="font-weight:500">交通管制专家</span>
+                            <span class="trace-tool">situation.roads</span>
+                            <span class="trace-right">校验封控点… <svg class="trace-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg></span>
+                          </button>
+                          <div class="trace-detail">正在核对石化北门与港城大道立交封闭状态，确保增援车队从上风向滨海东门快速进场。</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <h2 class="gm-h">下风向警戒与首批增援研判结论</h2>
+                    <div class="prose">
+                      <p>
+                        综合实时气象与空间叠置分析，建议以 3 号储罐为圆心划定 <strong>500 m 核心重危区</strong>与西北下风向 <strong>1.2 km 疏散警戒扇区</strong><span class="cite">1 气象站 09:15</span><span class="cite">2 储罐档案</span>。
+                        需立即组织 <strong>港务公寓（约 420 人）</strong> 与 <strong>化工园区物流驿站</strong> 沿东北方向撤离，首批增援泡沫力量统一由上风向「滨海东门」集结。
+                      </p>
+                    </div>
+
+                    <div class="data-card">
+                      <div class="data-hd"><strong>首批增援力量与关键指标</strong><small class="tabular">快照 09:18 · 已同步态势地图</small></div>
+                      <div class="kpi-grid">
+                        <div class="kpi"><label>下风向警戒半径</label><strong class="tabular">1.2<em>km</em></strong></div>
+                        <div class="kpi"><label>优先疏散点位</label><strong class="tabular">3<em>处</em></strong></div>
+                        <div class="kpi"><label>首批泡沫车</label><strong class="tabular">6<em>台</em></strong></div>
+                        <div class="kpi"><label>最快到场</label><strong class="tabular">9<em>min</em></strong></div>
+                      </div>
+                      <div class="bars">
+                        <div class="bar-row"><span>化工特勤一站</span><div class="bar-track"><div class="bar-fill" style="width:88%;background:var(--chart-1)"></div></div><span class="bar-val tabular">26.4 t</span></div>
+                        <div class="bar-row"><span>临港特勤二站</span><div class="bar-track"><div class="bar-fill" style="width:68%;background:var(--chart-2)"></div></div><span class="bar-val tabular">20.5 t</span></div>
+                        <div class="bar-row"><span>开发区消防站</span><div class="bar-track"><div class="bar-fill" style="width:46%;background:var(--chart-3)"></div></div><span class="bar-val tabular">13.8 t</span></div>
+                      </div>
+                    </div>
+
+                    <div class="hitl-card" id="hitl-card">
+                      <div class="hitl-top">
+                        <strong>待确认 · 向「通信保障席」分派封控与疏散播报任务</strong>
+                        <span class="pill pill-action" id="hitl-pill"><span class="dot"></span>待人工确认</span>
+                      </div>
+                      <div class="hitl-kv">
+                        <div><span>接收席位</span><b>通信保障席（李明）</b></div>
+                        <div><span>固定交付副本</span><b>下风向疏散清单_v2.xlsx</b></div>
+                        <div><span>关联地图图层</span><b>警戒扇区 · 版本 #4</b></div>
+                      </div>
+                      <div class="hitl-foot">
+                        <span class="hitl-hint" id="hitl-hint">确认后将创建跨席位工作项并推送至对方待办</span>
+                        <div class="hitl-btns">
+                          <button type="button" class="btn btn-sm" id="hitl-reject">退回修改</button>
+                          <button type="button" class="btn btn-sm btn-primary" id="hitl-approve">批准并分派</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-dock">
+              <div class="composer">
+                <textarea rows="1" placeholder="向 Axon 提问，@ 引用资料或专家，/ 调用技能…"></textarea>
+                <div class="composer-foot">
+                  <div class="composer-grp">
+                    <button type="button" class="icon-btn" title="添加附件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+                    <button type="button" class="gm-tool-chip" data-chip-toggle aria-pressed="true">深度研判</button>
+                    <button type="button" class="gm-tool-chip" data-chip-toggle aria-pressed="false">态势画布</button>
+                  </div>
+                  <div class="composer-grp">
+                    <button type="button" class="gm-tool-chip">Axon 2.5 Pro ▾</button>
+                    <button type="button" class="icon-btn" title="桌面语音输入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+                    <button type="button" class="send-pill" id="send-btn" title="发送"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Situation Map -->
+          <div class="map-wrap" id="map-wrap">
+            <div class="map-frame">
+              <svg class="map-svg" viewBox="0 0 640 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <rect width="640" height="820" fill="var(--map-bg)"/>
+                <g stroke="var(--map-grid)" stroke-width="1">
+                  <path d="M0 120H640M0 240H640M0 360H640M0 480H640M0 600H640M0 720H640"/>
+                  <path d="M120 0V820M240 0V820M360 0V820M480 0V820M600 0V820"/>
+                </g>
+                <path d="M480 0 L640 0 L640 310 C570 280 545 210 510 150 C485 105 495 48 480 0 Z" fill="var(--map-water)"/>
+                <path d="M0 590 C90 570 155 615 215 695 L235 820 L0 820 Z" fill="var(--map-park)"/>
+                <g fill="none" stroke="var(--map-road-minor)" stroke-width="5" stroke-linecap="round"><path d="M30 160 L450 220"/><path d="M150 40 L210 780"/><path d="M60 540 L590 480"/></g>
+                <g fill="none" stroke="var(--map-road)" stroke-width="9" stroke-linecap="round"><path d="M0 340 L640 385"/><path d="M355 0 L310 820"/><path d="M90 820 L495 190"/></g>
+                <g id="ml-zone">
+                  <path d="M362 430 L118 210 A295 295 0 0 1 285 112 Z" fill="var(--biz-area)" fill-opacity="0.20" stroke="var(--biz-area)" stroke-width="1.5" stroke-dasharray="5 4"/>
+                  <circle cx="362" cy="430" r="68" fill="var(--biz-road-closed)" fill-opacity="0.14" stroke="var(--biz-road-closed)" stroke-width="1.5"/>
+                </g>
+                <g id="ml-roads" fill="none" stroke-width="4.5" stroke-linecap="round">
+                  <path d="M340 430 L570 390" stroke="var(--biz-road-open)"/>
+                  <path d="M342 355 L318 655" stroke="var(--biz-road-restricted)"/>
+                  <path d="M150 352 L342 365" stroke="var(--biz-road-closed)"/>
+                </g>
+                <g id="ml-units">
+                  <circle cx="362" cy="430" r="14" fill="var(--biz-road-closed)" fill-opacity="0.22"/>
+                  <circle cx="362" cy="430" r="6.5" fill="var(--biz-road-closed)" stroke="#ffffff" stroke-width="2"/>
+                  <circle cx="448" cy="396" r="6" fill="var(--biz-point-default)" stroke="#ffffff" stroke-width="2"/>
+                  <circle cx="412" cy="548" r="6" fill="var(--biz-point-default)" stroke="#ffffff" stroke-width="2"/>
+                  <circle cx="215" cy="242" r="5.5" fill="var(--biz-unconfirmed)" stroke="#ffffff" stroke-width="2"/>
+                  <circle cx="272" cy="186" r="5.5" fill="var(--biz-point-typed)" stroke="#ffffff" stroke-width="2"/>
+                </g>
+                <g font-family="var(--font-sans)" font-size="11" font-weight="500">
+                  <g transform="translate(376 420)"><rect x="0" y="-12" width="96" height="22" rx="11" fill="var(--map-chrome)"/><text x="10" y="3" fill="var(--ink)">3号储罐泄漏点</text></g>
+                  <g transform="translate(132 232)"><rect x="0" y="-12" width="76" height="22" rx="11" fill="var(--map-chrome)"/><text x="10" y="3" fill="var(--ink-2)">港务公寓</text></g>
+                  <g transform="translate(396 364)"><rect x="0" y="-12" width="92" height="22" rx="11" fill="var(--map-chrome)"/><text x="10" y="3" fill="var(--ink-2)">化工特勤一站</text></g>
+                </g>
+              </svg>
+
+              <div class="map-top">
+                <div class="map-bar">
+                  <button type="button" class="map-tab" data-ml="ml-zone" aria-pressed="true">警戒区</button>
+                  <button type="button" class="map-tab" data-ml="ml-roads" aria-pressed="true">路况</button>
+                  <button type="button" class="map-tab" data-ml="ml-units" aria-pressed="true">力量点位</button>
+                </div>
+                <div class="map-bar"><button type="button" class="map-tab" id="map-narrow-btn" aria-pressed="false">窄分屏</button></div>
+              </div>
+
+              <div class="map-bottom">
+                <div class="map-legend">
+                  <div class="map-legend-hd"><span>业务态势图例</span><span>固定语义色</span></div>
+                  <div class="legend-grid">
+                    <span><i class="lg-line" style="background:var(--biz-road-open)"></i>道路畅通</span>
+                    <span><i class="lg-line" style="background:var(--biz-road-restricted)"></i>限行管控</span>
+                    <span><i class="lg-line" style="background:var(--biz-road-closed)"></i>封闭阻断</span>
+                    <span><i class="lg-dot" style="background:var(--biz-point-default)"></i>消防力量</span>
+                  </div>
+                </div>
+                <div class="map-zoom">
+                  <button type="button" class="icon-btn" title="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 6v12M6 12h12"/></svg></button>
+                  <button type="button" class="icon-btn" title="缩小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 12h12"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: 欢迎页 ==================== -->
+    <section class="view" data-view="welcome">
+      <div class="app-shell">
+        <aside class="sidebar">
+          <div class="brand-row"><span class="js-logo" data-size="26"></span><span class="brand-wordmark">Axon</span></div>
+          <button type="button" class="gm-new-chat" data-jump="workspace"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>发起新对话</span></button>
+          <div class="sidebar-scroll">
+            <div class="sec-hd"><span>最近会话</span></div>
+            <button type="button" class="sess-row" data-jump="workspace"><span class="sdot wait"></span><span class="sess-title">下风向疏散范围与堵漏调度</span></button>
+            <button type="button" class="sess-row" data-jump="workspace"><span class="sdot run"></span><span class="sess-title">周边特勤站泡沫液补给核查</span></button>
+            <button type="button" class="sess-row" data-jump="workspace"><span class="sdot idle"></span><span class="sess-title">排烟通道评估与医疗联动</span></button>
+          </div>
+          <div class="sidebar-foot"><div class="seat-box"><span class="seat-av">张</span><div><strong>综合研判席</strong><span>张林 · 在岗</span></div></div></div>
+        </aside>
+        <div class="welcome-pane">
+          <div class="welcome-inner">
+            <div class="welcome-greet">
+              <h1 class="welcome-hi">你好，张林</h1>
+              <p class="welcome-sub">今天准备从哪项警情研判开始？</p>
+            </div>
+            <div class="welcome-composer">
+              <div class="composer">
+                <textarea rows="2" placeholder="向 Axon 提问，支持 @ 引用文件/专家，/ 调用技能…"></textarea>
+                <div class="composer-foot">
+                  <div class="composer-grp">
+                    <button type="button" class="icon-btn" title="添加附件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+                    <button type="button" class="gm-tool-chip" data-chip-toggle aria-pressed="true">深度研判</button>
+                    <button type="button" class="gm-tool-chip" data-chip-toggle aria-pressed="false">态势画布</button>
+                  </div>
+                  <div class="composer-grp">
+                    <button type="button" class="gm-tool-chip">金海石化储罐区 ▾</button>
+                    <button type="button" class="send-pill" data-jump="workspace" title="发送"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="welcome-chips">
+              <button type="button" class="quick-pill" data-jump="workspace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z"/></svg>研判下风向警戒范围</button>
+              <button type="button" class="quick-pill" data-jump="workspace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>从预案提炼处置要点</button>
+              <button type="button" class="quick-pill" data-jump="workbench"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>查看 3 项待办分派</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: 工作台与待办 ==================== -->
+    <section class="view" data-view="workbench">
+      <div class="wb-shell">
+        <div class="wb-list">
+          <div class="pane-hd"><div class="pane-hd-left"><span class="pane-hd-title">工作待办</span><span class="pane-crumb tabular">5 项</span></div><button type="button" class="btn btn-sm btn-primary">+ 分派工作</button></div>
+          <div class="wb-filters">
+            <button type="button" class="wb-tab" data-wbf="all" aria-pressed="true">全部 5</button>
+            <button type="button" class="wb-tab" data-wbf="action" aria-pressed="false">待我处理 2</button>
+            <button type="button" class="wb-tab" data-wbf="wait" aria-pressed="false">等待对方 1</button>
+            <button type="button" class="wb-tab" data-wbf="review" aria-pressed="false">已提交审核 1</button>
+          </div>
+          <div class="wb-scroll" id="wb-list"></div>
+        </div>
+        <div class="wb-detail">
+          <div class="pane-hd">
+            <div class="pane-hd-left"><span id="wbd-pill"></span><span class="pane-crumb" id="wbd-space"></span></div>
+            <div class="pane-tools" style="gap:6px"><button type="button" class="btn btn-sm">退回补充</button><button type="button" class="btn btn-sm btn-primary">验收并归档</button></div>
+          </div>
+          <div class="wb-body" id="wb-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: 登录页 ==================== -->
+    <section class="view" data-view="login">
+      <div class="login-stage">
+        <div class="login-card">
+          <div class="login-hd">
+            <span class="js-logo" data-size="40"></span>
+            <h1>登录 Axon 工作台</h1>
+            <p>选择所属席位或管理员账号以进入协同环境</p>
+          </div>
+          <form style="display:flex;flex-direction:column;gap:14px" onsubmit="event.preventDefault()">
+            <div class="field"><label for="g2-seat">席位 / 账号</label><select id="g2-seat"><option>综合研判席 · 张林</option><option>总控指挥席 · 王强</option><option>通信保障席 · 李明</option><option>系统管理员 · admin</option></select></div>
+            <div class="field"><label for="g2-pwd">访问口令</label><input id="g2-pwd" type="password" value="••••••••••••" /></div>
+            <button type="submit" class="btn btn-primary" style="height:40px;margin-top:4px" data-jump="workspace">进入工作台</button>
+          </form>
+          <div class="login-foot"><span>Axon · 桌面协同端</span><span>Material 3 动态色域</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: 4 套 M3 色域对比 & 令牌 ==================== -->
+    <section class="view" data-view="spec">
+      <div class="spec-scroll">
+        <div class="spec-inner">
+          <div class="spec-hero">
+            <div>
+              <h2 id="spec-title">暖陶土 · Pixel Material You 延伸版</h2>
+              <p id="spec-desc"></p>
+            </div>
+            <button type="button" class="btn btn-primary" data-jump="workspace">回到工作台实景</button>
+          </div>
+
+          <div class="seed-grid" id="seed-grid"></div>
+          <div class="token-grid" id="token-grid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const AXON_PATH =
+        'M 186 20 C 164 20 153 42 144 68 C 131 107 122 131 100 148 C 84 160 67 165 52 171 C 32 179 20 195 20 216 C 20 243 38 261 64 261 C 88 261 106 243 112 212 C 115 194 119 176 126 162 C 160 159 206 167 233 182 C 247 190 252 201 268 201 C 286 201 299 188 299 170 C 299 155 291 147 276 141 C 251 131 240 109 231 82 C 220 50 217 20 186 20 Z M 129 154 C 141 132 164 104 188 104 C 205 102 220 112 230 130 C 236 140 238 150 230 156 C 218 167 175 152 129 154 Z';
+
+      const SEEDS = {
+        clay: {
+          title: '暖陶土 · Pixel Material You 延伸版',
+          badge: '1 · 暖陶土 Pixel Clay',
+          sub: 'Google M3 无边框色阶 × Pixel/Claude 暖陶土灵魂',
+          desc: '保留 Google Gemini 极其轻盈的无边框色阶、全胶囊导航与 28px 悬浮输入框，把冷蓝底色换成温润亚麻白（#f6f1eb / #fffdf9）与暖陶土红（#c45834），兼得谷歌交互松弛感与高级人文暖调，毫无“谷歌蓝套壳”感。',
+          logo: ['#cf613b', '#9e3e1e'],
+          spark: ['#c95d38', '#e0824a', '#b54764'],
+          mini: {
+            light: { side: '#f6f1eb', pill: '#fadcd0', main: '#fffdf9', bubble: '#eee6dc', cta: '#b54d2b', ctaFg: '#ffffff' },
+            dark: { side: '#201c1a', pill: '#612612', main: '#151211', bubble: '#2b2522', cta: '#ffb59a', ctaFg: '#541d0a' },
+          },
+        },
+        iris: {
+          title: '柔雾靛紫 · Material 3 旗舰色域',
+          badge: '2 · 柔雾靛紫 M3 Iris',
+          sub: 'Material Design 3 官方旗舰紫韵（非霓虹、极柔和）',
+          desc: 'Google Material 3 最具标志性的原生旗舰色系：极淡瓷紫容器（#f3f2fa）配柔和靛紫胶囊（#e3dfff）与深邃靛紫主色（#5446c8），比经典谷歌蓝更具前沿 AI 辨识度，开启 Atmospheric Glass 后宛如水晶暮光。',
+          logo: ['#695ae6', '#4638b8'],
+          spark: ['#5f50db', '#8f6bf4', '#d6658c'],
+          mini: {
+            light: { side: '#f3f2fa', pill: '#e3dfff', main: '#ffffff', bubble: '#eae7f6', cta: '#5446c8', ctaFg: '#ffffff' },
+            dark: { side: '#1d1d24', pill: '#362c78', main: '#131317', bubble: '#272732', cta: '#c5bfff', ctaFg: '#221670' },
+          },
+        },
+        mineral: {
+          title: '冰川矿青 · 现代空间智能色域',
+          badge: '3 · 冰川矿青 Mineral Cyan',
+          sub: '彻底告别旧墨绿的高明度清透矿青（地图/态势绝配）',
+          desc: '同样带青色基因，但彻底剔除旧深松青的暗沉绿味，转向高明度冰川矿青（#00687a / #7cd5e9）配极净雾银容器（#eef4f6），在三栏态势地图分屏下既呼应空间智能专业感，又保持通透明亮。',
+          logo: ['#008ca3', '#005d6e'],
+          spark: ['#008ca3', '#26a6d1', '#4d7ef2'],
+          mini: {
+            light: { side: '#eef4f6', pill: '#cdecf4', main: '#ffffff', bubble: '#e3edf0', cta: '#00687a', ctaFg: '#ffffff' },
+            dark: { side: '#192023', pill: '#004e5d', main: '#101517', bubble: '#232c30', cta: '#7cd5e9', ctaFg: '#003640' },
+          },
+        },
+        graphite: {
+          title: '石墨无彩 × 琥珀信号光 · 精密指挥色域',
+          badge: '4 · 石墨无彩 × 琥珀光',
+          sub: '极简黑白无彩 Material 3 壳层 + 精密琥珀点睛',
+          desc: '壳层退居 100% 绝对纯净的中性石墨灰白（浅 #f3f4f5 / 深 #121214），按钮用极简墨黑/反白胶囊，仅在品牌图标、四芒星与焦点光环注入克制的仪器琥珀金（#b86f00 / #f2b138），把全部色彩焦点留给消防态势与业务状态。',
+          logo: ['#24262b', '#111214', '#f2b138'],
+          spark: ['#c97a00', '#e69d1e', '#5a5e66'],
+          mini: {
+            light: { side: '#f3f4f5', pill: '#e2e4e8', main: '#ffffff', bubble: '#e8eaed', cta: '#1b1c1f', ctaFg: '#ffffff' },
+            dark: { side: '#1b1c1f', pill: '#2e3036', main: '#121214', bubble: '#26272b', cta: '#f1f2f5', ctaFg: '#121214' },
+          },
+        },
+      };
+
+      const WB = [
+        { id: 'w1', status: 'action', st: '待我处理', cls: 'pill-action', title: '核定 3 号储罐下风向 1.2 km 疏散点位与接驳路线', space: '金海石化储罐区泄漏处置', from: '总控指挥席 · 王强', to: '综合研判席 · 张林', time: '4 分钟前', due: '今日 09:45', desc: '结合东南风 4 级实测气象与港务公寓在寓人数，复核优先疏散清单并准备向通信保障席下发。', files: [{ n: '下风向疏散点位清单_v2.xlsx', m: '固定交付副本 · 128 KB' }, { n: '警戒扇区标注快照_v4.geojson', m: '地图图层 · 42 KB' }] },
+        { id: 'w2', status: 'action', st: '待我处理', cls: 'pill-action', title: '复核周边 4 个特勤站泡沫液补给调度顺序', space: '金海石化储罐区泄漏处置', from: '后勤保障席 · 陈越', to: '综合研判席 · 张林', time: '16 分钟前', due: '今日 10:00', desc: '海湾二路东段施工限行，请确认增援车队统一切换至上风向滨海东门通道。', files: [{ n: '特勤站战备泡沫储备台账.csv', m: '参考资料 · 64 KB' }] },
+        { id: 'w3', status: 'wait', st: '等待对方', cls: 'pill-wait', title: '石化北门及港城大道立交道路封控回执', space: '金海石化储罐区泄漏处置', from: '综合研判席 · 张林', to: '通信保障席 · 李明', time: '22 分钟前', due: '今日 09:50', desc: '已附封控点坐标与语音播报提纲，等待交警协同回执后在态势地图同步封闭路段状态。', files: [{ n: '封控点坐标与播报口径.md', m: '固定交付副本 · 18 KB' }] },
+        { id: 'w4', status: 'review', st: '已提交审核', cls: 'pill-review', title: '滨海隧道追尾救援排烟方案与医疗通道评估', space: '滨海隧道多车追尾救援', from: '综合研判席 · 张林', to: '总控指挥席 · 王强', time: '1 小时前', due: '今日 10:30', desc: '已完成射流风机联动策略与救护车应急通道测算，提交总控席最终验收。', files: [{ n: '隧道排烟与医疗联动方案.pdf', m: '交付成果 · 842 KB' }] },
+        { id: 'w5', status: 'done', st: '已完成', cls: 'pill-done', title: '初报警情多源信息清洗与储罐基础档案核验', space: '金海石化储罐区泄漏处置', from: '信息初析席 · 周宁', to: '综合研判席 · 张林', time: '2 小时前', due: '已完成', desc: '已确认 3 号储罐介质为液化石油气（容积 2000 m³，液位 62%），档案已入库。', files: [{ n: '3号储罐基础档案摘录.pdf', m: '已归档 · 310 KB' }] },
+      ];
+
+      const TOKENS = [
+        { name: '主画布 · Canvas', v: '--bg-canvas' },
+        { name: '侧栏容器 · Container', v: '--bg-container' },
+        { name: '高阶色阶 · High', v: '--bg-container-high' },
+        { name: '选中胶囊 · Active Pill', v: '--tonal-active-bg' },
+        { name: '选中文字 · On-Active', v: '--tonal-active-ink' },
+        { name: '主操作 · Primary', v: '--primary' },
+        { name: '品牌强调 · Brand', v: '--brand' },
+        { name: '焦点微光 · Glow', v: '--brand-glow' },
+        { name: '主文字 · Ink', v: '--ink' },
+        { name: '次文字 · Ink-2', v: '--ink-2' },
+        { name: '待我处理 · Action', v: '--tone-action-dot' },
+        { name: '地图固定 · 畅通', v: '--biz-road-open' },
+      ];
+
+      const root = document.documentElement;
+      let seed = 'clay';
+      let mode = 'light';
+      let material = 'tonal';
+      let view = 'workspace';
+      let wbf = 'all';
+      let wbId = 'w1';
+      let toastTimer = null;
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-visible'), 1700);
+      }
+
+      function logoSvg(seedKey, size) {
+        const s = SEEDS[seedKey];
+        const id = `g2-${seedKey}-${size}-${Math.random().toString(36).slice(2, 6)}`;
+        const r = Math.round(size * 0.28);
+        const dot = s.logo[2] ? `<circle cx="267" cy="170" r="24" fill="${s.logo[2]}"/>` : '';
+        return `<svg style="width:${size}px;height:${size}px;border-radius:${r}px;display:block;flex-shrink:0" viewBox="0 0 512 512" aria-hidden="true">
+          <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${s.logo[0]}"/><stop offset="100%" stop-color="${s.logo[1]}"/></linearGradient></defs>
+          <rect width="512" height="512" rx="132" fill="url(#${id})"/>
+          <g transform="translate(60.8 85.2) scale(1.22)"><path d="${AXON_PATH}" fill="#ffffff" fill-rule="evenodd"/>${dot}</g>
+        </svg>`;
+      }
+
+      function sparkSvg(seedKey, size) {
+        const sp = SEEDS[seedKey].spark;
+        const id = `sp-${seedKey}-${size}-${Math.random().toString(36).slice(2, 6)}`;
+        return `<svg style="width:${size}px;height:${size}px;display:block" viewBox="0 0 24 24" aria-hidden="true">
+          <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${sp[0]}"/><stop offset="55%" stop-color="${sp[1]}"/><stop offset="100%" stop-color="${sp[2]}"/></linearGradient></defs>
+          <path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10Z" fill="url(#${id})"/>
+        </svg>`;
+      }
+
+      function renderMarks() {
+        document.querySelectorAll('.js-logo').forEach((el) => { el.innerHTML = logoSvg(seed, Number(el.dataset.size || 24)); });
+        document.querySelectorAll('.js-spark').forEach((el) => { el.innerHTML = sparkSvg(seed, 22); });
+        document.querySelectorAll('.js-spark-mini').forEach((el) => { el.innerHTML = sparkSvg(seed, 15); });
+      }
+
+      function renderSeedGrid() {
+        const g = document.getElementById('seed-grid');
+        if (!g) return;
+        g.innerHTML = Object.entries(SEEDS).map(([key, s]) => {
+          const m = s.mini[mode];
+          return `
+            <article class="seed-card${key === seed ? ' is-cur' : ''}" data-pick-seed-card="${key}" tabindex="0" role="button">
+              <div class="seed-card-top">
+                ${logoSvg(key, 34)}
+                <div><strong>${s.title}</strong><span>${s.sub}</span></div>
+              </div>
+              <div class="mini-m3" style="background:${m.main}">
+                <div class="mini-m3-side" style="background:${m.side}">
+                  <div class="mini-m3-pill" style="background:${m.pill}"></div>
+                  <div class="mini-m3-pill" style="background:${m.bubble};width:75%"></div>
+                  <div class="mini-m3-pill" style="background:${m.bubble};width:60%"></div>
+                </div>
+                <div class="mini-m3-main" style="background:${m.main}">
+                  <div style="height:14px;border-radius:10px 3px 10px 10px;background:${m.bubble};width:72%;margin-left:auto"></div>
+                  <div class="mini-m3-row">
+                    <span style="height:8px;width:45%;border-radius:4px;background:${m.side}"></span>
+                    <span class="mini-m3-cta" style="background:${m.cta};color:${m.ctaFg}">批准分派</span>
+                  </div>
+                </div>
+              </div>
+              <p>${s.desc}</p>
+            </article>`;
+        }).join('');
+        g.querySelectorAll('[data-pick-seed-card]').forEach((c) => {
+          const pick = () => { seed = c.dataset.pickSeedCard; sync(); };
+          c.addEventListener('click', pick);
+          c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+        });
+      }
+
+      function renderTokens() {
+        const g = document.getElementById('token-grid');
+        if (!g) return;
+        const cs = getComputedStyle(root);
+        g.innerHTML = TOKENS.map((t) => {
+          const val = cs.getPropertyValue(t.v).trim();
+          return `<button type="button" class="tok-card" data-cp="${val}">
+            <div class="tok-chip" style="background:${val}"></div>
+            <strong>${t.name}</strong><code>${val}</code>
+          </button>`;
+        }).join('');
+        g.querySelectorAll('[data-cp]').forEach((b) => b.addEventListener('click', () => {
+          navigator.clipboard?.writeText(b.dataset.cp).catch(() => {});
+          toast(`已复制：${b.dataset.cp}`);
+        }));
+      }
+
+      function renderWb() {
+        const list = document.getElementById('wb-list');
+        const body = document.getElementById('wb-body');
+        const filtered = wbf === 'all' ? WB : WB.filter((x) => x.status === wbf);
+        if (!filtered.some((x) => x.id === wbId) && filtered.length) wbId = filtered[0].id;
+        list.innerHTML = filtered.map((x) => `
+          <button type="button" class="wb-row${x.id === wbId ? ' is-selected' : ''}" data-wbi="${x.id}">
+            <div class="wb-row-top"><span class="pill ${x.cls}"><span class="dot"></span>${x.st}</span><span class="tabular" style="font-size:11px;color:var(--ink-subtle)">${x.time}</span></div>
+            <div class="wb-row-title">${x.title}</div>
+            <div class="wb-row-meta"><span>${x.space}</span><span>·</span><span>${x.from}</span></div>
+          </button>`).join('');
+        list.querySelectorAll('[data-wbi]').forEach((r) => r.addEventListener('click', () => { wbId = r.dataset.wbi; renderWb(); }));
+        const cur = WB.find((x) => x.id === wbId) || WB[0];
+        document.getElementById('wbd-pill').innerHTML = `<span class="pill ${cur.cls}"><span class="dot"></span>${cur.st}</span>`;
+        document.getElementById('wbd-space').textContent = cur.space;
+        body.innerHTML = `
+          <h2 class="wb-h">${cur.title}</h2>
+          <div class="wb-meta-grid">
+            <div><label>发起席位</label><strong>${cur.from}</strong></div>
+            <div><label>办理席位</label><strong>${cur.to}</strong></div>
+            <div><label>最近更新</label><strong class="tabular">${cur.time}</strong></div>
+            <div><label>期望时限</label><strong class="tabular">${cur.due}</strong></div>
+          </div>
+          <div class="prose"><p>${cur.desc}</p></div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:12px;color:var(--ink-muted)">关联交付副本与图层</span>
+            ${cur.files.map((f) => `<div class="file-item"><div><strong style="display:block;font-size:12.5px;font-weight:500">${f.n}</strong><span style="font-size:11.5px;color:var(--ink-muted)">${f.m}</span></div><button type="button" class="btn btn-sm">预览</button></div>`).join('')}
+          </div>`;
+      }
+
+      function sync() {
+        root.dataset.seed = seed;
+        root.dataset.mode = mode;
+        root.dataset.material = material;
+        document.querySelectorAll('[data-seed-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.seedPick === seed)));
+        document.querySelectorAll('[data-view-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewPick === view)));
+        document.querySelectorAll('.view').forEach((v) => v.classList.toggle('is-active', v.dataset.view === view));
+
+        document.getElementById('seed-title-badge').textContent = SEEDS[seed].badge;
+        document.getElementById('spec-title').textContent = SEEDS[seed].title;
+        document.getElementById('spec-desc').textContent = SEEDS[seed].desc;
+        document.getElementById('toggle-mode').textContent = mode === 'dark' ? '☾ 深色' : '☀ 浅色';
+        const mb = document.getElementById('toggle-material');
+        mb.textContent = material === 'glass' ? '材质：Atmospheric Glass' : '材质：M3 色阶';
+        mb.classList.toggle('is-glass-on', material === 'glass');
+
+        renderMarks();
+        renderSeedGrid();
+        requestAnimationFrame(renderTokens);
+      }
+
+      document.querySelectorAll('[data-seed-pick]').forEach((b) => b.addEventListener('click', () => { seed = b.dataset.seedPick; sync(); }));
+      document.querySelectorAll('[data-view-pick]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.viewPick; sync(); }));
+      document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.jump; sync(); }));
+      document.getElementById('toggle-mode').addEventListener('click', () => { mode = mode === 'light' ? 'dark' : 'light'; sync(); });
+      document.getElementById('toggle-material').addEventListener('click', () => {
+        material = material === 'tonal' ? 'glass' : 'tonal';
+        sync();
+        toast(material === 'glass' ? '已开启 Atmospheric Glass 轻雾玻璃' : '已切回 Material 3 经典色阶');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+        const map = { '1': 'clay', '2': 'iris', '3': 'mineral', '4': 'graphite' };
+        if (map[e.key]) { seed = map[e.key]; sync(); }
+        else if (e.key === 'd' || e.key === 'D') { mode = mode === 'light' ? 'dark' : 'light'; sync(); }
+        else if (e.key === 'g' || e.key === 'G') { material = material === 'tonal' ? 'glass' : 'tonal'; sync(); }
+      });
+
+      document.getElementById('toggle-think-box').addEventListener('click', (e) => {
+        const c = document.getElementById('gm-think-body').classList.toggle('is-collapsed');
+        e.currentTarget.setAttribute('aria-expanded', String(!c));
+      });
+      document.querySelectorAll('.trace-btn').forEach((b) => b.addEventListener('click', () => {
+        b.setAttribute('aria-expanded', String(b.closest('.trace-item').classList.toggle('is-open')));
+      }));
+      document.querySelectorAll('[data-chip-toggle]').forEach((b) => b.addEventListener('click', () => {
+        b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+      }));
+      document.querySelectorAll('.sess-row[data-sess]').forEach((r) => r.addEventListener('click', () => {
+        document.querySelectorAll('.sess-row').forEach((x) => x.classList.remove('is-selected'));
+        r.classList.add('is-selected');
+        document.getElementById('chat-title').textContent = r.dataset.sess;
+      }));
+
+      const hc = document.getElementById('hitl-card');
+      const hp = document.getElementById('hitl-pill');
+      const hh = document.getElementById('hitl-hint');
+      document.getElementById('hitl-approve').addEventListener('click', () => {
+        hc.classList.remove('is-rejected'); hc.classList.add('is-approved');
+        hp.className = 'pill pill-success'; hp.innerHTML = '<span class="dot"></span>已批准并分派';
+        hh.textContent = '已投递至「通信保障席」待办';
+        toast('已模拟批准分派');
+      });
+      document.getElementById('hitl-reject').addEventListener('click', () => {
+        hc.classList.remove('is-approved'); hc.classList.add('is-rejected');
+        hp.className = 'pill pill-danger'; hp.innerHTML = '<span class="dot"></span>已退回修改';
+        hh.textContent = '已退回智能体修订方案';
+        toast('已模拟退回修改');
+      });
+
+      document.querySelectorAll('[data-ml]').forEach((b) => b.addEventListener('click', () => {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on));
+        const g = document.getElementById(b.dataset.ml);
+        if (g) g.style.display = on ? '' : 'none';
+      }));
+      const mw = document.getElementById('map-wrap');
+      const mnb = document.getElementById('map-narrow-btn');
+      function flipMap() {
+        const n = mw.classList.toggle('is-narrow');
+        mnb.setAttribute('aria-pressed', String(n));
+        toast(n ? '已切换窄地图分屏' : '已恢复标准地图分屏');
+      }
+      mnb.addEventListener('click', flipMap);
+      document.getElementById('toggle-map-icon').addEventListener('click', flipMap);
+
+      document.querySelectorAll('[data-wbf]').forEach((b) => b.addEventListener('click', () => {
+        wbf = b.dataset.wbf;
+        document.querySelectorAll('[data-wbf]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        renderWb();
+      }));
+      document.getElementById('send-btn').addEventListener('click', () => toast('预览演示：Google M3 延伸配色输入交互'));
+
+      renderWb();
+      sync();
+    })();
+  </script>
+</body>
+</html>
