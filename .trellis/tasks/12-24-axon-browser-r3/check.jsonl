@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "核验 check-boundaries 依赖方向与 Pi SDK 不逸出 src/pi/"}
+{"file": ".trellis/spec/backend/files-execution.md", "reason": "核验托管容器安全参数、出口代理 SSRF 防护、孤儿清理与文件大小/格式校验"}
+{"file": ".trellis/spec/backend/hitl.md", "reason": "核验 controlEpoch、接管/隐私阻断、旧审批失效与断线策略一致性"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "核验桌面三栏适配、不引入移动端冗余代码、WebSocket 鉴权与跨层边界"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核验 Web -> Fastify/WS -> SessionService -> Pi/ManagedBrowser -> Docker 跨层数据流与错误码一致"}
+{"file": "docs/deployment/standard.md", "reason": "核验离线镜像交付与 --pull=never 部署约束"}
+{"file": ".trellis/tasks/12-24-axon-browser-r3/research/r3-architecture-evidence.md", "reason": "对照代码基线与实测/假设清单复核验收门禁"}

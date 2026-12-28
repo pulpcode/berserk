@@ -1,0 +1,75 @@
+{
+  "targetHost": "ubuntu@192.0.2.10 (test-host)",
+  "osKernel": "Ubuntu 22.04, Linux 5.15.0-106-generic x86_64, 4 vCPU",
+  "docker": {
+    "version": "26.1.3",
+    "cgroupVersion": "2",
+    "cgroupDriver": "systemd"
+  },
+  "before": {
+    "capturedAt": "2026-12-25T08:52:00+08:00",
+    "loadAvg": "0.00, 0.03, 0.00",
+    "memTotalMiB": 3399,
+    "memAvailableMiB": 1603,
+    "swapMiB": 0,
+    "diskRootUsed": "22G",
+    "diskRootAvail": "17G",
+    "diskRootUsePct": "56%",
+    "businessContainers": [
+      { "name": "axon4316-axon-1", "status": "running", "restarts": 0, "healthHttp": "{\"ok\":true}" },
+      { "name": "axon4316-scenario-1", "status": "running", "restarts": 0 },
+      { "name": "axon-jc-330a582104f43e87-axon-1", "status": "running", "restarts": 0, "healthHttp": "{\"ok\":true}" },
+      { "name": "axon-jc-330a582104f43e87-scenario-1", "status": "running", "restarts": 0 },
+      { "name": "crossdesk_server", "status": "running", "health": "healthy", "restarts": 0 },
+      { "name": "crossdesk_coturn", "status": "running", "restarts": 0 }
+    ]
+  },
+  "imageBuild": {
+    "tag": "axon-r3-verify-browser:20261225",
+    "imageId": "sha256:a37ef2ef4d955f0c20994a57a306194686e3a6a91d7efdd650d60fcde13db921",
+    "buildDurationSec": 59,
+    "uncompressedBytes": 525362290,
+    "arch": "amd64",
+    "user": "1000:1000",
+    "chromeVersion": "Google Chrome for Testing 153.0.8010.12",
+    "pythonVersion": "3.12.11",
+    "cjkFontCount": 30
+  },
+  "cleanup": {
+    "label": "axon.r3.verify=20261225",
+    "exactContainerIdsRemoved": [
+      "d9d57829838905d995238678e5b2672d6407fc2514e946b06136febc17bfa17e",
+      "6f24c6bcad208fc987839f82039989e279f7b6bffc24dfad99cc0722c6a8b21d",
+      "46ac7f586415916f2177a20161269209ccc5b350e60fc135ef17710e3aea97cf"
+    ],
+    "networkRemoved": "axon-r3-verify-net-20261225",
+    "imagesRemoved": [
+      "axon-r3-verify-browser:20261225",
+      "python:3.12.11-slim-bookworm"
+    ],
+    "tmpDirRemoved": "/tmp/axon-r3-verify-20261225"
+  },
+  "after": {
+    "capturedAt": "2026-12-25T10:10:55+08:00",
+    "loadAvg": "0.52, 0.48, 0.33",
+    "memTotalMiB": 3399,
+    "memAvailableMiB": 1605,
+    "swapMiB": 0,
+    "diskRootUsed": "22G",
+    "diskRootAvail": "17G",
+    "diskRootUsePct": "56%",
+    "verifyLabelResidualContainers": 0,
+    "verifyTmpDirPresent": false,
+    "verifyNetworkPresent": false,
+    "verifyImagesPresent": false,
+    "businessContainers": [
+      { "name": "axon4316-axon-1", "status": "running", "restarts": 0, "startedAt": "2026-12-22T09:46:40.635429891Z", "healthHttp": "{\"ok\":true}" },
+      { "name": "axon4316-scenario-1", "status": "running", "restarts": 0, "startedAt": "2026-12-22T09:46:40.704759713Z" },
+      { "name": "axon-jc-330a582104f43e87-axon-1", "status": "running", "restarts": 0, "startedAt": "2026-12-21T09:54:33.593720747Z", "healthHttp": "{\"ok\":true}" },
+      { "name": "axon-jc-330a582104f43e87-scenario-1", "status": "running", "restarts": 0, "startedAt": "2026-12-21T09:54:33.664555004Z" },
+      { "name": "crossdesk_server", "status": "running", "health": "healthy", "restarts": 0, "startedAt": "2026-12-07T03:58:07.168415661Z" },
+      { "name": "crossdesk_coturn", "status": "running", "restarts": 0, "startedAt": "2026-12-07T03:58:07.105398881Z" }
+    ]
+  },
+  "zeroImpactVerified": true
+}

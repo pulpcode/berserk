@@ -1,0 +1,31 @@
+{
+  "startedAt": "2026-12-25T02:04:42.255Z",
+  "baseUrl": "http://127.0.0.1:18916",
+  "fixtureBase": "http://172.29.0.2:18980",
+  "authMode": "login",
+  "steps": {
+    "realUiLogin": true,
+    "appInfo": {
+      "enabled": true,
+      "available": true
+    },
+    "openAndLiveCanvasMs": 1441,
+    "takeoverAndNavigate": {
+      "title": "水情监测测试站",
+      "controlOwner": "human"
+    },
+    "zeroImplicitHandback": true,
+    "pd3IframePdfSaved": [
+      "report (1).pdf",
+      "report (2).pdf",
+      "report.pdf"
+    ],
+    "privacyHidesWorkspaceSave": true,
+    "pd4PopoutAndDockPreservedPrivacy": true,
+    "cleanDestroyInstanceNull": true,
+    "logoutDestroyedBrowserContainer": true
+  },
+  "consoleErrors": [],
+  "passed": true,
+  "finishedAt": "2026-12-25T02:05:02.112Z"
+}

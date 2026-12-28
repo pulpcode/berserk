@@ -1,0 +1,93 @@
+{
+  "targetHost": "ubuntu@192.0.2.10 (test-host)",
+  "osKernel": "Ubuntu 22.04, Linux 5.15.0-106-generic x86_64, 4 vCPU",
+  "target4316Inspection": {
+    "container": "axon4316-axon-1",
+    "image": "axon:0.4.0-alpha.3-4680c246",
+    "hasR3Code": false,
+    "authMode": "login",
+    "seats": ["seat-control", "seat-director", "seat-intelligence", "seat-overall", "seat-planning", "seat-situation"],
+    "defaultModelMetadata": {
+      "id": "redacted-id-01",
+      "platformName": "Kimi Code",
+      "provider": "kimi-coding",
+      "api": "anthropic-messages",
+      "baseUrl": "https://api.kimi.com/coding",
+      "model": "kimi-for-coding",
+      "displayName": "Kimi K2.8 Preview",
+      "contextWindow": 262144,
+      "maxOutputTokens": 32768
+    },
+    "native4316ChatTested": false,
+    "reason": "4316 does not have R3 deployed; per coordinator instruction skipped 4316 native chat without requesting production seat credentials"
+  },
+  "isolationProofs": {
+    "serverLoopbackOnlyBind": "127.0.0.1:18917:18917",
+    "modelSettingsMountMode": "ro (rw=false)",
+    "modelSettingsWriteProbeErrno": 30,
+    "modelSettingsMountedInDriver": false,
+    "modelSettingsMountedInBrowser": false,
+    "executionEnabled": false,
+    "subagentMaxDepth": 0,
+    "edition": "intel-only",
+    "maxTotalBrowsers": 1,
+    "nonAdminSettingsModelStatus": 403,
+    "nonAdminSettingsPlatformsStatus": 403,
+    "serverLogSecretPatternMatches": 0,
+    "modelSettingsMtimeBeforeAfter": "2026-11-30 14:33:38.000000000 +0800 (size=2043, mode=600, untouched)"
+  },
+  "before": {
+    "capturedAt": "2026-12-25T10:40:48+08:00",
+    "loadAvg": "0.07, 0.03, 0.06",
+    "memTotalMiB": 3399,
+    "memAvailableMiB": 1606,
+    "swapMiB": 0,
+    "diskRootUsed": "22G",
+    "diskRootAvail": "17G",
+    "diskRootUsePct": "56%",
+    "businessContainers": [
+      { "name": "axon4316-axon-1", "status": "running", "restarts": 0, "healthHttp": "{\"ok\":true}" },
+      { "name": "axon4316-scenario-1", "status": "running", "restarts": 0 },
+      { "name": "axon-jc-330a582104f43e87-axon-1", "status": "running", "restarts": 0, "healthHttp": "{\"ok\":true}" },
+      { "name": "axon-jc-330a582104f43e87-scenario-1", "status": "running", "restarts": 0 },
+      { "name": "crossdesk_server", "status": "running", "restarts": 0 },
+      { "name": "crossdesk_coturn", "status": "running", "restarts": 0 }
+    ]
+  },
+  "cleanup": {
+    "label": "axon.r3.realmodel=20261225",
+    "exactContainerIdsRemoved": [
+      "93cca7ba9aa687e00b3de884584db6dc5d49ff806696b48a1a47d4aa46a361db",
+      "628585bf0a021b68959afcb53026d7a9b33bd4347abcbdc6b408b70de0bb9948"
+    ],
+    "networkRemoved": "axon-r3-realmodel-net-20261225",
+    "imagesRemoved": [
+      "axon-r3-realmodel-browser:20261225",
+      "python:3.12.11-slim-bookworm"
+    ],
+    "tmpDirRemoved": "/tmp/axon-r3-realmodel-20261225"
+  },
+  "after": {
+    "capturedAt": "2026-12-25T11:14:58+08:00",
+    "loadAvg": "0.04, 0.14, 0.11",
+    "memTotalMiB": 3399,
+    "memAvailableMiB": 1583,
+    "swapMiB": 0,
+    "diskRootUsed": "22G",
+    "diskRootAvail": "17G",
+    "diskRootUsePct": "56%",
+    "labelResidualContainers": 0,
+    "tmpDirPresent": false,
+    "networkPresent": false,
+    "imagesPresent": false,
+    "businessContainers": [
+      { "name": "axon4316-axon-1", "status": "running", "restarts": 0, "startedAt": "2026-12-22T09:46:40.635429891Z", "healthHttp": "{\"ok\":true}" },
+      { "name": "axon4316-scenario-1", "status": "running", "restarts": 0, "startedAt": "2026-12-22T09:46:40.704759713Z" },
+      { "name": "axon-jc-330a582104f43e87-axon-1", "status": "running", "restarts": 0, "startedAt": "2026-12-21T09:54:33.593720747Z", "healthHttp": "{\"ok\":true}" },
+      { "name": "axon-jc-330a582104f43e87-scenario-1", "status": "running", "restarts": 0, "startedAt": "2026-12-21T09:54:33.664555004Z" },
+      { "name": "crossdesk_server", "status": "running", "restarts": 0, "startedAt": "2026-12-07T03:58:07.168415661Z" },
+      { "name": "crossdesk_coturn", "status": "running", "restarts": 0, "startedAt": "2026-12-07T03:58:07.105398881Z" }
+    ]
+  },
+  "zeroImpactVerified": true
+}

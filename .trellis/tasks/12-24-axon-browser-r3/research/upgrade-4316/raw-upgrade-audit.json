@@ -1,0 +1,158 @@
+{
+  "upgradeDate": "2026-12-25",
+  "host": {
+    "target": "ubuntu@192.0.2.10",
+    "hostname": "test-host",
+    "kernel": "Linux 5.15.0-106-generic x86_64",
+    "cpus": 4,
+    "memTotalMiB": 3399,
+    "swapMiB": 0,
+    "dockerVersion": "26.1.3"
+  },
+  "deployment": {
+    "dir": "<DEPLOY_DIR>",
+    "composeProject": "axon4316",
+    "services": ["axon4316-axon-1", "axon4316-scenario-1"],
+    "listenBind": "127.0.0.1:4316",
+    "publicOrigin": "http://127.0.0.1:4316",
+    "authMode": "login",
+    "seatsPreserved": ["seat-control", "seat-director", "seat-intelligence", "seat-overall", "seat-planning", "seat-situation", "seat-admin"],
+    "defaultModel": "kimi-for-coding",
+    "databaseVersion": 24,
+    "sandboxNetworkPolicyPreserved": {
+      "enabled": true,
+      "policy": "ask_unknown",
+      "allowedDomains": [],
+      "blockedDomains": [],
+      "privatePolicy": "deny",
+      "allowPrivateTargets": []
+    }
+  },
+  "images": {
+    "previousRollback": {
+      "app": {
+        "image": "axon:0.4.0-alpha.3-4680c246",
+        "imageId": "sha256:5fa31aba44790582f01a9b3f36f784181ec66878b5c8890871ffad3e907807d9",
+        "preserved": true
+      }
+    },
+    "deployed": {
+      "app": {
+        "image": "axon:0.4.0-alpha.3-r3-20261225-3",
+        "imageId": "sha256:4b33fd163301af4223aa397450c71a0a3d031281f491f4d3ca441b152fb9dcfe",
+        "gitRevision": "bbfbec8a-dirty",
+        "sourceTreeSha256": "50357eda2836a996436540b43d2f5e9cf627d32e9d4a184c62e6f76521d546be",
+        "appleDoubleCount": 0
+      },
+      "browser": {
+        "image": "axon-browser-runtime:0.4.0-alpha.3-r3-20261225",
+        "imageId": "sha256:dfce70550e51cba8531becc4c487a4657710de684506bed1d5f4488c074bf035",
+        "sizeBytes": 525362290,
+        "headlessShellVersion": "Google Chrome for Testing 153.0.8010.12",
+        "nonRootUid": 1000,
+        "appleDoubleCount": 0
+      },
+      "runtime": {
+        "image": "axon-file-runtime:0.3.0-alpha.1",
+        "imageId": "sha256:67400c26776153e941ed0d993e4afb6ff209540277ec43c153b9a862afb055f2"
+      },
+      "scanner": {
+        "image": "axon-skill-scanner:0.3.0-alpha.1",
+        "imageId": "sha256:0d36660ca2509d4c926f8cc6b4493631130e84c6621b945befd3be16ffd329e7"
+      }
+    }
+  },
+  "managedBrowserConfig": {
+    "enabled": true,
+    "image": "sha256:dfce70550e51cba8531becc4c487a4657710de684506bed1d5f4488c074bf035",
+    "maxPerUser": 1,
+    "maxTotal": 1,
+    "memoryMb": 512,
+    "minHostAvailMb": 1024,
+    "shmMb": 128,
+    "tmpfsMb": 256,
+    "cpus": 1.5,
+    "pidsLimit": 256,
+    "idleMinutes": 15,
+    "maxDownloadBytes": 20971520,
+    "uid": 1000,
+    "gid": 1000
+  },
+  "timeline": [
+    {
+      "event": "pre_upgrade_config_snapshot",
+      "utc": "2026-12-25T07:23:58Z",
+      "paths": [
+        "<DEPLOY_DIR>/backups/pre-r3-config-20261225-152358",
+        "<DEPLOY_DIR>/backups/env-before-r3-20261225-152358.bak"
+      ]
+    },
+    {
+      "event": "attempt_1_appledouble_rollback",
+      "utcStart": "2026-12-25T07:38:18Z",
+      "utcRestored": "2026-12-25T07:39:05Z",
+      "durationSec": 47,
+      "cause": "macOS tar without COPYFILE_DISABLE=1 included 762 AppleDouble ._* files; loadAgentRoles rejected fixtures/agents/._analyst.md (ROLE_CONFIG_INVALID)",
+      "backupCreated": "<DEPLOY_DIR>/backups/data-20261225-153820.tar.gz",
+      "resolution": "Rolled back to axon:0.4.0-alpha.3-4680c246 within 47s, rebuilt cleanly with COPYFILE_DISABLE=1 --no-mac-metadata and .dockerignore, verified 0 ._* files and isolated src/server/main.ts boot"
+    },
+    {
+      "event": "attempt_2_cutover_and_live_bug_discovery",
+      "utcStart": "2026-12-25T08:27:29Z",
+      "utcEnd": "2026-12-25T08:27:39Z",
+      "cutoverSec": 10,
+      "backupCreated": "<DEPLOY_DIR>/backups/data-20261225-162732.tar.gz",
+      "liveFindings": [
+        "Bug #12: SandboxEgressProxy accepted UDS sockets lacked an error listener, so an aborted CONNECT socket caused unhandled write EPIPE crash in handleConnect (sandbox-network-proxy.ts:401)",
+        "Bug #13: browser_* tools returned toolResult before aborting/draining lingering subresource network approval waits, causing axon.interaction.resolved.v1 to be written after toolResult"
+      ]
+    },
+    {
+      "event": "final_cutover_r3_3",
+      "utcStart": "2026-12-25T08:46:17Z",
+      "utcEnd": "2026-12-25T08:46:26Z",
+      "cutoverSec": 9,
+      "backupCreated": "<DEPLOY_DIR>/backups/data-20261225-164619.tar.gz",
+      "backupBytes": 670873,
+      "image": "axon:0.4.0-alpha.3-r3-20261225-3"
+    }
+  ],
+  "verification": {
+    "apiHealth4316": { "ok": true },
+    "apiAuthSession4316": { "mode": "login", "seatCount": 6, "adminCount": 1 },
+    "apiInfoUnauthStatus": 401,
+    "popoutRouteStatus": 200,
+    "seatsCheckOk": true,
+    "seatsCheckIssues": 0,
+    "playwrightLoginUi": {
+      "ok": true,
+      "url": "http://127.0.0.1:4316/",
+      "bundle": "http://127.0.0.1:4316/assets/index-B2QYn42g.js",
+      "seatsVisible": 6,
+      "adminVisible": true,
+      "consoleOrPageErrors": 0
+    },
+    "liveContainerBrowserSelfCheck": {
+      "ok": true,
+      "version": "HeadlessChrome/153.0.8010.12",
+      "title": "4316-R3-自检",
+      "jpegBytes": 12444,
+      "launchMs": 1122,
+      "memBeforeMiB": 1417,
+      "memDuringMiB": 1312,
+      "memAfterMiB": 1395,
+      "selfCheckContainerCleaned": true
+    },
+    "siblings": {
+      "axon4315Health": { "ok": true },
+      "allSixBusinessContainersRunningWithZeroRestarts": true
+    },
+    "hostResourcesAfter": {
+      "memAvailableMiB": 1599,
+      "diskUsedPercent": 58,
+      "diskAvail": "17G",
+      "stagingCleaned": true,
+      "supersededR3TagsRemoved": ["axon:0.4.0-alpha.3-r3-20261225", "axon:0.4.0-alpha.3-r3-20261225-2"]
+    }
+  }
+}

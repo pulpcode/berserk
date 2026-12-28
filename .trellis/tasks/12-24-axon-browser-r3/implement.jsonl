@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "后端模块边界、Pi 原生集成原则与依赖方向规则"}
+{"file": ".trellis/spec/backend/files-execution.md", "reason": "非 root --network=none 兄弟容器、UDS 出口代理、文件流式入库与清理契约"}
+{"file": ".trellis/spec/backend/hitl.md", "reason": "ApprovalEngine 五层审批漏斗、断线不取消前台请求与交互互斥队列约定"}
+{"file": ".trellis/spec/backend/task-access.md", "reason": "席位/工作区/会话权限校验与目录隔离约束"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "桌面工作台组件规范、三栏分栏约束与禁止跨层导入边界"}
+{"file": "docs/deployment/standard.md", "reason": "离线四镜像交付、release/sandbox-image.json 摘要绑定与非 root 容器部署规范"}
+{"file": ".trellis/tasks/12-24-axon-browser-r3/research/r3-architecture-evidence.md", "reason": "R3 生产代码基线锚点、R2 复用清单、PDF 能力缺口与实测/假设边界"}

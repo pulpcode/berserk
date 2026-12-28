@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "containerLimitMiB": 128,
+  "oomEventSeen": true,
+  "oomExitCode": 137,
+  "crashedStatus": "crashed",
+  "crashError": "托管浏览器页面渲染进程异常退出（可能触发容器内存上限）：Page crashed!",
+  "autoCleanupAfterCrashMs": 266,
+  "residualContainersBeforeLabClose": 0,
+  "hostMemAvailAfterMiB": 1355
+}

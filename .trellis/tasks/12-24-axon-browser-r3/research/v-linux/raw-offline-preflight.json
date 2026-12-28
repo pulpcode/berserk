@@ -1,0 +1,38 @@
+{
+  "testedAt": "2026-12-25T02:10:00.146Z",
+  "scope": "independent-browser-image-save-load-and-real-deploy-preflight",
+  "unverifiedFullBundleNote": "Did not run full 4-image pack-delivery.sh or airgapped deploy.sh on host to protect disk/production deployments",
+  "offlineArchive": {
+    "image": "axon-r3-verify-browser:20261225",
+    "imageId": "sha256:a37ef2ef4d955f0c20994a57a306194686e3a6a91d7efdd650d60fcde13db921",
+    "uncompressedImageBytes": 525362290,
+    "gzipTarBytes": 259865988,
+    "gzipTarSha256": "bf6fcc680aaba756867aa28dbdd5512ebe3d9608d2c9b23a7b8cf277a587caa2",
+    "saveGzipMs": 19874,
+    "loadGunzipMs": 5038,
+    "loadOutput": "Loaded image: axon-r3-verify-browser:20261225"
+  },
+  "preflightCases": {
+    "matchExecAndBrowser": {
+      "ok": true,
+      "port": 18916,
+      "durationMs": 608
+    },
+    "matchBrowserOnlyExecDisabled": {
+      "ok": true,
+      "port": 18916,
+      "durationMs": 269
+    },
+    "tamperedBrowserImageId": {
+      "ok": false,
+      "error": "本地镜像 axon-r3-verify-browser:20261225 的 ID（sha256:a37ef2ef4d955f0c20994a57a306194686e3a6a91d7efdd650d60fcde13db921）与发布清单锁定的 sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff 不一致，请重新导入对应版本的离线镜像包。",
+      "durationMs": 58
+    },
+    "missingBrowserBinding": {
+      "ok": false,
+      "error": "已启用托管浏览器（LAB_MANAGED_BROWSER_ENABLED=true），但 release/sandbox-image.json 未绑定托管浏览器镜像。",
+      "durationMs": 30
+    }
+  },
+  "passed": true
+}

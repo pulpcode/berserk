@@ -1,0 +1,372 @@
+{
+  "startedAt": "2026-12-25T01:38:43.146Z",
+  "browserImage": "axon-r3-verify-browser:20261225",
+  "memBeforeMiB": 1392,
+  "businessBefore": {
+    "ok": true,
+    "containers": [
+      {
+        "name": "axon4316-axon-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "axon4316-scenario-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "axon-jc-330a582104f43e87-axon-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "axon-jc-330a582104f43e87-scenario-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "crossdesk_server",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "crossdesk_coturn",
+        "status": "running",
+        "restarts": 0
+      }
+    ]
+  },
+  "suites": {
+    "suiteAB": {
+      "passed": true,
+      "containerName": "axon-browser-d2ce7fdc94ff4ec423ddbde8-200af8149b624e20",
+      "agentLoopMs": 2948,
+      "networkApprovals": 1,
+      "browserActionApprovals": 1,
+      "hardening": {
+        "networkMode": "none",
+        "readonlyRootfs": true,
+        "mountsCount": 0,
+        "portBindingsCount": 0,
+        "capDrop": [
+          "ALL"
+        ],
+        "securityOpt": [
+          "no-new-privileges:true"
+        ],
+        "user": "1000:1000",
+        "shmMiB": 128,
+        "memoryMiB": 512,
+        "pidsLimit": 256,
+        "init": true
+      },
+      "directNetIsolation": {
+        "public": {
+          "blocked": true,
+          "errno": 101,
+          "msg": "[Errno 101] Network is unreachable"
+        },
+        "host_biz": {
+          "blocked": true,
+          "errno": 101,
+          "msg": "[Errno 101] Network is unreachable"
+        },
+        "metadata": {
+          "blocked": true,
+          "errno": 101,
+          "msg": "[Errno 101] Network is unreachable"
+        },
+        "fixture_direct": {
+          "blocked": true,
+          "errno": 101,
+          "msg": "[Errno 101] Network is unreachable"
+        }
+      },
+      "loopbackAndUnmatchedBlocked": [
+        {
+          "url": "http://127.0.0.1:9222/json/version",
+          "status": 200,
+          "title": "",
+          "blocked": true
+        },
+        {
+          "url": "http://localhost:9222/json/list",
+          "status": 200,
+          "title": "",
+          "blocked": true
+        },
+        {
+          "url": "http://[::1]:9222/json/version",
+          "status": 200,
+          "title": "",
+          "blocked": true
+        },
+        {
+          "url": "http://127.0.0.1:18080/self",
+          "status": 200,
+          "title": "",
+          "blocked": true
+        },
+        {
+          "url": "http://169.254.169.254/latest/meta-data/",
+          "status": 200,
+          "title": "",
+          "blocked": true
+        },
+        {
+          "url": "http://172.29.0.3:18981/secret",
+          "status": 200,
+          "title": "",
+          "blocked": true
+        }
+      ],
+      "policyDeniedNoticesCount": 6,
+      "unmatchedFixtureExternalHits": 0,
+      "liveView": {
+        "untrustedOriginStatus": 403,
+        "ticketReplayStatus": 401,
+        "framesReceived": 20,
+        "scrollFrames": 11,
+        "hasHdRecovery": true,
+        "antiHijackCloseCode": 4001,
+        "wsTransferVerified": true,
+        "zeroImplicitHandbackVerified": true
+      },
+      "downloads": {
+        "iframePdfQuarantined": true,
+        "explicitSaveSha256Match": true,
+        "privacySaveStatus": 403,
+        "oversizedCancelled": true,
+        "privacyPurgeOnExit": true
+      },
+      "planModeHttpsConnectDenied": true,
+      "orphanStartupCleanupVerified": true,
+      "singleContainerCgroup": {
+        "memoryCurrentBytes": 189407232,
+        "memoryPeakBytes": null,
+        "memoryAnonBytes": 160149504,
+        "memoryFileBytes": 20856832,
+        "memoryShmemBytes": 14737408,
+        "pidsCurrent": 71,
+        "shmUsedKb": 0,
+        "dockerStatsCpu": "0.09%",
+        "dockerStatsMem": "165.3MiB / 512MiB"
+      }
+    },
+    "suiteC": {
+      "passed": false,
+      "memGuard": {
+        "measuredAvailMiB": 1353,
+        "raisedThresholdMiB": 1865,
+        "errorCode": "HOST_MEMORY_LOW",
+        "containersStarted": 0
+      },
+      "isolatedOom": {
+        "containerLimitMiB": 128,
+        "oomKilledObserved": true,
+        "oomExitCode": 0,
+        "adapterStatusAfterOom": "",
+        "residualContainersAfterCleanup": 0,
+        "hostMemAvailAfterMiB": 1371,
+        "businessHealthOk": true
+      }
+    },
+    "suiteD": {
+      "passed": true,
+      "safeMaxN": 4,
+      "stoppedReason": "insufficient_headroom_for_N=6 (avail=1348MiB, estNeeded=1080MiB, floor=512MiB)",
+      "tiers": [
+        {
+          "targetN": 1,
+          "launchedCount": 1,
+          "completed": true,
+          "abortedMidTier": null,
+          "memBeforeMiB": 1371,
+          "minMemObservedMiB": 1149,
+          "memAfterCleanupMiB": 1356,
+          "coldStartMs": [
+            1361
+          ],
+          "liveFramesDelivered": 1,
+          "totalCgroupCurrentMiB": 198.4,
+          "avgCgroupCurrentMiB": 198.4,
+          "perContainerMetrics": [
+            {
+              "name": "axon-browser-deef0a40ad83ec54d4a29d42-71a0bfb99b59454b",
+              "memoryCurrentBytes": 208023552,
+              "memoryPeakBytes": null,
+              "memoryAnonBytes": 174772224,
+              "memoryFileBytes": 24969216,
+              "memoryShmemBytes": 17563648,
+              "pidsCurrent": 64,
+              "shmUsedKb": 0,
+              "dockerStatsCpu": "13.29%",
+              "dockerStatsMem": "181.8MiB / 512MiB"
+            }
+          ],
+          "residualCount": 0,
+          "businessHealthOk": true
+        },
+        {
+          "targetN": 2,
+          "launchedCount": 2,
+          "completed": true,
+          "abortedMidTier": null,
+          "memBeforeMiB": 1356,
+          "minMemObservedMiB": 932,
+          "memAfterCleanupMiB": 1359,
+          "coldStartMs": [
+            1255,
+            1387
+          ],
+          "liveFramesDelivered": 2,
+          "totalCgroupCurrentMiB": 396,
+          "avgCgroupCurrentMiB": 198,
+          "perContainerMetrics": [
+            {
+              "name": "axon-browser-5f079169cf0973a8c53a737d-010a5aeec8924fdd",
+              "memoryCurrentBytes": 210894848,
+              "memoryPeakBytes": null,
+              "memoryAnonBytes": 173088768,
+              "memoryFileBytes": 29704192,
+              "memoryShmemBytes": 20774912,
+              "pidsCurrent": 63,
+              "shmUsedKb": 0,
+              "dockerStatsCpu": "14.03%",
+              "dockerStatsMem": "187MiB / 512MiB"
+            },
+            {
+              "name": "axon-browser-5f079169cf0973a8c53a737d-76487de7c1f54220",
+              "memoryCurrentBytes": 204312576,
+              "memoryPeakBytes": null,
+              "memoryAnonBytes": 173985792,
+              "memoryFileBytes": 22282240,
+              "memoryShmemBytes": 17563648,
+              "pidsCurrent": 63,
+              "shmUsedKb": 0,
+              "dockerStatsCpu": "14.23%",
+              "dockerStatsMem": "184.9MiB / 512MiB"
+            }
+          ],
+          "residualCount": 0,
+          "businessHealthOk": true
+        },
+        {
+          "targetN": 4,
+          "launchedCount": 4,
+          "completed": true,
+          "abortedMidTier": null,
+          "memBeforeMiB": 1365,
+          "minMemObservedMiB": 483,
+          "memAfterCleanupMiB": 1350,
+          "coldStartMs": [
+            1380,
+            1325,
+            1546,
+            1771
+          ],
+          "liveFramesDelivered": 8,
+          "totalCgroupCurrentMiB": 810.7,
+          "avgCgroupCurrentMiB": 202.7,
+          "perContainerMetrics": [
+            {
+              "name": "axon-browser-03db069454d86ff7cf4a1905-b34ac5473b634c6d",
+              "memoryCurrentBytes": 222003200,
+              "memoryPeakBytes": null,
+              "memoryAnonBytes": 174247936,
+              "memoryFileBytes": 39444480,
+              "memoryShmemBytes": 20774912,
+              "pidsCurrent": 65,
+              "shmUsedKb": 0,
+              "dockerStatsCpu": "11.64%",
+              "dockerStatsMem": "190MiB / 512MiB"
+            },
+            {
+              "name": "axon-browser-03db069454d86ff7cf4a1905-1ad94900b2344064",
+              "memoryCurrentBytes": 208949248,
+              "memoryPeakBytes": null,
+              "memoryAnonBytes": 175706112,
+              "memoryFileBytes": 25100288,
+              "memoryShmemBytes": 17563648,
+              "pidsCurrent": 67,
+              "shmUsedKb": 0,
+              "dockerStatsCpu": "14.18%",
+              "dockerStatsMem": "186.7MiB / 512MiB"
+            },
+            {
+              "name": "axon-browser-03db069454d86ff7cf4a1905-abd67961302542cc",
+              "memoryCurrentBytes": 201457664,
+              "memoryPeakBytes": null,
+              "memoryAnonBytes": 174256128,
+              "memoryFileBytes": 19361792,
+              "memoryShmemBytes": 17563648,
+              "pidsCurrent": 64,
+              "shmUsedKb": 0,
+              "dockerStatsCpu": "13.71%",
+              "dockerStatsMem": "182.7MiB / 512MiB"
+            },
+            {
+              "name": "axon-browser-03db069454d86ff7cf4a1905-e55c827b2cc54058",
+              "memoryCurrentBytes": 217649152,
+              "memoryPeakBytes": null,
+              "memoryAnonBytes": 172711936,
+              "memoryFileBytes": 36827136,
+              "memoryShmemBytes": 17563648,
+              "pidsCurrent": 68,
+              "shmUsedKb": 0,
+              "dockerStatsCpu": "15.55%",
+              "dockerStatsMem": "190.3MiB / 512MiB"
+            }
+          ],
+          "residualCount": 0,
+          "businessHealthOk": true
+        },
+        {
+          "targetN": 6,
+          "skipped": true,
+          "reason": "insufficient_headroom_for_N=6 (avail=1348MiB, estNeeded=1080MiB, floor=512MiB)",
+          "memBeforeMiB": 1348,
+          "estimatedNeededMiB": 1080
+        }
+      ]
+    }
+  },
+  "memAfterMiB": 1351,
+  "businessAfter": {
+    "ok": true,
+    "containers": [
+      {
+        "name": "axon4316-axon-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "axon4316-scenario-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "axon-jc-330a582104f43e87-axon-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "axon-jc-330a582104f43e87-scenario-1",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "crossdesk_server",
+        "status": "running",
+        "restarts": 0
+      },
+      {
+        "name": "crossdesk_coturn",
+        "status": "running",
+        "restarts": 0
+      }
+    ]
+  },
+  "finishedAt": "2026-12-25T01:40:05.309Z"
+}

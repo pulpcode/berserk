@@ -39,6 +39,8 @@ Policy v3 (`axon-bash-v3`) adds non-short-circuiting Unicode bidi/zero-width/whi
 
 `interactionEvidence` owns the same strict native replay as `interactionHistory` and projects optional `SessionSnapshot.commandPolicies` from existing records/results. Match request and tool-call IDs, retain policy version/reason/command, and derive execution evidence separately from approval. Do not create a second log or parse native records in Web components. Background ask returns an error without a confirmation; ordinary foreground confirmation remains unchanged.
 
+Managed Browser (R3) keeps Live View subscription (`viewState`) orthogonal to control ownership (`controlOwner: 'agent' | 'human'`) and privacy lock (`privacyPaused`) with a monotonic `controlEpoch`. Collapsing the panel, switching tabs, popout/dock, or WebSocket disconnect only stops or moves the video stream and never implicitly hands control back to the agent; only explicit `handback` returns control. Entering takeover or privacy pauses/cancels pending browser approvals, bumps `controlEpoch`, rejects in-flight/late agent tool results and snapshots/screenshots, and keeps `managedBrowserApprovalStore` isolated from Bash sandbox trust and human browsing.
+
 ## 4. Validation & Error Matrix
 
 | Condition | Result |

@@ -1,0 +1,58 @@
+{
+  "testedAt": "2026-12-25T02:08:49.118Z",
+  "scope": "isolated-client-container-netns-only",
+  "qdisc10Mbps": "qdisc netem 8002: root refcnt 5 limit 1000 delay 25ms loss 1.5% rate 10Mbit;qdisc ingress ffff: parent ffff:fff1 ---------------- ;",
+  "qdisc3Mbps": "qdisc netem 8003: root refcnt 5 limit 1000 delay 80ms loss 2% rate 3Mbit;qdisc ingress ffff: parent ffff:fff1 ---------------- ;",
+  "baselineNoNetem": {
+    "passed": true,
+    "motionDurationMs": 3367,
+    "totalDurationMs": 4769,
+    "motionFrameCount": 50,
+    "motionFps": 14.85,
+    "motionAvgFrameBytes": 78418,
+    "motionBandwidthMbps": 9.316,
+    "motionQualities": [
+      85,
+      55
+    ],
+    "settleFrameCount": 3,
+    "hdRecoveryObserved": true,
+    "hdRecoveryLatencyAfterStopMs": 325,
+    "hdRecoveryBytes": 121839
+  },
+  "weakNet10Mbps25msLoss1p5": {
+    "passed": true,
+    "motionDurationMs": 3369,
+    "totalDurationMs": 4771,
+    "motionFrameCount": 44,
+    "motionFps": 13.06,
+    "motionAvgFrameBytes": 79162,
+    "motionBandwidthMbps": 8.271,
+    "motionQualities": [
+      85,
+      55
+    ],
+    "settleFrameCount": 3,
+    "hdRecoveryObserved": true,
+    "hdRecoveryLatencyAfterStopMs": 449,
+    "hdRecoveryBytes": 121839
+  },
+  "weakNet3Mbps80msLoss2": {
+    "passed": true,
+    "motionDurationMs": 3366,
+    "totalDurationMs": 4768,
+    "motionFrameCount": 10,
+    "motionFps": 2.97,
+    "motionAvgFrameBytes": 79082,
+    "motionBandwidthMbps": 1.88,
+    "motionQualities": [
+      85,
+      55
+    ],
+    "settleFrameCount": 4,
+    "hdRecoveryObserved": true,
+    "hdRecoveryLatencyAfterStopMs": 1000,
+    "hdRecoveryBytes": 121839
+  },
+  "passed": true
+}

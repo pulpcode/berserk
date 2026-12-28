@@ -1,0 +1,1196 @@
+{
+  "startedAt": "2026-12-25T03:09:34.025Z",
+  "environment": "isolated-r3-container-reusing-4316-model-settings-ro",
+  "native4316ChatTested": false,
+  "native4316NotTestedReason": "4316 runs axon:0.4.0-alpha.3-4680c246 without R3 code; coordinator instructed skipping 4316 native chat without requesting production seat credentials",
+  "serverUrl": "http://172.30.0.3:18917",
+  "fixtureBase": "http://172.30.0.2:18985",
+  "isolationChecks": {
+    "settingsModelStatus": 403,
+    "settingsPlatformsStatus": 403,
+    "adminFlag": false,
+    "executionAvailable": false,
+    "managedBrowserEnabled": true,
+    "managedBrowserAvailable": true,
+    "modelsApiContainsSecretWord": false,
+    "defaultModel": {
+      "id": "redacted-id-01",
+      "provider": "kimi-coding",
+      "model": "kimi-for-coding",
+      "displayName": "Kimi K2.8 Preview",
+      "platformName": "Kimi Code",
+      "available": true,
+      "configured": true,
+      "contextReady": true,
+      "contextWindow": 262144,
+      "maxOutputTokens": 32768
+    }
+  },
+  "memTimelineMiB": [
+    {
+      "stage": "start",
+      "memAvailMiB": 1381
+    },
+    {
+      "stage": "before_task1_open_and_read",
+      "memAvailMiB": 1370
+    },
+    {
+      "stage": "after_task1_open_and_read",
+      "memAvailMiB": 1237
+    },
+    {
+      "stage": "before_task2_filter_and_calculate",
+      "memAvailMiB": 1237
+    },
+    {
+      "stage": "after_task2_filter_and_calculate",
+      "memAvailMiB": 1194
+    },
+    {
+      "stage": "before_task3_paginate_aggregate_drilldown",
+      "memAvailMiB": 1194
+    },
+    {
+      "stage": "after_task3_paginate_aggregate_drilldown",
+      "memAvailMiB": 1188
+    },
+    {
+      "stage": "end",
+      "memAvailMiB": 1342
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task1_open_and_read",
+      "title": "自主打开并读取水情总览（含随机批次与流量）",
+      "durationMs": 11146,
+      "prompt": "请打开 http://172.30.0.2:18985/overview ，告诉我当前页面的调度批次编号、实时入库总流量、总监测站点数，以及页面列出的 4 个流域名称。",
+      "answer": "根据页面读取结果（流域水情总览 - 水情调度测试站，采集时间 2026-12-25T03:09:40Z）：\n\n- **调度批次编号**：OPS-9710\n- **实时入库总流量**：24650 m³/s\n- **总监测站点数**：18（其中超警站点 10）\n- **4 个重点监测流域**：长江中游、汉江流域、洞庭湖区、鄱阳湖区",
+      "approvals": [
+        {
+          "tsOffsetMs": 4955,
+          "interactionId": "redacted-id-08",
+          "toolName": "browser_open",
+          "payloadType": "network",
+          "title": "允许托管浏览器连接 172.30.0.2:18985",
+          "description": "HTTP 明文传输，请求内容和凭证可能被读取或篡改。",
+          "allowSessionApproval": true,
+          "decision": "approve_session",
+          "checkReason": "controlled fixture 172.30.0.2:18985",
+          "responseHttpStatus": 200
+        }
+      ],
+      "sseEventTypes": {
+        "response.started": 1,
+        "resources.loaded": 1,
+        "input.queue": 11,
+        "assistant.updated": 129,
+        "tool.started": 2,
+        "interaction.updated": 2,
+        "tool.completed": 2,
+        "text.delta": 96,
+        "response.completed": 1
+      },
+      "lastResult": {
+        "requestId": "redacted-id-09",
+        "status": "succeeded",
+        "compactionIds": [],
+        "compactions": [],
+        "usageSummary": {
+          "modelAttempts": 3,
+          "replyAttempts": 3,
+          "compactionAttempts": 0,
+          "toolCalls": 2,
+          "unknownUsageAttempts": 0,
+          "actual": {
+            "input": 1358,
+            "output": 218,
+            "cacheRead": 14965,
+            "cacheWrite": 0,
+            "totalTokens": 16541
+          }
+        }
+      },
+      "streamError": null,
+      "managedBrowserActiveCount": 1,
+      "managedBrowserUrlAfter": "http://172.30.0.2:18985/overview",
+      "memBeforeMiB": 1370,
+      "memAfterMiB": 1237,
+      "verification": {
+        "passed": true,
+        "missing": [],
+        "groundTruth": {
+          "batchId": "OPS-9710",
+          "totalInflow": 24650,
+          "totalStations": 18,
+          "basins": [
+            "长江中游",
+            "汉江流域",
+            "洞庭湖区",
+            "鄱阳湖区"
+          ]
+        }
+      }
+    },
+    {
+      "id": "task2_filter_and_calculate",
+      "title": "条件筛选与统计计算（汉江流域 + 超警，随机水位流量）",
+      "durationMs": 18320,
+      "prompt": "请访问 http://172.30.0.2:18985/stations ，筛选出「流域」为「汉江流域」且「状态」为「超警」的全部监测站点（如有分页请全部看完）。请列出符合条件的每个站点编号、站名、实测水位和流量，并计算这些符合条件站点的平均实测水位（保留两位小数）和总流量（整数）。",
+      "answer": "筛选条件「汉江流域 + 超警」后共 4 条记录（第 1/1 页，采集时间 2026-12-25T03:09:59Z）：\n\n| 站点编号 | 站名 | 实测水位 (m) | 流量 (m³/s) |\n|---|---|---|---|\n| ST-106 | 丹江口站 | 27.18 | 2813 |\n| ST-107 | 襄阳站 | 38.59 | 2146 |\n| ST-109 | 沙洋站 | 26.46 | 2468 |\n| ST-111 | 汉川站 | 27.38 | 2896 |\n\n统计结果：\n- **平均实测水位**：(27.18+38.59+26.46+27.38) ÷ 4 = 119.61 ÷ 4 = **29.90 m**\n- **总流量**：2813+2146+2468+2896 = **10323 m³/s**\n\n说明：共 4 个站点，筛选后仅 1 页，无遗漏分页；与总览页「超警站点 10 个」中的汉江流域部分一致。",
+      "approvals": [
+        {
+          "tsOffsetMs": 7499,
+          "interactionId": "redacted-id-10",
+          "toolName": "browser_set",
+          "payloadType": "browser",
+          "title": "确认本次网页操作",
+          "description": "http://172.30.0.2:18985 · form 流域： combobox e4 · 填写或选择 · 文本 4 字符 · 可能改变页面或触发自动保存",
+          "allowSessionApproval": false,
+          "decision": "approve",
+          "checkReason": "controlled browser tool browser_set",
+          "responseHttpStatus": 200
+        },
+        {
+          "tsOffsetMs": 9599,
+          "interactionId": "redacted-id-11",
+          "toolName": "browser_set",
+          "payloadType": "browser",
+          "title": "确认本次网页操作",
+          "description": "http://172.30.0.2:18985 · form 状态： combobox e14 · 填写或选择 · 文本 2 字符 · 可能改变页面或触发自动保存",
+          "allowSessionApproval": false,
+          "decision": "approve",
+          "checkReason": "controlled browser tool browser_set",
+          "responseHttpStatus": 200
+        },
+        {
+          "tsOffsetMs": 11594,
+          "interactionId": "redacted-id-12",
+          "toolName": "browser_click",
+          "payloadType": "browser",
+          "title": "确认本次网页操作",
+          "description": "http://172.30.0.2:18985 · form 筛选 button e25 · 点击 · 可能提交或保存业务数据",
+          "allowSessionApproval": false,
+          "decision": "approve",
+          "checkReason": "controlled browser tool browser_click",
+          "responseHttpStatus": 200
+        }
+      ],
+      "sseEventTypes": {
+        "response.started": 1,
+        "resources.loaded": 1,
+        "input.queue": 25,
+        "assistant.updated": 494,
+        "tool.started": 7,
+        "tool.completed": 7,
+        "text.delta": 282,
+        "interaction.updated": 6,
+        "response.completed": 1
+      },
+      "lastResult": {
+        "requestId": "redacted-id-13",
+        "status": "succeeded",
+        "compactionIds": [],
+        "compactions": [],
+        "usageSummary": {
+          "modelAttempts": 8,
+          "replyAttempts": 8,
+          "compactionAttempts": 0,
+          "toolCalls": 7,
+          "unknownUsageAttempts": 0,
+          "actual": {
+            "input": 2193,
+            "output": 806,
+            "cacheRead": 52938,
+            "cacheWrite": 0,
+            "totalTokens": 55937
+          }
+        }
+      },
+      "streamError": null,
+      "managedBrowserActiveCount": 1,
+      "managedBrowserUrlAfter": "http://172.30.0.2:18985/stations?basin=%E6%B1%89%E6%B1%9F%E6%B5%81%E5%9F%9F&status=%E8%B6%85%E8%AD%A6&q=",
+      "memBeforeMiB": 1237,
+      "memAfterMiB": 1194,
+      "verification": {
+        "passed": true,
+        "missing": [],
+        "groundTruth": {
+          "count": 4,
+          "stationIds": [
+            "ST-106",
+            "ST-107",
+            "ST-109",
+            "ST-111"
+          ],
+          "stationNames": [
+            "丹江口站",
+            "襄阳站",
+            "沙洋站",
+            "汉川站"
+          ],
+          "avgWaterLevelStr": "29.90",
+          "totalFlow": 10323
+        }
+      }
+    },
+    {
+      "id": "task3_paginate_aggregate_drilldown",
+      "title": "跨分页汇总并下钻详情页获取随机校验码",
+      "durationMs": 20500,
+      "prompt": "请访问 http://172.30.0.2:18985/dispatch ，查看全部页面的闸门调度台账，找出优先级为「高」的所有记录：统计共有几条、计算这些高优先级记录的下泄水量总和（保留一位小数），并进入其中下泄水量最大那一条的详情页，告诉我它的调度单号和复核校验码。",
+      "answer": "已完成台账全部 2 页（共 10 条，采集时间 2026-12-25T03:10:12Z）的查看，统计结果如下：\n\n**优先级为「高」的记录（共 4 条）：**\n\n| 调度单号 | 闸门/枢纽 | 下泄水量 (万m³) |\n|---|---|---|\n| DP-202601 | 丹江口溢洪道 | 364.6 |\n| DP-202602 | 王甫洲节制闸 | 124.4 |\n| DP-202606 | 城陵矶调节闸 | 83.0 |\n| DP-202607 | 松滋口分流闸 | 59.2 |\n\n- **高优先级记录数**：4 条\n- **下泄水量总和**：364.6 + 124.4 + 83.0 + 59.2 = **631.2 万m³**\n- **下泄水量最大的一条**：DP-202601（丹江口溢洪道，364.6 万m³）\n\n**遗憾说明**：进入 DP-202601 详情页读取复核校验码时，网页操作通道被关闭，未能取得校验码。调度单号可确认为 **DP-202601**；复核校验码需重新打开页面后进入详情页查看，您方便时可以让我再试一次。",
+      "approvals": [],
+      "sseEventTypes": {
+        "response.started": 1,
+        "resources.loaded": 1,
+        "input.queue": 21,
+        "assistant.updated": 655,
+        "tool.started": 8,
+        "tool.completed": 8,
+        "text.delta": 331,
+        "response.completed": 1
+      },
+      "lastResult": {
+        "requestId": "redacted-id-14",
+        "status": "succeeded",
+        "compactionIds": [],
+        "compactions": [],
+        "usageSummary": {
+          "modelAttempts": 9,
+          "replyAttempts": 9,
+          "compactionAttempts": 0,
+          "toolCalls": 8,
+          "unknownUsageAttempts": 0,
+          "actual": {
+            "input": 2542,
+            "output": 982,
+            "cacheRead": 81455,
+            "cacheWrite": 0,
+            "totalTokens": 84979
+          }
+        }
+      },
+      "streamError": null,
+      "managedBrowserActiveCount": 1,
+      "managedBrowserUrlAfter": "http://172.30.0.2:18985/dispatch?page=1",
+      "memBeforeMiB": 1194,
+      "memAfterMiB": 1188,
+      "verification": {
+        "passed": false,
+        "missing": [
+          "CHK-7385"
+        ],
+        "groundTruth": {
+          "highPriorityCount": 4,
+          "highPriorityCodes": [
+            "DP-202601",
+            "DP-202602",
+            "DP-202606",
+            "DP-202607"
+          ],
+          "highPriorityVolumeSum": 631.2,
+          "highPriorityVolumeSumStr": "631.2",
+          "maxRecordCode": "DP-202601",
+          "maxRecordGate": "丹江口溢洪道",
+          "maxRecordVolume": 364.6,
+          "maxRecordCheckCode": "CHK-7385"
+        }
+      }
+    }
+  ],
+  "workspaceId": "redacted-id-15",
+  "sessionId": "redacted-id-16",
+  "seed": 765650,
+  "independentEvidence": {
+    "jsonlFound": true,
+    "jsonlEntries": 85,
+    "assistantModels": [
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 871,
+          "output": 69,
+          "cacheRead": 4352,
+          "cacheWrite": 0,
+          "totalTokens": 5292,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 6
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 167,
+          "output": 37,
+          "cacheRead": 5223,
+          "cacheWrite": 0,
+          "totalTokens": 5427,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "stop",
+        "usage": {
+          "input": 320,
+          "output": 112,
+          "cacheRead": 5390,
+          "cacheWrite": 0,
+          "totalTokens": 5822,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 211,
+          "output": 65,
+          "cacheRead": 5710,
+          "cacheWrite": 0,
+          "totalTokens": 5986,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 162,
+          "output": 37,
+          "cacheRead": 5921,
+          "cacheWrite": 0,
+          "totalTokens": 6120,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 481,
+          "output": 138,
+          "cacheRead": 6083,
+          "cacheWrite": 0,
+          "totalTokens": 6702,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 74
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 276,
+          "output": 69,
+          "cacheRead": 6564,
+          "cacheWrite": 0,
+          "totalTokens": 6909,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 219,
+          "output": 69,
+          "cacheRead": 6840,
+          "cacheWrite": 0,
+          "totalTokens": 7128,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 219,
+          "output": 53,
+          "cacheRead": 7059,
+          "cacheWrite": 0,
+          "totalTokens": 7331,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 205,
+          "output": 37,
+          "cacheRead": 7278,
+          "cacheWrite": 0,
+          "totalTokens": 7520,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "stop",
+        "usage": {
+          "input": 420,
+          "output": 338,
+          "cacheRead": 7483,
+          "cacheWrite": 0,
+          "totalTokens": 8241,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 67
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 429,
+          "output": 65,
+          "cacheRead": 7903,
+          "cacheWrite": 0,
+          "totalTokens": 8397,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 162,
+          "output": 37,
+          "cacheRead": 8332,
+          "cacheWrite": 0,
+          "totalTokens": 8531,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 426,
+          "output": 53,
+          "cacheRead": 8494,
+          "cacheWrite": 0,
+          "totalTokens": 8973,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 94,
+          "output": 46,
+          "cacheRead": 8920,
+          "cacheWrite": 0,
+          "totalTokens": 9060,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 10
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 206,
+          "output": 53,
+          "cacheRead": 9014,
+          "cacheWrite": 0,
+          "totalTokens": 9273,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 230,
+          "output": 37,
+          "cacheRead": 9220,
+          "cacheWrite": 0,
+          "totalTokens": 9487,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 1
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 427,
+          "output": 191,
+          "cacheRead": 9450,
+          "cacheWrite": 0,
+          "totalTokens": 10068,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 92
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "toolUse",
+        "usage": {
+          "input": 368,
+          "output": 159,
+          "cacheRead": 9877,
+          "cacheWrite": 0,
+          "totalTokens": 10404,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 107
+        }
+      },
+      {
+        "provider": "kimi-coding",
+        "model": "kimi-for-coding",
+        "api": "anthropic-messages",
+        "stopReason": "stop",
+        "usage": {
+          "input": 200,
+          "output": 341,
+          "cacheRead": 10245,
+          "cacheWrite": 0,
+          "totalTokens": 10786,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          },
+          "cacheWrite1h": 0,
+          "reasoning": 42
+        }
+      }
+    ],
+    "toolCallCount": 17,
+    "toolCallSequence": [
+      {
+        "name": "browser_open",
+        "arguments": {
+          "url": "http://172.30.0.2:18985/overview"
+        }
+      },
+      {
+        "name": "browser_read",
+        "arguments": {}
+      },
+      {
+        "name": "browser_open",
+        "arguments": {
+          "url": "http://172.30.0.2:18985/stations"
+        }
+      },
+      {
+        "name": "browser_read",
+        "arguments": {}
+      },
+      {
+        "name": "browser_snapshot",
+        "arguments": {}
+      },
+      {
+        "name": "browser_set",
+        "arguments": {
+          "ref": "e4",
+          "value": "汉江流域"
+        }
+      },
+      {
+        "name": "browser_set",
+        "arguments": {
+          "ref": "e14",
+          "value": "超警"
+        }
+      },
+      {
+        "name": "browser_click",
+        "arguments": {
+          "ref": "e25"
+        }
+      },
+      {
+        "name": "browser_read",
+        "arguments": {}
+      },
+      {
+        "name": "browser_open",
+        "arguments": {
+          "url": "http://172.30.0.2:18985/dispatch"
+        }
+      },
+      {
+        "name": "browser_read",
+        "arguments": {}
+      },
+      {
+        "name": "browser_click",
+        "arguments": {
+          "ref": "e9"
+        }
+      },
+      {
+        "name": "browser_snapshot",
+        "arguments": {}
+      },
+      {
+        "name": "browser_click",
+        "arguments": {
+          "ref": "e4"
+        }
+      },
+      {
+        "name": "browser_read",
+        "arguments": {}
+      },
+      {
+        "name": "browser_click",
+        "arguments": {
+          "ref": "e8"
+        }
+      },
+      {
+        "name": "browser_snapshot",
+        "arguments": {
+          "scope": "g1"
+        }
+      }
+    ],
+    "toolResultSummary": [
+      {
+        "toolCallId": "tool_n2x9c7MCK2brEdvtNniytqbn",
+        "toolName": "browser_open",
+        "isError": false,
+        "textChars": 152,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_zpuS1X3kEZH0oo2xbiYkxGSY",
+        "toolName": "browser_read",
+        "isError": false,
+        "textChars": 678,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_bIEcBJj8Hjj3hgZjQwS7ByDX",
+        "toolName": "browser_open",
+        "isError": false,
+        "textChars": 152,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_afIT0eVwH75aI6w0G44Ur5YZ",
+        "toolName": "browser_read",
+        "isError": false,
+        "textChars": 935,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_3B8H7ObWOs0lxPx362UeqPxs",
+        "toolName": "browser_snapshot",
+        "isError": false,
+        "textChars": 283,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_OUWRzESZ6R40kDI10jzjtFJp",
+        "toolName": "browser_set",
+        "isError": false,
+        "textChars": 323,
+        "executionStarted": true,
+        "dispatch": "sent",
+        "postcondition": "met"
+      },
+      {
+        "toolCallId": "tool_sJp6DEn8fvtO0x0y7MInKvKa",
+        "toolName": "browser_set",
+        "isError": false,
+        "textChars": 323,
+        "executionStarted": true,
+        "dispatch": "sent",
+        "postcondition": "met"
+      },
+      {
+        "toolCallId": "tool_A8H3pr6t1bO4i1l3BVS2Yn7g",
+        "toolName": "browser_click",
+        "isError": false,
+        "textChars": 324,
+        "executionStarted": true,
+        "dispatch": "sent",
+        "postcondition": "not_checked"
+      },
+      {
+        "toolCallId": "tool_IUEX8dhb9V43nYCqod1pxcHA",
+        "toolName": "browser_read",
+        "isError": false,
+        "textChars": 811,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_ppBv3tUfrjdybJLPGNsJbxN5",
+        "toolName": "browser_open",
+        "isError": false,
+        "textChars": 152,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_LM1344mKxRezBgCUlvbCzyDe",
+        "toolName": "browser_read",
+        "isError": false,
+        "textChars": 806,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_t9jR7AQ5J6ij9ZapUk1my0ta",
+        "toolName": "browser_click",
+        "isError": true,
+        "textChars": 22,
+        "executionStarted": null,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_c6kAqf4kEihUPYWCT5vGgliG",
+        "toolName": "browser_snapshot",
+        "isError": false,
+        "textChars": 264,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_dIz7cwazNmHJuYIo3NEtLONZ",
+        "toolName": "browser_click",
+        "isError": false,
+        "textChars": 310,
+        "executionStarted": true,
+        "dispatch": "sent",
+        "postcondition": "not_checked"
+      },
+      {
+        "toolCallId": "tool_AEQRV19H7W7LP7gV5GIu0Pjh",
+        "toolName": "browser_read",
+        "isError": false,
+        "textChars": 805,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      },
+      {
+        "toolCallId": "tool_nituX4B3B0jNwyOM8PuMDhhV",
+        "toolName": "browser_click",
+        "isError": false,
+        "textChars": 313,
+        "executionStarted": true,
+        "dispatch": "sent",
+        "postcondition": "not_checked"
+      },
+      {
+        "toolCallId": "tool_S3jOzeKrhC9N1qiQrn88lU7m",
+        "toolName": "browser_snapshot",
+        "isError": true,
+        "textChars": 24,
+        "executionStarted": true,
+        "dispatch": null,
+        "postcondition": null
+      }
+    ],
+    "policyRecords": [
+      {
+        "toolName": "browser_open",
+        "subjectKind": "browser",
+        "decision": "allow",
+        "ruleId": "managed_browser.open_auto"
+      },
+      {
+        "toolName": "browser_open",
+        "subjectKind": "network",
+        "decision": "ask",
+        "ruleId": "network.ask_local"
+      },
+      {
+        "toolName": "browser_read",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      },
+      {
+        "toolName": "browser_open",
+        "subjectKind": "browser",
+        "decision": "allow",
+        "ruleId": "managed_browser.open_auto"
+      },
+      {
+        "toolName": "browser_open",
+        "subjectKind": "network",
+        "decision": "allow",
+        "ruleId": "session.trust"
+      },
+      {
+        "toolName": "browser_read",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      },
+      {
+        "toolName": "browser_snapshot",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      },
+      {
+        "toolName": "browser_set",
+        "subjectKind": "browser",
+        "decision": "ask",
+        "ruleId": "browser.uncertain"
+      },
+      {
+        "toolName": "browser_set",
+        "subjectKind": "browser",
+        "decision": "ask",
+        "ruleId": "browser.uncertain"
+      },
+      {
+        "toolName": "browser_click",
+        "subjectKind": "browser",
+        "decision": "ask",
+        "ruleId": "browser.commit"
+      },
+      {
+        "toolName": "browser_click",
+        "subjectKind": "network",
+        "decision": "allow",
+        "ruleId": "session.trust"
+      },
+      {
+        "toolName": "browser_read",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      },
+      {
+        "toolName": "browser_open",
+        "subjectKind": "browser",
+        "decision": "allow",
+        "ruleId": "managed_browser.open_auto"
+      },
+      {
+        "toolName": "browser_open",
+        "subjectKind": "network",
+        "decision": "allow",
+        "ruleId": "session.trust"
+      },
+      {
+        "toolName": "browser_read",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      },
+      {
+        "toolName": "browser_click",
+        "subjectKind": "browser",
+        "decision": "deny",
+        "ruleId": "guard.denied"
+      },
+      {
+        "toolName": "browser_snapshot",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      },
+      {
+        "toolName": "browser_click",
+        "subjectKind": "browser",
+        "decision": "allow",
+        "ruleId": "browser.checked"
+      },
+      {
+        "toolName": "browser_click",
+        "subjectKind": "network",
+        "decision": "allow",
+        "ruleId": "session.trust"
+      },
+      {
+        "toolName": "browser_read",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      },
+      {
+        "toolName": "browser_click",
+        "subjectKind": "browser",
+        "decision": "allow",
+        "ruleId": "browser.checked"
+      },
+      {
+        "toolName": "browser_click",
+        "subjectKind": "network",
+        "decision": "allow",
+        "ruleId": "session.trust"
+      },
+      {
+        "toolName": "browser_snapshot",
+        "subjectKind": "file",
+        "decision": "allow",
+        "ruleId": "mode.ordinary"
+      }
+    ],
+    "resolvedInteractions": [
+      {
+        "interactionId": "redacted-id-08",
+        "toolName": "browser_open",
+        "payloadType": "network",
+        "status": "approved",
+        "approvedScope": "session"
+      },
+      {
+        "interactionId": "redacted-id-10",
+        "toolName": "browser_set",
+        "payloadType": "browser",
+        "status": "approved",
+        "approvedScope": "once"
+      },
+      {
+        "interactionId": "redacted-id-11",
+        "toolName": "browser_set",
+        "payloadType": "browser",
+        "status": "approved",
+        "approvedScope": "once"
+      },
+      {
+        "interactionId": "redacted-id-12",
+        "toolName": "browser_click",
+        "payloadType": "browser",
+        "status": "approved",
+        "approvedScope": "once"
+      }
+    ],
+    "fixtureAccessCount": 6,
+    "fixtureVisitedUrls": [
+      "/overview",
+      "/stations",
+      "/stations?basin=%E6%B1%89%E6%B1%9F%E6%B5%81%E5%9F%9F&status=%E8%B6%85%E8%AD%A6&q=",
+      "/dispatch",
+      "/dispatch?page=2",
+      "/dispatch?page=1"
+    ],
+    "fixtureEvidenceChecks": {
+      "hasOverviewHit": true,
+      "hasStationsFilterHit": true,
+      "hasStationsAllPagesHit": false,
+      "hasStationsEvidence": true,
+      "hasDispatchPage2Hit": true,
+      "hasDetailHit": false
+    },
+    "credentialLeakCheck": {
+      "driverMountedModelSettings": false,
+      "leakInJsonl": false,
+      "leakInReport": false
+    }
+  },
+  "allTasksPassed": false,
+  "allEvidencePassed": false,
+  "passed": false,
+  "finishedAt": "2026-12-25T03:10:24.712Z"
+}
