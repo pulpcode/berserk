@@ -1,6 +1,9 @@
 # R3 托管浏览器 Live View 选型建议（V1 结论）
 
-2026-12-24 · [全量实测数据](v1-results.md) · [服务器基线](server-baseline.md) · [父规划](../../12-17-axon-browser/prd.md)
+2026-12-24 · [全量实测数据](v1-results.md) · [V1.1 补充验证与勘误报告](v1.1/v1.1-report.md) · [服务器基线](server-baseline.md) · [父规划](../../12-17-axon-browser/prd.md)
+
+> [!NOTE]
+> **V1.1 补充验证与勘误链接**：本报告选型主结论（R3 采用优化版 CDP Screencast + WebSocket）已通过 [V1.1 技术验证报告](v1.1/v1.1-report.md) 实测加固。V1.1 纠正了 V1 地图 `q80`（27/30）与 `q90`（25/30）超时静默丢弃及回环“下一帧”归因问题，实际实现并量化验证了 §3 中的最新帧背压/动态质量限帧/停手高清补帧方案，补齐了接管与隐私迟到结果拦截、R2 工具接入托管浏览器的真实复用边界，以及 `chromium-headless-shell` 内联 PDF 预览触发下载这一关键兼容性差异。
 
 ## 1. 选型结论
 

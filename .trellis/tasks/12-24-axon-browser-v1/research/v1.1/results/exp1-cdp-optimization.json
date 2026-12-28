@@ -1,0 +1,1409 @@
+{
+  "experiment": "V1.1-Exp1-CDP-Baseline-vs-Optimized",
+  "startedAt": "2026-12-24T08:34:29.616Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "nodeVersion": "v24.22.3",
+    "timeoutThresholdMs": 2500,
+    "networkProfiles": [
+      {
+        "id": "loopback",
+        "mbps": 0,
+        "rttMs": 0
+      },
+      {
+        "id": "3mbps",
+        "mbps": 3,
+        "rttMs": 16
+      },
+      {
+        "id": "10mbps",
+        "mbps": 10,
+        "rttMs": 16
+      },
+      {
+        "id": "100mbps",
+        "mbps": 100,
+        "rttMs": 2
+      }
+    ],
+    "policies": {
+      "baseline": {
+        "quality": 80,
+        "backpressure": "ws.bufferedAmount>512KiB only",
+        "dynamicQuality": false,
+        "fpsCap": false,
+        "hdRecovery": false
+      },
+      "optimized": {
+        "backpressure": "1-in-flight client frameAck + latest-frame overwrite",
+        "watching": {
+          "quality": 70,
+          "maxFps": 2.5,
+          "dedup": true
+        },
+        "takeoverMotion": {
+          "quality": 55,
+          "maxFps": 10
+        },
+        "hdRecovery": {
+          "idleMs": 300,
+          "quality": 85
+        }
+      }
+    }
+  },
+  "v1RawDataAudit": {
+    "v1MapTimeoutAudit": [
+      {
+        "label": "cdp-jpeg60",
+        "totalDragSteps": 30,
+        "recordedSamples": 30,
+        "silentlyDroppedTimeouts": 0,
+        "timeoutRatePct": 0,
+        "v1ReportedP50Ms": 1056.4,
+        "v1ReportedP95Ms": 1555.4,
+        "v1ReportedMaxMs": 1788,
+        "correctedP95LowerBoundMs": 1555.4
+      },
+      {
+        "label": "cdp-jpeg80",
+        "totalDragSteps": 30,
+        "recordedSamples": 27,
+        "silentlyDroppedTimeouts": 3,
+        "timeoutRatePct": 10,
+        "v1ReportedP50Ms": 1252.8,
+        "v1ReportedP95Ms": 1825.9,
+        "v1ReportedMaxMs": 2290.2,
+        "correctedP95LowerBoundMs": ">=2500.0 (timeout threshold)"
+      },
+      {
+        "label": "cdp-jpeg90",
+        "totalDragSteps": 30,
+        "recordedSamples": 25,
+        "silentlyDroppedTimeouts": 5,
+        "timeoutRatePct": 16.7,
+        "v1ReportedP50Ms": 1924.6,
+        "v1ReportedP95Ms": 2461.2,
+        "v1ReportedMaxMs": 2475.1,
+        "correctedP95LowerBoundMs": ">=2500.0 (timeout threshold)"
+      }
+    ],
+    "v1LoopbackExtras": {
+      "scrollFrameLatencyMs": {
+        "count": 15,
+        "min": 36,
+        "p50": 42.4,
+        "p95": 112.6,
+        "max": 112.6
+      },
+      "scrollAvgFrameKB": 144.4,
+      "mapFrameLatencyMs": {
+        "count": 15,
+        "min": 3.5,
+        "p50": 12.9,
+        "p95": 200.6,
+        "max": 200.6
+      },
+      "mapAvgFrameKB": 111
+    }
+  },
+  "v1LoopbackAttributionProof": {
+    "v1NextWsFrameMs": {
+      "count": 15,
+      "min": 0.4,
+      "p50": 14,
+      "p95": 49.2,
+      "max": 49.2,
+      "avg": 20.5
+    },
+    "v11TrueTargetSeqClientPaintMs": {
+      "totalSteps": 15,
+      "completedCount": 15,
+      "timeoutCount": 0,
+      "timeoutRatePct": 0,
+      "timeoutThresholdMs": 2500,
+      "completedOnlyMs": {
+        "count": 15,
+        "min": 34.2,
+        "p50": 58.3,
+        "p95": 69.7,
+        "max": 69.7,
+        "avg": 55.6
+      },
+      "allWithTimeoutCapMs": {
+        "count": 15,
+        "min": 34.2,
+        "p50": 58.3,
+        "p95": 69.7,
+        "max": 69.7,
+        "avg": 55.6
+      }
+    },
+    "avgFrameKB": 111.3
+  },
+  "matrix": {
+    "baseline": {
+      "loopback": {
+        "profile": {
+          "id": "loopback",
+          "mbps": 0,
+          "rttMs": 0
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 23.4,
+              "p50": 29.1,
+              "p95": 30,
+              "max": 31.5,
+              "avg": 28.8
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 23.4,
+              "p50": 29.1,
+              "p95": 30,
+              "max": 31.5,
+              "avg": 28.8
+            }
+          },
+          "clientFps": 4.83,
+          "clientFramesPainted": 20,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 20,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 409.7,
+          "peakOutKBps": 424.53,
+          "avgFrameKB": 84.7,
+          "shaperPeakQueueKB": 0
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 51.8,
+              "p50": 59,
+              "p95": 67.8,
+              "max": 74.9,
+              "avg": 60.5
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 51.8,
+              "p50": 59,
+              "p95": 67.8,
+              "max": 74.9,
+              "avg": 60.5
+            }
+          },
+          "clientFps": 16.81,
+          "clientFramesPainted": 40,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 40,
+          "serverFramesSent": 40,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 2394,
+          "peakOutKBps": 2299.32,
+          "avgFrameKB": 142.5,
+          "shaperPeakQueueKB": 0,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 37.01,
+            "ssim": 0.987,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 37.01,
+              "ssim": 0.987,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 42.3,
+              "p50": 58.2,
+              "p95": 66.5,
+              "max": 72,
+              "avg": 58.2
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 42.3,
+              "p50": 58.2,
+              "p95": 66.5,
+              "max": 72,
+              "avg": 58.2
+            }
+          },
+          "clientFps": 49.03,
+          "clientFramesPainted": 149,
+          "clientFramesDropped": 2,
+          "serverFramesProduced": 151,
+          "serverFramesSent": 151,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 5547.1,
+          "peakOutKBps": 5868.4,
+          "avgFrameKB": 111.6,
+          "shaperPeakQueueKB": 0,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 18.6,
+            "ssim": 0.5035,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 35.77,
+              "ssim": 0.9864,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        }
+      },
+      "3mbps": {
+        "profile": {
+          "id": "3mbps",
+          "mbps": 3,
+          "rttMs": 16
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 1461.7,
+              "p50": 1712.5,
+              "p95": 1962.3,
+              "max": 1987.7,
+              "avg": 1726.7
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 1461.7,
+              "p50": 1712.5,
+              "p95": 1962.3,
+              "max": 1987.7,
+              "avg": 1726.7
+            }
+          },
+          "clientFps": 4.26,
+          "clientFramesPainted": 25,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 20,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 289.3,
+          "peakOutKBps": 424.78,
+          "avgFrameKB": 84.9,
+          "shaperPeakQueueKB": 447.6
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 3,
+            "timeoutCount": 17,
+            "timeoutRatePct": 85,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 3,
+              "min": 1178.4,
+              "p50": 1828.1,
+              "p95": 2485.8,
+              "max": 2485.8,
+              "avg": 1830.8
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 1178.4,
+              "p50": 2500,
+              "p95": 2500,
+              "max": 2500,
+              "avg": 2399.6
+            }
+          },
+          "clientFps": 2.71,
+          "clientFramesPainted": 13,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 40,
+          "serverFramesSent": 18,
+          "droppedBackpressure": 22,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 534.7,
+          "peakOutKBps": 1994.92,
+          "avgFrameKB": 142.4,
+          "shaperPeakQueueKB": 448,
+          "shaperPauses": 9,
+          "clarityAtMotionEnd": {
+            "psnr": 13.45,
+            "ssim": 0.4558,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 13.17,
+              "ssim": 0.4369,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 0,
+            "timeoutCount": 20,
+            "timeoutRatePct": 100,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 0,
+              "min": null,
+              "p50": null,
+              "p95": null,
+              "max": null,
+              "avg": null
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 2500,
+              "p50": 2500,
+              "p95": 2500,
+              "max": 2500,
+              "avg": 2500
+            }
+          },
+          "clientFps": 3.13,
+          "clientFramesPainted": 17,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 154,
+          "serverFramesSent": 12,
+          "droppedBackpressure": 142,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 248.8,
+          "peakOutKBps": 676.23,
+          "avgFrameKB": 112.7,
+          "shaperPeakQueueKB": 447.8,
+          "shaperPauses": 9,
+          "clarityAtMotionEnd": {
+            "psnr": 16.44,
+            "ssim": 0.3522,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 16.44,
+              "ssim": 0.3522,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        }
+      },
+      "10mbps": {
+        "profile": {
+          "id": "10mbps",
+          "mbps": 10,
+          "rttMs": 16
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 82.5,
+              "p50": 94.6,
+              "p95": 96.6,
+              "max": 98.6,
+              "avg": 93.8
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 82.5,
+              "p50": 94.6,
+              "p95": 96.6,
+              "max": 98.6,
+              "avg": 93.8
+            }
+          },
+          "clientFps": 4.87,
+          "clientFramesPainted": 20,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 20,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 414,
+          "peakOutKBps": 425.2,
+          "avgFrameKB": 85,
+          "shaperPeakQueueKB": 85.1
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 19,
+            "timeoutCount": 1,
+            "timeoutRatePct": 5,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 19,
+              "min": 295.6,
+              "p50": 1319.9,
+              "p95": 1785.2,
+              "max": 1785.2,
+              "avg": 1219.7
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 295.6,
+              "p50": 1319.9,
+              "p95": 1785.2,
+              "max": 2500,
+              "avg": 1283.8
+            }
+          },
+          "clientFps": 7.08,
+          "clientFramesPainted": 34,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 40,
+          "serverFramesSent": 34,
+          "droppedBackpressure": 6,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 1010.2,
+          "peakOutKBps": 2283.18,
+          "avgFrameKB": 142.7,
+          "shaperPeakQueueKB": 448,
+          "shaperPauses": 18,
+          "clarityAtMotionEnd": {
+            "psnr": 34.25,
+            "ssim": 0.9846,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 37.01,
+              "ssim": 0.987,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 713.4,
+              "p50": 2179,
+              "p95": 2399.3,
+              "max": 2406,
+              "avg": 2072.3
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 713.4,
+              "p50": 2179,
+              "p95": 2399.3,
+              "max": 2406,
+              "avg": 2072.3
+            }
+          },
+          "clientFps": 10.97,
+          "clientFramesPainted": 57,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 152,
+          "serverFramesSent": 53,
+          "droppedBackpressure": 99,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 1149.6,
+          "peakOutKBps": 2713.57,
+          "avgFrameKB": 112.7,
+          "shaperPeakQueueKB": 447.7,
+          "shaperPauses": 26,
+          "clarityAtMotionEnd": {
+            "psnr": 35.78,
+            "ssim": 0.9866,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 35.78,
+              "ssim": 0.9866,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        }
+      },
+      "100mbps": {
+        "profile": {
+          "id": "100mbps",
+          "mbps": 100,
+          "rttMs": 2
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 37.3,
+              "p50": 42.4,
+              "p95": 44,
+              "max": 60.3,
+              "avg": 42.6
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 37.3,
+              "p50": 42.4,
+              "p95": 44,
+              "max": 60.3,
+              "avg": 42.6
+            }
+          },
+          "clientFps": 4.87,
+          "clientFramesPainted": 20,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 20,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 413.5,
+          "peakOutKBps": 424.96,
+          "avgFrameKB": 85,
+          "shaperPeakQueueKB": 85.1
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 61.9,
+              "p50": 83.9,
+              "p95": 111.5,
+              "max": 127.1,
+              "avg": 87.2
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 61.9,
+              "p50": 83.9,
+              "p95": 111.5,
+              "max": 127.1,
+              "avg": 87.2
+            }
+          },
+          "clientFps": 16.86,
+          "clientFramesPainted": 40,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 40,
+          "serverFramesSent": 40,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 2400.3,
+          "peakOutKBps": 2440.14,
+          "avgFrameKB": 142.4,
+          "shaperPeakQueueKB": 216.9,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 37.01,
+            "ssim": 0.987,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 37.01,
+              "ssim": 0.987,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 59.6,
+              "p50": 74.6,
+              "p95": 85.6,
+              "max": 90.5,
+              "avg": 76.3
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 59.6,
+              "p50": 74.6,
+              "p95": 85.6,
+              "max": 90.5,
+              "avg": 76.3
+            }
+          },
+          "clientFps": 46.27,
+          "clientFramesPainted": 140,
+          "clientFramesDropped": 4,
+          "serverFramesProduced": 144,
+          "serverFramesSent": 144,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 0,
+          "droppedDedup": 0,
+          "avgOutKBps": 5309.2,
+          "peakOutKBps": 5874.16,
+          "avgFrameKB": 111.6,
+          "shaperPeakQueueKB": 227.5,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 18.11,
+            "ssim": 0.4453,
+            "lastFrameQuality": 80,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": false,
+            "triggered": false,
+            "recoveryMs": null,
+            "postHdClarity": {
+              "psnr": 35.77,
+              "ssim": 0.9863,
+              "lastFrameQuality": 80,
+              "lastFrameHd": false
+            }
+          },
+          "hdRecoverySentCount": 0
+        }
+      }
+    },
+    "optimized": {
+      "loopback": {
+        "profile": {
+          "id": "loopback",
+          "mbps": 0,
+          "rttMs": 0
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 33.5,
+              "p50": 229.8,
+              "p95": 418.7,
+              "max": 428.3,
+              "avg": 245.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 33.5,
+              "p50": 229.8,
+              "p95": 418.7,
+              "max": 428.3,
+              "avg": 245.1
+            }
+          },
+          "clientFps": 2.57,
+          "clientFramesPainted": 11,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 11,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 9,
+          "droppedDedup": 0,
+          "avgOutKBps": 188.8,
+          "peakOutKBps": 220.97,
+          "avgFrameKB": 73.6,
+          "shaperPeakQueueKB": 0
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 50.7,
+              "p50": 111.8,
+              "p95": 164,
+              "max": 172.7,
+              "avg": 116.9
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 50.7,
+              "p50": 111.8,
+              "p95": 164,
+              "max": 172.7,
+              "avg": 116.9
+            }
+          },
+          "clientFps": 10.03,
+          "clientFramesPainted": 24,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 41,
+          "serverFramesSent": 24,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 17,
+          "droppedDedup": 0,
+          "avgOutKBps": 1022.6,
+          "peakOutKBps": 1018.8,
+          "avgFrameKB": 102,
+          "shaperPeakQueueKB": 0,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 31.52,
+            "ssim": 0.9649,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 339,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 38.96,
+              "ssim": 0.9919,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 48.1,
+              "p50": 90.1,
+              "p95": 145.7,
+              "max": 146.4,
+              "avg": 97.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 48.1,
+              "p50": 90.1,
+              "p95": 145.7,
+              "max": 146.4,
+              "avg": 97.1
+            }
+          },
+          "clientFps": 9.92,
+          "clientFramesPainted": 30,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 152,
+          "serverFramesSent": 30,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 122,
+          "droppedDedup": 0,
+          "avgOutKBps": 779.2,
+          "peakOutKBps": 795.23,
+          "avgFrameKB": 78.6,
+          "shaperPeakQueueKB": 0,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 18.45,
+            "ssim": 0.4782,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 406,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 36.61,
+              "ssim": 0.9906,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        }
+      },
+      "3mbps": {
+        "profile": {
+          "id": "3mbps",
+          "mbps": 3,
+          "rttMs": 16
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 222,
+              "p50": 416.5,
+              "p95": 614,
+              "max": 757.2,
+              "avg": 489.6
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 222,
+              "p50": 416.5,
+              "p95": 614,
+              "max": 757.2,
+              "avg": 489.6
+            }
+          },
+          "clientFps": 2.59,
+          "clientFramesPainted": 12,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 12,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 8,
+          "droppedDedup": 0,
+          "avgOutKBps": 190.9,
+          "peakOutKBps": 221.26,
+          "avgFrameKB": 73.7,
+          "shaperPeakQueueKB": 73.9
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 358.1,
+              "p50": 480.1,
+              "p95": 600.2,
+              "max": 619.2,
+              "avg": 492.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 358.1,
+              "p50": 480.1,
+              "p95": 600.2,
+              "max": 619.2,
+              "avg": 492.1
+            }
+          },
+          "clientFps": 3.81,
+          "clientFramesPainted": 11,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 43,
+          "serverFramesSent": 10,
+          "droppedBackpressure": 32,
+          "droppedRateLimit": 0,
+          "droppedDedup": 1,
+          "avgOutKBps": 351.2,
+          "peakOutKBps": 405.31,
+          "avgFrameKB": 101.4,
+          "shaperPeakQueueKB": 152.4,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 31.52,
+            "ssim": 0.9649,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 1011.2,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 38.96,
+              "ssim": 0.9919,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 271.1,
+              "p50": 361.4,
+              "p95": 479.4,
+              "max": 491,
+              "avg": 374.8
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 271.1,
+              "p50": 361.4,
+              "p95": 479.4,
+              "max": 491,
+              "avg": 374.8
+            }
+          },
+          "clientFps": 4.45,
+          "clientFramesPainted": 15,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 152,
+          "serverFramesSent": 15,
+          "droppedBackpressure": 136,
+          "droppedRateLimit": 0,
+          "droppedDedup": 1,
+          "avgOutKBps": 350.9,
+          "peakOutKBps": 392.26,
+          "avgFrameKB": 78.9,
+          "shaperPeakQueueKB": 127.7,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 32.93,
+            "ssim": 0.9632,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 809.3,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 36.6,
+              "ssim": 0.9907,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        }
+      },
+      "10mbps": {
+        "profile": {
+          "id": "10mbps",
+          "mbps": 10,
+          "rttMs": 16
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 192.8,
+              "p50": 247.8,
+              "p95": 439.5,
+              "max": 444,
+              "avg": 320.5
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 192.8,
+              "p50": 247.8,
+              "p95": 439.5,
+              "max": 444,
+              "avg": 320.5
+            }
+          },
+          "clientFps": 2.58,
+          "clientFramesPainted": 11,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 11,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 9,
+          "droppedDedup": 0,
+          "avgOutKBps": 190.4,
+          "peakOutKBps": 221.47,
+          "avgFrameKB": 73.8,
+          "shaperPeakQueueKB": 73.9
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 167.5,
+              "p50": 219.7,
+              "p95": 260.9,
+              "max": 262,
+              "avg": 216.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 167.5,
+              "p50": 219.7,
+              "p95": 260.9,
+              "max": 262,
+              "avg": 216.1
+            }
+          },
+          "clientFps": 9.74,
+          "clientFramesPainted": 25,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 41,
+          "serverFramesSent": 25,
+          "droppedBackpressure": 14,
+          "droppedRateLimit": 2,
+          "droppedDedup": 0,
+          "avgOutKBps": 992.4,
+          "peakOutKBps": 1019.41,
+          "avgFrameKB": 101.9,
+          "shaperPeakQueueKB": 152.3,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 31.52,
+            "ssim": 0.9649,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 502.2,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 38.96,
+              "ssim": 0.9919,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 116.1,
+              "p50": 162.7,
+              "p95": 216.4,
+              "max": 229.8,
+              "avg": 169.8
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 116.1,
+              "p50": 162.7,
+              "p95": 216.4,
+              "max": 229.8,
+              "avg": 169.8
+            }
+          },
+          "clientFps": 9.73,
+          "clientFramesPainted": 30,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 140,
+          "serverFramesSent": 30,
+          "droppedBackpressure": 77,
+          "droppedRateLimit": 33,
+          "droppedDedup": 0,
+          "avgOutKBps": 767.2,
+          "peakOutKBps": 796.71,
+          "avgFrameKB": 78.8,
+          "shaperPeakQueueKB": 127.6,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 17.81,
+            "ssim": 0.4203,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 492.2,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 36.61,
+              "ssim": 0.9906,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        }
+      },
+      "100mbps": {
+        "profile": {
+          "id": "100mbps",
+          "mbps": 100,
+          "rttMs": 2
+        },
+        "partialRefresh": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 40.9,
+              "p50": 237.7,
+              "p95": 427.6,
+              "max": 435.1,
+              "avg": 289.2
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 40.9,
+              "p50": 237.7,
+              "p95": 427.6,
+              "max": 435.1,
+              "avg": 289.2
+            }
+          },
+          "clientFps": 2.58,
+          "clientFramesPainted": 11,
+          "serverFramesProduced": 20,
+          "serverFramesSent": 11,
+          "droppedBackpressure": 0,
+          "droppedRateLimit": 9,
+          "droppedDedup": 0,
+          "avgOutKBps": 190.5,
+          "peakOutKBps": 221.36,
+          "avgFrameKB": 73.8,
+          "shaperPeakQueueKB": 73.8
+        },
+        "scroll": {
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 82.1,
+              "p50": 140.4,
+              "p95": 176.2,
+              "max": 196.2,
+              "avg": 138.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 82.1,
+              "p50": 140.4,
+              "p95": 176.2,
+              "max": 196.2,
+              "avg": 138.1
+            }
+          },
+          "clientFps": 9.91,
+          "clientFramesPainted": 24,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 41,
+          "serverFramesSent": 24,
+          "droppedBackpressure": 3,
+          "droppedRateLimit": 14,
+          "droppedDedup": 0,
+          "avgOutKBps": 1009,
+          "peakOutKBps": 1029.71,
+          "avgFrameKB": 101.9,
+          "shaperPeakQueueKB": 152.4,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 31.52,
+            "ssim": 0.9649,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 389.6,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 38.96,
+              "ssim": 0.9919,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "latency": {
+            "totalSteps": 20,
+            "completedCount": 20,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 20,
+              "min": 76.5,
+              "p50": 110.9,
+              "p95": 180.1,
+              "max": 181.9,
+              "avg": 124.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 20,
+              "min": 76.5,
+              "p50": 110.9,
+              "p95": 180.1,
+              "max": 181.9,
+              "avg": 124.1
+            }
+          },
+          "clientFps": 9.81,
+          "clientFramesPainted": 30,
+          "clientFramesDropped": 0,
+          "serverFramesProduced": 144,
+          "serverFramesSent": 30,
+          "droppedBackpressure": 3,
+          "droppedRateLimit": 111,
+          "droppedDedup": 0,
+          "avgOutKBps": 771.8,
+          "peakOutKBps": 794.7,
+          "avgFrameKB": 78.7,
+          "shaperPeakQueueKB": 127.5,
+          "shaperPauses": 0,
+          "clarityAtMotionEnd": {
+            "psnr": 17.9,
+            "ssim": 0.4257,
+            "lastFrameQuality": 55,
+            "lastFrameHd": false
+          },
+          "hdRecovery": {
+            "supported": true,
+            "triggered": true,
+            "recoveryMs": 426.8,
+            "hdQuality": 85,
+            "postHdClarity": {
+              "psnr": 36.62,
+              "ssim": 0.9905,
+              "lastFrameQuality": 85,
+              "lastFrameHd": true
+            }
+          },
+          "hdRecoverySentCount": 1
+        }
+      }
+    }
+  },
+  "finishedAt": "2026-12-24T08:36:48.107Z"
+}

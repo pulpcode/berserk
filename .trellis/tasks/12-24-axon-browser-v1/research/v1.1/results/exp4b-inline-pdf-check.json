@@ -1,0 +1,186 @@
+{
+  "experiment": "V1.1-Exp4b-Inline-PDF-Download-And-Render-Check",
+  "startedAt": "2026-12-24T08:45:19.787Z",
+  "diagnosticPdf": {
+    "bytes": 108415,
+    "sha256": "c02fc85edaf28bdbcc9320969d8001b56a63fdaf01c983d24f21068822ef266d",
+    "qrPayload": "AXON-V11-PDF-VISIBLE-OK-2026",
+    "validHeader": true,
+    "validEof": true
+  },
+  "engines": {
+    "full": {
+      "directNavigation": {
+        "gotoOk": true,
+        "httpStatus": 200,
+        "gotoError": null,
+        "download": {
+          "downloadCaptured": false
+        },
+        "visual": {
+          "attempted": true,
+          "domInspect": {
+            "url": "http://127.0.0.1:53039/sample.pdf",
+            "contentType": "application/pdf",
+            "embedTags": []
+          },
+          "frames": [
+            {
+              "name": "",
+              "url": "http://127.0.0.1:53039/sample.pdf"
+            },
+            {
+              "name": "FD3A4F565C8E48A968094C03AC955585",
+              "url": "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html"
+            },
+            {
+              "name": "",
+              "url": "http://127.0.0.1:53039/sample.pdf"
+            }
+          ],
+          "pdfExtensionTargets": [
+            {
+              "type": "page",
+              "url": "http://127.0.0.1:53039/sample.pdf",
+              "title": "about:blank"
+            },
+            {
+              "type": "iframe",
+              "url": "http://127.0.0.1:53039/sample.pdf",
+              "title": "http://127.0.0.1:53039/sample.pdf"
+            }
+          ],
+          "playwrightScreenshot": {
+            "path": "results/pdf-evidence/full-direct-pdf.png",
+            "bytes": 63045,
+            "width": 1280,
+            "height": 800,
+            "totalPixels": 1024000,
+            "redPixels": 56610,
+            "bluePixels": 57564,
+            "whitePixels": 447894,
+            "darkGrayPixels": 407236,
+            "blackPixels": 26183,
+            "quantizedColorCount": 60,
+            "qrDecodedOk": true,
+            "qrDecodedData": "AXON-V11-PDF-VISIBLE-OK-2026",
+            "qrExactMatch": true,
+            "visiblePdfContentConfirmed": true
+          },
+          "cdpScreenshot": {
+            "path": "results/pdf-evidence/full-direct-pdf-cdp.png",
+            "bytes": 63045,
+            "width": 1280,
+            "height": 800,
+            "totalPixels": 1024000,
+            "redPixels": 56610,
+            "bluePixels": 57564,
+            "whitePixels": 447894,
+            "darkGrayPixels": 407236,
+            "blackPixels": 26183,
+            "quantizedColorCount": 60,
+            "qrDecodedOk": true,
+            "qrDecodedData": "AXON-V11-PDF-VISIBLE-OK-2026",
+            "qrExactMatch": true,
+            "visiblePdfContentConfirmed": true
+          }
+        }
+      },
+      "iframeEmbed": {
+        "download": {
+          "downloadCaptured": false
+        },
+        "frames": [
+          {
+            "name": "",
+            "url": "http://127.0.0.1:53039/embed-pdf.html"
+          },
+          {
+            "name": "pdf-frame",
+            "url": "http://127.0.0.1:53039/sample.pdf"
+          },
+          {
+            "name": "3A51B1B8A3B998E2F8743478AE404F80",
+            "url": "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html"
+          },
+          {
+            "name": "",
+            "url": "http://127.0.0.1:53039/sample.pdf"
+          }
+        ],
+        "screenshot": {
+          "path": "results/pdf-evidence/full-iframe-pdf.png",
+          "bytes": 66567,
+          "width": 1280,
+          "height": 800,
+          "totalPixels": 1024000,
+          "redPixels": 56610,
+          "bluePixels": 57564,
+          "whitePixels": 400254,
+          "darkGrayPixels": 349257,
+          "blackPixels": 26281,
+          "quantizedColorCount": 79,
+          "qrDecodedOk": true,
+          "qrDecodedData": "AXON-V11-PDF-VISIBLE-OK-2026",
+          "qrExactMatch": true,
+          "visiblePdfContentConfirmed": true
+        }
+      }
+    },
+    "headless-shell": {
+      "directNavigation": {
+        "gotoOk": false,
+        "httpStatus": null,
+        "gotoError": "Error: page.goto: Download is starting",
+        "download": {
+          "downloadCaptured": true,
+          "suggestedFilename": "axon-inline-test.pdf",
+          "savedBytes": 108415,
+          "expectedBytes": 108415,
+          "validPdfHeader": true,
+          "validPdfEof": true,
+          "sha256Match": true
+        },
+        "visual": {
+          "attempted": false
+        }
+      },
+      "iframeEmbed": {
+        "download": {
+          "downloadCaptured": true,
+          "suggestedFilename": "axon-inline-test.pdf",
+          "savedBytes": 108415,
+          "sha256Match": true
+        },
+        "frames": [
+          {
+            "name": "",
+            "url": "http://127.0.0.1:53039/embed-pdf.html"
+          },
+          {
+            "name": "",
+            "url": ""
+          }
+        ],
+        "screenshot": {
+          "path": "results/pdf-evidence/headless-shell-iframe-pdf.png",
+          "bytes": 8569,
+          "width": 1280,
+          "height": 800,
+          "totalPixels": 1024000,
+          "redPixels": 0,
+          "bluePixels": 0,
+          "whitePixels": 0,
+          "darkGrayPixels": 181,
+          "blackPixels": 218,
+          "quantizedColorCount": 34,
+          "qrDecodedOk": false,
+          "qrDecodedData": null,
+          "qrExactMatch": false,
+          "visiblePdfContentConfirmed": false
+        }
+      }
+    }
+  },
+  "finishedAt": "2026-12-24T08:45:49.705Z"
+}

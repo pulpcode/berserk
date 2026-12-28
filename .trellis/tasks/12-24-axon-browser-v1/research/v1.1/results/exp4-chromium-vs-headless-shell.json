@@ -1,0 +1,908 @@
+{
+  "experiment": "V1.1-Exp4-Full-Chromium-vs-Headless-Shell",
+  "startedAt": "2026-12-24T08:36:51.396Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 15,
+    "totalMemGiB": 64,
+    "nodeVersion": "v24.22.3",
+    "memoryMetricNote": "macOS BSD ps RSS sum over launched browser PID tree (not Linux cgroup memory.current; shared pages across child processes may be counted per-process in RSS)."
+  },
+  "engines": {
+    "full": {
+      "singleLoad": {
+        "idle": {
+          "sampleCount": 6,
+          "rssAvgMiB": 1156.34,
+          "rssPeakMiB": 1158.13,
+          "cpuAvgPct": 36.45,
+          "cpuPeakPct": 103.2,
+          "processCount": 7,
+          "lastByComm": {
+            "Google Chrome for Testing": 224.8,
+            "Google Chrome for Testing Helper (GPU)": 290.78,
+            "Google Chrome for Testing Helper": 184.8,
+            "Google Chrome for Testing Helper (Renderer)": 457.75
+          }
+        },
+        "watchingStatic": {
+          "sampleCount": 6,
+          "rssAvgMiB": 1177.72,
+          "rssPeakMiB": 1182.23,
+          "cpuAvgPct": 2.3,
+          "cpuPeakPct": 10.7,
+          "processCount": 7,
+          "lastByComm": {
+            "Google Chrome for Testing": 228.25,
+            "Google Chrome for Testing Helper (GPU)": 305.7,
+            "Google Chrome for Testing Helper": 184.83,
+            "Google Chrome for Testing Helper (Renderer)": 457.88
+          }
+        },
+        "scroll": {
+          "resources": {
+            "sampleCount": 8,
+            "rssAvgMiB": 1216.15,
+            "rssPeakMiB": 1219.05,
+            "cpuAvgPct": 98.64,
+            "cpuPeakPct": 158.7,
+            "processCount": 7,
+            "lastByComm": {
+              "Google Chrome for Testing": 229.89,
+              "Google Chrome for Testing Helper (GPU)": 335.36,
+              "Google Chrome for Testing Helper": 184.8,
+              "Google Chrome for Testing Helper (Renderer)": 469
+            }
+          },
+          "latency": {
+            "totalSteps": 15,
+            "completedCount": 15,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 15,
+              "min": 134.5,
+              "p50": 141.2,
+              "p95": 153.3,
+              "max": 153.3,
+              "avg": 142.9
+            },
+            "allWithTimeoutCapMs": {
+              "count": 15,
+              "min": 134.5,
+              "p50": 141.2,
+              "p95": 153.3,
+              "max": 153.3,
+              "avg": 142.9
+            }
+          }
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "resources": {
+            "sampleCount": 8,
+            "rssAvgMiB": 1352.79,
+            "rssPeakMiB": 1360.22,
+            "cpuAvgPct": 588.3,
+            "cpuPeakPct": 821.6,
+            "processCount": 7,
+            "lastByComm": {
+              "Google Chrome for Testing": 231.47,
+              "Google Chrome for Testing Helper (GPU)": 425.88,
+              "Google Chrome for Testing Helper": 184.88,
+              "Google Chrome for Testing Helper (Renderer)": 505.37
+            }
+          },
+          "latency": {
+            "totalSteps": 15,
+            "completedCount": 15,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 15,
+              "min": 46.2,
+              "p50": 107.3,
+              "p95": 142.1,
+              "max": 142.1,
+              "avg": 106.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 15,
+              "min": 46.2,
+              "p50": 107.3,
+              "p95": 142.1,
+              "max": 142.1,
+              "avg": 106.1
+            }
+          }
+        }
+      },
+      "compatibility": {
+        "popupsAndDialogs": {
+          "windowOpenAndOpenerMessage": true,
+          "jsAlert": true,
+          "jsConfirm": true,
+          "jsPromptChinese": true,
+          "htmlDialogShowModal": true
+        },
+        "downloads": {
+          "staticLink": {
+            "ok": true,
+            "suggestedFilename": "water-static.csv",
+            "bytes": 67
+          },
+          "blobUrl": {
+            "ok": true,
+            "suggestedFilename": "blob-water.csv",
+            "bytes": 26
+          },
+          "contentDispositionChinese": {
+            "ok": true,
+            "suggestedFilename": "水情日报.csv",
+            "bytes": 44
+          }
+        },
+        "pdf": {
+          "pagePdfGeneration": {
+            "ok": true,
+            "bytes": 116436,
+            "validHeader": true,
+            "validEof": true
+          },
+          "inlinePdfNavigation": {
+            "navigated": true,
+            "status": 200,
+            "triggeredDownload": false,
+            "url": "http://127.0.0.1:52162/sample.pdf",
+            "contentType": "application/pdf",
+            "embedCount": 0,
+            "bodyHtmlSample": "\n    \n  \n\n",
+            "screenshotBytes": 52255
+          }
+        },
+        "chineseInputAndEditing": {
+          "simulatedInput": {
+            "cdpInsertTextAndMidCursorEditExact": true,
+            "afterMidEdit": "南桥站水位6.85米",
+            "selectAllBackspaceClearExact": true,
+            "clipboardWriteReadApiOk": true,
+            "textareaInsertExact": true,
+            "contentEditableInsertExact": true
+          },
+          "realOsSystemIme": {
+            "tested": false,
+            "status": "unverified_in_headless_automation",
+            "reason": "无头自动化环境无 OS 桌面输入法候选框（macOS 拼音 / Linux fcitx/ibus），无法直接自动化验证原生系统 IME 候选词上屏；需在桌面 GUI 浏览器手动核验。在 Axon Live View 架构中，系统 IME 由用户本地桌面浏览器处理，服务端托管浏览器仅接收 compositionend 后的 CDP Input.insertText。"
+          }
+        },
+        "r2PuppeteerDriverCompat": {
+          "ok": true,
+          "snapshotHeader": "s1",
+          "extractBlocksCount": 4
+        },
+        "narrowResizeAndScreencast": {
+          "exact480x680": true,
+          "viewport": {
+            "w": 480,
+            "h": 680
+          },
+          "jpegScreenshotBytes": 38017
+        }
+      },
+      "concurrency": [
+        {
+          "count": 1,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 1128.39,
+            "rssPeakMiB": 1136.88,
+            "cpuAvgPct": 89.14,
+            "cpuPeakPct": 250.8,
+            "processCount": 7,
+            "lastByComm": {
+              "Google Chrome for Testing": 224.56,
+              "Google Chrome for Testing Helper (GPU)": 256.48,
+              "Google Chrome for Testing Helper": 184.14,
+              "Google Chrome for Testing Helper (Renderer)": 456.58
+            },
+            "perInstanceRssAvgMiB": 1128.4
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 1171.97,
+            "rssPeakMiB": 1173.95,
+            "cpuAvgPct": 29.76,
+            "cpuPeakPct": 52.5,
+            "processCount": 7,
+            "lastByComm": {
+              "Google Chrome for Testing": 228.33,
+              "Google Chrome for Testing Helper (GPU)": 303.78,
+              "Google Chrome for Testing Helper": 184.63,
+              "Google Chrome for Testing Helper (Renderer)": 457.2
+            },
+            "ttffMs": 42.8
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 1184.29,
+            "rssPeakMiB": 1185.59,
+            "cpuAvgPct": 45.88,
+            "cpuPeakPct": 70.9,
+            "processCount": 7,
+            "lastByComm": {
+              "Google Chrome for Testing": 229.22,
+              "Google Chrome for Testing Helper (GPU)": 307.33,
+              "Google Chrome for Testing Helper": 184.7,
+              "Google Chrome for Testing Helper (Renderer)": 464.35
+            },
+            "perInstanceRssPeakMiB": 1185.6,
+            "totalOutKBps": 267.8,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 27.6,
+                "p50": 41.7,
+                "p95": 55.3,
+                "max": 55.3,
+                "avg": 40.8
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 27.6,
+                "p50": 41.7,
+                "p95": 55.3,
+                "max": 55.3,
+                "avg": 40.8
+              }
+            }
+          }
+        },
+        {
+          "count": 2,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 2284.47,
+            "rssPeakMiB": 2300.63,
+            "cpuAvgPct": 106.74,
+            "cpuPeakPct": 290,
+            "processCount": 14,
+            "lastByComm": {
+              "Google Chrome for Testing": 451.88,
+              "Google Chrome for Testing Helper (GPU)": 542.88,
+              "Google Chrome for Testing Helper": 368.95,
+              "Google Chrome for Testing Helper (Renderer)": 915.01
+            },
+            "perInstanceRssAvgMiB": 1142.2
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 2330.47,
+            "rssPeakMiB": 2335.14,
+            "cpuAvgPct": 21.72,
+            "cpuPeakPct": 52.8,
+            "processCount": 14,
+            "lastByComm": {
+              "Google Chrome for Testing": 455.2,
+              "Google Chrome for Testing Helper (GPU)": 590.62,
+              "Google Chrome for Testing Helper": 369.46,
+              "Google Chrome for Testing Helper (Renderer)": 915.71
+            },
+            "ttffMs": 40
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 2373.46,
+            "rssPeakMiB": 2378.89,
+            "cpuAvgPct": 63.77,
+            "cpuPeakPct": 93.1,
+            "processCount": 14,
+            "lastByComm": {
+              "Google Chrome for Testing": 459.66,
+              "Google Chrome for Testing Helper (GPU)": 623.95,
+              "Google Chrome for Testing Helper": 369.59,
+              "Google Chrome for Testing Helper (Renderer)": 923.97
+            },
+            "perInstanceRssPeakMiB": 1189.4,
+            "totalOutKBps": 443.3,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 20.2,
+                "p50": 40.9,
+                "p95": 50.2,
+                "max": 50.2,
+                "avg": 37.1
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 20.2,
+                "p50": 40.9,
+                "p95": 50.2,
+                "max": 50.2,
+                "avg": 37.1
+              }
+            }
+          }
+        },
+        {
+          "count": 4,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 4558.64,
+            "rssPeakMiB": 4567.05,
+            "cpuAvgPct": 174.9,
+            "cpuPeakPct": 394.6,
+            "processCount": 28,
+            "lastByComm": {
+              "Google Chrome for Testing": 903.04,
+              "Google Chrome for Testing Helper (GPU)": 1102.3,
+              "Google Chrome for Testing Helper": 738.03,
+              "Google Chrome for Testing Helper (Renderer)": 1823.37
+            },
+            "perInstanceRssAvgMiB": 1139.7
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 4598.68,
+            "rssPeakMiB": 4612.66,
+            "cpuAvgPct": 34.86,
+            "cpuPeakPct": 62.4,
+            "processCount": 28,
+            "lastByComm": {
+              "Google Chrome for Testing": 906.72,
+              "Google Chrome for Testing Helper (GPU)": 1114.69,
+              "Google Chrome for Testing Helper": 738.88,
+              "Google Chrome for Testing Helper (Renderer)": 1824.46
+            },
+            "ttffMs": 47.3
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 4719.48,
+            "rssPeakMiB": 4726.36,
+            "cpuAvgPct": 84.67,
+            "cpuPeakPct": 95.2,
+            "processCount": 28,
+            "lastByComm": {
+              "Google Chrome for Testing": 916.03,
+              "Google Chrome for Testing Helper (GPU)": 1236.7,
+              "Google Chrome for Testing Helper": 739.01,
+              "Google Chrome for Testing Helper (Renderer)": 1834.43
+            },
+            "perInstanceRssPeakMiB": 1181.6,
+            "totalOutKBps": 790.9,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 22.4,
+                "p50": 38.5,
+                "p95": 49.1,
+                "max": 49.1,
+                "avg": 37.2
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 22.4,
+                "p50": 38.5,
+                "p95": 49.1,
+                "max": 49.1,
+                "avg": 37.2
+              }
+            }
+          }
+        },
+        {
+          "count": 6,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 6877.03,
+            "rssPeakMiB": 6883.28,
+            "cpuAvgPct": 136.34,
+            "cpuPeakPct": 269.4,
+            "processCount": 42,
+            "lastByComm": {
+              "Google Chrome for Testing": 1356.58,
+              "Google Chrome for Testing Helper (GPU)": 1674.42,
+              "Google Chrome for Testing Helper": 1108.24,
+              "Google Chrome for Testing Helper (Renderer)": 2744.05
+            },
+            "perInstanceRssAvgMiB": 1146.2
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 6907.24,
+            "rssPeakMiB": 6911.67,
+            "cpuAvgPct": 36.12,
+            "cpuPeakPct": 57.8,
+            "processCount": 42,
+            "lastByComm": {
+              "Google Chrome for Testing": 1359.21,
+              "Google Chrome for Testing Helper (GPU)": 1694.44,
+              "Google Chrome for Testing Helper": 1108.84,
+              "Google Chrome for Testing Helper (Renderer)": 2745.12
+            },
+            "ttffMs": 42.6
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 7103.17,
+            "rssPeakMiB": 7120.63,
+            "cpuAvgPct": 120.97,
+            "cpuPeakPct": 174.4,
+            "processCount": 42,
+            "lastByComm": {
+              "Google Chrome for Testing": 1376.01,
+              "Google Chrome for Testing Helper (GPU)": 1878.75,
+              "Google Chrome for Testing Helper": 1108.99,
+              "Google Chrome for Testing Helper (Renderer)": 2756.86
+            },
+            "perInstanceRssPeakMiB": 1186.8,
+            "totalOutKBps": 1137,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 19.4,
+                "p50": 27.8,
+                "p95": 44.2,
+                "max": 44.2,
+                "avg": 31.1
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 19.4,
+                "p50": 27.8,
+                "p95": 44.2,
+                "max": 44.2,
+                "avg": 31.1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "headless-shell": {
+      "singleLoad": {
+        "idle": {
+          "sampleCount": 6,
+          "rssAvgMiB": 373.25,
+          "rssPeakMiB": 373.45,
+          "cpuAvgPct": 0.68,
+          "cpuPeakPct": 3.7,
+          "processCount": 4,
+          "lastByComm": {
+            "chrome-headless-shell": 373.15
+          }
+        },
+        "watchingStatic": {
+          "sampleCount": 6,
+          "rssAvgMiB": 414.25,
+          "rssPeakMiB": 414.27,
+          "cpuAvgPct": 1.87,
+          "cpuPeakPct": 10.8,
+          "processCount": 4,
+          "lastByComm": {
+            "chrome-headless-shell": 414.27
+          }
+        },
+        "scroll": {
+          "resources": {
+            "sampleCount": 8,
+            "rssAvgMiB": 458.34,
+            "rssPeakMiB": 466.27,
+            "cpuAvgPct": 101.94,
+            "cpuPeakPct": 153.5,
+            "processCount": 4,
+            "lastByComm": {
+              "chrome-headless-shell": 461.01
+            }
+          },
+          "latency": {
+            "totalSteps": 15,
+            "completedCount": 15,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 15,
+              "min": 38.7,
+              "p50": 140.3,
+              "p95": 162.1,
+              "max": 162.1,
+              "avg": 131.1
+            },
+            "allWithTimeoutCapMs": {
+              "count": 15,
+              "min": 38.7,
+              "p50": 140.3,
+              "p95": 162.1,
+              "max": 162.1,
+              "avg": 131.1
+            }
+          }
+        },
+        "map": {
+          "mapEngine": "maplibre-webgl",
+          "resources": {
+            "sampleCount": 9,
+            "rssAvgMiB": 599.63,
+            "rssPeakMiB": 615.42,
+            "cpuAvgPct": 551.02,
+            "cpuPeakPct": 836.1,
+            "processCount": 4,
+            "lastByComm": {
+              "chrome-headless-shell": 593.31
+            }
+          },
+          "latency": {
+            "totalSteps": 15,
+            "completedCount": 15,
+            "timeoutCount": 0,
+            "timeoutRatePct": 0,
+            "timeoutThresholdMs": 2500,
+            "completedOnlyMs": {
+              "count": 15,
+              "min": 39.2,
+              "p50": 108.6,
+              "p95": 142.9,
+              "max": 142.9,
+              "avg": 103.4
+            },
+            "allWithTimeoutCapMs": {
+              "count": 15,
+              "min": 39.2,
+              "p50": 108.6,
+              "p95": 142.9,
+              "max": 142.9,
+              "avg": 103.4
+            }
+          }
+        }
+      },
+      "compatibility": {
+        "popupsAndDialogs": {
+          "windowOpenAndOpenerMessage": true,
+          "jsAlert": true,
+          "jsConfirm": true,
+          "jsPromptChinese": true,
+          "htmlDialogShowModal": true
+        },
+        "downloads": {
+          "staticLink": {
+            "ok": true,
+            "suggestedFilename": "water-static.csv",
+            "bytes": 67
+          },
+          "blobUrl": {
+            "ok": true,
+            "suggestedFilename": "blob-water.csv",
+            "bytes": 26
+          },
+          "contentDispositionChinese": {
+            "ok": true,
+            "suggestedFilename": "水情日报.csv",
+            "bytes": 44
+          }
+        },
+        "pdf": {
+          "pagePdfGeneration": {
+            "ok": true,
+            "bytes": 116313,
+            "validHeader": true,
+            "validEof": true
+          },
+          "inlinePdfNavigation": {
+            "navigated": false,
+            "triggeredDownload": false,
+            "error": "Error: page.goto: Download is starting"
+          }
+        },
+        "chineseInputAndEditing": {
+          "simulatedInput": {
+            "cdpInsertTextAndMidCursorEditExact": true,
+            "afterMidEdit": "南桥站水位6.85米",
+            "selectAllBackspaceClearExact": true,
+            "clipboardWriteReadApiOk": true,
+            "textareaInsertExact": true,
+            "contentEditableInsertExact": true
+          },
+          "realOsSystemIme": {
+            "tested": false,
+            "status": "unverified_in_headless_automation",
+            "reason": "无头自动化环境无 OS 桌面输入法候选框（macOS 拼音 / Linux fcitx/ibus），无法直接自动化验证原生系统 IME 候选词上屏；需在桌面 GUI 浏览器手动核验。在 Axon Live View 架构中，系统 IME 由用户本地桌面浏览器处理，服务端托管浏览器仅接收 compositionend 后的 CDP Input.insertText。"
+          }
+        },
+        "r2PuppeteerDriverCompat": {
+          "ok": true,
+          "snapshotHeader": "s1",
+          "extractBlocksCount": 4
+        },
+        "narrowResizeAndScreencast": {
+          "exact480x680": true,
+          "viewport": {
+            "w": 480,
+            "h": 680
+          },
+          "jpegScreenshotBytes": 38017
+        }
+      },
+      "concurrency": [
+        {
+          "count": 1,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 378.68,
+            "rssPeakMiB": 380.89,
+            "cpuAvgPct": 2.06,
+            "cpuPeakPct": 9.8,
+            "processCount": 4,
+            "lastByComm": {
+              "chrome-headless-shell": 369.95
+            },
+            "perInstanceRssAvgMiB": 378.7
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 431.25,
+            "rssPeakMiB": 434.3,
+            "cpuAvgPct": 37.5,
+            "cpuPeakPct": 61.1,
+            "processCount": 4,
+            "lastByComm": {
+              "chrome-headless-shell": 433.86
+            },
+            "ttffMs": 76.1
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 452.39,
+            "rssPeakMiB": 454.69,
+            "cpuAvgPct": 60.2,
+            "cpuPeakPct": 124.9,
+            "processCount": 4,
+            "lastByComm": {
+              "chrome-headless-shell": 452.29
+            },
+            "perInstanceRssPeakMiB": 454.7,
+            "totalOutKBps": 295.3,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 24.9,
+                "p50": 27.4,
+                "p95": 55.5,
+                "max": 55.5,
+                "avg": 34.3
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 24.9,
+                "p50": 27.4,
+                "p95": 55.5,
+                "max": 55.5,
+                "avg": 34.3
+              }
+            }
+          }
+        },
+        {
+          "count": 2,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 754.66,
+            "rssPeakMiB": 761.23,
+            "cpuAvgPct": 2.2,
+            "cpuPeakPct": 10.5,
+            "processCount": 8,
+            "lastByComm": {
+              "chrome-headless-shell": 739.37
+            },
+            "perInstanceRssAvgMiB": 377.3
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 799.29,
+            "rssPeakMiB": 803.06,
+            "cpuAvgPct": 35.12,
+            "cpuPeakPct": 55.3,
+            "processCount": 8,
+            "lastByComm": {
+              "chrome-headless-shell": 801.01
+            },
+            "ttffMs": 84.9
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 884.86,
+            "rssPeakMiB": 890.09,
+            "cpuAvgPct": 69.53,
+            "cpuPeakPct": 101.1,
+            "processCount": 8,
+            "lastByComm": {
+              "chrome-headless-shell": 890.09
+            },
+            "perInstanceRssPeakMiB": 445,
+            "totalOutKBps": 471.5,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 19,
+                "p50": 36.9,
+                "p95": 49,
+                "max": 49,
+                "avg": 35.8
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 19,
+                "p50": 36.9,
+                "p95": 49,
+                "max": 49,
+                "avg": 35.8
+              }
+            }
+          }
+        },
+        {
+          "count": 4,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 1495.91,
+            "rssPeakMiB": 1511.64,
+            "cpuAvgPct": 2.96,
+            "cpuPeakPct": 14.3,
+            "processCount": 16,
+            "lastByComm": {
+              "chrome-headless-shell": 1476.52
+            },
+            "perInstanceRssAvgMiB": 374
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 1535.01,
+            "rssPeakMiB": 1539.05,
+            "cpuAvgPct": 37.22,
+            "cpuPeakPct": 59.5,
+            "processCount": 16,
+            "lastByComm": {
+              "chrome-headless-shell": 1537.16
+            },
+            "ttffMs": 72
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 1746.8,
+            "rssPeakMiB": 1756.55,
+            "cpuAvgPct": 90.02,
+            "cpuPeakPct": 158.6,
+            "processCount": 16,
+            "lastByComm": {
+              "chrome-headless-shell": 1756.53
+            },
+            "perInstanceRssPeakMiB": 439.1,
+            "totalOutKBps": 823.2,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 19.1,
+                "p50": 35.4,
+                "p95": 57.6,
+                "max": 57.6,
+                "avg": 36.4
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 19.1,
+                "p50": 35.4,
+                "p95": 57.6,
+                "max": 57.6,
+                "avg": 36.4
+              }
+            }
+          }
+        },
+        {
+          "count": 6,
+          "allClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 2228.98,
+            "rssPeakMiB": 2246.69,
+            "cpuAvgPct": 1.9,
+            "cpuPeakPct": 9,
+            "processCount": 24,
+            "lastByComm": {
+              "chrome-headless-shell": 2209.09
+            },
+            "perInstanceRssAvgMiB": 371.5
+          },
+          "oneActiveRestClosed": {
+            "sampleCount": 5,
+            "rssAvgMiB": 2266.6,
+            "rssPeakMiB": 2270.03,
+            "cpuAvgPct": 35.32,
+            "cpuPeakPct": 54.4,
+            "processCount": 24,
+            "lastByComm": {
+              "chrome-headless-shell": 2269.13
+            },
+            "ttffMs": 87.1
+          },
+          "allActive": {
+            "sampleCount": 6,
+            "rssAvgMiB": 2608.15,
+            "rssPeakMiB": 2629.19,
+            "cpuAvgPct": 93.55,
+            "cpuPeakPct": 162.9,
+            "processCount": 24,
+            "lastByComm": {
+              "chrome-headless-shell": 2629.17
+            },
+            "perInstanceRssPeakMiB": 438.2,
+            "totalOutKBps": 1173.8,
+            "inst1ClickG2G": {
+              "totalSteps": 10,
+              "completedCount": 10,
+              "timeoutCount": 0,
+              "timeoutRatePct": 0,
+              "timeoutThresholdMs": 2500,
+              "completedOnlyMs": {
+                "count": 10,
+                "min": 22.5,
+                "p50": 40.1,
+                "p95": 51.6,
+                "max": 51.6,
+                "avg": 40.2
+              },
+              "allWithTimeoutCapMs": {
+                "count": 10,
+                "min": 22.5,
+                "p50": 40.1,
+                "p95": 51.6,
+                "max": 51.6,
+                "avg": 40.2
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "finishedAt": "2026-12-24T08:39:18.119Z"
+}

@@ -1,0 +1,138 @@
+{
+  "experiment": "V1.1-Exp2-Takeover-Privacy-Lifecycle",
+  "startedAt": "2026-12-24T08:27:32.039Z",
+  "cases": {
+    "case21_takeoverAndOldApprovalInvalidation": {
+      "pass": true,
+      "agentBeforeTakeover": 3,
+      "agentAtTakeover": 4,
+      "agentAfter600ms": 4,
+      "commitRef": "e4",
+      "pendingApprovalTitle": "确认本次网页操作",
+      "pendingApprovalAbortedError": "Error: TAKEOVER_ACTIVE",
+      "staleExecuteRejectedError": "Error: TAKEOVER_ACTIVE",
+      "inFlightReadAbortedError": "Error: 网页读取失败、已停止或超时，请重新连接网页。",
+      "commitCountAfterStale": 0,
+      "humanClicksRecorded": 1,
+      "humanRemarkRecorded": "人工接管核对完成6.42m"
+    },
+    "case22_privacyBlocksAndRejectsLateResults": {
+      "pass": true,
+      "lateExtractedContainsSensitiveToken": true,
+      "lateReadRejected": true,
+      "lateReadStatus": 409,
+      "lateSnapAccepted": false,
+      "raceReadRejectedMsg": "Error: 网页读取失败、已停止或超时，请重新连接网页。",
+      "raceSnapRejectedMsg": "Error: 网页操作已停止，通道已关闭。本轮不要再尝试操作。",
+      "steadyObserveStatus": 403,
+      "steadyObserveBody": {
+        "ok": false,
+        "blocked": true,
+        "reason": "OBSERVATION_PAUSED"
+      },
+      "steadyScreenshotStatus": 403,
+      "steadyScreenshotBody": {
+        "ok": false,
+        "blocked": true,
+        "reason": "OBSERVATION_PAUSED"
+      },
+      "humanCanStillTypePasswordInLiveView": true
+    },
+    "case23_disconnectAndReconnect": {
+      "pass": true,
+      "wsConnectedWhileDropped": false,
+      "screencastActiveWhileDropped": false,
+      "privacyPreservedWhileDropped": true,
+      "modelScreenshotBlockedWhileDropped": true,
+      "reconnectMs": 33.1,
+      "domStatePreserved": true
+    },
+    "case24_handbackMandatoryReobservation": {
+      "pass": true,
+      "blockedWithoutReobservation": {
+        "block": true,
+        "reason": "请核对观察、审批模式或重复调用，当前未派发。"
+      },
+      "freshSnapshotHeader": "s1",
+      "freshSnapshotOmittedPassword": true,
+      "routineRefAfterHandback": "e1",
+      "routineAutoAllowed": true,
+      "routineExecDetails": {
+        "dispatch": "sent",
+        "effect": "unverified",
+        "postcondition": "not_checked"
+      },
+      "agentCountBeforePostAction": 4,
+      "agentCountAfterPostAction": 5
+    }
+  },
+  "lifecycleEvents": [
+    {
+      "event": "takeover",
+      "ts": 1798100854058,
+      "detail": {
+        "epoch": 3
+      }
+    },
+    {
+      "event": "revoke:TAKEOVER_ACTIVE",
+      "ts": 1798100854058
+    },
+    {
+      "event": "handback",
+      "ts": 1798100855442,
+      "detail": {
+        "epoch": 4
+      }
+    },
+    {
+      "event": "privacy_change",
+      "ts": 1798100855690,
+      "detail": {
+        "paused": true,
+        "epoch": 5
+      }
+    },
+    {
+      "event": "revoke:OBSERVATION_PAUSED",
+      "ts": 1798100855690
+    },
+    {
+      "event": "takeover",
+      "ts": 1798100855858,
+      "detail": {
+        "epoch": 6
+      }
+    },
+    {
+      "event": "revoke:TAKEOVER_ACTIVE",
+      "ts": 1798100855858
+    },
+    {
+      "event": "ws_disconnect",
+      "ts": 1798100856398,
+      "detail": {
+        "epoch": 6,
+        "mode": "takeover",
+        "privacyPaused": true
+      }
+    },
+    {
+      "event": "privacy_change",
+      "ts": 1798100856774,
+      "detail": {
+        "paused": false,
+        "epoch": 7
+      }
+    },
+    {
+      "event": "handback",
+      "ts": 1798100856908,
+      "detail": {
+        "epoch": 8
+      }
+    }
+  ],
+  "allPassed": true,
+  "finishedAt": "2026-12-24T08:27:37.355Z"
+}

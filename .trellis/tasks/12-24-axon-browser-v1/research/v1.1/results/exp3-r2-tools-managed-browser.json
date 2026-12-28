@@ -1,0 +1,81 @@
+{
+  "experiment": "V1.1-Exp3-R2-Tools-On-Managed-Browser",
+  "startedAt": "2026-12-24T08:33:56.281Z",
+  "results": {
+    "waterOpsLoop": {
+      "pass": true,
+      "readBeforeRows": 3,
+      "hiddenSecretFiltered": true,
+      "updateButtonRiskPrompted": true,
+      "updateReviewRule": "browser.uncertain",
+      "levelUpdatedTo683": true,
+      "paginatedNextPage": 2,
+      "page2TailFound": true
+    },
+    "businessQueryAndCommitLoop": {
+      "pass": true,
+      "passwordFieldOmitted": true,
+      "routineFilterAutoAllowed": true,
+      "routineQueryAutoAllowed": true,
+      "filteredResultExact": true,
+      "textInputMaskedInAudit": true,
+      "commitRuleId": "browser.commit",
+      "commitAllowSessionApproval": false,
+      "commitPersistedAndReadBack": true
+    },
+    "mixedBatchGuardPass": true,
+    "liveViewCoexistence": {
+      "pass": true,
+      "liveFramesDeliveredDuringR2Loop": 4
+    }
+  },
+  "reuseBoundaryMatrix": [
+    {
+      "module": "apps/axon/src/pi/browser-read.ts (BrowserRead)",
+      "status": "direct_reuse_zero_changes",
+      "detail": "纯内存 rendezvous + TypeBox schema 校验，零扩展依赖，宿主只需替换轮询源为本地直连回调。"
+    },
+    {
+      "module": "apps/axon/src/pi/browser-snapshot.ts (BrowserSnapshot)",
+      "status": "direct_reuse_zero_changes",
+      "detail": "纯内存请求槽位与过期/超长/取消保护，零扩展依赖。"
+    },
+    {
+      "module": "apps/axon/src/pi/browser-actions.ts (browserActionTools, mixedBrowserBatch)",
+      "status": "direct_reuse_zero_changes",
+      "detail": "审批门控、参数防篡改、批处理禁混用、失败暂停均完全复用。"
+    },
+    {
+      "module": "apps/axon/src/pi/approval-engine.ts (ApprovalEngine)",
+      "status": "direct_reuse_zero_changes",
+      "detail": "风险分层(routine/uncertain/commit)、单次提交确认、输入脱敏审计完全复用。"
+    },
+    {
+      "module": "apps/axon/extension/extract.js (extractPage)",
+      "status": "direct_reuse_zero_changes",
+      "detail": "纯浏览器 DOM 提取函数，无任何 chrome.* API，直接通过 page.evaluate(extractPage, ...) 执行。"
+    },
+    {
+      "module": "apps/axon/extension/snapshot.js (snapshots)",
+      "status": "direct_reuse_zero_changes",
+      "detail": "仅依赖 { capture(), check(key) } 抽象驱动接口，零 chrome.* API。"
+    },
+    {
+      "module": "apps/axon/scripts/companion-observe.js + companion-input.js",
+      "status": "direct_reuse_with_puppeteer_coupling",
+      "detail": "可直接接入托管浏览器，但强绑定 puppeteer-core API（frame.isolatedRealm()、adoptBackendNode、frame.accessibility.snapshot）；不能直接传 Playwright Page，需保留 puppeteer-core CDP 连接或重写适配层。"
+    },
+    {
+      "module": "apps/axon/extension/actions.js (browserActions)",
+      "status": "mostly_reusable_with_local_download_coupling",
+      "detail": "除 destination===\"local\" 分支调用 chrome.permissions.contains / chrome.downloads.* 外其余全部可复用；托管浏览器场景无本机扩展下载，仅需剥离/适配 local download 分支。"
+    },
+    {
+      "module": "apps/axon/extension/control.js + navigation.js + background.js + scripts/companion-driver.js + src/session/browser-channel.ts",
+      "status": "extension_specific_replace_with_managed_host_adapter",
+      "detail": "强耦合 chrome.debugger / chrome.tabs / chrome.windows / chrome.storage.session / 扩展 Origin 与 HTTP 心跳票据；R3 托管浏览器直接由宿主进程通过 CDP / Puppeteer 连接 + 内存态接管/隐私状态机取代。"
+    }
+  ],
+  "allPassed": true,
+  "finishedAt": "2026-12-24T08:33:59.448Z"
+}

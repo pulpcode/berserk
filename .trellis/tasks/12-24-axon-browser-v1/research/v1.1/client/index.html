@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Axon V1.1 Live View 观测端</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #ecefe9;
+      color: #162925;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+    }
+    .workbench {
+      display: grid;
+      grid-template-columns: 1fr;
+      height: 100vh;
+    }
+    .live-col {
+      display: flex;
+      flex-direction: column;
+      background: #1a2120;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      background: #1d2b28;
+      color: #e2ece9;
+      border-bottom: 1px solid #2e423e;
+      font-size: 12px;
+    }
+    .toolbar button {
+      border: 1px solid #45615b;
+      background: #273b37;
+      color: #e9f2ef;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .toolbar button.active {
+      background: #0f766e;
+      border-color: #14b8a6;
+      color: #fff;
+    }
+    .toolbar .stat {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.9;
+    }
+    .viewport-wrap {
+      flex: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+      overflow: auto;
+      position: relative;
+      background: #111615;
+    }
+    #stage-box {
+      position: relative;
+      width: 1280px;
+      height: 800px;
+      background: #000;
+      overflow: hidden;
+      flex: 0 0 auto;
+    }
+    #cdp-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    #ime-proxy {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    .closed-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #17211f;
+      color: #b7cbc4;
+      font-size: 14px;
+      z-index: 20;
+    }
+    .closed-overlay.show { display: flex; }
+  </style>
+</head>
+<body>
+  <div id="workbench" class="workbench">
+    <section class="live-col">
+      <div class="toolbar">
+        <strong id="route-label">Live View V1.1 (CDP)</strong>
+        <button id="btn-closed">关闭预览</button>
+        <button id="btn-watching">观看</button>
+        <button id="btn-takeover">人工接管</button>
+        <button id="btn-privacy">隐私暂停: 关</button>
+        <span class="stat" id="status-line">mode=closed | conn=idle | seq=- | fps=0</span>
+      </div>
+      <div class="viewport-wrap">
+        <div id="stage-box">
+          <canvas id="cdp-canvas" width="1280" height="800" tabindex="0"></canvas>
+          <div id="closed-overlay" class="closed-overlay show">预览已关闭（已停止推流）</div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <textarea id="ime-proxy" aria-hidden="true"></textarea>
+  <script type="module" src="./dist/viewer-v11.bundle.js"></script>
+</body>
+</html>
