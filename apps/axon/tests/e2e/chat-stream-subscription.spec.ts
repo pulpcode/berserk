@@ -130,7 +130,7 @@ test('流式正文先于旧查询生效，切回原会话可见后台收到的�
 
     session.messages[1].text = '终态正文';
     mock.finish('A');
-    await expect(reply).toHaveText('终态正文');
+    await expect(reply.locator('.message-content')).toHaveText('终态正文');
     await expect(page.getByRole('button', { name: '停止回复' })).toHaveCount(0);
   } finally {
     await mock.close();
